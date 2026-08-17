@@ -48,7 +48,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg, style: const TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: const Color.fromARGB(255, 10, 5, 100),
+        backgroundColor: const Color(0xFF5F0515),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -58,7 +58,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const Color backgroundBg = Color(0xFFF1F8F6);
+    const Color backgroundBg = Color(0xFFF9FAFB);
 
     return Scaffold(
       backgroundColor: backgroundBg,
@@ -162,7 +162,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
             _showFeedback("Question published successfully!");
           },
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color.fromARGB(255, 10, 5, 100),
+            backgroundColor: const Color(0xFF5F0515),
             foregroundColor: Colors.white,
             elevation: 0,
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -237,7 +237,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
 
   Widget _buildStepItem(int stepNumber, String stepLabel) {
     final bool isActive = _currentActiveStep == stepNumber;
-    const Color activeGreen = Color.fromARGB(255, 10, 5, 100);
+    const Color activeGreen = Color(0xFF5F0515);
     const Color inactiveGray = Color(0xFFD9D9D9);
 
     return Row(
@@ -283,7 +283,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
       child: Container(
         height: 2,
         margin: const EdgeInsets.symmetric(horizontal: 16),
-        color: isPassed ? const Color.fromARGB(255, 10, 5, 100) : const Color(0xFFE1E7EC),
+        color: isPassed ? const Color(0xFF5F0515) : const Color(0xFFE1E7EC),
       ),
     );
   }
@@ -328,7 +328,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
                 borderSide: const BorderSide(
-                  color: Color.fromARGB(255, 10, 5, 100),
+                  color: Color(0xFFBD851E),
                   width: 1.5,
                 ),
               ),

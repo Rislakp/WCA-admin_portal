@@ -51,7 +51,7 @@ class McqStepper extends StatelessWidget {
           width: 28,
           height: 28,
           decoration: const BoxDecoration(
-            color: Color.fromARGB(255, 10, 5, 100),
+            color: Color(0xFF5F0515),
             shape: BoxShape.circle,
           ),
           child: const Icon(
@@ -84,14 +84,14 @@ class McqStepper extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             shape: BoxShape.circle,
-            border: Border.all(color:Color.fromARGB(255, 10, 5, 100), width: 2),
+            border: Border.all(color: const Color(0xFF5F0515), width: 2),
           ),
           child: const Text(
             "2",
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.bold,
-              color: Color.fromARGB(255, 10, 5, 100),
+              color: Color(0xFF5F0515),
             ),
           ),
         ),
@@ -101,7 +101,7 @@ class McqStepper extends StatelessWidget {
           style: const TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.bold,
-            color: Color.fromARGB(255, 10, 5, 100),
+            color: Color(0xFF5F0515),
           ),
         ),
       ],
@@ -149,7 +149,7 @@ class McqStepper extends StatelessWidget {
       child: Container(
         height: 2,
         margin: const EdgeInsets.symmetric(horizontal: 16),
-        color: isCompleted ? const Color.fromARGB(255, 10, 5, 100) : const Color(0xFFE1E7EC),
+        color: isCompleted ? const Color(0xFF5F0515) : const Color(0xFFE1E7EC),
       ),
     );
   }

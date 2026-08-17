@@ -7,14 +7,15 @@ class GrandMockPage extends StatelessWidget {
   const GrandMockPage({super.key});
 
   // ============================================================
-  // COLORS & THEME
+  // COLORS & THEME (Deep Red #5F0515 & Gold #BD851E)
   // ============================================================
-  static const Color primaryBlue = Color(0xFF2563EB);
-  static const Color darkText = Color(0xFF0F172A);
-  static const Color secondaryText = Color(0xFF64748B);
-  static const Color borderColor = Color(0xFFE2E8F0);
-  static const Color background = Color(0xFFF8FAFC);
-  static const Color lightBlue = Color(0xFFEFF6FF);
+  static const Color primaryBlue = Color(0xFF5F0515);
+  static const Color accentRed = Color(0xFFBD851E);
+  static const Color darkText = Color(0xFF111827);
+  static const Color secondaryText = Color(0xFF4B5563);
+  static const Color borderColor = Color(0xFFE5E7EB);
+  static const Color background = Color(0xFFFFFFFF);
+  static const Color lightBlue = Color(0xFFF9EAEB);
   static const Color successGreen = Color(0xFF10B981);
   static const Color dangerRed = Color(0xFFEF4444);
 

@@ -3,15 +3,15 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:homeopathy/core/constants/api_constants.dart';
+import 'package:homeopathy/services/auth_service.dart';
 import 'package:homeopathy/models/active_exam_model.dart';
 import 'package:homeopathy/models/student_exam_model.dart';
 import 'package:homeopathy/models/test_result_model.dart';
 
 /// Service responsible for fetching available mock exams, starting exam sessions, and submitting test answers.
 class StudentExamService {
-  static const String _baseUrl =
-      'https://homeopathybackend-1.onrender.com/api/student/exams';
+  static String get _baseUrl => ApiConstants.studentExams;
 
   /// Timeout applied to all API requests.
   /// Set to 50 s to survive Render.com free-tier cold-start (~30-45 s),
@@ -26,8 +26,7 @@ class StudentExamService {
   Future<List<StudentExamModel>> getAvailableExams({String? token}) async {
     final Uri url = Uri.parse(_baseUrl);
 
-    final prefs = await SharedPreferences.getInstance();
-    final String? authToken = token ?? prefs.getString('auth_token');
+    final String? authToken = token ?? await AuthService().getToken();
 
     if (authToken == null || authToken.trim().isEmpty) {
       throw Exception('Session expired. Please log in again.');
@@ -98,9 +97,8 @@ class StudentExamService {
   Future<ActiveExamModel> startExam(String examId) async {
     final Uri url = Uri.parse('$_baseUrl/$examId/start');
 
-    // ── 1. Retrieve the student's JWT from SharedPreferences ─────────────────
-    final prefs = await SharedPreferences.getInstance();
-    final String? authToken = prefs.getString('auth_token');
+    // ── 1. Retrieve the student's JWT ───────────────────────────────────────
+    final String? authToken = await AuthService().getToken();
 
     if (authToken == null || authToken.trim().isEmpty) {
       throw Exception('Session expired. Please log in again.');
@@ -184,8 +182,7 @@ class StudentExamService {
     if (token != null && token.trim().isNotEmpty) {
       authToken = token;
     } else {
-      final prefs = await SharedPreferences.getInstance();
-      authToken = prefs.getString('auth_token');
+      authToken = await AuthService().getToken();
     }
 
     if (authToken == null || authToken.trim().isEmpty) {

@@ -30,7 +30,7 @@ class _DrawerItemTileState extends State<DrawerItemTile> {
 
     final tileColor = isSelected
         ? AppColors.primary
-        : (_isHovered ? AppColors.primaryHover : Colors.transparent);
+        : (_isHovered ? AppColors.primaryLight : Colors.transparent);
 
     final iconColor = isSelected
         ? Colors.white
@@ -57,7 +57,7 @@ class _DrawerItemTileState extends State<DrawerItemTile> {
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: AppColors.primary.withOpacity(0.3),
+                    color: AppColors.primary.withValues(alpha: 0.25),
                     blurRadius: 8,
                     offset: const Offset(0, 3),
                   )

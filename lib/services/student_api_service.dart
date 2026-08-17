@@ -1,8 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:homeopathy/services/auth_service.dart';
 import '../core/constants/api_constants.dart';
 import '../admin/screens/students/model/student_model.dart';
 
@@ -17,27 +16,7 @@ class StudentApiService {
   static String get _adminStudentsUrl => ApiConstants.adminStudents;
 
   Future<Map<String, String>> _getHeaders() async {
-    String? token;
-
-    try {
-      if (Hive.isBoxOpen('authBox')) {
-        token = Hive.box('authBox').get('token') as String?;
-      } else {
-        final box = await Hive.openBox('authBox');
-        token = box.get('token') as String?;
-      }
-    } catch (e) {
-      debugPrint('StudentApiService._getHeaders: Hive read failed: $e');
-    }
-
-    if (token == null || token.trim().isEmpty) {
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        token = prefs.getString('admin_token') ?? prefs.getString('auth_token');
-      } catch (e) {
-        debugPrint('StudentApiService._getHeaders: SharedPreferences read failed: $e');
-      }
-    }
+    final token = await AuthService().getToken();
 
     // Optional: If you want to bypass token requirement entirely for fetching students, 
     // you can comment out the exception below.
@@ -54,11 +33,7 @@ class StudentApiService {
 
   Future<void> _handleUnauthorized(http.Response response) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('auth_token');
-      await prefs.remove('admin_token');
-      await prefs.remove('user_role');
-      await prefs.remove('user_data');
+      await AuthService().logout();
     } catch (_) {}
 
     throw const UnauthorizedException('Session expired. Please log in again.');

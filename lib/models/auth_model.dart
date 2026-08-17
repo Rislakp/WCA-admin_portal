@@ -24,7 +24,7 @@ class UserModel {
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
     return UserModel(
-      id: (json['id'] ?? json['_id'] ?? '').toString(),
+      id: (json['id'] ?? json['_id'] ?? json['userId'] ?? json['adminId'] ?? json['studentId'] ?? '').toString(),
       name: (json['name'] ?? json['username'] ?? json['displayName'] ?? '').toString(),
       email: (json['email'] ?? '').toString(),
       role: (json['role'] ?? 'student').toString().toLowerCase().trim(),
@@ -74,14 +74,24 @@ class AuthResponse {
     final token = json['token'] ??
         json['data']?['token'] ??
         json['accessToken'] ??
-        (isSuccess ? 'authenticated_session' : null);
+        json['data']?['accessToken'];
 
     Map<String, dynamic>? userData;
     if (json['user'] is Map<String, dynamic>) {
       userData = json['user'];
+    } else if (json['admin'] is Map<String, dynamic>) {
+      userData = json['admin'];
+    } else if (json['student'] is Map<String, dynamic>) {
+      userData = json['student'];
     } else if (json['data'] is Map<String, dynamic> &&
         json['data']['user'] is Map<String, dynamic>) {
       userData = json['data']['user'];
+    } else if (json['data'] is Map<String, dynamic> &&
+        json['data']['admin'] is Map<String, dynamic>) {
+      userData = json['data']['admin'];
+    } else if (json['data'] is Map<String, dynamic> &&
+        json['data']['student'] is Map<String, dynamic>) {
+      userData = json['data']['student'];
     } else if (json['data'] is Map<String, dynamic>) {
       userData = json['data'];
     }

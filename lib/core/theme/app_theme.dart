@@ -20,7 +20,7 @@ class AppTheme {
         primary: AppColors.primary,
         onPrimary: AppColors.textOnPrimary,
         primaryContainer: AppColors.primaryLight,
-        onPrimaryContainer: AppColors.primaryDark,
+        onPrimaryContainer: AppColors.accent,
         secondary: AppColors.secondary,
         onSecondary: Colors.white,
         surface: AppColors.surface,

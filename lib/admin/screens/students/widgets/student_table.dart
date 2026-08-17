@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:homeopathy/responsive/extensions.dart';
 import '../model/student_model.dart';
 import 'student_row.dart';
@@ -154,7 +155,7 @@ class StudentTable extends StatelessWidget {
           ElevatedButton(
             onPressed: onClearFilters,
             style: ElevatedButton.styleFrom(
-              backgroundColor: Color.fromARGB(255, 10, 5, 100),
+              backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
               elevation: 0,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),

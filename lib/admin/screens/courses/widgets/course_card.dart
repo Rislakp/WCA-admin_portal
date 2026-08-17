@@ -61,7 +61,7 @@ class CourseCard extends StatelessWidget {
     return Container(
       height: 360,
       decoration: BoxDecoration(
-        color: AppColors.background,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.border),
         boxShadow: [
@@ -75,7 +75,7 @@ class CourseCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Top Green Banner (Height 150)
+          // Top Banner (Height 150)
           Stack(
             children: [
               Container(
@@ -86,7 +86,7 @@ class CourseCard extends StatelessWidget {
                     topRight: Radius.circular(19),
                   ),
                   gradient: LinearGradient(
-                    colors: [AppColors.primary, Color(0xFF22C55E)],
+                    colors: [AppColors.accent, AppColors.primary],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -154,7 +154,7 @@ class CourseCard extends StatelessWidget {
                   child: Text(
                     currencyFormat.format(course.price),
                     style: const TextStyle(
-                      color: AppColors.primaryHover,
+                      color: AppColors.accent,
                       fontWeight: FontWeight.bold,
                       fontSize: 13,
                     ),

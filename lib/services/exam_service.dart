@@ -3,13 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:homeopathy/core/constants/api_constants.dart';
 import 'package:homeopathy/models/exam_detail_model.dart';
 import 'package:homeopathy/models/exam_summary_model.dart';
 
 /// Service responsible for managing exam API requests.
 class ExamService {
-  static const String _grandMockBaseUrl =
-      'https://homeopathybackend-1.onrender.com/api/exams/grand-mock';
+  static String get _grandMockBaseUrl => ApiConstants.grandMock;
 
   /// Timeout for all requests. 50 s covers Render cold-start (~30-45 s).
   static const Duration _timeout = Duration(seconds: 50);

@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:homeopathy/core/constants/api_constants.dart';
 import 'package:homeopathy/admin/screens/courses/model/course_model.dart';
-// Import your ApiConstants file where baseUrl is defined
 
 class CourseApiService {
-  static const String _baseUrl = 'https://homeopathybackend-1.onrender.com/api/courses';
+  static String get _baseUrl => ApiConstants.courses;
 
   Future<CourseModel> createCourse({
     required String courseTitle,

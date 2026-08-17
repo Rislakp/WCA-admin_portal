@@ -18,8 +18,8 @@ class LoginForm extends StatefulWidget {
 }
 
 class _LoginFormState extends State<LoginForm> {
-  final TextEditingController _emailController = TextEditingController(text: 'admin@whitecoat.academy');
-  final TextEditingController _passwordController = TextEditingController(text: 'AdminPassword123!');
+  final TextEditingController _emailController = TextEditingController(text: 'admin@whitecodeacademy.com');
+  final TextEditingController _passwordController = TextEditingController(text: 'WhiteCode@Admin2026');
   bool _rememberMe = true;
 
   String? _emailError;
@@ -35,52 +35,54 @@ class _LoginFormState extends State<LoginForm> {
   void _handleLogin() async {
     FocusScope.of(context).unfocus();
 
-    // Show instant success feedback
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(
-              Icons.check_circle_rounded,
-              color: Colors.white,
-              size: 20,
-            ),
-            const SizedBox(width: 12),
-            Text(
-              'Welcome, Admin! Entering Dashboard...',
-              style: GoogleFonts.inter(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: Colors.white,
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: const Color(0xFF10B981),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
-        margin: const EdgeInsets.all(20),
-        duration: const Duration(milliseconds: 1000),
-      ),
-    );
-
-    // Directly navigate to Admin Dashboard without any blocking condition
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (context) => const AdminShellLayout()),
-    );
-
-    // Background authentication sync
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final emailToUse = _emailController.text.trim().isNotEmpty 
         ? _emailController.text.trim() 
-        : 'admin@whitecoat.academy';
+        : 'admin@whitecodeacademy.com';
     final passwordToUse = _passwordController.text.isNotEmpty 
         ? _passwordController.text 
-        : 'AdminPassword123!';
-    authProvider.login(emailToUse, passwordToUse).catchError((_) => false);
+        : 'WhiteCode@Admin2026';
+
+    final bool success = await authProvider.login(emailToUse, passwordToUse);
+
+    if (success && mounted) {
+      // Show success feedback
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(
+                Icons.check_circle_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Welcome, Admin! Entering Dashboard...',
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: const Color(0xFF10B981),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+          margin: const EdgeInsets.all(20),
+          duration: const Duration(milliseconds: 1000),
+        ),
+      );
+
+      // Navigate to Admin Dashboard on success
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (context) => const AdminShellLayout()),
+      );
+    }
   }
 
   @override

@@ -1,34 +1,53 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  // Primary Palette
-  static const Color primary =  Color.fromARGB(255, 10, 5, 100); 
-  static const Color primaryDark = Color.fromARGB(255, 10, 5, 100);
-  static const Color primaryLight = Color.fromARGB(255, 209, 250, 229);
-  static const Color primaryHover = Color.fromARGB(255, 236, 253, 245);
+  // ---------------------------------------------------------------------------
+  // Primary Palette (Deep Red #5F0515)
+  // ---------------------------------------------------------------------------
+  static const Color primary = Color(0xFF5F0515); 
+  static const Color primaryDark = Color(0xFF45030E);
+  static const Color primaryLight = Color(0xFFF9EAEB);
+  static const Color primaryHover = Color(0xFF4A0410);
+  static const Color primaryBorder = Color(0xFFE0B3B9);
   
-  static const Color adminBlue = Color(0xFF1E3A8A);
-  static const Color adminBlueHover = Color(0xFF172554);
-  static const Color adminBlueLight = Color(0xFFEFF6FF);
-  static const Color adminBlueBorder = Color(0xFFDBEAFE);
+  // ---------------------------------------------------------------------------
+  // Accent Palette (Gold #BD851E)
+  // ---------------------------------------------------------------------------
+  static const Color accent = Color(0xFFBD851E);
+  static const Color accentLight = Color(0xFFFDF8EE);
+  static const Color accentHover = Color(0xFFA87518);
+  static const Color accentBorder = Color(0xFFE2C992);
+  static const Color secondary = Color(0xFFBD851E);
+  static const Color secondaryLight = Color(0xFFD49B2C);
+
+  // Aliases for admin / legacy compatibility
+  static const Color adminBlue = primary;
+  static const Color adminBlueHover = primaryHover;
+  static const Color adminBlueLight = primaryLight;
+  static const Color adminBlueBorder = primaryBorder;
+  static const Color navy = primary;
+  static const Color primaryGreen = primary;
   
-  // Neutral Colors
-  static const Color background = Color.fromARGB(255, 245, 247, 250);
-  static const Color surface = Color.fromARGB(255, 255, 255, 255);
-  static const Color drawerBackground = Color.fromARGB(255, 255, 255, 255);
-  static const Color cardBackground = Color.fromARGB(255, 255, 255, 255);
+  // Neutral Colors (Clean White Background)
+  static const Color background = Color(0xFFFFFFFF);
+  static const Color surface = Color(0xFFFFFFFF);
+  static const Color drawerBackground = Color(0xFFFFFFFF);
+  static const Color cardBackground = Color(0xFFFFFFFF);
+  static const Color scaffoldBg = Color(0xFFF9FAFB);
   
-  // Text Colors
-  static const Color textPrimary = Color.fromARGB(255, 17, 24, 39);
-  static const Color textSecondary = Color.fromARGB(255, 75, 85, 99);
-  static const Color textMuted = Color(0xFF9CA3AF);
+  // Text Colors (High Contrast on White Background)
+  static const Color textPrimary = Color(0xFF111827);
+  static const Color textSecondary = Color(0xFF4B5563);
+  static const Color textMuted = Color(0xFF6B7280);
   /// Alias for [textMuted] – lighter text used for placeholders and hints.
   static const Color textLight = Color(0xFF9CA3AF);
   static const Color textOnPrimary = Color(0xFFFFFFFF);
+  static const Color textOnAccent = Color(0xFFFFFFFF);
   
   // Borders & Dividers
   static const Color border = Color(0xFFE5E7EB);
-  static const Color divider = Color(0xFFF3F4F6);
+  static const Color borderLight = Color(0xFFF3F4F6);
+  static const Color divider = Color(0xFFE5E7EB);
   
   // Status Colors
   static const Color success = Color(0xFF10B981);
@@ -54,7 +73,7 @@ class AppColors {
   
   static final List<BoxShadow> hoverShadow = [
     BoxShadow(
-      color: Colors.black.withValues(alpha: 0.08),
+      color: const Color(0xFF5F0515).withValues(alpha: 0.12),
       blurRadius: 16,
       offset: const Offset(0, 6),
     ),

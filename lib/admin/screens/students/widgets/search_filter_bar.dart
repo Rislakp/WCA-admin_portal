@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:homeopathy/responsive/responsive_constants.dart';
 import '../provider/student_provider.dart';
@@ -259,7 +260,7 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
             borderSide: const BorderSide(
-              color: Color.fromARGB(255, 10, 5, 100),
+              color: AppColors.primary,
               width: 1.5,
             ),
           ),
@@ -301,7 +302,7 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
             borderSide: const BorderSide(
-              color: Color(0xFF10B981),
+              color: AppColors.primary,
               width: 1.5,
             ),
           ),
@@ -364,7 +365,7 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
             borderSide: const BorderSide(
-              color: Color(0xFF10B981),
+              color: AppColors.primary,
               width: 1.5,
             ),
           ),
@@ -460,7 +461,7 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
         ),
 
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color.fromARGB(255, 16, 27, 185),
+          backgroundColor: AppColors.primary,
           elevation: 0,
 
           shape: RoundedRectangleBorder(

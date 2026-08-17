@@ -63,36 +63,48 @@ class AuthService {
           responseData['success'] == true || responseData['success'] == null;
 
       if (isSuccessStatus && isSuccessFlag) {
-        final String? token =
-            responseData['token'] ?? responseData['data']?['token'];
+        final String? token = responseData['data']?['token'] ??
+            responseData['token'] ??
+            responseData['accessToken'] ??
+            responseData['data']?['accessToken'];
 
-        final dynamic userObj = responseData['user'] ??
+        final dynamic userObj = responseData['data']?['admin'] ??
+            responseData['user'] ??
             responseData['data']?['user'] ??
-            responseData['data'] ??
-            responseData['student'];
+            responseData['admin'] ??
+            responseData['student'] ??
+            responseData['data'];
 
-        String? studentId;
+        String? userId;
         String? role;
 
-        if (responseData['studentId'] != null) {
-          studentId = responseData['studentId'].toString();
+        if (responseData['userId'] != null) {
+          userId = responseData['userId'].toString();
+        } else if (responseData['data']?['userId'] != null) {
+          userId = responseData['data']['userId'].toString();
+        } else if (responseData['adminId'] != null) {
+          userId = responseData['adminId'].toString();
+        } else if (responseData['studentId'] != null) {
+          userId = responseData['studentId'].toString();
         } else if (responseData['data']?['studentId'] != null) {
-          studentId = responseData['data']['studentId'].toString();
+          userId = responseData['data']['studentId'].toString();
         } else if (userObj is Map) {
-          studentId = userObj['studentId']?.toString() ??
-              userObj['_id']?.toString() ??
-              userObj['id']?.toString();
+          userId = userObj['_id']?.toString() ??
+              userObj['id']?.toString() ??
+              userObj['userId']?.toString() ??
+              userObj['adminId']?.toString() ??
+              userObj['studentId']?.toString();
           role = userObj['role']?.toString();
         }
 
         role ??= responseData['role']?.toString() ??
             responseData['data']?['role']?.toString() ??
-            'student';
+            (expectedRole ?? 'student');
 
         role = role.toLowerCase().trim();
 
-        if (token == null || token.isEmpty) {
-          throw Exception('Token not found in login response.');
+        if (token == null || token.isEmpty || token == 'authenticated_session') {
+          throw Exception('Valid authentication token not found in login response.');
         }
 
         // Role verification if expectedRole was specified
@@ -115,8 +127,9 @@ class AuthService {
         await authBox.put('isLoggedIn', true);
         await authBox.put('userEmail', emailOrUsername);
 
-        if (studentId != null && studentId.isNotEmpty) {
-          await authBox.put('studentId', studentId);
+        if (userId != null && userId.isNotEmpty) {
+          await authBox.put('userId', userId);
+          await authBox.put('studentId', userId);
         }
 
         if (userObj != null) {
@@ -135,6 +148,11 @@ class AuthService {
           await prefs.setString(_adminTokenKey, token);
         }
 
+        if (userId != null && userId.isNotEmpty) {
+          await prefs.setString('user_id', userId);
+          await prefs.setString('student_id', userId);
+        }
+
         if (userObj != null) {
           await prefs.setString(
             _userDataKey,
@@ -144,7 +162,8 @@ class AuthService {
 
         return {
           'token': token,
-          'studentId': studentId,
+          'userId': userId,
+          'studentId': userId,
           'role': role,
           'user': userObj,
           'raw': responseData,
@@ -399,6 +418,11 @@ class AuthService {
       await prefs.remove(_adminTokenKey);
       await prefs.remove(_userRoleKey);
       await prefs.remove(_userDataKey);
+      await prefs.remove('user_id');
+      await prefs.remove('student_id');
+      await prefs.remove('token');
+      await prefs.remove('role');
+      await prefs.remove('isLoggedIn');
 
       if (context != null && context.mounted) {
         Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
@@ -414,10 +438,16 @@ class AuthService {
     try {
       final Box authBox = await _getAuthBox();
       final String? token = authBox.get('token');
-      if (token != null && token.isNotEmpty) return token;
+      if (token != null && token.isNotEmpty && token != 'authenticated_session') {
+        return token;
+      }
 
       final prefs = await SharedPreferences.getInstance();
-      return prefs.getString(_authTokenKey) ?? prefs.getString(_adminTokenKey);
+      final prefToken = prefs.getString(_authTokenKey) ?? prefs.getString(_adminTokenKey);
+      if (prefToken != null && prefToken.isNotEmpty && prefToken != 'authenticated_session') {
+        return prefToken;
+      }
+      return null;
     } catch (e) {
       debugPrint('AuthService.getToken error: $e');
       return null;

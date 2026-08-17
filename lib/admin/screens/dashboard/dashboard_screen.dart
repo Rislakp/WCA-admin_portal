@@ -23,14 +23,14 @@ class AdminDashboardScreen extends StatelessWidget {
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color.fromARGB(255, 10, 5, 100),Color.fromARGB(255, 139, 137, 175),],
+                colors: [Color(0xFF5F0515), Color(0xFFBD851E)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(AppColors.cardRadius),
               boxShadow: [
                 BoxShadow(
-                  color: Color.fromARGB(255, 126, 123, 182).withOpacity(0.3),
+                  color: const Color(0xFF5F0515).withValues(alpha: 0.25),
                   blurRadius: 16,
                   offset: const Offset(0, 6),
                 ),
@@ -43,7 +43,7 @@ class AdminDashboardScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Welcome back, Dr. Sarah! 👋',
+                        'Welcome back, Admin 👋',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 22,
@@ -54,7 +54,7 @@ class AdminDashboardScreen extends StatelessWidget {
                       Text(
                         'Here is what is happening across White Coat Academy today.',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.9),
+                          color: Colors.white.withValues(alpha: 0.9),
                           fontSize: 14,
                         ),
                       ),
@@ -65,7 +65,7 @@ class AdminDashboardScreen extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
+                      color: Colors.white.withValues(alpha: 0.2),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(

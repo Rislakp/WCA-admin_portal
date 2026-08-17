@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:intl/intl.dart';
 import '../model/student_model.dart';
 import 'student_row.dart';
@@ -134,7 +135,7 @@ class ViewStudentScoresDialog extends StatelessWidget {
               child: ElevatedButton(
                 onPressed: () => Navigator.of(context).pop(),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color.fromARGB(255, 10, 5, 100),
+                  backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                   shape: RoundedRectangleBorder(

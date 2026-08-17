@@ -1,12 +1,12 @@
 /// API Endpoint Constants for Homeopathy Application
 class ApiConstants {
   /// Toggle between Local Development server and Production server.
-  /// Set [isLocalDev] to `false` for Production (https://homeopathybackend-1.onrender.com/api)
+  /// Set [isLocalDev] to `false` for Production (https://api.whitecoat.academy/api)
   /// or `true` for local development (http://localhost:5000/api).
   static bool isLocalDev = false;
 
   static const String localBaseUrl = 'http://localhost:5000/api';
-  static const String prodBaseUrl = 'https://homeopathybackend-1.onrender.com/api';
+  static const String prodBaseUrl = 'https://api.whitecoat.academy/api';
 
   /// Returns the active base URL depending on [isLocalDev].
   static String get baseUrl => isLocalDev ? localBaseUrl : prodBaseUrl;
@@ -14,7 +14,7 @@ class ApiConstants {
   /// Auth Endpoints
   static String get login => '$baseUrl/auth/login';
   static String get studentLogin => '$baseUrl/auth/student/login';
-  static String get adminLogin => '$baseUrl/auth/admin/login';
+  static String get adminLogin => '$baseUrl/admin/auth/login';
   static String get register => '$baseUrl/auth/register';
   static String get me => '$baseUrl/auth/me';
 

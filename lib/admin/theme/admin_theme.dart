@@ -15,10 +15,17 @@ class AdminTheme {
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
         primary: AppColors.primary,
-        secondary: AppColors.primaryDark,
+        onPrimary: AppColors.textOnPrimary,
+        primaryContainer: AppColors.primaryLight,
+        onPrimaryContainer: AppColors.accent,
+        secondary: AppColors.accent,
+        onSecondary: Colors.white,
+        secondaryContainer: AppColors.accentLight,
+        onSecondaryContainer: AppColors.accentHover,
         surface: AppColors.surface,
-        // background is deprecated - surface is used instead
+        onSurface: AppColors.textPrimary,
         error: AppColors.danger,
+        onError: Colors.white,
         brightness: Brightness.light,
       ),
       textTheme: baseTextTheme.copyWith(
@@ -82,6 +89,11 @@ class AdminTheme {
           borderSide: const BorderSide(color: AppColors.primary, width: 2),
         ),
       ),
+      tabBarTheme: const TabBarThemeData(
+        labelColor: AppColors.primary,
+        unselectedLabelColor: AppColors.textSecondary,
+        indicatorColor: AppColors.primary,
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
@@ -99,8 +111,8 @@ class AdminTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.textPrimary,
-          side: const BorderSide(color: AppColors.border),
+          foregroundColor: AppColors.primary,
+          side: const BorderSide(color: AppColors.primary, width: 1.2),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppColors.borderRadius),
@@ -109,6 +121,18 @@ class AdminTheme {
             fontWeight: FontWeight.w600,
             fontSize: 14,
           ),
+        ),
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: AppColors.surface,
+        foregroundColor: AppColors.textPrimary,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        iconTheme: const IconThemeData(color: AppColors.accent),
+        titleTextStyle: GoogleFonts.inter(
+          color: AppColors.textPrimary,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

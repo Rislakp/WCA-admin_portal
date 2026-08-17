@@ -1,11 +1,21 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:homeopathy/admin/screens/courses/model/course_model.dart';
+import 'package:homeopathy/services/auth_service.dart';
 import 'package:http/http.dart' as http;
 import '../core/constants/api_constants.dart';
 
 class CourseApiService {
   static String get _baseUrl => ApiConstants.courses;
+
+  Future<Map<String, String>> _getAuthHeaders() async {
+    final token = await AuthService().getToken();
+    return {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+  }
 
   // GET all courses
   Future<List<CourseModel>> getCourses() async {
@@ -13,7 +23,8 @@ class CourseApiService {
     debugPrint('API URL (GET): $url');
 
     try {
-      final response = await http.get(url);
+      final headers = await _getAuthHeaders();
+      final response = await http.get(url, headers: headers);
       debugPrint('STATUS (GET): ${response.statusCode}');
       debugPrint('RESPONSE (GET): ${response.body}');
 
@@ -40,7 +51,7 @@ class CourseApiService {
     required double price,
   }) async {
     final url = Uri.parse(_baseUrl);
-    final headers = {'Content-Type': 'application/json'};
+    final headers = await _getAuthHeaders();
     final body = json.encode({
       'courseTitle': courseTitle,
       'instructor': instructor,
@@ -90,7 +101,7 @@ class CourseApiService {
     required double price,
   }) async {
     final url = Uri.parse('$_baseUrl/$id');
-    final headers = {'Content-Type': 'application/json'};
+    final headers = await _getAuthHeaders();
     final body = json.encode({
       'courseTitle': courseTitle,
       'instructor': instructor,
@@ -145,7 +156,8 @@ class CourseApiService {
     debugPrint('API URL (DELETE): $url');
 
     try {
-      final response = await http.delete(url);
+      final headers = await _getAuthHeaders();
+      final response = await http.delete(url, headers: headers);
       debugPrint('STATUS (DELETE): ${response.statusCode}');
       debugPrint('RESPONSE (DELETE): ${response.body}');
 

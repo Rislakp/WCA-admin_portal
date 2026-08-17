@@ -6,48 +6,53 @@ class AppColors {
   AppColors._();
 
   // ---------------------------------------------------------------------------
-  // Primary Medical Blue Palette
+  // Primary Deep Red Palette (#5F0515)
   // ---------------------------------------------------------------------------
-  static const Color primary = Color(0xFF2563EB); // Royal Medical Blue
-  static const Color primaryDark = Color(0xFF1E40AF); // Deep Navy Blue
-  static const Color primaryLight = Color(0xFFEFF6FF); // Very light blue tint
-  static const Color primaryHover = Color(0xFF1D4ED8); // Blue 700 on hover
-  static const Color primaryBorder = Color(0xFFBFDBFE); // Light blue border
+  static const Color primary = Color(0xFF5F0515); // Deep Red Primary
+  static const Color primaryDark = Color(0xFF45030E); // Darker Deep Red
+  static const Color primaryLight = Color(0xFFF9EAEB); // Very light deep red tint
+  static const Color primaryHover = Color(0xFF4A0410); // Deep red on hover
+  static const Color primaryBorder = Color(0xFFE0B3B9); // Light red border
 
   // ---------------------------------------------------------------------------
-  // Secondary & Neutral Navy Palette
+  // Accent & Secondary Gold Palette (#BD851E)
   // ---------------------------------------------------------------------------
-  static const Color secondary = Color(0xFF0F172A); // Dark Slate / Navy
-  static const Color secondaryLight = Color(0xFF1E293B); // Slate 800
-  static const Color navy = Color(0xFF0A0564); // Dark Academy Navy
+  static const Color accent = Color(0xFFBD851E); // Warm Gold Accent
+  static const Color accentLight = Color(0xFFFDF8EE); // Very light gold tint
+  static const Color accentHover = Color(0xFFA87518); // Gold on hover
+  static const Color accentBorder = Color(0xFFE2C992); // Soft gold border
+  static const Color secondary = Color(0xFFBD851E); // Gold Secondary
+  static const Color secondaryLight = Color(0xFFD49B2C);
+  static const Color navy = Color(0xFF5F0515);
 
   // ---------------------------------------------------------------------------
-  // Backgrounds & Surfaces
+  // Backgrounds & Surfaces (Clean White)
   // ---------------------------------------------------------------------------
-  static const Color background = Color(0xFFF8FAFC); // Clean light background
+  static const Color background = Color(0xFFFFFFFF); // Clean white background
   static const Color surface = Color(0xFFFFFFFF); // Clean white card surface
   static const Color cardBackground = Color(0xFFFFFFFF);
   static const Color drawerBackground = Color(0xFFFFFFFF);
-  static const Color scaffoldBg = Color(0xFFF8FAFC);
+  static const Color scaffoldBg = Color(0xFFF9FAFB);
 
   // ---------------------------------------------------------------------------
-  // Typography Colors
+  // Typography Colors (High Contrast)
   // ---------------------------------------------------------------------------
-  static const Color textPrimary = Color(0xFF0F172A); // Slate 900
-  static const Color textSecondary = Color(0xFF475569); // Slate 600
-  static const Color textMuted = Color(0xFF94A3B8); // Slate 400
-  static const Color textLight = Color(0xFF94A3B8);
+  static const Color textPrimary = Color(0xFF111827); // Charcoal / Slate 900
+  static const Color textSecondary = Color(0xFF4B5563); // Slate 600
+  static const Color textMuted = Color(0xFF6B7280); // Slate 500
+  static const Color textLight = Color(0xFF9CA3AF);
   static const Color textOnPrimary = Color(0xFFFFFFFF);
+  static const Color textOnAccent = Color(0xFFFFFFFF);
 
   // ---------------------------------------------------------------------------
   // Borders, Lines & Dividers
   // ---------------------------------------------------------------------------
-  static const Color border = Color(0xFFE2E8F0); // Subtle Slate border
-  static const Color borderLight = Color(0xFFF1F5F9);
-  static const Color divider = Color(0xFFF1F5F9);
+  static const Color border = Color(0xFFE5E7EB); // Subtle Slate border
+  static const Color borderLight = Color(0xFFF3F4F6);
+  static const Color divider = Color(0xFFE5E7EB);
 
   // ---------------------------------------------------------------------------
-  // Semantic Status Colors (Used ONLY where semantically appropriate)
+  // Semantic Status Colors
   // ---------------------------------------------------------------------------
   static const Color success = Color(0xFF10B981);
   static const Color successBg = Color(0xFFDCFCE7);
@@ -65,20 +70,18 @@ class AppColors {
   static const Color infoBg = Color(0xFFEFF6FF);
 
   // Status mapping aliases
-  static const Color publishedBg = Color(0xFFEFF6FF);
-  static const Color publishedText = Color(0xFF1E40AF);
+  static const Color publishedBg = Color(0xFFF9EAEB);
+  static const Color publishedText = Color(0xFF5F0515);
   static const Color draftBg = Color(0xFFFEF3C7);
   static const Color draftText = Color(0xFFB45309);
   static const Color archivedBg = Color(0xFFFEE2E2);
   static const Color archivedText = Color(0xFFB91C1C);
 
-  // Admin portal aliases for full backwards compatibility
-  static const Color adminBlue = primaryDark;
-  static const Color adminBlueHover = Color(0xFF172554);
+  // Admin portal aliases for backwards compatibility
+  static const Color adminBlue = primary;
+  static const Color adminBlueHover = primaryHover;
   static const Color adminBlueLight = primaryLight;
   static const Color adminBlueBorder = primaryBorder;
-
-  // Legacy alias redirected to primary Medical Blue
   static const Color primaryGreen = primary;
 
   // ---------------------------------------------------------------------------
@@ -89,7 +92,7 @@ class AppColors {
 
   static final List<BoxShadow> softShadow = [
     BoxShadow(
-      color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+      color: Colors.black.withValues(alpha: 0.04),
       blurRadius: 12,
       offset: const Offset(0, 4),
     ),
@@ -97,7 +100,7 @@ class AppColors {
 
   static final List<BoxShadow> hoverShadow = [
     BoxShadow(
-      color: const Color(0xFF1E40AF).withValues(alpha: 0.08),
+      color: const Color(0xFF5F0515).withValues(alpha: 0.12),
       blurRadius: 20,
       offset: const Offset(0, 8),
     ),

@@ -24,40 +24,25 @@ class AppDrawerHeader extends StatelessWidget {
       ),
       child: isCollapsed
           ? Center(
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.medical_services_rounded,
-                  color: Colors.white,
-                  size: 24,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.asset(
+                  'assets/images/WCA_LOGO.jpg',
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.contain,
                 ),
               ),
             )
           : Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withOpacity(0.3),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.medical_services_rounded,
-                    color: Colors.white,
-                    size: 24,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.asset(
+                    'assets/images/WCA_LOGO.jpg',
+                    width: 44,
+                    height: 44,
+                    fit: BoxFit.contain,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -88,13 +73,13 @@ class AppDrawerHeader extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: AppColors.primaryLight,
+                          color: AppColors.accentLight,
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: const Text(
                           'ADMIN PORTAL',
                           style: TextStyle(
-                            color: AppColors.primaryDark,
+                            color: AppColors.accent,
                             fontSize: 9,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.8,

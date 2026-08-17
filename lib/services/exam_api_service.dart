@@ -3,13 +3,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:homeopathy/core/constants/api_constants.dart';
+import 'package:homeopathy/services/auth_service.dart';
 
 class ExamApiService {
   Future<String?> _getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('admin_token') ?? prefs.getString('auth_token');
+    return await AuthService().getToken();
   }
 
   // Extract MCQs from PDF
@@ -42,6 +41,9 @@ class ExamApiService {
       final token = await _getToken();
       if (token != null && token.isNotEmpty) {
         request.headers['Authorization'] = 'Bearer $token';
+        debugPrint('[ExamApiService] Authorization header attached (token length: ${token.length})');
+      } else {
+        debugPrint('[ExamApiService] WARNING: No token found — Authorization header will be missing!');
       }
 
       if (kIsWeb || bytes != null) {

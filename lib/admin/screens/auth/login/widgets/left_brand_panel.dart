@@ -7,10 +7,17 @@ class LeftBrandPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color brandColor = AppColors.adminBlue;
+    final Color brandColor = AppColors.accent;
+    final Color goldColor = AppColors.primary;
 
     return Container(
-      color: brandColor,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF5F0515), Color(0xFF3B020B)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           return Stack(
@@ -172,8 +179,8 @@ class LeftBrandPanel extends StatelessWidget {
 
   // Pure Flutter Flat Vector Illustration of a Medical Card
   Widget _buildMedicalCardIllustration() {
-    final Color brandColor = AppColors.adminBlue;
-    final Color medicalPlusColor = AppColors.adminBlue;
+    final Color brandColor = AppColors.accent;
+    final Color goldColor = AppColors.primary;
 
     return SizedBox(
       width: 320,
@@ -230,12 +237,12 @@ class LeftBrandPanel extends StatelessWidget {
                         height: 38,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: brandColor.withValues(alpha: 0.1),
+                          color: goldColor.withValues(alpha: 0.15),
                         ),
                         child: Center(
                           child: Icon(
                             Icons.person_rounded,
-                            color: brandColor,
+                            color: goldColor,
                             size: 22,
                           ),
                         ),
@@ -288,14 +295,14 @@ class LeftBrandPanel extends StatelessWidget {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.adminBlueLight,
+                              color: AppColors.primaryLight,
                               borderRadius: BorderRadius.circular(100),
                             ),
                             child: Row(
                               children: [
                                 Icon(
                                   Icons.add_circle,
-                                  color: brandColor,
+                                  color: goldColor,
                                   size: 14,
                                 ),
                                 const SizedBox(width: 4),
@@ -304,7 +311,7 @@ class LeftBrandPanel extends StatelessWidget {
                                   style: GoogleFonts.inter(
                                     fontSize: 8,
                                     fontWeight: FontWeight.w700,
-                                    color: brandColor,
+                                    color: goldColor,
                                   ),
                                 ),
                               ],
@@ -347,7 +354,7 @@ class LeftBrandPanel extends StatelessWidget {
               ),
               child: Icon(
                 Icons.add_rounded,
-                color: medicalPlusColor,
+                color: goldColor,
                 size: 20,
               ),
             ),
@@ -397,7 +404,7 @@ class LeftBrandPanel extends StatelessWidget {
               ),
               child: Icon(
                 Icons.check_circle_rounded,
-                color: brandColor,
+                color: goldColor,
                 size: 14,
               ),
             ),
