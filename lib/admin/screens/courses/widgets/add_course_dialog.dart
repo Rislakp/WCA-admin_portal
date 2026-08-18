@@ -112,8 +112,8 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 500,
-        padding: const EdgeInsets.all(24),
+        constraints: const BoxConstraints(maxWidth: 520),
+        padding: const EdgeInsets.all(20),
         child: Form(
           key: _formKey,
           child: Column(
@@ -133,116 +133,134 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                   ),
                 ],
               ),
-              const Divider(height: 24, color: AppColors.border),
+              const Divider(height: 20, color: AppColors.border),
               Flexible(
                 child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      // Title
-                      TextFormField(
-                        decoration: const InputDecoration(labelText: 'Course Name', prefixIcon: Icon(Icons.book_outlined, size: 18)),
-                        validator: (v) => v == null || v.trim().isEmpty ? 'Course Name is required' : null,
-                        onSaved: (v) => _title = v ?? '',
-                      ),
-                      const SizedBox(height: 16),
-                      // Instructor
-                      TextFormField(
-                        decoration: const InputDecoration(labelText: 'Instructor Name', prefixIcon: Icon(Icons.person_outline, size: 18)),
-                        validator: (v) => v == null || v.trim().isEmpty ? 'Instructor Name is required' : null,
-                        onSaved: (v) => _instructor = v ?? '',
-                      ),
-                      const SizedBox(height: 16),
-                      // Row of Category & Status
-                      Row(
-                        children: [
-                          Expanded(
-                            child: DropdownButtonFormField<String>(
-                              value: _category,
-                              decoration: const InputDecoration(labelText: 'Category'),
-                              items: _categories.map((c) {
-                                return DropdownMenuItem(value: c, child: Text(c));
-                              }).toList(),
-                              onChanged: (v) {
-                                if (v != null) setState(() => _category = v);
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: DropdownButtonFormField<String>(
-                              value: _status,
-                              decoration: const InputDecoration(labelText: 'Status'),
-                              items: _statuses.map((s) {
-                                return DropdownMenuItem(value: s, child: Text(s));
-                              }).toList(),
-                              onChanged: (v) {
-                                if (v != null) setState(() => _status = v);
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      // Row of Price & Students
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              decoration: const InputDecoration(labelText: 'Price (₹)', prefixIcon: Icon(Icons.currency_rupee, size: 18)),
-                              keyboardType: TextInputType.number,
-                              validator: (v) {
-                                if (v == null || v.trim().isEmpty) return 'Price is required';
-                                if (double.tryParse(v.trim()) == null) return 'Enter valid price';
-                                return null;
-                              },
-                              onSaved: (v) => _price = double.parse(v!.trim()),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: TextFormField(
-                              decoration: const InputDecoration(labelText: 'Student Count', prefixIcon: Icon(Icons.people_outline, size: 18)),
-                              keyboardType: TextInputType.number,
-                              validator: (v) {
-                                if (v == null || v.trim().isEmpty) return 'Student Count is required';
-                                if (int.tryParse(v.trim()) == null) return 'Enter valid integer';
-                                return null;
-                              },
-                              onSaved: (v) => _students = int.parse(v!.trim()),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      // Dropdown of Illustration Icon
-                      DropdownButtonFormField<String>(
-                        value: _image,
-                        decoration: const InputDecoration(labelText: 'Course Icon/Illustration'),
-                        items: _iconOptions.keys.map((k) {
-                          return DropdownMenuItem(
-                            value: k,
-                            child: Row(
-                              children: [
-                                Icon(_iconOptions[k], size: 18, color: AppColors.primary),
-                                const SizedBox(width: 10),
-                                Text(k.replaceAll('_', ' ')),
-                              ],
-                            ),
-                          );
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final bool isCompact = constraints.maxWidth < 420;
+
+                      final categoryField = DropdownButtonFormField<String>(
+                        value: _category,
+                        decoration: const InputDecoration(labelText: 'Category'),
+                        items: _categories.map((c) {
+                          return DropdownMenuItem(value: c, child: Text(c));
                         }).toList(),
                         onChanged: (v) {
-                          if (v != null) setState(() => _image = v);
+                          if (v != null) setState(() => _category = v);
                         },
-                      ),
-                      const SizedBox(height: 16),
-                      // Description
-                      TextFormField(
-                        decoration: const InputDecoration(labelText: 'Description', alignLabelWithHint: true),
-                        maxLines: 3,
-                        validator: (v) => v == null || v.trim().isEmpty ? 'Description is required' : null,
-                        onSaved: (v) => _description = v ?? '',
-                      ),
-                    ],
+                      );
+
+                      final statusField = DropdownButtonFormField<String>(
+                        value: _status,
+                        decoration: const InputDecoration(labelText: 'Status'),
+                        items: _statuses.map((s) {
+                          return DropdownMenuItem(value: s, child: Text(s));
+                        }).toList(),
+                        onChanged: (v) {
+                          if (v != null) setState(() => _status = v);
+                        },
+                      );
+
+                      final priceField = TextFormField(
+                        decoration: const InputDecoration(labelText: 'Price (₹)', prefixIcon: Icon(Icons.currency_rupee, size: 18)),
+                        keyboardType: TextInputType.number,
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) return 'Price is required';
+                          if (double.tryParse(v.trim()) == null) return 'Enter valid price';
+                          return null;
+                        },
+                        onSaved: (v) => _price = double.parse(v!.trim()),
+                      );
+
+                      final studentsField = TextFormField(
+                        decoration: const InputDecoration(labelText: 'Student Count', prefixIcon: Icon(Icons.people_outline, size: 18)),
+                        keyboardType: TextInputType.number,
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) return 'Student Count is required';
+                          if (int.tryParse(v.trim()) == null) return 'Enter valid integer';
+                          return null;
+                        },
+                        onSaved: (v) => _students = int.parse(v!.trim()),
+                      );
+
+                      return Column(
+                        children: [
+                          // Title
+                          TextFormField(
+                            decoration: const InputDecoration(labelText: 'Course Name', prefixIcon: Icon(Icons.book_outlined, size: 18)),
+                            validator: (v) => v == null || v.trim().isEmpty ? 'Course Name is required' : null,
+                            onSaved: (v) => _title = v ?? '',
+                          ),
+                          const SizedBox(height: 16),
+                          // Instructor
+                          TextFormField(
+                            decoration: const InputDecoration(labelText: 'Instructor Name', prefixIcon: Icon(Icons.person_outline, size: 18)),
+                            validator: (v) => v == null || v.trim().isEmpty ? 'Instructor Name is required' : null,
+                            onSaved: (v) => _instructor = v ?? '',
+                          ),
+                          const SizedBox(height: 16),
+                          // Category & Status
+                          if (isCompact) ...[
+                            categoryField,
+                            const SizedBox(height: 16),
+                            statusField,
+                          ] else ...[
+                            Row(
+                              children: [
+                                Expanded(child: categoryField),
+                                const SizedBox(width: 16),
+                                Expanded(child: statusField),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: 16),
+                          // Price & Students
+                          if (isCompact) ...[
+                            priceField,
+                            const SizedBox(height: 16),
+                            studentsField,
+                          ] else ...[
+                            Row(
+                              children: [
+                                Expanded(child: priceField),
+                                const SizedBox(width: 16),
+                                Expanded(child: studentsField),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: 16),
+                          // Dropdown of Illustration Icon
+                          DropdownButtonFormField<String>(
+                            value: _image,
+                            decoration: const InputDecoration(labelText: 'Course Icon/Illustration'),
+                            items: _iconOptions.keys.map((k) {
+                              return DropdownMenuItem(
+                                value: k,
+                                child: Row(
+                                  children: [
+                                    Icon(_iconOptions[k], size: 18, color: AppColors.primary),
+                                    const SizedBox(width: 10),
+                                    Text(k.replaceAll('_', ' ')),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: (v) {
+                              if (v != null) setState(() => _image = v);
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          // Description
+                          TextFormField(
+                            decoration: const InputDecoration(labelText: 'Description', alignLabelWithHint: true),
+                            maxLines: 3,
+                            validator: (v) => v == null || v.trim().isEmpty ? 'Description is required' : null,
+                            onSaved: (v) => _description = v ?? '',
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ),

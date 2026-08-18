@@ -5,11 +5,11 @@ import 'package:homeopathy/utils/app_colors.dart';
 class LeftBrandPanel extends StatelessWidget {
   const LeftBrandPanel({super.key});
 
+  static const Color brandColor = AppColors.accent;
+  static const Color goldColor = AppColors.primary;
+
   @override
   Widget build(BuildContext context) {
-    final Color brandColor = AppColors.accent;
-    final Color goldColor = AppColors.primary;
-
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -179,9 +179,6 @@ class LeftBrandPanel extends StatelessWidget {
 
   // Pure Flutter Flat Vector Illustration of a Medical Card
   Widget _buildMedicalCardIllustration() {
-    final Color brandColor = AppColors.accent;
-    final Color goldColor = AppColors.primary;
-
     return SizedBox(
       width: 320,
       height: 280,

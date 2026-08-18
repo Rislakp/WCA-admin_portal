@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:homeopathy/admin/screens/auth/login/screen/admin_login_screen.dart';
-import 'package:homeopathy/admin/screens/auth/provider/auth_provider.dart';
+import 'package:homeopathy/admin/widgets/drawer/drawer_footer.dart';
+import 'package:homeopathy/admin/widgets/responsive/responsive_layout.dart';
 import 'package:provider/provider.dart';
 import '../../models/admin_menu_item.dart';
 import '../../providers/drawer_provider.dart';
@@ -10,13 +10,20 @@ import 'drawer_item.dart';
 import 'drawer_section.dart';
 
 class AppDrawer extends StatelessWidget {
-  const AppDrawer({super.key});
+  final bool isPermanent;
+
+  const AppDrawer({
+    super.key,
+    this.isPermanent = true,
+  });
 
   @override
   Widget build(BuildContext context) {
     final drawerProvider = context.watch<DrawerProvider>();
-    final isCollapsed = drawerProvider.isCollapsed;
-    final width = isCollapsed ? 80.0 : 280.0;
+    final isMobile = !isPermanent || ResponsiveLayout.isMobile(context);
+    final isCollapsed = isMobile ? false : drawerProvider.isCollapsed;
+    final width = isMobile ? double.infinity : (isCollapsed ? 80.0 : 280.0);
+    final contentWidth = isMobile ? null : (isCollapsed ? 80.0 : 280.0);
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
@@ -26,55 +33,77 @@ class AppDrawer extends StatelessWidget {
         color: AppColors.drawerBackground,
         border: Border(right: BorderSide(color: AppColors.border, width: 1)),
       ),
-      child: Column(
-        children: [
-          // 1. Top Section Header
-          AppDrawerHeader(isCollapsed: isCollapsed),
+      child: ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.topLeft,
+          minWidth: contentWidth,
+          maxWidth: contentWidth,
+          child: SizedBox(
+            width: contentWidth,
+            child: SafeArea(
+              top: isMobile,
+              bottom: true,
+              left: false,
+              right: false,
+              child: Column(
+          children: [
+            // 1. Top Section Header
+            AppDrawerHeader(isCollapsed: isCollapsed),
 
-          // 2. Drawer Search (Expanded view only)
-          if (!isCollapsed)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: SizedBox(
-                height: 38,
-                child: TextField(
-                  onChanged: (val) => drawerProvider.setDrawerSearchQuery(val),
-                  decoration: InputDecoration(
-                    hintText: 'Filter menu...',
-                    hintStyle: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textMuted,
+            // 2. Drawer Search (Expanded view only)
+            if (!isCollapsed)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: SizedBox(
+                  height: 38,
+                  child: TextField(
+                    onChanged: (val) => drawerProvider.setDrawerSearchQuery(val),
+                    decoration: InputDecoration(
+                      hintText: 'Filter menu...',
+                      hintStyle: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textMuted,
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        size: 16,
+                        color: AppColors.textMuted,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: 0,
+                        horizontal: 10,
+                      ),
+                      fillColor: AppColors.background,
                     ),
-                    prefixIcon: const Icon(
-                      Icons.search_rounded,
-                      size: 16,
-                      color: AppColors.textMuted,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      vertical: 0,
-                      horizontal: 10,
-                    ),
-                    fillColor: AppColors.background,
                   ),
                 ),
               ),
+
+            // 3. Middle Scrollable Navigation List
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                children: _buildNavSections(context, drawerProvider, isCollapsed),
+              ),
             ),
 
-          // 3. Middle Scrollable Navigation List
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              children: _buildNavSections(context, drawerProvider),
+            // 4. Bottom Footer (Anchored at the bottom)
+            AppDrawerFooter(
+              isCollapsed: isCollapsed,
+              isMobile: isMobile,
+              onToggleCollapse: () => drawerProvider.toggleCollapse(),
+              onSelectMenu: (menu) {
+                drawerProvider.selectMenu(menu);
+                if (Scaffold.of(context).isDrawerOpen) {
+                  Navigator.pop(context);
+                }
+              },
+            ),
+                ],
+              ),
             ),
           ),
-
-          // 4. Bottom Footer
-          // AppDrawerFooter(
-          //   isCollapsed: isCollapsed,
-          //   onToggleCollapse: () => drawerProvider.toggleCollapse(),
-          //   onSelectMenu: (menu) => drawerProvider.selectMenu(menu),
-          // ),
-        ],
+        ),
       ),
     );
   }
@@ -82,8 +111,8 @@ class AppDrawer extends StatelessWidget {
   List<Widget> _buildNavSections(
     BuildContext context,
     DrawerProvider drawerProvider,
+    bool isCollapsed,
   ) {
-    final isCollapsed = drawerProvider.isCollapsed;
     final query = drawerProvider.drawerSearchQuery.toLowerCase();
     final List<Widget> widgets = [];
 
@@ -117,10 +146,6 @@ class AppDrawer extends StatelessWidget {
               isSelected: drawerProvider.selectedMenu == item,
               isCollapsed: isCollapsed,
               onTap: () {
-                if (item == AdminMenuItem.logout) {
-                  _confirmLogout(context);
-                  return;
-                }
                 drawerProvider.selectMenu(item);
                 // Close mobile drawer if open
                 if (Scaffold.of(context).isDrawerOpen) {
@@ -134,49 +159,5 @@ class AppDrawer extends StatelessWidget {
     }
 
     return widgets;
-  }
-
-  void _confirmLogout(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
-          'Confirm Logout',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        content: const Text(
-          'Are you sure you want to log out of White Coat Academy Admin Portal?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () async {
-              Navigator.pop(ctx); // Close the dialog
-              await context.read<AuthProvider>().logout(); // Perform logout
-
-              // Navigate to login and clear the navigation stack
-              if (context.mounted) {
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const AdminLoginScreen(),
-                  ), // Replace with your login widget
-                  (route) => false,
-                );
-              }
-            },
-            child: const Text('Logout'),
-          ),
-        ],
-      ),
-    );
   }
 }

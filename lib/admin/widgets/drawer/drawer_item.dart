@@ -72,26 +72,33 @@ class _DrawerItemTileState extends State<DrawerItemTile> {
                   size: 20,
                 ),
               )
-            : Row(
-                children: [
-                  Icon(
-                    widget.item.icon,
-                    color: iconColor,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      widget.item.label,
-                      style: TextStyle(
-                        color: textColor,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                        fontSize: 13,
+            : SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const NeverScrollableScrollPhysics(),
+                child: SizedBox(
+                  width: 240,
+                  child: Row(
+                    children: [
+                      Icon(
+                        widget.item.icon,
+                        color: iconColor,
+                        size: 20,
                       ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          widget.item.label,
+                          style: TextStyle(
+                            color: textColor,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                            fontSize: 13,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
       ),
     );

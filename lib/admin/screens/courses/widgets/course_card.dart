@@ -38,19 +38,19 @@ class CourseCard extends StatelessWidget {
 
   Color _getStatusBg(String status) {
     switch (status.toLowerCase()) {
-      case 'published': return Colors.green.withOpacity(0.1);
-      case 'draft': return Colors.orange.withOpacity(0.1);
-      case 'archived': return Colors.grey.withOpacity(0.1);
-      default: return Colors.orange.withOpacity(0.1);
+      case 'published': return Colors.green.withValues(alpha: 0.12);
+      case 'draft': return Colors.orange.withValues(alpha: 0.12);
+      case 'archived': return Colors.grey.withValues(alpha: 0.12);
+      default: return Colors.orange.withValues(alpha: 0.12);
     }
   }
 
   Color _getStatusText(String status) {
     switch (status.toLowerCase()) {
-      case 'published': return Colors.green;
-      case 'draft': return Colors.orange;
-      case 'archived': return Colors.grey;
-      default: return Colors.orange;
+      case 'published': return Colors.green.shade700;
+      case 'draft': return Colors.orange.shade800;
+      case 'archived': return Colors.grey.shade700;
+      default: return Colors.orange.shade800;
     }
   }
 
@@ -59,14 +59,13 @@ class CourseCard extends StatelessWidget {
     final currencyFormat = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
 
     return Container(
-      height: 360,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -75,11 +74,11 @@ class CourseCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Top Banner (Height 150)
+          // Top Banner (Height 140)
           Stack(
             children: [
               Container(
-                height: 150,
+                height: 140,
                 decoration: const BoxDecoration(
                   borderRadius: BorderRadius.only(
                     topLeft: Radius.circular(19),
@@ -287,7 +286,7 @@ class CourseCard extends StatelessWidget {
                             );
                           },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.red.withOpacity(0.1),
+                            backgroundColor: Colors.red.withValues(alpha: 0.1),
                             foregroundColor: Colors.red,
                             elevation: 0,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

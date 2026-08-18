@@ -28,7 +28,7 @@ class AdminDataTable extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              minWidth: MediaQuery.of(context).size.width - 340,
+              minWidth: (MediaQuery.of(context).size.width - 340).clamp(750.0, double.infinity),
             ),
             child: DataTable(
               headingRowColor: WidgetStateProperty.all(AppColors.background),
@@ -170,7 +170,7 @@ class AdminDataTable extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: row.statusColor.withOpacity(0.12),
+                          color: row.statusColor.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(

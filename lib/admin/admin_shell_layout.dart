@@ -23,54 +23,63 @@ class AdminShellLayout extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AdminColors.background,
-      drawer: isMobile ? const Drawer(child: AppDrawer()) : null,
-      body: Row(
-        children: [
-          // Desktop & Tablet Drawer
-          if (!isMobile) const AppDrawer(),
+      drawer: isMobile
+          ? const Drawer(
+              elevation: 4,
+              child: AppDrawer(isPermanent: false),
+            )
+          : null,
+      body: Builder(
+        builder: (scaffoldContext) {
+          return Row(
+            children: [
+              // Desktop & Tablet Drawer
+              if (!isMobile) const AppDrawer(isPermanent: true),
 
-          // Main Body Screen
-          Expanded(
-            child: Column(
-              children: [
-                // Top AppBar Header
-                AdminHeader(
-                  title: selectedMenu.label,
-                  showMenuButton: isMobile,
-                  onMenuPressed: () {
-                    Scaffold.of(context).openDrawer();
-                  },
-                  subtitle: '',
-                ),
-
-                // Animated Active Screen Container
-                Expanded(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 250),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, animation) {
-                      return FadeTransition(
-                        opacity: animation,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(0.02, 0.0),
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: child,
-                        ),
-                      );
-                    },
-                    child: KeyedSubtree(
-                      key: ValueKey<AdminMenuItem>(selectedMenu),
-                      child: _buildBodyForMenu(selectedMenu),
+              // Main Body Screen
+              Expanded(
+                child: Column(
+                  children: [
+                    // Top AppBar Header
+                    AdminHeader(
+                      title: selectedMenu.label,
+                      showMenuButton: isMobile,
+                      onMenuPressed: () {
+                        Scaffold.of(scaffoldContext).openDrawer();
+                      },
+                      subtitle: '',
                     ),
-                  ),
+
+                    // Animated Active Screen Container
+                    Expanded(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 250),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        transitionBuilder: (child, animation) {
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: const Offset(0.02, 0.0),
+                                end: Offset.zero,
+                              ).animate(animation),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: KeyedSubtree(
+                          key: ValueKey<AdminMenuItem>(selectedMenu),
+                          child: _buildBodyForMenu(selectedMenu),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-        ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -24,7 +24,7 @@ enum AdminMenuItem {
  // notes(AdminMenuSection.overview, 'Notes', Icons.description_rounded),
  // questionBank(AdminMenuSection.overview, 'Question Bank', Icons.quiz_rounded),
   grandmocktest(AdminMenuSection.overview, 'Exams', Icons.fact_check_rounded),
-  testHistory(AdminMenuSection.overview, 'Test History', Icons.history_rounded),
+  testHistory(AdminMenuSection.overview, 'Test History', Icons.history_rounded);
   // certificates(AdminMenuSection.overview, 'Certificates', Icons.workspace_premium_rounded),
   // admissions(AdminMenuSection.overview, 'Admissions', Icons.how_to_reg_rounded),
   // attendance(AdminMenuSection.overview, 'Attendance', Icons.rule_rounded),
@@ -78,7 +78,7 @@ enum AdminMenuItem {
   // helpCenter(AdminMenuSection.help, 'Help Center', Icons.help_outline_rounded),
   // faq(AdminMenuSection.help, 'FAQ', Icons.question_answer_rounded),
   // documentation(AdminMenuSection.help, 'Documentation', Icons.import_contacts_rounded),
-  logout(AdminMenuSection.overview, 'Logout', Icons.logout_rounded);
+  //logout(AdminMenuSection.overview, 'Logout', Icons.logout_rounded);
 
   final AdminMenuSection section;
   final String label;

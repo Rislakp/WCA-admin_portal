@@ -1,124 +1,207 @@
-// import 'package:flutter/material.dart';
-// import '../../models/admin_menu_item.dart';
-// import '../../theme/admin_colors.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:homeopathy/admin/screens/auth/login/screen/admin_login_screen.dart';
+import 'package:homeopathy/admin/screens/auth/provider/auth_provider.dart';
+import '../../models/admin_menu_item.dart';
+import '../../theme/admin_colors.dart';
 
-// class AppDrawerFooter extends StatelessWidget {
-//   final bool isCollapsed;
-//   final VoidCallback onToggleCollapse;
-//   final ValueChanged<AdminMenuItem> onSelectMenu;
+class AppDrawerFooter extends StatelessWidget {
+  final bool isCollapsed;
+  final bool isMobile;
+  final VoidCallback onToggleCollapse;
+  final ValueChanged<AdminMenuItem> onSelectMenu;
 
-//   const AppDrawerFooter({
-//     super.key,
-//     required this.isCollapsed,
-//     required this.onToggleCollapse,
-//     required this.onSelectMenu,
-//   });
+  const AppDrawerFooter({
+    super.key,
+    required this.isCollapsed,
+    this.isMobile = false,
+    required this.onToggleCollapse,
+    required this.onSelectMenu,
+  });
 
-//   @override
-//   Widget build(BuildContext context) {
-//     return Container(
-//       padding: const EdgeInsets.all(12),
-//       decoration: const BoxDecoration(
-//         color: AdminColors.surface,
-//         border: Border(
-//           top: BorderSide(color: AdminColors.border, width: 1),
-//         ),
-//       ),
-//       child: Column(
-//         mainAxisSize: MainAxisSize.min,
-//         children: [
-//           // Collapse Toggle Button
-//           InkWell(
-//             onTap: onToggleCollapse,
-//             borderRadius: BorderRadius.circular(AdminColors.borderRadius),
-//             child: Container(
-//               height: 40,
-//               padding: EdgeInsets.symmetric(horizontal: isCollapsed ? 0 : 12),
-//               decoration: BoxDecoration(
-//                 color: AdminColors.background,
-//                 borderRadius: BorderRadius.circular(AdminColors.borderRadius),
-//               ),
-//               child: isCollapsed
-//                   ? const Center(
-//                       child: Icon(Icons.chevron_right_rounded, color: AdminColors.textPrimary, size: 20),
-//                     )
-//                   : const Row(
-//                       children: [
-//                         Icon(Icons.chevron_left_rounded, color: AdminColors.textPrimary, size: 20),
-//                         SizedBox(width: 8),
-//                         Text(
-//                           'Collapse Sidebar',
-//                           style: TextStyle(
-//                             color: AdminColors.textPrimary,
-//                             fontWeight: FontWeight.w600,
-//                             fontSize: 12,
-//                           ),
-//                         ),
-//                       ],
-//                     ),
-//             ),
-//           ),
-//           const SizedBox(height: 8),
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: isCollapsed ? 8 : 12,
+        vertical: 12,
+      ),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(
+          top: BorderSide(color: AppColors.border, width: 1),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Collapse / Expand Toggle Button (Hidden on Mobile)
+          if (!isMobile) ...[
+            Tooltip(
+              message: isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar',
+              child: InkWell(
+                onTap: onToggleCollapse,
+                borderRadius: BorderRadius.circular(AppColors.borderRadius),
+                child: Container(
+                  height: 40,
+                  padding: EdgeInsets.symmetric(horizontal: isCollapsed ? 0 : 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius: BorderRadius.circular(AppColors.borderRadius),
+                    border: Border.all(color: AppColors.border, width: 1),
+                  ),
+                  child: isCollapsed
+                      ? const Center(
+                          child: Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.textPrimary,
+                            size: 20,
+                          ),
+                        )
+                      : const SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          physics: NeverScrollableScrollPhysics(),
+                          child: SizedBox(
+                            width: 232,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.chevron_left_rounded,
+                                  color: AppColors.textPrimary,
+                                  size: 20,
+                                ),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Collapse Sidebar',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
 
-//           // Quick Settings & Logout
-//           if (!isCollapsed)
-//             Row(
-//               children: [
-//                 Expanded(
-//                   child: TextButton.icon(
-//                     onPressed: () => onSelectMenu(AdminMenuItem.generalSettings),
-//                     icon: const Icon(Icons.settings_outlined, size: 16, color: AdminColors.textSecondary),
-//                     label: const Text('Settings', style: TextStyle(color: AdminColors.textSecondary, fontSize: 12)),
-//                   ),
-//                 ),
-//                 Expanded(
-//                   child: TextButton.icon(
-//                     onPressed: () => _confirmLogout(context),
-//                     icon: const Icon(Icons.logout_rounded, size: 16, color: AdminColors.danger),
-//                     label: const Text('Logout', style: TextStyle(color: AdminColors.danger, fontSize: 12)),
-//                   ),
-//                 ),
-//               ],
-//             ),
-//           Row(
-//               mainAxisAlignment: MainAxisAlignment.center,
-//               children: [
-//                 IconButton(
-//                   icon: const Icon(Icons.logout_rounded, size: 18, color: AdminColors.danger),
-//                   onPressed: () => _confirmLogout(context),
-//                   tooltip: 'Logout',
-//                 ),
-//               ],
-//             ),
-//         ],
-//       ),
-//     );
-//   }
+          // Action Buttons: Logout
+          if (isCollapsed && !isMobile)
+            Tooltip(
+              message: 'Logout',
+              child: IconButton(
+                icon: const Icon(
+                  Icons.logout_rounded,
+                  size: 20,
+                  color: AppColors.danger,
+                ),
+                onPressed: () => _confirmLogout(context),
+              ),
+            )
+          else
+            InkWell(
+              onTap: () => _confirmLogout(context),
+              borderRadius: BorderRadius.circular(AppColors.borderRadius),
+              child: Container(
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: AppColors.danger.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(AppColors.borderRadius),
+                ),
+                child: const SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: NeverScrollableScrollPhysics(),
+                  child: SizedBox(
+                    width: 232,
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.logout_rounded,
+                          size: 18,
+                          color: AppColors.danger,
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Logout',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppColors.danger,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
-//   void _confirmLogout(BuildContext context) {
-//     showDialog(
-//       context: context,
-//       builder: (ctx) => AlertDialog(
-//         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-//         title: const Text('Confirm Logout', style: TextStyle(fontWeight: FontWeight.bold)),
-//         content: const Text('Are you sure you want to log out of White Coat Academy Admin Portal?'),
-//         actions: [
-//           TextButton(
-//             onPressed: () => Navigator.pop(ctx),
-//             child: const Text('Cancel'),
-//           ),
-//           ElevatedButton(
-//             style: ElevatedButton.styleFrom(backgroundColor: AdminColors.danger),
-//             onPressed: () {
-//               Navigator.pop(ctx);
-//               ScaffoldMessenger.of(context).showSnackBar(
-//                 const SnackBar(content: Text('Logged out successfully.')),
-//               );
-//             },
-//             child: const Text('Logout'),
-//           ),
-//         ],
-//       ),
-//     );
-//   }
-// }
+  void _confirmLogout(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Confirm Logout',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        ),
+        content: const Text(
+          'Are you sure you want to log out of White Coat Academy Admin Portal?',
+          style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              if (Scaffold.of(context).isDrawerOpen) {
+                Navigator.pop(context);
+              }
+              await context.read<AuthProvider>().logout();
+              if (context.mounted) {
+                Navigator.pushAndRemoveUntil(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AdminLoginScreen(),
+                  ),
+                  (route) => false,
+                );
+              }
+            },
+            child: const Text('Logout', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -81,7 +81,25 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
             width > ResponsiveConstants.mobileMax &&
             width <= ResponsiveConstants.tabletMax;
 
-        // MOBILE
+        // COMPACT MOBILE (< 420px)
+        if (width < 420) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildSearchField(provider),
+              const SizedBox(height: 10),
+              _buildCourseDropdown(provider),
+              const SizedBox(height: 10),
+              _buildStatusDropdown(provider),
+              const SizedBox(height: 10),
+              _buildAddButton(),
+              const SizedBox(height: 10),
+              _buildExportButton(),
+            ],
+          );
+        }
+
+        // MOBILE (420px - 767px)
         if (isMobile) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

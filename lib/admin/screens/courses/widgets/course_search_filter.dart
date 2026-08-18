@@ -81,89 +81,77 @@ class _CourseSearchFilterState extends State<CourseSearchFilter> {
       );
     }
 
-    final List<Widget> filterWidgets = [
-      // Search TextField
-      Expanded(
-        flex: isMobile ? 0 : 4,
-        child: Container(
-          color: Colors.white,
-          child: TextField(
-            controller: _searchController,
-            onChanged: (val) => provider.searchCourses(val),
-            decoration: InputDecoration(
-              hintText: 'Search courses...',
-              hintStyle: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textLight,
-              ),
-              prefixIcon: const Icon(
-                Icons.search,
-                size: 18,
-                color: AppColors.textLight,
-              ),
-              suffixIcon: provider.searchQuery.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.close, size: 16),
-                      onPressed: () {
-                        _searchController.clear();
-                        provider.searchCourses('');
-                      },
-                    )
-                  : null,
-              contentPadding: const EdgeInsets.symmetric(vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: AppColors.border),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: AppColors.border),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(
-                  color: AppColors.primary,
-                  width: 1.5,
-                ),
-              ),
+    final searchFieldWidget = Container(
+      color: Colors.white,
+      child: TextField(
+        controller: _searchController,
+        onChanged: (val) => provider.searchCourses(val),
+        decoration: InputDecoration(
+          hintText: 'Search courses...',
+          hintStyle: const TextStyle(
+            fontSize: 13,
+            color: AppColors.textLight,
+          ),
+          prefixIcon: const Icon(
+            Icons.search,
+            size: 18,
+            color: AppColors.textLight,
+          ),
+          suffixIcon: provider.searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.close, size: 16),
+                  onPressed: () {
+                    _searchController.clear();
+                    provider.searchCourses('');
+                  },
+                )
+              : null,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(
+              color: AppColors.primary,
+              width: 1.5,
             ),
-            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
           ),
         ),
+        style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
       ),
-      if (isMobile) const SizedBox(height: 12) else const SizedBox(width: 12),
+    );
 
-      // Category Dropdown
-      buildDropdown(),
-      if (isMobile) const SizedBox(height: 12) else const SizedBox(width: 12),
-
-      // Add Course Button
-      ElevatedButton.icon(
-        onPressed: () {
-          final courseProvider = context.read<CourseProvider>();
-          showDialog(
-            context: context,
-            barrierDismissible: false,
-            builder: (_) => ChangeNotifierProvider.value(
-              value: courseProvider,
-              child: const AddCourseDialog(),
-            ),
-          );
-        },
-        icon: const Icon(Icons.add, size: 18),
-        label: const Text(
-          'Add Course',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
+    final addCourseButton = ElevatedButton.icon(
+      onPressed: () {
+        final courseProvider = context.read<CourseProvider>();
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => ChangeNotifierProvider.value(
+            value: courseProvider,
+            child: const AddCourseDialog(),
+          ),
+        );
+      },
+      icon: const Icon(Icons.add, size: 18),
+      label: const Text(
+        'Add Course',
+        style: TextStyle(fontWeight: FontWeight.bold),
       ),
-    ];
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
 
     return Container(
       margin: const EdgeInsets.only(bottom: 24),
@@ -176,9 +164,27 @@ class _CourseSearchFilterState extends State<CourseSearchFilter> {
       child: isMobile
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: filterWidgets,
+              children: [
+                searchFieldWidget,
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(child: buildDropdown()),
+                    const SizedBox(width: 10),
+                    Expanded(child: addCourseButton),
+                  ],
+                ),
+              ],
             )
-          : Row(children: filterWidgets),
+          : Row(
+              children: [
+                Expanded(child: searchFieldWidget),
+                const SizedBox(width: 12),
+                buildDropdown(),
+                const SizedBox(width: 12),
+                addCourseButton,
+              ],
+            ),
     );
   }
 }

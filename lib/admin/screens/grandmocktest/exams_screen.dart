@@ -457,8 +457,9 @@ class GrandMockPage extends StatelessWidget {
               ),
               const SizedBox(height: 24),
 
+              // Step 2 Container
               Container(
-                padding: const EdgeInsets.all(28),
+                padding: EdgeInsets.all(MediaQuery.of(context).size.width < 600 ? 18 : 28),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(18),
@@ -471,19 +472,20 @@ class GrandMockPage extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: Column(
-                  children: [
-                    _input(
-                      label: 'Exam Title',
-                      hintText: 'e.g. Materia Medica Grand Mock Exam 2026',
-                      initialValue: provider.title,
-                      onChanged: provider.setTitle,
-                    ),
-                    const SizedBox(height: 18),
-                    Row(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final bool isCompact = constraints.maxWidth < 450;
+                    return Column(
                       children: [
-                        Expanded(
-                          child: _input(
+                        _input(
+                          label: 'Exam Title',
+                          hintText: 'e.g. Materia Medica Grand Mock Exam 2026',
+                          initialValue: provider.title,
+                          onChanged: provider.setTitle,
+                        ),
+                        const SizedBox(height: 18),
+                        if (isCompact) ...[
+                          _input(
                             label: 'Marks per Question',
                             initialValue: provider.marksPerQuestion.toString(),
                             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -491,10 +493,17 @@ class GrandMockPage extends StatelessWidget {
                               provider.setMarks(double.tryParse(val) ?? 1.0);
                             },
                           ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: _input(
+                          const SizedBox(height: 18),
+                          _input(
+                            label: 'Negative Mark',
+                            initialValue: provider.negativeMarks.toString(),
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            onChanged: (val) {
+                              provider.setNegativeMarks(double.tryParse(val) ?? 0.0);
+                            },
+                          ),
+                          const SizedBox(height: 18),
+                          _input(
                             label: 'Duration (Minutes)',
                             initialValue: provider.durationMinutes.toString(),
                             keyboardType: TextInputType.number,
@@ -502,30 +511,84 @@ class GrandMockPage extends StatelessWidget {
                               provider.setDuration(int.tryParse(val) ?? 60);
                             },
                           ),
-                        ),
+                          const SizedBox(height: 18),
+                          _input(
+                            label: 'Total Questions Count',
+                            initialValue: provider.questions.isNotEmpty
+                                ? provider.questions.length.toString()
+                                : provider.numberOfQuestions.toString(),
+                            keyboardType: TextInputType.number,
+                            onChanged: (val) {
+                              provider.setQuestionCount(int.tryParse(val) ?? provider.questions.length);
+                            },
+                          ),
+                        ] else ...[
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _input(
+                                  label: 'Marks per Question',
+                                  initialValue: provider.marksPerQuestion.toString(),
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  onChanged: (val) {
+                                    provider.setMarks(double.tryParse(val) ?? 1.0);
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: _input(
+                                  label: 'Negative Mark',
+                                  initialValue: provider.negativeMarks.toString(),
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  onChanged: (val) {
+                                    provider.setNegativeMarks(double.tryParse(val) ?? 0.0);
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _input(
+                                  label: 'Duration (Minutes)',
+                                  initialValue: provider.durationMinutes.toString(),
+                                  keyboardType: TextInputType.number,
+                                  onChanged: (val) {
+                                    provider.setDuration(int.tryParse(val) ?? 60);
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: _input(
+                                  label: 'Total Questions Count',
+                                  initialValue: provider.questions.isNotEmpty
+                                      ? provider.questions.length.toString()
+                                      : provider.numberOfQuestions.toString(),
+                                  keyboardType: TextInputType.number,
+                                  onChanged: (val) {
+                                    provider.setQuestionCount(int.tryParse(val) ?? provider.questions.length);
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
-                    ),
-                    const SizedBox(height: 18),
-                    _input(
-                      label: 'Total Questions Count',
-                      initialValue: provider.questions.isNotEmpty
-                          ? provider.questions.length.toString()
-                          : provider.numberOfQuestions.toString(),
-                      keyboardType: TextInputType.number,
-                      onChanged: (val) {
-                        provider.setQuestionCount(int.tryParse(val) ?? provider.questions.length);
-                      },
-                    ),
-                  ],
+                    );
+                  },
                 ),
               ),
 
               const SizedBox(height: 24),
 
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  OutlinedButton.icon(
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final bool isNarrow = constraints.maxWidth < 450;
+                  final backBtn = OutlinedButton.icon(
                     onPressed: provider.previousStep,
                     icon: const Icon(Icons.arrow_back_rounded, size: 18),
                     label: const Text('Back to PDF'),
@@ -535,8 +598,9 @@ class GrandMockPage extends StatelessWidget {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       side: const BorderSide(color: borderColor),
                     ),
-                  ),
-                  _primaryButton(
+                  );
+
+                  final nextBtn = _primaryButton(
                     text: 'Preview & Edit MCQs',
                     icon: Icons.arrow_forward_rounded,
                     onPressed: () {
@@ -551,8 +615,27 @@ class GrandMockPage extends StatelessWidget {
                       }
                       provider.nextStep();
                     },
-                  ),
-                ],
+                  );
+
+                  if (isNarrow) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        nextBtn,
+                        const SizedBox(height: 12),
+                        backBtn,
+                      ],
+                    );
+                  }
+
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      backBtn,
+                      nextBtn,
+                    ],
+                  );
+                },
               ),
             ],
           ),
@@ -586,31 +669,44 @@ class GrandMockPage extends StatelessWidget {
                             fontWeight: FontWeight.w800,
                             color: darkText,
                           ),
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          '${provider.durationMinutes} mins  •  ${provider.marksPerQuestion} mark/question  •  ${provider.questions.length} total questions',
-                          style: const TextStyle(color: secondaryText, fontSize: 13),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            Text(
+                              '${provider.durationMinutes} mins',
+                              style: const TextStyle(color: secondaryText, fontSize: 13),
+                            ),
+                            const Text('•', style: TextStyle(color: secondaryText)),
+                            Text(
+                              '${provider.marksPerQuestion} mark/question',
+                              style: const TextStyle(color: secondaryText, fontSize: 13),
+                            ),
+                            if (provider.negativeMarks > 0) ...[
+                              const Text('•', style: TextStyle(color: secondaryText)),
+                              Text(
+                                '-${provider.negativeMarks} negative/wrong',
+                                style: const TextStyle(
+                                  color: dangerRed,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                            const Text('•', style: TextStyle(color: secondaryText)),
+                            Text(
+                              '${provider.questions.length} total questions',
+                              style: const TextStyle(color: secondaryText, fontSize: 13),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-                  // ElevatedButton.icon(
-                  //   onPressed: () {
-                  //     _showEditQuestionDialog(context, provider, null, -1);
-                  //   },
-                  //   icon: const Icon(Icons.add, size: 18),
-                  //   label: const Text('Add Question'),
-                  //   style: ElevatedButton.styleFrom(
-                  //     backgroundColor: primaryBlue,
-                  //     foregroundColor: Colors.white,
-                  //     elevation: 0,
-                  //     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  //     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  //   ),
-                  // ),
                 ],
               ),
             ),
@@ -622,10 +718,10 @@ class GrandMockPage extends StatelessWidget {
                   ? Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.quiz_outlined, size: 64, color: secondaryText),
-                          const SizedBox(height: 16),
-                          const Text(
+                        children: const [
+                          Icon(Icons.quiz_outlined, size: 64, color: secondaryText),
+                          SizedBox(height: 16),
+                          Text(
                             'No MCQ questions found.',
                             style: TextStyle(
                               fontSize: 16,
@@ -633,12 +729,11 @@ class GrandMockPage extends StatelessWidget {
                               color: darkText,
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          const Text(
+                          SizedBox(height: 8),
+                          Text(
                             'You can add questions manually or re-upload a PDF.',
                             style: TextStyle(color: secondaryText, fontSize: 14),
                           ),
-                         
                         ],
                       ),
                     )
@@ -658,15 +753,16 @@ class GrandMockPage extends StatelessWidget {
 
             // Bottom Publish Action Bar
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               decoration: const BoxDecoration(
                 color: Colors.white,
                 border: Border(top: BorderSide(color: borderColor)),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  OutlinedButton.icon(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final bool isNarrow = constraints.maxWidth < 480;
+
+                  final backBtn = OutlinedButton.icon(
                     onPressed: provider.isPublishing ? null : provider.previousStep,
                     icon: const Icon(Icons.arrow_back_rounded, size: 18),
                     label: const Text('Back to Details'),
@@ -676,9 +772,11 @@ class GrandMockPage extends StatelessWidget {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       side: const BorderSide(color: borderColor),
                     ),
-                  ),
-                  provider.isPublishing
+                  );
+
+                  final publishBtn = provider.isPublishing
                       ? const Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             CircularProgressIndicator(color: primaryBlue),
                             SizedBox(width: 14),
@@ -736,8 +834,27 @@ class GrandMockPage extends StatelessWidget {
                               }
                             }
                           },
-                        ),
-                ],
+                        );
+
+                  if (isNarrow) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        publishBtn,
+                        const SizedBox(height: 12),
+                        backBtn,
+                      ],
+                    );
+                  }
+
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      backBtn,
+                      publishBtn,
+                    ],
+                  );
+                },
               ),
             ),
           ],
@@ -796,7 +913,12 @@ class GrandMockPage extends StatelessWidget {
                 '${question.marks} ${question.marks == 1.0 ? 'Mark' : 'Marks'}',
                 style: const TextStyle(color: secondaryText, fontSize: 13),
               ),
-             const Spacer(),
+              const Spacer(),
+              IconButton(
+                icon: const Icon(Icons.delete_outline_rounded, size: 18, color: dangerRed),
+                onPressed: () => _confirmDelete(context, provider, index),
+                tooltip: 'Delete Question',
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -938,63 +1060,7 @@ class GrandMockPage extends StatelessWidget {
     );
   }
 
- 
 
-  Widget _dialogOptionInput(
-    String letter,
-    TextEditingController controller,
-    bool isSelected,
-    VoidCallback onSelect,
-  ) {
-    return InkWell(
-      onTap: onSelect,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? lightBlue : Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isSelected ? primaryBlue : borderColor,
-            width: isSelected ? 1.5 : 1.0,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isSelected ? primaryBlue : const Color(0xFF94A3B8),
-                  width: isSelected ? 6 : 2,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '$letter: ',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: isSelected ? primaryBlue : secondaryText,
-              ),
-            ),
-            Expanded(
-              child: TextField(
-                controller: controller,
-                decoration: const InputDecoration(
-                  hintText: 'Option text',
-                  border: InputBorder.none,
-                  isDense: true,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   // ============================================================
   // DELETE CONFIRMATION

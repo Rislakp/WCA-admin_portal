@@ -39,7 +39,7 @@ class StudentMobileCard extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 20,
-                  backgroundColor: avatarColor.withOpacity(0.12),
+                  backgroundColor: avatarColor.withValues(alpha: 0.12),
                   child: Text(
                     student.avatarText,
                     style: TextStyle(

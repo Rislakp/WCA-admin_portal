@@ -10,8 +10,11 @@ class AdminDashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final double screenWidth = MediaQuery.of(context).size.width;
+    final bool isMobile = screenWidth < 768;
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(isMobile ? 16 : 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -20,7 +23,7 @@ class AdminDashboardScreen extends StatelessWidget {
           // Welcome Banner
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(isMobile ? 18 : 24),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 colors: [Color(0xFF5F0515), Color(0xFFBD851E)],
@@ -42,28 +45,29 @@ class AdminDashboardScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Welcome back, Admin 👋',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 22,
+                          fontSize: isMobile ? 18 : 22,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       Text(
                         'Here is what is happening across White Coat Academy today.',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.9),
-                          fontSize: 14,
+                          fontSize: isMobile ? 12 : 14,
                         ),
                       ),
                     ],
                   ),
                 ),
-                if (MediaQuery.of(context).size.width > 768)
+                if (!isMobile) ...[
+                  const SizedBox(width: 16),
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.2),
                       shape: BoxShape.circle,
@@ -71,9 +75,10 @@ class AdminDashboardScreen extends StatelessWidget {
                     child: const Icon(
                       Icons.school_rounded,
                       color: Colors.white,
-                      size: 40,
+                      size: 36,
                     ),
                   ),
+                ],
               ],
             ),
           ),
@@ -82,11 +87,22 @@ class AdminDashboardScreen extends StatelessWidget {
           // Overview Stat Cards
           LayoutBuilder(
             builder: (context, constraints) {
+              final double width = constraints.maxWidth;
               int crossAxisCount = 4;
-              if (constraints.maxWidth < 600) {
+              double childAspectRatio = 2.0;
+
+              if (width < 580) {
                 crossAxisCount = 1;
-              } else if (constraints.maxWidth < 1100) {
+                childAspectRatio = width < 380 ? 2.4 : 2.8;
+              } else if (width < 900) {
                 crossAxisCount = 2;
+                childAspectRatio = 1.9;
+              } else if (width < 1200) {
+                crossAxisCount = 2;
+                childAspectRatio = 2.2;
+              } else {
+                crossAxisCount = 4;
+                childAspectRatio = width > 1600 ? 2.3 : 1.9;
               }
 
               final stats = [
@@ -129,9 +145,9 @@ class AdminDashboardScreen extends StatelessWidget {
                 physics: const NeverScrollableScrollPhysics(),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: crossAxisCount,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                  childAspectRatio: constraints.maxWidth < 600 ? 3.0 : 2.2,
+                  crossAxisSpacing: 14,
+                  mainAxisSpacing: 14,
+                  childAspectRatio: childAspectRatio,
                 ),
                 itemCount: stats.length,
                 itemBuilder: (context, index) {
@@ -143,116 +159,127 @@ class AdminDashboardScreen extends StatelessWidget {
           const SizedBox(height: 24),
 
           // Recent Activity & Quick Action Grid
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 3,
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(AppColors.cardRadius),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Recent Platform Activities',
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                          TextButton(
-                            onPressed: () {},
-                            child: const Text('View All'),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      _buildActivityTile(
-                        'New student registration',
-                        'Dr. Aris Thorne joined Materia Medica 101',
-                        '5 mins ago',
-                        Icons.person_add_rounded,
-                        AppColors.primary,
-                      ),
-                      _buildActivityTile(
-                        'Webinar live session',
-                        'Live case study session started by Prof. Smith',
-                        '24 mins ago',
-                        Icons.live_tv_rounded,
-                        AppColors.info,
-                      ),
-                      _buildActivityTile(
-                        'Payment received',
-                        'Course fee \$450 processed for Homeopathy Fundamentals',
-                        '1 hour ago',
-                        Icons.payments_rounded,
-                        AppColors.warning,
-                      ),
-                      _buildActivityTile(
-                        'Exam published',
-                        'Final Pathology Mock Exam published by Admin',
-                        '3 hours ago',
-                        Icons.assignment_turned_in_rounded,
-                        AppColors.primaryDark,
-                      ),
-                    ],
-                  ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final bool isWide = constraints.maxWidth >= 1000;
+
+              final activitiesCard = Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppColors.cardRadius),
+                  border: Border.all(color: AppColors.border),
                 ),
-              ),
-              if (MediaQuery.of(context).size.width > 900) ...[
-                const SizedBox(width: 24),
-                Expanded(
-                  flex: 2,
-                  child: Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(
-                        AppColors.cardRadius,
-                      ),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Quick Administrative Actions',
+                          'Recent Platform Activities',
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(fontWeight: FontWeight.bold),
                         ),
-                        const SizedBox(height: 16),
-                        _buildQuickActionButton(
-                          context,
-                          'Add New Student',
-                          Icons.person_add_alt_1_rounded,
-                        ),
-                        _buildQuickActionButton(
-                          context,
-                          'Schedule Live Class',
-                          Icons.video_call_rounded,
-                        ),
-                        _buildQuickActionButton(
-                          context,
-                          'Publish Announcement',
-                          Icons.campaign_rounded,
-                        ),
-                        _buildQuickActionButton(
-                          context,
-                          'Generate Financial Report',
-                          Icons.assessment_rounded,
+                        TextButton(
+                          onPressed: () {},
+                          child: const Text('View All'),
                         ),
                       ],
                     ),
-                  ),
+                    const SizedBox(height: 12),
+                    _buildActivityTile(
+                      'New student registration',
+                      'Dr. Aris Thorne joined Materia Medica 101',
+                      '5 mins ago',
+                      Icons.person_add_rounded,
+                      AppColors.primary,
+                    ),
+                    _buildActivityTile(
+                      'Webinar live session',
+                      'Live case study session started by Prof. Smith',
+                      '24 mins ago',
+                      Icons.live_tv_rounded,
+                      AppColors.info,
+                    ),
+                    _buildActivityTile(
+                      'Payment received',
+                      'Course fee \$450 processed for Homeopathy Fundamentals',
+                      '1 hour ago',
+                      Icons.payments_rounded,
+                      AppColors.warning,
+                    ),
+                    _buildActivityTile(
+                      'Exam published',
+                      'Final Pathology Mock Exam published by Admin',
+                      '3 hours ago',
+                      Icons.assignment_turned_in_rounded,
+                      AppColors.primaryDark,
+                    ),
+                  ],
                 ),
-              ],
-            ],
+              );
+
+              final quickActionsCard = Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppColors.cardRadius),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Quick Administrative Actions',
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 16),
+                    _buildQuickActionButton(
+                      context,
+                      'Add New Student',
+                      Icons.person_add_alt_1_rounded,
+                    ),
+                    _buildQuickActionButton(
+                      context,
+                      'Schedule Live Class',
+                      Icons.video_call_rounded,
+                    ),
+                    _buildQuickActionButton(
+                      context,
+                      'Publish Announcement',
+                      Icons.campaign_rounded,
+                    ),
+                    _buildQuickActionButton(
+                      context,
+                      'Generate Financial Report',
+                      Icons.assessment_rounded,
+                    ),
+                  ],
+                ),
+              );
+
+              if (isWide) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 3, child: activitiesCard),
+                    const SizedBox(width: 24),
+                    Expanded(flex: 2, child: quickActionsCard),
+                  ],
+                );
+              }
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  activitiesCard,
+                  const SizedBox(height: 20),
+                  quickActionsCard,
+                ],
+              );
+            },
           ),
         ],
       ),

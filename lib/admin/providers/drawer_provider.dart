@@ -16,10 +16,10 @@ class DrawerProvider extends ChangeNotifier {
   String get drawerSearchQuery => _drawerSearchQuery;
 
   void selectMenu(AdminMenuItem menu) {
-    if (menu == AdminMenuItem.logout) {
-      // Logic for logout prompt
-      return;
-    }
+    // if (menu == AdminMenuItem.logout) {
+    //   // Logic for logout prompt
+    //   return;
+    // }
     _selectedMenu = menu;
     // Auto-expand section if not expanded
     _expandedSections.add(menu.section);

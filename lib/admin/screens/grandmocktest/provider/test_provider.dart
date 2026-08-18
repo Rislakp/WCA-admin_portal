@@ -39,6 +39,7 @@ class GrandMockProvider extends ChangeNotifier {
 
   String title = '';
   double marksPerQuestion = 1.0;
+  double negativeMarks = 0.0;
   int durationMinutes = 60;
   int numberOfQuestions = 10;
 
@@ -93,6 +94,11 @@ class GrandMockProvider extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+   void setNegativeMarks(double value) {
+     negativeMarks = value;
+     notifyListeners();
+   }
 
   void setDuration(int value) {
     durationMinutes = value;
@@ -325,6 +331,7 @@ class GrandMockProvider extends ChangeNotifier {
 
     title = '';
     marksPerQuestion = 1.0;
+   negativeMarks = 0.0;
     durationMinutes = 60;
     numberOfQuestions = 10;
 
