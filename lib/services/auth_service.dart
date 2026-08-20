@@ -146,6 +146,11 @@ class AuthService {
 
         if (role == 'admin' || role == 'superadmin') {
           await prefs.setString(_adminTokenKey, token);
+          debugPrint('================ [AUTH SERVICE] ADMIN LOGIN SUCCESS ================');
+          debugPrint('Admin Token: $token');
+          debugPrint('Admin Role: $role');
+          debugPrint('Admin User ID: $userId');
+          debugPrint('=====================================================================');
         }
 
         if (userId != null && userId.isNotEmpty) {

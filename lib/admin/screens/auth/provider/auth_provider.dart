@@ -47,6 +47,12 @@ class AuthProvider extends ChangeNotifier {
         } catch (_) {}
       }
 
+      debugPrint('================ [AUTH PROVIDER] ADMIN TOKEN ================');
+      debugPrint('Admin Token: $_token');
+      debugPrint('Admin Role: $_userRole');
+      debugPrint('Admin User: ${_currentUser?.name ?? _currentUser?.email ?? 'N/A'}');
+      debugPrint('=============================================================');
+
       _errorMessage = null;
       return true;
     } catch (e) {

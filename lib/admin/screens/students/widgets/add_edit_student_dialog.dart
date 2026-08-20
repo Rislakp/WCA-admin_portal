@@ -7,8 +7,13 @@ import '../provider/student_provider.dart';
 
 class AddEditStudentDialog extends StatefulWidget {
   final StudentModel? student;
+  final StudentProvider? studentProvider;
 
-  const AddEditStudentDialog({super.key, this.student});
+  const AddEditStudentDialog({
+    super.key,
+    this.student,
+    this.studentProvider,
+  });
 
   @override
   State<AddEditStudentDialog> createState() => _AddEditStudentDialogState();
@@ -203,7 +208,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     setState(() => _isLoading = true);
 
     try {
-      final provider = context.read<StudentProvider>();
+      final provider = widget.studentProvider ?? context.read<StudentProvider>();
       final newStudent = await provider.registerStudentViaApi(
         name: _nameController.text.trim(),
         email: _emailController.text.trim(),

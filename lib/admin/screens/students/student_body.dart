@@ -19,10 +19,14 @@ class StudentBody extends StatelessWidget {
   }
 
   void _showAddStudentDialog(BuildContext context) async {
+    final studentProvider = context.read<StudentProvider>();
     final StudentModel? result = await showDialog<StudentModel>(
       context: context,
       barrierDismissible: false, // prevent accidental close during API call
-      builder: (context) => const AddEditStudentDialog(),
+      builder: (dialogContext) => ChangeNotifierProvider.value(
+        value: studentProvider,
+        child: AddEditStudentDialog(studentProvider: studentProvider),
+      ),
     );
 
     // The dialog handles the API call and list refresh internally.
@@ -43,7 +47,13 @@ class StudentBody extends StatelessWidget {
     final provider = context.read<StudentProvider>();
     final StudentModel? result = await showDialog<StudentModel>(
       context: context,
-      builder: (context) => AddEditStudentDialog(student: student),
+      builder: (dialogContext) => ChangeNotifierProvider.value(
+        value: provider,
+        child: AddEditStudentDialog(
+          student: student,
+          studentProvider: provider,
+        ),
+      ),
     );
 
     if (result != null && context.mounted) {

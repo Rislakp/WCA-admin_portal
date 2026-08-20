@@ -13,7 +13,9 @@ class TestHistoryScreen extends StatefulWidget {
 
 class _TestHistoryScreenState extends State<TestHistoryScreen> {
   final ExamService _examService = ExamService();
-  late Future<List<ExamSummaryModel>> _examsFuture;
+  List<ExamSummaryModel>? _exams;
+  bool _isLoading = true;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -22,10 +24,49 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
   }
 
   /// Initiates or refreshes the API call to fetch mock exams.
-  void _loadExams() {
+  Future<void> _loadExams() async {
     setState(() {
-      _examsFuture = _examService.getGrandMockExams();
+      _isLoading = true;
+      _errorMessage = null;
     });
+
+    try {
+      final list = await _examService.getGrandMockExams();
+      if (mounted) {
+        setState(() {
+          _exams = list;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = e
+              .toString()
+              .replaceAll('Exception: ', '');
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  /// Removes the deleted exam from the local UI state and displays feedback.
+  void _deleteTestFromUi(ExamSummaryModel exam) {
+    setState(() {
+      _exams?.removeWhere((e) => e.id == exam.id);
+    });
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Test "${exam.title.isNotEmpty ? exam.title : 'Exam'}" deleted successfully.',
+          ),
+          backgroundColor: Theme.of(context).colorScheme.primary,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override
@@ -48,140 +89,134 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: FutureBuilder<List<ExamSummaryModel>>(
-        future: _examsFuture,
-        builder: (context, snapshot) {
-          // -------------------------------------------------------------
-          // 1. Loading State
-          // -------------------------------------------------------------
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(
-              child: CircularProgressIndicator(
-                color: colorScheme.primary,
+      body: _buildBody(theme, colorScheme),
+    );
+  }
+
+  Widget _buildBody(ThemeData theme, ColorScheme colorScheme) {
+    // -------------------------------------------------------------
+    // 1. Loading State
+    // -------------------------------------------------------------
+    if (_isLoading) {
+      return Center(
+        child: CircularProgressIndicator(
+          color: colorScheme.primary,
+        ),
+      );
+    }
+
+    // -------------------------------------------------------------
+    // 2. Error State
+    // -------------------------------------------------------------
+    if (_errorMessage != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.error_outline_rounded,
+                size: 56,
+                color: colorScheme.error,
               ),
-            );
-          }
-
-          // -------------------------------------------------------------
-          // 2. Error State
-          // -------------------------------------------------------------
-          if (snapshot.hasError) {
-            final String errorMessage = snapshot.error
-                    ?.toString()
-                    .replaceAll('Exception: ', '') ??
-                'An unexpected error occurred while loading tests.';
-
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.error_outline_rounded,
-                      size: 56,
-                      color: colorScheme.error,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Failed to Load Tests',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: colorScheme.error,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      errorMessage,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-                    IconButton.filledTonal(
-                      onPressed: _loadExams,
-                      icon: const Icon(Icons.refresh_rounded),
-                      tooltip: 'Retry',
-                      style: IconButton.styleFrom(
-                        foregroundColor: colorScheme.primary,
-                        backgroundColor: colorScheme.primaryContainer,
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 16),
+              Text(
+                'Failed to Load Tests',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: colorScheme.error,
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _errorMessage!,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              IconButton.filledTonal(
+                onPressed: _loadExams,
+                icon: const Icon(Icons.refresh_rounded),
+                tooltip: 'Retry',
+                style: IconButton.styleFrom(
+                  foregroundColor: colorScheme.primary,
+                  backgroundColor: colorScheme.primaryContainer,
                 ),
               ),
-            );
-          }
+            ],
+          ),
+        ),
+      );
+    }
 
-          final List<ExamSummaryModel> exams = snapshot.data ?? [];
+    final List<ExamSummaryModel> exams = _exams ?? [];
 
-          // -------------------------------------------------------------
-          // 3. Empty State
-          // -------------------------------------------------------------
-          if (exams.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.assignment_outlined,
-                      size: 56,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'No tests found',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: colorScheme.onSurface,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'There are no Grand Mock exams created yet.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-                    IconButton.filledTonal(
-                      onPressed: _loadExams,
-                      icon: const Icon(Icons.refresh_rounded),
-                      tooltip: 'Retry',
-                      style: IconButton.styleFrom(
-                        foregroundColor: colorScheme.primary,
-                        backgroundColor: colorScheme.primaryContainer,
-                      ),
-                    ),
-                  ],
+    // -------------------------------------------------------------
+    // 3. Empty State
+    // -------------------------------------------------------------
+    if (exams.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.assignment_outlined,
+                size: 56,
+                color: colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'No tests found',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'There are no Grand Mock exams created yet.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              IconButton.filledTonal(
+                onPressed: _loadExams,
+                icon: const Icon(Icons.refresh_rounded),
+                tooltip: 'Retry',
+                style: IconButton.styleFrom(
+                  foregroundColor: colorScheme.primary,
+                  backgroundColor: colorScheme.primaryContainer,
                 ),
               ),
-            );
-          }
+            ],
+          ),
+        ),
+      );
+    }
 
-          // -------------------------------------------------------------
-          // 4. Success State: List of Exam Cards
-          // -------------------------------------------------------------
-          return RefreshIndicator(
-            onRefresh: () async => _loadExams(),
-            color: colorScheme.primary,
-            backgroundColor: colorScheme.surface,
-            child: ListView.separated(
-              padding: const EdgeInsets.all(20),
-              itemCount: exams.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 16),
-              itemBuilder: (context, index) {
-                final exam = exams[index];
-                return _buildExamCard(context, exam);
-              },
-            ),
-          );
+    // -------------------------------------------------------------
+    // 4. Success State: List of Exam Cards
+    // -------------------------------------------------------------
+    return RefreshIndicator(
+      onRefresh: _loadExams,
+      color: colorScheme.primary,
+      backgroundColor: colorScheme.surface,
+      child: ListView.separated(
+        padding: const EdgeInsets.all(20),
+        itemCount: exams.length,
+        separatorBuilder: (context, index) => const SizedBox(height: 16),
+        itemBuilder: (context, index) {
+          final exam = exams[index];
+          return _buildExamCard(context, exam);
         },
       ),
     );
@@ -207,7 +242,7 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Top Row: Exam Title and Action Button
+            // Top Row: Exam Title and Action Buttons (View & Delete)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -221,40 +256,84 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    // Prints the exam _id to the console
-                    debugPrint('Selected Exam ID: ${exam.id}');
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ViewAllQuestionsScreen(examId: exam.id),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    // View Button
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        debugPrint('Selected Exam ID: ${exam.id}');
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ViewAllQuestionsScreen(examId: exam.id),
+                          ),
+                        );
+                      },
+                      icon: Icon(
+                        Icons.visibility_outlined,
+                        size: 16,
+                        color: colorScheme.primary,
                       ),
-                    );
-                  },
-                  icon: Icon(
-                    Icons.visibility_outlined,
-                    size: 16,
-                    color: colorScheme.primary,
-                  ),
-                  label: Text(
-                    'View',
-                    style: TextStyle(
-                      color: colorScheme.primary,
-                      fontWeight: FontWeight.w600,
+                      label: Text(
+                        'View',
+                        style: TextStyle(
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: colorScheme.primary,
+                        side: BorderSide(color: colorScheme.primary, width: 1.2),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                      ),
                     ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: colorScheme.primary,
-                    side: BorderSide(color: colorScheme.primary, width: 1.2),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+
+                    // Delete Button
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        showDialog(
+                          context: context,
+                          builder: (dialogCtx) => _DeleteTestDialog(
+                            exam: exam,
+                            examService: _examService,
+                            onSuccess: () => _deleteTestFromUi(exam),
+                          ),
+                        );
+                      },
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        size: 16,
+                        color: colorScheme.error,
+                      ),
+                      label: Text(
+                        'Delete',
+                        style: TextStyle(
+                          color: colorScheme.error,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: colorScheme.error,
+                        side: BorderSide(color: colorScheme.error, width: 1.2),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                      ),
                     ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                  ),
+                  ],
                 ),
               ],
             ),
@@ -368,3 +447,182 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
     );
   }
 }
+
+/// Confirmation Dialog displayed before deleting a Grand Mock Test.
+class _DeleteTestDialog extends StatefulWidget {
+  final ExamSummaryModel exam;
+  final ExamService examService;
+  final VoidCallback onSuccess;
+
+  const _DeleteTestDialog({
+    required this.exam,
+    required this.examService,
+    required this.onSuccess,
+  });
+
+  @override
+  State<_DeleteTestDialog> createState() => _DeleteTestDialogState();
+}
+
+class _DeleteTestDialogState extends State<_DeleteTestDialog> {
+  bool _isDeleting = false;
+  String? _errorMessage;
+
+  Future<void> _handleDelete() async {
+    setState(() {
+      _isDeleting = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await widget.examService.deleteExam(widget.exam.id);
+      if (mounted) {
+        widget.onSuccess();
+        Navigator.of(context).pop(true);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isDeleting = false;
+          _errorMessage = e.toString().replaceAll('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      backgroundColor: colorScheme.surface,
+      surfaceTintColor: Colors.transparent,
+      child: Container(
+        width: 420,
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: colorScheme.error.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.warning_amber_rounded,
+                    color: colorScheme.error,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Confirm Delete',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              widget.exam.title.isNotEmpty
+                  ? 'Are you sure you want to delete the test "${widget.exam.title}"? This will permanently remove the test and its questions.'
+                  : 'Are you sure you want to delete this test? This action cannot be undone.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                height: 1.5,
+              ),
+            ),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: colorScheme.errorContainer.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: colorScheme.error.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.error_outline, size: 18, color: colorScheme.error),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _errorMessage!,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: colorScheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                OutlinedButton(
+                  onPressed: _isDeleting ? null : () => Navigator.of(context).pop(false),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    side: BorderSide(color: colorScheme.outlineVariant),
+                  ),
+                  child: Text(
+                    'Cancel',
+                    style: TextStyle(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                ElevatedButton(
+                  onPressed: _isDeleting ? null : _handleDelete,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: colorScheme.error,
+                    foregroundColor: colorScheme.onError,
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    elevation: 0,
+                  ),
+                  child: _isDeleting
+                      ? SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(colorScheme.onError),
+                          ),
+                        )
+                      : const Text(
+                          'Delete',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

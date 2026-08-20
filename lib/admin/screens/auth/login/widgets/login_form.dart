@@ -46,6 +46,12 @@ class _LoginFormState extends State<LoginForm> {
     final bool success = await authProvider.login(emailToUse, passwordToUse);
 
     if (success && mounted) {
+      debugPrint('================ [LOGIN SECTION] ADMIN TOKEN ================');
+      debugPrint('Admin Token: ${authProvider.token}');
+      debugPrint('Admin Role: ${authProvider.userRole}');
+      debugPrint('Admin Email: ${authProvider.currentUser?.email ?? emailToUse}');
+      debugPrint('=============================================================');
+
       // Show success feedback
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(

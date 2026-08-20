@@ -26,7 +26,9 @@ class AdminMCQQuestion {
   }) {
     return AdminMCQQuestion(
       question: question ?? this.question,
-      options: options != null ? List<String>.from(options) : List<String>.from(this.options),
+      options: options != null
+          ? List<String>.from(options)
+          : List<String>.from(this.options),
       correctAnswer: correctAnswer ?? this.correctAnswer,
       marks: marks ?? this.marks,
       explanation: explanation ?? this.explanation,
@@ -95,10 +97,10 @@ class GrandMockProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-   void setNegativeMarks(double value) {
-     negativeMarks = value;
-     notifyListeners();
-   }
+  void setNegativeMarks(double value) {
+    negativeMarks = value;
+    notifyListeners();
+  }
 
   void setDuration(int value) {
     durationMinutes = value;
@@ -117,7 +119,7 @@ class GrandMockProvider extends ChangeNotifier {
   void setPdf(PlatformFile file) {
     selectedPdf = file;
     lastExtractionError = null;
-    
+
     // Auto-fill title from filename if title is currently empty
     if (title.trim().isEmpty) {
       String cleanTitle = file.name;
@@ -178,7 +180,9 @@ class GrandMockProvider extends ChangeNotifier {
     try {
       final response = await _apiService.extractMcqs(selectedPdf!);
       final dynamic rawQuestions = response['questions'] ?? response['data'];
-      final List<dynamic> extractedList = (rawQuestions is List) ? rawQuestions : [];
+      final List<dynamic> extractedList = (rawQuestions is List)
+          ? rawQuestions
+          : [];
 
       if (extractedList.isEmpty) {
         throw Exception('No MCQs could be extracted from the provided PDF.');
@@ -188,7 +192,9 @@ class GrandMockProvider extends ChangeNotifier {
       for (final q in extractedList) {
         if (q is! Map) continue;
 
-        final qText = (q['questionText'] ?? q['question'] ?? q['title'] ?? '').toString().trim();
+        final qText = (q['questionText'] ?? q['question'] ?? q['title'] ?? '')
+            .toString()
+            .trim();
         if (qText.isEmpty) continue;
 
         List<String> parsedOptions = [];
@@ -197,7 +203,9 @@ class GrandMockProvider extends ChangeNotifier {
         if (rawOpts is Map) {
           final sortedKeys = rawOpts.keys.toList()
             ..sort((a, b) => a.toString().compareTo(b.toString()));
-          parsedOptions = sortedKeys.map((k) => rawOpts[k]?.toString().trim() ?? '').toList();
+          parsedOptions = sortedKeys
+              .map((k) => rawOpts[k]?.toString().trim() ?? '')
+              .toList();
         } else if (rawOpts is List) {
           parsedOptions = rawOpts.map((item) {
             if (item is Map && item.containsKey('text')) {
@@ -213,25 +221,36 @@ class GrandMockProvider extends ChangeNotifier {
         }
 
         // Parse correct answer
-        final dynamic rawCorrect = q['correctOption'] ?? q['correctAnswer'] ?? q['answer'] ?? 'A';
+        final dynamic rawCorrect =
+            q['correctOption'] ?? q['correctAnswer'] ?? q['answer'] ?? 'A';
         int correctIndex = 0;
 
         if (rawCorrect is int) {
           correctIndex = rawCorrect;
         } else {
           final correctStr = rawCorrect.toString().trim().toUpperCase();
-          if (correctStr == 'A' || correctStr == '0' || correctStr == 'OPTION A') {
+          if (correctStr == 'A' ||
+              correctStr == '0' ||
+              correctStr == 'OPTION A') {
             correctIndex = 0;
-          } else if (correctStr == 'B' || correctStr == '1' || correctStr == 'OPTION B') {
+          } else if (correctStr == 'B' ||
+              correctStr == '1' ||
+              correctStr == 'OPTION B') {
             correctIndex = 1;
-          } else if (correctStr == 'C' || correctStr == '2' || correctStr == 'OPTION C') {
+          } else if (correctStr == 'C' ||
+              correctStr == '2' ||
+              correctStr == 'OPTION C') {
             correctIndex = 2;
-          } else if (correctStr == 'D' || correctStr == '3' || correctStr == 'OPTION D') {
+          } else if (correctStr == 'D' ||
+              correctStr == '3' ||
+              correctStr == 'OPTION D') {
             correctIndex = 3;
           } else {
             // Check if string matches one of the options
             final foundIdx = parsedOptions.indexWhere(
-              (opt) => opt.toLowerCase() == rawCorrect.toString().trim().toLowerCase(),
+              (opt) =>
+                  opt.toLowerCase() ==
+                  rawCorrect.toString().trim().toLowerCase(),
             );
             if (foundIdx != -1) {
               correctIndex = foundIdx;
@@ -244,18 +263,26 @@ class GrandMockProvider extends ChangeNotifier {
         }
 
         // Parse explanation if available
-        final rawExplanation = q['explanation'] ?? q['rationale'] ?? q['description'] ?? q['solution'];
-        final String? explanation = (rawExplanation != null && rawExplanation.toString().trim().isNotEmpty)
+        final rawExplanation =
+            q['explanation'] ??
+            q['rationale'] ??
+            q['description'] ??
+            q['solution'];
+        final String? explanation =
+            (rawExplanation != null &&
+                rawExplanation.toString().trim().isNotEmpty)
             ? rawExplanation.toString().trim()
             : null;
 
-        questions.add(AdminMCQQuestion(
-          question: qText,
-          options: parsedOptions,
-          correctAnswer: correctIndex,
-          marks: marksPerQuestion,
-          explanation: explanation,
-        ));
+        questions.add(
+          AdminMCQQuestion(
+            question: qText,
+            options: parsedOptions,
+            correctAnswer: correctIndex,
+            marks: marksPerQuestion,
+            explanation: explanation,
+          ),
+        );
       }
 
       if (questions.isNotEmpty) {
@@ -275,7 +302,9 @@ class GrandMockProvider extends ChangeNotifier {
       throw Exception('Exam title cannot be empty.');
     }
     if (questions.isEmpty) {
-      throw Exception('No questions to publish. Please add or extract questions first.');
+      throw Exception(
+        'No questions to publish. Please add or extract questions first.',
+      );
     }
 
     isPublishing = true;
@@ -286,10 +315,13 @@ class GrandMockProvider extends ChangeNotifier {
       final mappedQuestions = questions.map((q) {
         final optionsMap = <String, String>{};
         for (int i = 0; i < q.options.length; i++) {
-          final letter = i < optionLetters.length ? optionLetters[i] : 'Option ${i + 1}';
+          final letter = i < optionLetters.length
+              ? optionLetters[i]
+              : 'Option ${i + 1}';
           optionsMap[letter] = q.options[i];
         }
-        final correctLetter = (q.correctAnswer >= 0 && q.correctAnswer < optionLetters.length)
+        final correctLetter =
+            (q.correctAnswer >= 0 && q.correctAnswer < optionLetters.length)
             ? optionLetters[q.correctAnswer]
             : 'A';
 
@@ -331,7 +363,7 @@ class GrandMockProvider extends ChangeNotifier {
 
     title = '';
     marksPerQuestion = 1.0;
-   negativeMarks = 0.0;
+    negativeMarks = 0.0;
     durationMinutes = 60;
     numberOfQuestions = 10;
 

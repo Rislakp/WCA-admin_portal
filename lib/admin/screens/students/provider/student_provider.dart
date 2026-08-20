@@ -69,7 +69,7 @@ class StudentProvider extends ChangeNotifier {
   }
 
   /// Registers a new student via the backend API
-  Future<bool> registerStudentViaApi({
+  Future<StudentModel> registerStudentViaApi({
     required String name,
     required String email,
     required String password,
@@ -92,12 +92,9 @@ class StudentProvider extends ChangeNotifier {
         qualification: qualification,
       );
 
-      if (newStudent.id.isNotEmpty) {
-        // Refresh the student list so the new record immediately shows up in the admin table
-        await fetchStudents(showLoading: false);
-        return true;
-      }
-      return false;
+      // Refresh the student list so the new record immediately shows up in the admin table
+      await fetchStudents(showLoading: false);
+      return newStudent;
     } catch (e) {
       debugPrint('Error registering student: $e');
       _errorMessage = e.toString().replaceAll('Exception: ', '');

@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:homeopathy/core/constants/api_constants.dart';
 import 'package:homeopathy/models/exam_detail_model.dart';
 import 'package:homeopathy/models/exam_summary_model.dart';
+import 'package:homeopathy/services/auth_service.dart';
 
 /// Service responsible for managing exam API requests.
 class ExamService {
@@ -146,6 +147,62 @@ class ExamService {
           'The server is taking too long to respond. Please try again.');
     } catch (e) {
       debugPrint('Error in ExamService.getExamDetailsById: $e');
+      rethrow;
+    }
+  }
+  ///
+  /// Throws an [Exception] if deletion fails or if a network error occurs.
+  Future<bool> deleteExam(String id) async {
+    final Uri url = Uri.parse('$_grandMockBaseUrl/$id');
+    final String? token = await AuthService().getToken();
+    final Map<String, String> headers = {
+      'Content-Type': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+
+    debugPrint('API URL (DELETE Exam): $url');
+
+    try {
+      final response = await http
+          .delete(url, headers: headers)
+          .timeout(_timeout);
+
+      debugPrint('STATUS (DELETE Exam): ${response.statusCode}');
+      debugPrint('RESPONSE (DELETE Exam): ${response.body}');
+
+      Map<String, dynamic> responseData = {};
+      if (response.body.isNotEmpty) {
+        try {
+          final decoded = json.decode(response.body);
+          if (decoded is Map<String, dynamic>) {
+            responseData = decoded;
+          }
+        } catch (e) {
+          debugPrint('JSON decode error in deleteExam: $e');
+        }
+      }
+
+      if (response.statusCode == 200 || response.statusCode == 204) {
+        if (responseData.isNotEmpty && responseData['success'] == false) {
+          final String errorMessage = responseData['message'] as String? ??
+              'Failed to delete Grand Mock exam.';
+          throw Exception(errorMessage);
+        }
+        return true;
+      } else {
+        final String errorMessage = responseData['message'] as String? ??
+            responseData['error'] as String? ??
+            'Failed to delete test (Status: ${response.statusCode}).';
+        throw Exception(errorMessage);
+      }
+    } on SocketException {
+      throw Exception(
+          'Unable to connect to the server. Please check your internet connection.');
+    } on TimeoutException {
+      throw Exception(
+          'The server is taking too long to respond. Please try again.');
+    } catch (e) {
+      debugPrint('Error in ExamService.deleteExam: $e');
       rethrow;
     }
   }
