@@ -1,12 +1,51 @@
 import 'package:flutter/material.dart';
 
-class DeleteConfirmationDialog extends StatelessWidget {
+class DeleteConfirmationDialog extends StatefulWidget {
   final String studentName;
+  final Future<bool> Function()? onConfirm;
 
   const DeleteConfirmationDialog({
     super.key,
     required this.studentName,
+    this.onConfirm,
   });
+
+  @override
+  State<DeleteConfirmationDialog> createState() => _DeleteConfirmationDialogState();
+}
+
+class _DeleteConfirmationDialogState extends State<DeleteConfirmationDialog> {
+  bool _isDeleting = false;
+  String? _errorMessage;
+
+  Future<void> _handleDelete() async {
+    if (widget.onConfirm != null) {
+      setState(() {
+        _isDeleting = true;
+        _errorMessage = null;
+      });
+
+      try {
+        final success = await widget.onConfirm!();
+        if (mounted && success) {
+          Navigator.of(context).pop(true);
+        } else if (mounted) {
+          setState(() {
+            _isDeleting = false;
+          });
+        }
+      } catch (e) {
+        if (mounted) {
+          setState(() {
+            _isDeleting = false;
+            _errorMessage = e.toString().replaceAll('Exception: ', '');
+          });
+        }
+      }
+    } else {
+      Navigator.of(context).pop(true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,19 +109,42 @@ class DeleteConfirmationDialog extends StatelessWidget {
                 children: [
                   const TextSpan(text: 'Are you sure you want to delete '),
                   TextSpan(
-                    text: studentName,
+                    text: widget.studentName,
                     style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF111827)),
                   ),
                   const TextSpan(text: '? This action cannot be undone.'),
                 ],
               ),
             ),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFFCA5A5)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline, size: 18, color: Color(0xFFEF4444)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _errorMessage!,
+                        style: const TextStyle(fontSize: 13, color: Color(0xFF991B1B)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 OutlinedButton(
-                  onPressed: () => Navigator.of(context).pop(false),
+                  onPressed: _isDeleting ? null : () => Navigator.of(context).pop(false),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     side: const BorderSide(color: Color(0xFFE5E7EB)),
@@ -100,7 +162,7 @@ class DeleteConfirmationDialog extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 ElevatedButton(
-                  onPressed: () => Navigator.of(context).pop(true),
+                  onPressed: _isDeleting ? null : _handleDelete,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFEF4444),
                     foregroundColor: Colors.white,
@@ -110,12 +172,21 @@ class DeleteConfirmationDialog extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                  child: const Text(
-                    'Delete',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  child: _isDeleting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                          ),
+                        )
+                      : const Text(
+                          'Delete',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                 ),
               ],
             ),

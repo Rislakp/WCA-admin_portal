@@ -202,4 +202,41 @@ class StudentApiService {
       throw Exception('Unable to reach the server. Please check your internet connection.');
     }
   }
+
+  /// Permanently deletes a student account by MongoDB ID.
+  /// Method: DELETE https://homeopathybackend-1.onrender.com/api/admin/students/:id
+  Future<bool> deleteStudent(String studentId) async {
+    if (studentId.trim().isEmpty) {
+      throw Exception('Invalid student ID provided for deletion.');
+    }
+
+    final url = Uri.parse(ApiConstants.adminStudentById(studentId.trim()));
+    debugPrint('API URL (DELETE Student): $url');
+
+    try {
+      final headers = await _getHeaders();
+      final response = await http.delete(url, headers: headers);
+
+      debugPrint('STATUS (DELETE Student): ${response.statusCode}');
+
+      if (response.statusCode == 200 || response.statusCode == 204) {
+        return true;
+      } else if (response.statusCode == 401) {
+        await _handleUnauthorized(response);
+        return false;
+      } else {
+        String errorMessage = 'Failed to delete student (Status: ${response.statusCode})';
+        try {
+          final Map<String, dynamic> errorData = json.decode(response.body);
+          errorMessage = errorData['message'] ?? errorData['error'] ?? errorMessage;
+        } catch (_) {}
+        throw Exception(errorMessage);
+      }
+    } on Exception {
+      rethrow;
+    } catch (e) {
+      debugPrint('StudentApiService.deleteStudent error: $e');
+      throw Exception('Unable to connect to server. Please check your network connection.');
+    }
+  }
 }

@@ -153,9 +153,26 @@ class StudentProvider extends ChangeNotifier {
     }
   }
 
-  /// Delete student locally.
-  void deleteStudent(String id) {
-    _students.removeWhere((student) => student.id == id);
-    notifyListeners();
+  /// Permanently delete student via API and refresh the list upon success.
+  Future<bool> deleteStudent(String id) async {
+    try {
+      _isLoading = true;
+      _errorMessage = null;
+      notifyListeners();
+
+      final bool success = await _apiService.deleteStudent(id);
+      if (success) {
+        // Refresh student list from API to reflect the deletion
+        await fetchStudents(showLoading: false);
+      }
+      return success;
+    } catch (e) {
+      debugPrint('Error deleting student via API: $e');
+      _errorMessage = e.toString().replaceAll('Exception: ', '');
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 }

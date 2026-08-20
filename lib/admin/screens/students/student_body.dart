@@ -72,11 +72,13 @@ class StudentBody extends StatelessWidget {
     final provider = context.read<StudentProvider>();
     final bool? confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => DeleteConfirmationDialog(studentName: student.name),
+      builder: (dialogContext) => DeleteConfirmationDialog(
+        studentName: student.name,
+        onConfirm: () => provider.deleteStudent(student.id),
+      ),
     );
 
     if (confirm == true && context.mounted) {
-      provider.deleteStudent(student.id);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Student "${student.name}" deleted successfully.'),

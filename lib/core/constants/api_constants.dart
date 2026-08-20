@@ -6,7 +6,7 @@ class ApiConstants {
   static bool isLocalDev = false;
 
   static const String localBaseUrl = 'http://localhost:5000/api';
-  static const String prodBaseUrl = 'https://api.whitecoat.academy/api';
+  static const String prodBaseUrl = 'https://homeopathybackend-1.onrender.com/api';
 
   /// Returns the active base URL depending on [isLocalDev].
   static String get baseUrl => isLocalDev ? localBaseUrl : prodBaseUrl;
@@ -30,7 +30,8 @@ class ApiConstants {
   static String get studentExams => '$baseUrl/student/exams';
 
   /// Student Endpoints
-  static String get adminStudents => '$baseUrl/v1/admin/students';
+  static String get adminStudents => '$baseUrl/admin/students';
   static String get students => '$baseUrl/v1/students';
   static String studentById(String id) => '$baseUrl/v1/students/$id';
+  static String adminStudentById(String id) => '$baseUrl/admin/students/$id';
 }

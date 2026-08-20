@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/student_model.dart';
+import '../services/student_api_service.dart';
 
 class StudentProvider extends ChangeNotifier {
   List<StudentModel> _allStudents = [];
@@ -69,6 +70,11 @@ class StudentProvider extends ChangeNotifier {
   }
 
   Future<void> deleteStudent(String id) async {
+    try {
+      await StudentApiService().deleteStudent(id);
+    } catch (_) {
+      // Best effort API call, remove locally as fallback
+    }
     _allStudents.removeWhere((s) => s.id == id);
     _applyFilters();
     notifyListeners();
