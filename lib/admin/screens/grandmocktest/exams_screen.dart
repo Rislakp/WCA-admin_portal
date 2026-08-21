@@ -499,7 +499,7 @@ class GrandMockPage extends StatelessWidget {
                             initialValue: provider.negativeMarks.toString(),
                             keyboardType: const TextInputType.numberWithOptions(decimal: true),
                             onChanged: (val) {
-                              provider.setNegativeMarks(double.tryParse(val) ?? 0.0);
+                              provider.setNegativeMarks(double.tryParse(val)?.abs() ?? 0.0);
                             },
                           ),
                           const SizedBox(height: 18),
@@ -542,7 +542,7 @@ class GrandMockPage extends StatelessWidget {
                                   initialValue: provider.negativeMarks.toString(),
                                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                   onChanged: (val) {
-                                    provider.setNegativeMarks(double.tryParse(val) ?? 0.0);
+                                    provider.setNegativeMarks(double.tryParse(val)?.abs() ?? 0.0);
                                   },
                                 ),
                               ),
@@ -686,10 +686,10 @@ class GrandMockPage extends StatelessWidget {
                               '${provider.marksPerQuestion} mark/question',
                               style: const TextStyle(color: secondaryText, fontSize: 13),
                             ),
-                            if (provider.negativeMarks > 0) ...[
+                            if (provider.negativeMarks.abs() > 0) ...[
                               const Text('•', style: TextStyle(color: secondaryText)),
                               Text(
-                                '-${provider.negativeMarks} negative/wrong',
+                                '-${provider.negativeMarks.abs()} negative/wrong',
                                 style: const TextStyle(
                                   color: dangerRed,
                                   fontSize: 13,

@@ -98,7 +98,7 @@ class GrandMockProvider extends ChangeNotifier {
   }
 
   void setNegativeMarks(double value) {
-    negativeMarks = value;
+    negativeMarks = value.abs();
     notifyListeners();
   }
 
@@ -338,9 +338,12 @@ class GrandMockProvider extends ChangeNotifier {
         return item;
       }).toList();
 
+      final double normalizedNegativeMark = negativeMarks.abs();
+
       await _apiService.saveGrandMock(
         title: title.trim(),
         marksPerQuestion: marksPerQuestion,
+        negativeMarks: normalizedNegativeMark,
         durationMinutes: durationMinutes,
         totalQuestions: questions.length,
         questions: mappedQuestions,

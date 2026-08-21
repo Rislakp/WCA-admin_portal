@@ -118,6 +118,7 @@ class ExamApiService {
   Future<Map<String, dynamic>> saveGrandMock({
     required String title,
     required double marksPerQuestion,
+    double negativeMarks = 0.0,
     required int durationMinutes,
     required int totalQuestions,
     required List<Map<String, dynamic>> questions,
@@ -130,9 +131,13 @@ class ExamApiService {
       if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
     };
 
+    final double normalizedNegativeMark = negativeMarks.abs();
+
     final body = json.encode({
       'title': title,
       'marksPerQuestion': marksPerQuestion,
+      'negativeMark': normalizedNegativeMark,
+      'negativeMarks': normalizedNegativeMark,
       'durationMinutes': durationMinutes,
       'totalQuestions': totalQuestions,
       'questions': questions,
