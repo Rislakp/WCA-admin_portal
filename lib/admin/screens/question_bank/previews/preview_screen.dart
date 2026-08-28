@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 class PreviewScreen extends StatefulWidget {
   const PreviewScreen({super.key});
@@ -83,7 +83,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
         Text(
           "Student Preview",
           style: TextStyle(
-            fontSize: 26,
+            fontSize: 28,
             fontWeight: FontWeight.bold,
             color: Color(0xFF172033),
             letterSpacing: -0.5,
@@ -93,7 +93,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
         Text(
           "Exactly how students will see this question.",
           style: TextStyle(
-            fontSize: 13.5,
+            fontSize: 15.5,
             color: Color(0xFF667085),
           ),
         ),
@@ -163,7 +163,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
               Text(
                 viewType,
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 14.5,
                   fontWeight: FontWeight.bold,
                   color: isActive ? green : const Color(0xFF667085),
                 ),
@@ -225,7 +225,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                 child: const Text(
                   "Question 1 of 60",
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 14,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF3B82F6), // Blue Text
                   ),
@@ -240,7 +240,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                 child: const Text(
                   "+4 / -1 · 90s",
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 14,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFFEA580C), // Orange/Brown Text
                   ),
@@ -254,7 +254,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
           const Text(
             "A 58-year-old man presents with crushing retrosternal chest pain radiating to the left arm. ECG shows ST elevation in leads II, III and aVF. Which coronary artery is most likely occluded?",
             style: TextStyle(
-              fontSize: 15,
+              fontSize: 17,
               fontWeight: FontWeight.bold,
               color: Color(0xFF172033),
               height: 1.5,
@@ -278,7 +278,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
             child: const Text(
               "ECG attachment preview",
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 15,
                 fontWeight: FontWeight.w500,
                 color: Color(0xFF98A2B3),
               ),
@@ -326,7 +326,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                           child: Text(
                             letter,
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 14,
                               fontWeight: FontWeight.bold,
                               color: isSelected ? Colors.white : const Color(0xFF667085),
                             ),
@@ -339,7 +339,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                           child: Text(
                             _options[index],
                             style: const TextStyle(
-                              fontSize: 13,
+                              fontSize: 15,
                               fontWeight: FontWeight.w600,
                               color: Color(0xFF172033),
                             ),
@@ -385,7 +385,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
             ),
             child: const Text(
               "< Back",
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
             ),
           ),
 
@@ -393,7 +393,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
           const Text(
             "Step 4 of 4 · Preview",
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: 14.5,
               fontWeight: FontWeight.w500,
               color: Color(0xFF667085),
             ),
@@ -415,7 +415,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
             ),
             child: const Text(
               "Save & Publish",
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -423,3 +423,4 @@ class _PreviewScreenState extends State<PreviewScreen> {
     );
   }
 }
+

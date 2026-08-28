@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../model/student_model.dart';
 import 'status_chip.dart';
 import 'action_buttons.dart';
@@ -45,7 +45,7 @@ class StudentMobileCard extends StatelessWidget {
                     style: TextStyle(
                       color: avatarColor,
                       fontWeight: FontWeight.bold,
-                      fontSize: 14,
+                      fontSize: 16,
                     ),
                   ),
                 ),
@@ -59,7 +59,7 @@ class StudentMobileCard extends StatelessWidget {
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           color: Color(0xFF111827),
-                          fontSize: 15,
+                          fontSize: 17,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -67,7 +67,7 @@ class StudentMobileCard extends StatelessWidget {
                         student.email,
                         style: const TextStyle(
                           color: Color(0xFF6B7280),
-                          fontSize: 12,
+                          fontSize: 14,
                         ),
                       ),
                     ],
@@ -87,7 +87,7 @@ class StudentMobileCard extends StatelessWidget {
                 const Text(
                   'Score',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 15,
                     color: Color(0xFF6B7280),
                   ),
                 ),
@@ -97,7 +97,7 @@ class StudentMobileCard extends StatelessWidget {
                   label: const Text(
                     'View Scores',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: Color(0xFF3B82F6),
                     ),
@@ -121,7 +121,7 @@ class StudentMobileCard extends StatelessWidget {
                 const Text(
                   'Actions',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: Color(0xFF9CA3AF),
                   ),
@@ -152,7 +152,7 @@ class StudentMobileCard extends StatelessWidget {
           value,
           style: const TextStyle(
             color: Color(0xFF374151),
-            fontSize: 12,
+            fontSize: 14,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -163,7 +163,7 @@ class StudentMobileCard extends StatelessWidget {
         style: TextStyle(
           color: isHighlight ? const Color(0xFF111827) : const Color(0xFF4B5563),
           fontWeight: isHighlight ? FontWeight.w600 : FontWeight.normal,
-          fontSize: 13,
+          fontSize: 15,
         ),
       );
     }
@@ -174,7 +174,7 @@ class StudentMobileCard extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(
-            fontSize: 13,
+            fontSize: 15,
             color: Color(0xFF6B7280),
           ),
         ),
@@ -183,3 +183,4 @@ class StudentMobileCard extends StatelessWidget {
     );
   }
 }
+

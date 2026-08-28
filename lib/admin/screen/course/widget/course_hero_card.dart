@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../../../models/course_management_model.dart';
 
 class CourseHeroCard extends StatelessWidget {
@@ -29,7 +29,7 @@ class CourseHeroCard extends StatelessWidget {
           Text(
             text,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 14,
               fontWeight: FontWeight.w600,
               color: iconColor.withOpacity(0.9),
             ),
@@ -106,7 +106,7 @@ class CourseHeroCard extends StatelessWidget {
                             Text(
                               course.status,
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 13,
                                 fontWeight: FontWeight.bold,
                                 color: course.status.toLowerCase() == 'published'
                                     ? Colors.green[800]
@@ -128,7 +128,7 @@ class CourseHeroCard extends StatelessWidget {
                           child: const Text(
                             '★ Bestseller',
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 13,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF856404),
                             ),
@@ -155,7 +155,7 @@ class CourseHeroCard extends StatelessWidget {
                   child: const Text(
                     'MATERIA MEDICA',
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.bold,
                       color: Colors.teal,
                       letterSpacing: 0.5,
@@ -166,7 +166,7 @@ class CourseHeroCard extends StatelessWidget {
                 Text(
                   course.title,
                   style: const TextStyle(
-                    fontSize: 24,
+                    fontSize: 26,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF0F172A),
                     height: 1.3,
@@ -176,7 +176,7 @@ class CourseHeroCard extends StatelessWidget {
                 Text(
                   course.description,
                   style: const TextStyle(
-                    fontSize: 14,
+                    fontSize: 16,
                     color: Color(0xFF475569),
                     height: 1.6,
                   ),
@@ -196,7 +196,7 @@ class CourseHeroCard extends StatelessWidget {
                             child: const Text(
                               'DR',
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 13,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.teal,
                               ),
@@ -206,7 +206,7 @@ class CourseHeroCard extends StatelessWidget {
                           Text(
                             course.instructor,
                             style: const TextStyle(
-                              fontSize: 13,
+                              fontSize: 15,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF0F172A),
                             ),
@@ -252,7 +252,7 @@ class CourseHeroCard extends StatelessWidget {
                             child: const Text(
                               'DR',
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 14,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.teal,
                               ),
@@ -265,7 +265,7 @@ class CourseHeroCard extends StatelessWidget {
                               const Text(
                                 'INSTRUCTOR',
                                 style: TextStyle(
-                                  fontSize: 9,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.bold,
                                   color: Color(0xFF94A3B8),
                                 ),
@@ -274,7 +274,7 @@ class CourseHeroCard extends StatelessWidget {
                               Text(
                                 course.instructor,
                                 style: const TextStyle(
-                                  fontSize: 14,
+                                  fontSize: 16,
                                   fontWeight: FontWeight.bold,
                                   color: Color(0xFF0F172A),
                                 ),
@@ -316,3 +316,4 @@ class CourseHeroCard extends StatelessWidget {
     );
   }
 }
+

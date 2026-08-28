@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../../../models/course_management_model.dart';
 
 class VersionHistoryCard extends StatelessWidget {
@@ -31,7 +31,7 @@ class VersionHistoryCard extends StatelessWidget {
           const Text(
             'Version History',
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 16,
               fontWeight: FontWeight.bold,
               color: Color(0xFF0F172A),
             ),
@@ -43,7 +43,7 @@ class VersionHistoryCard extends StatelessWidget {
               child: const Center(
                 child: Text(
                   'No recent updates.',
-                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
                 ),
               ),
             )
@@ -93,7 +93,7 @@ class VersionHistoryCard extends StatelessWidget {
                               Text(
                                 item.action,
                                 style: const TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                   color: Color(0xFF334155),
                                   height: 1.4,
@@ -105,7 +105,7 @@ class VersionHistoryCard extends StatelessWidget {
                                   Text(
                                     item.author,
                                     style: const TextStyle(
-                                      fontSize: 10,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                       color: Colors.teal,
                                     ),
@@ -114,7 +114,7 @@ class VersionHistoryCard extends StatelessWidget {
                                   const Text(
                                     '•',
                                     style: TextStyle(
-                                      fontSize: 10,
+                                      fontSize: 12,
                                       color: Color(0xFF94A3B8),
                                     ),
                                   ),
@@ -122,7 +122,7 @@ class VersionHistoryCard extends StatelessWidget {
                                   Text(
                                     item.timestamp,
                                     style: const TextStyle(
-                                      fontSize: 10,
+                                      fontSize: 12,
                                       color: Color(0xFF94A3B8),
                                     ),
                                   ),
@@ -142,3 +142,4 @@ class VersionHistoryCard extends StatelessWidget {
     );
   }
 }
+

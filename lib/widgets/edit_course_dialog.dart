@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/course_model.dart';
 import '../providers/course_provider.dart';
@@ -141,7 +141,7 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
                 children: [
                   const Text(
                     'Edit Course',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
@@ -301,3 +301,4 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
     );
   }
 }
+

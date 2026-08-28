@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:homeopathy/admin/screens/auth/login/screen/admin_login_screen.dart';
 import 'package:homeopathy/admin/screens/auth/provider/auth_provider.dart';
@@ -79,7 +79,7 @@ class AppDrawerFooter extends StatelessWidget {
                                     style: TextStyle(
                                       color: AppColors.textPrimary,
                                       fontWeight: FontWeight.w600,
-                                      fontSize: 12,
+                                      fontSize: 14,
                                     ),
                                   ),
                                 ),
@@ -137,7 +137,7 @@ class AppDrawerFooter extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: AppColors.danger,
-                              fontSize: 12,
+                              fontSize: 14,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -160,11 +160,11 @@ class AppDrawerFooter extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text(
           'Confirm Logout',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
         ),
         content: const Text(
           'Are you sure you want to log out of White Coat Academy Admin Portal?',
-          style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+          style: TextStyle(fontSize: 16, color: AppColors.textSecondary),
         ),
         actions: [
           TextButton(
@@ -205,3 +205,4 @@ class AppDrawerFooter extends StatelessWidget {
     );
   }
 }
+

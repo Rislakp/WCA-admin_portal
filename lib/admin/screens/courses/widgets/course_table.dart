@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/providers/course_management_provider.dart';
 import 'package:provider/provider.dart';
 import '../../../screen/course/course_details_screen.dart';
@@ -43,7 +43,7 @@ class CourseTableSection extends StatelessWidget {
                     'THUMBNAIL',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 11,
+                      fontSize: 13,
                       color: Color(0xFF64748B),
                     ),
                   ),
@@ -53,7 +53,7 @@ class CourseTableSection extends StatelessWidget {
                     'COURSE NAME',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 11,
+                      fontSize: 13,
                       color: Color(0xFF64748B),
                     ),
                   ),
@@ -63,7 +63,7 @@ class CourseTableSection extends StatelessWidget {
                     'CATEGORY',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 11,
+                      fontSize: 13,
                       color: Color(0xFF64748B),
                     ),
                   ),
@@ -73,7 +73,7 @@ class CourseTableSection extends StatelessWidget {
                     'INSTRUCTOR',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 11,
+                      fontSize: 13,
                       color: Color(0xFF64748B),
                     ),
                   ),
@@ -83,7 +83,7 @@ class CourseTableSection extends StatelessWidget {
                     'DURATION',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 11,
+                      fontSize: 13,
                       color: Color(0xFF64748B),
                     ),
                   ),
@@ -93,7 +93,7 @@ class CourseTableSection extends StatelessWidget {
                     'PRICE',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 11,
+                      fontSize: 13,
                       color: Color(0xFF64748B),
                     ),
                   ),
@@ -103,7 +103,7 @@ class CourseTableSection extends StatelessWidget {
                     'STUDENTS',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 11,
+                      fontSize: 13,
                       color: Color(0xFF64748B),
                     ),
                   ),
@@ -113,7 +113,7 @@ class CourseTableSection extends StatelessWidget {
                     'RATING',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 11,
+                      fontSize: 13,
                       color: Color(0xFF64748B),
                     ),
                   ),
@@ -123,7 +123,7 @@ class CourseTableSection extends StatelessWidget {
                     'STATUS',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 11,
+                      fontSize: 13,
                       color: Color(0xFF64748B),
                     ),
                   ),
@@ -133,7 +133,7 @@ class CourseTableSection extends StatelessWidget {
                     'ACTIONS',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 11,
+                      fontSize: 13,
                       color: Color(0xFF64748B),
                     ),
                   ),
@@ -167,14 +167,14 @@ class CourseTableSection extends StatelessWidget {
                             course.name,
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                              fontSize: 16,
                               color: Color(0xFF0F172A),
                             ),
                           ),
                           Text(
                             course.id,
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 13,
                               color: Color(0xFF94A3B8),
                             ),
                           ),
@@ -194,7 +194,7 @@ class CourseTableSection extends StatelessWidget {
                         child: Text(
                           course.category,
                           style: const TextStyle(
-                            fontSize: 12,
+                            fontSize: 14,
                             color: Color(0xFF475569),
                             fontWeight: FontWeight.w500,
                           ),
@@ -205,7 +205,7 @@ class CourseTableSection extends StatelessWidget {
                       Text(
                         course.instructor,
                         style: const TextStyle(
-                          fontSize: 13,
+                          fontSize: 15,
                           fontWeight: FontWeight.w500,
                           color: Color(0xFF334155),
                         ),
@@ -215,7 +215,7 @@ class CourseTableSection extends StatelessWidget {
                       Text(
                         course.duration,
                         style: const TextStyle(
-                          fontSize: 13,
+                          fontSize: 15,
                           color: Color(0xFF475569),
                         ),
                       ),
@@ -224,7 +224,7 @@ class CourseTableSection extends StatelessWidget {
                       Text(
                         course.price,
                         style: const TextStyle(
-                          fontSize: 14,
+                          fontSize: 16,
                           fontWeight: FontWeight.w800,
                           color: Color(0xFF0F172A),
                         ),
@@ -234,7 +234,7 @@ class CourseTableSection extends StatelessWidget {
                       Text(
                         '${course.students}',
                         style: const TextStyle(
-                          fontSize: 13,
+                          fontSize: 15,
                           fontWeight: FontWeight.w600,
                           color: Color(0xFF334155),
                         ),
@@ -252,7 +252,7 @@ class CourseTableSection extends StatelessWidget {
                           Text(
                             '${course.rating}',
                             style: const TextStyle(
-                              fontSize: 13,
+                              fontSize: 15,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF0F172A),
                             ),
@@ -289,7 +289,7 @@ class CourseTableSection extends StatelessWidget {
                             Text(
                               course.status,
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 13,
                                 fontWeight: FontWeight.bold,
                                 color: isPublished
                                     ? const Color(0xFF15803D)
@@ -349,3 +349,4 @@ class CourseTableSection extends StatelessWidget {
     );
   }
 }
+

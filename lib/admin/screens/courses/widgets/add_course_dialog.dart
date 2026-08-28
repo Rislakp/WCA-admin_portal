@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/courses/provider/course_provider.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:provider/provider.dart';
@@ -125,7 +125,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                 children: [
                   const Text(
                     'Add New Course',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
@@ -307,3 +307,4 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
     );
   }
 }
+

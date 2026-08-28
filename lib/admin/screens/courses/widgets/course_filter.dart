@@ -1,4 +1,4 @@
-// import 'package:flutter/material.dart';
+﻿// import 'package:flutter/material.dart';
 // import 'package:homeopathy/admin/providers/course_management_provider.dart';
 // import 'package:provider/provider.dart';
 
@@ -61,7 +61,7 @@
 //         onChanged: notifier.setSearch,
 //         decoration: InputDecoration(
 //           hintText: 'Search Courses...',
-//           hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+//           hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 15),
 //           prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 20),
 //           filled: true,
 //           fillColor: const Color(0xFFF8FAFC),
@@ -87,7 +87,7 @@
 //         child: DropdownButton<String>(
 //           value: items.contains(value) ? value : items.first,
 //           icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B), size: 18),
-//           style: const TextStyle(color: Color(0xFF334155), fontSize: 13, fontWeight: FontWeight.w600),
+//           style: const TextStyle(color: Color(0xFF334155), fontSize: 15, fontWeight: FontWeight.w600),
 //           items: items.map((i) => DropdownMenuItem(value: i, child: Text(i))).toList(),
 //           onChanged: (v) { if (v != null) onChanged(v); },
 //         ),

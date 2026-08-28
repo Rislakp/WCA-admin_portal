@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../admin/screens/courses/model/course_model.dart';
 import '../utils/app_colors.dart';
@@ -47,12 +47,12 @@ class ViewCourseDialog extends StatelessWidget {
               children: [
                 Text(
                   label.toUpperCase(),
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.textLight),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textLight),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                 ),
               ],
             ),
@@ -101,14 +101,14 @@ class ViewCourseDialog extends StatelessWidget {
                       children: [
                         Text(
                           course.title,
-                          style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                          style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 4),
                         Text(
                           'by ${course.instructor}',
-                          style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 13),
+                          style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 15),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -145,7 +145,7 @@ class ViewCourseDialog extends StatelessWidget {
                   // Description label & text
                   const Text(
                     'COURSE DESCRIPTION',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textLight),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textLight),
                   ),
                   const SizedBox(height: 6),
                   Container(
@@ -159,7 +159,7 @@ class ViewCourseDialog extends StatelessWidget {
                     child: SingleChildScrollView(
                       child: Text(
                         course.description.isNotEmpty ? course.description : 'No description provided.',
-                        style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.5),
+                        style: const TextStyle(fontSize: 15, color: AppColors.textSecondary, height: 1.5),
                       ),
                     ),
                   ),
@@ -186,3 +186,4 @@ class ViewCourseDialog extends StatelessWidget {
     );
   }
 }
+

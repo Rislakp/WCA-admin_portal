@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../models/course_management_model.dart';
 import '../../../providers/course_management_provider.dart';
@@ -35,7 +35,7 @@ class QuickActionsCard extends StatelessWidget {
           const Text(
             'Quick Actions',
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 16,
               fontWeight: FontWeight.bold,
               color: Color(0xFF0F172A),
             ),
@@ -46,7 +46,7 @@ class QuickActionsCard extends StatelessWidget {
             children: [
               const Text(
                 'Change Status:',
-                style: TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 14, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -65,7 +65,7 @@ class QuickActionsCard extends StatelessWidget {
                         borderSide: const BorderSide(color: Colors.teal),
                       ),
                     ),
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF0F172A), fontWeight: FontWeight.bold),
+                    style: const TextStyle(fontSize: 14, color: Color(0xFF0F172A), fontWeight: FontWeight.bold),
                     items: (() {
                       final statuses = ['Published', 'Draft', 'Archived'];
                       if (!statuses.contains(course.status)) {
@@ -195,3 +195,4 @@ class QuickActionsCard extends StatelessWidget {
     );
   }
 }
+

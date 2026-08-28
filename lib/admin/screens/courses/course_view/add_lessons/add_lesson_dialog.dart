@@ -1,4 +1,4 @@
-import 'package:file_picker/file_picker.dart';
+﻿import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -177,7 +177,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                     Text(
                       "Add Lesson",
                       style: GoogleFonts.inter(
-                        fontSize: 20,
+                        fontSize: 22,
                         fontWeight: FontWeight.w800,
                         color: textColor,
                       ),
@@ -213,7 +213,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                         Text(
                           "Module",
                           style: GoogleFonts.inter(
-                            fontSize: 12,
+                            fontSize: 14,
                             fontWeight: FontWeight.bold,
                             color: labelColor,
                           ),
@@ -224,7 +224,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                           dropdownColor: dialogBg,
                           isExpanded: true,
                           icon: Icon(Icons.keyboard_arrow_down, color: secColor, size: 20),
-                          style: GoogleFonts.inter(color: textColor, fontSize: 13),
+                          style: GoogleFonts.inter(color: textColor, fontSize: 15),
                           decoration: _getInputDecoration(fieldBg, border),
                           items: modulesList.map((mod) {
                             return DropdownMenuItem<String>(
@@ -243,7 +243,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                   mod.title,
                                   style: GoogleFonts.inter(
                                     color: textColor,
-                                    fontSize: 13,
+                                    fontSize: 15,
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -263,7 +263,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                         Text(
                           "Lesson Title",
                           style: GoogleFonts.inter(
-                            fontSize: 12,
+                            fontSize: 14,
                             fontWeight: FontWeight.bold,
                             color: labelColor,
                           ),
@@ -271,13 +271,13 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                         const SizedBox(height: 8),
                         TextFormField(
                           controller: _titleController,
-                          style: GoogleFonts.inter(color: textColor, fontSize: 13),
+                          style: GoogleFonts.inter(color: textColor, fontSize: 15),
                           validator: (val) => val == null || val.trim().isEmpty ? "Title is required" : null,
                           decoration: _getInputDecoration(fieldBg, border).copyWith(
                             hintText: "e.g. Understanding Miasms in Practice",
                             hintStyle: GoogleFonts.inter(
                               color: isDark ? const Color(0xFF64748B) : const Color(0xFF9CA3AF),
-                              fontSize: 13,
+                              fontSize: 15,
                             ),
                           ),
                         ),
@@ -288,7 +288,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                         Text(
                           "Lesson Type",
                           style: GoogleFonts.inter(
-                            fontSize: 12,
+                            fontSize: 14,
                             fontWeight: FontWeight.bold,
                             color: labelColor,
                           ),
@@ -299,7 +299,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                           dropdownColor: dialogBg,
                           isExpanded: true,
                           icon: Icon(Icons.keyboard_arrow_down, color: secColor, size: 20),
-                          style: GoogleFonts.inter(color: textColor, fontSize: 13),
+                          style: GoogleFonts.inter(color: textColor, fontSize: 15),
                           decoration: _getInputDecoration(fieldBg, border),
                           items: [
                             DropdownMenuItem(
@@ -404,7 +404,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                         Text(
                           "Upload File / Link",
                           style: GoogleFonts.inter(
-                            fontSize: 12,
+                            fontSize: 14,
                             fontWeight: FontWeight.bold,
                             color: labelColor,
                           ),
@@ -430,7 +430,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                   child: Text(
                                     "Choose File",
                                     style: GoogleFonts.inter(
-                                      fontSize: 12,
+                                      fontSize: 14,
                                       color: isDark ? Colors.white : const Color(0xFF374151),
                                     ),
                                   ),
@@ -440,7 +440,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                   child: Text(
                                     _selectedFileName ?? "No file chosen",
                                     style: GoogleFonts.inter(
-                                      fontSize: 13,
+                                      fontSize: 15,
                                       color: _selectedFileName == null 
                                           ? (isDark ? const Color(0xFF94A3B8) : const Color(0xFF4B5563))
                                           : textColor,
@@ -479,7 +479,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                         style: GoogleFonts.inter(
                           color: secColor,
                           fontWeight: FontWeight.w600,
-                          fontSize: 13,
+                          fontSize: 15,
                         ),
                       ),
                     ),
@@ -542,7 +542,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                         "Add Lesson",
                         style: GoogleFonts.inter(
                           fontWeight: FontWeight.bold,
-                          fontSize: 13,
+                          fontSize: 15,
                         ),
                       ),
                     ),

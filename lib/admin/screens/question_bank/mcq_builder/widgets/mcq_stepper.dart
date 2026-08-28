@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 class McqStepper extends StatelessWidget {
   final double parentWidth;
@@ -64,7 +64,7 @@ class McqStepper extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(
-            fontSize: 13,
+            fontSize: 15,
             fontWeight: FontWeight.bold,
             color: Color(0xFF172033),
           ),
@@ -89,7 +89,7 @@ class McqStepper extends StatelessWidget {
           child: const Text(
             "2",
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 14,
               fontWeight: FontWeight.bold,
               color: Color(0xFF5F0515),
             ),
@@ -99,7 +99,7 @@ class McqStepper extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(
-            fontSize: 13,
+            fontSize: 15,
             fontWeight: FontWeight.bold,
             color: Color(0xFF5F0515),
           ),
@@ -125,7 +125,7 @@ class McqStepper extends StatelessWidget {
           child: const Text(
             "3",
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 14,
               fontWeight: FontWeight.bold,
               color: Color(0xFF667085),
             ),
@@ -135,7 +135,7 @@ class McqStepper extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(
-            fontSize: 13,
+            fontSize: 15,
             fontWeight: FontWeight.w500,
             color: Color(0xFF667085),
           ),
@@ -154,3 +154,4 @@ class McqStepper extends StatelessWidget {
     );
   }
 }
+

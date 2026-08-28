@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../../models/admin_data_models.dart';
 import '../../theme/admin_colors.dart';
 
@@ -57,7 +57,7 @@ class AdminStatCard extends StatelessWidget {
                     Text(
                       item.changePercentage,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 13,
                         fontWeight: FontWeight.bold,
                         color: item.isPositive ? AppColors.success : AppColors.danger,
                       ),
@@ -72,7 +72,7 @@ class AdminStatCard extends StatelessWidget {
             item.title,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: AppColors.textSecondary,
-                  fontSize: 13,
+                  fontSize: 15,
                   fontWeight: FontWeight.w500,
                 ),
           ),
@@ -81,7 +81,7 @@ class AdminStatCard extends StatelessWidget {
             item.value,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.bold,
-                  fontSize: 24,
+                  fontSize: 26,
                   color: AppColors.textPrimary,
                 ),
           ),
@@ -90,4 +90,5 @@ class AdminStatCard extends StatelessWidget {
     );
   }
 }
+
 

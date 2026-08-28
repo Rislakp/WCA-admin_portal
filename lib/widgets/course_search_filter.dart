@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/course_provider.dart';
 import '../utils/app_colors.dart';
@@ -60,7 +60,7 @@ class _CourseSearchFilterState extends State<CourseSearchFilter> {
                 value: cat,
                 child: Text(
                   cat,
-                  style: const TextStyle(fontSize: 13, color: AppColors.textPrimary, fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontSize: 15, color: AppColors.textPrimary, fontWeight: FontWeight.bold),
                 ),
               );
             }).toList(),
@@ -70,7 +70,7 @@ class _CourseSearchFilterState extends State<CourseSearchFilter> {
               }
             },
             icon: const Icon(Icons.arrow_drop_down, color: AppColors.textSecondary),
-            style: const TextStyle(fontSize: 13),
+            style: const TextStyle(fontSize: 15),
           ),
         ),
       );
@@ -87,7 +87,7 @@ class _CourseSearchFilterState extends State<CourseSearchFilter> {
             onChanged: (val) => provider.searchCourses(val),
             decoration: InputDecoration(
               hintText: 'Search courses...',
-              hintStyle: const TextStyle(fontSize: 13, color: AppColors.textLight),
+              hintStyle: const TextStyle(fontSize: 15, color: AppColors.textLight),
               prefixIcon: const Icon(Icons.search, size: 18, color: AppColors.textLight),
               suffixIcon: provider.searchQuery.isNotEmpty
                   ? IconButton(
@@ -112,7 +112,7 @@ class _CourseSearchFilterState extends State<CourseSearchFilter> {
                 borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
               ),
             ),
-            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+            style: const TextStyle(fontSize: 15, color: AppColors.textPrimary),
           ),
         ),
       ),
@@ -166,3 +166,4 @@ class _CourseSearchFilterState extends State<CourseSearchFilter> {
     );
   }
 }
+

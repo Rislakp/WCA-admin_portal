@@ -1,4 +1,4 @@
-import 'package:file_picker/file_picker.dart';
+﻿import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/models/video_model.dart';
@@ -154,7 +154,7 @@ class _UploadVideoDialogState extends State<UploadVideoDialog> {
                   Text(
                     isEditing ? 'Edit Video Details' : 'Upload New Video',
                     style: GoogleFonts.inter(
-                      fontSize: 20,
+                      fontSize: 22,
                       fontWeight: FontWeight.bold,
                       color: const Color(0xFF111827),
                     ),
@@ -178,7 +178,7 @@ class _UploadVideoDialogState extends State<UploadVideoDialog> {
                         'Video Title',
                         style: GoogleFonts.inter(
                           fontWeight: FontWeight.w600,
-                          fontSize: 14,
+                          fontSize: 16,
                           color: const Color(0xFF374151),
                         ),
                       ),
@@ -216,7 +216,7 @@ class _UploadVideoDialogState extends State<UploadVideoDialog> {
                         'Course / Category',
                         style: GoogleFonts.inter(
                           fontWeight: FontWeight.w600,
-                          fontSize: 14,
+                          fontSize: 16,
                           color: const Color(0xFF374151),
                         ),
                       ),
@@ -264,7 +264,7 @@ class _UploadVideoDialogState extends State<UploadVideoDialog> {
                         'Description',
                         style: GoogleFonts.inter(
                           fontWeight: FontWeight.w600,
-                          fontSize: 14,
+                          fontSize: 16,
                           color: const Color(0xFF374151),
                         ),
                       ),
@@ -304,7 +304,7 @@ class _UploadVideoDialogState extends State<UploadVideoDialog> {
                                   'Duration (MM:SS)',
                                   style: GoogleFonts.inter(
                                     fontWeight: FontWeight.w600,
-                                    fontSize: 14,
+                                    fontSize: 16,
                                     color: const Color(0xFF374151),
                                   ),
                                 ),
@@ -351,7 +351,7 @@ class _UploadVideoDialogState extends State<UploadVideoDialog> {
                                   'Video Settings',
                                   style: GoogleFonts.inter(
                                     fontWeight: FontWeight.w600,
-                                    fontSize: 14,
+                                    fontSize: 16,
                                     color: const Color(0xFF374151),
                                   ),
                                 ),
@@ -360,7 +360,7 @@ class _UploadVideoDialogState extends State<UploadVideoDialog> {
                                   title: Text(
                                     'Demo Video',
                                     style: GoogleFonts.inter(
-                                      fontSize: 13,
+                                      fontSize: 15,
                                       fontWeight: FontWeight.w500,
                                     ),
                                   ),
@@ -392,7 +392,7 @@ class _UploadVideoDialogState extends State<UploadVideoDialog> {
                                 _pickedVideoName != null ? 'Re-pick Video' : 'Pick Video File',
                                 style: GoogleFonts.inter(
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 13,
+                                  fontSize: 15,
                                   color: const Color(0xFF16A34A),
                                 ),
                               ),
@@ -415,7 +415,7 @@ class _UploadVideoDialogState extends State<UploadVideoDialog> {
                                 _pickedThumbnailName != null ? 'Re-pick Image' : 'Pick Thumbnail',
                                 style: GoogleFonts.inter(
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 13,
+                                  fontSize: 15,
                                   color: const Color(0xFF16A34A),
                                 ),
                               ),
@@ -444,7 +444,7 @@ class _UploadVideoDialogState extends State<UploadVideoDialog> {
                                 child: Text(
                                   'Video: $_pickedVideoName',
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF4B5563)),
+                                  style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF4B5563)),
                                 ),
                               ),
                             ],
@@ -459,7 +459,7 @@ class _UploadVideoDialogState extends State<UploadVideoDialog> {
                               child: Text(
                                 'Thumbnail: $_pickedThumbnailName',
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF4B5563)),
+                                style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF4B5563)),
                               ),
                             ),
                           ],
@@ -512,3 +512,4 @@ class _UploadVideoDialogState extends State<UploadVideoDialog> {
     );
   }
 }
+

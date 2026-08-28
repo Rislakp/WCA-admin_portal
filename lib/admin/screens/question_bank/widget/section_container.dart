@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 class SectionCard extends StatelessWidget {
   final String title;
@@ -31,7 +31,7 @@ class SectionCard extends StatelessWidget {
           Text(
             title,
             style: const TextStyle(
-              fontSize: 11,
+              fontSize: 13,
               fontWeight: FontWeight.bold,
               color: Color(0xFF667085),
               letterSpacing: 0.8,
@@ -44,4 +44,5 @@ class SectionCard extends StatelessWidget {
     );
   }
 }
+
 

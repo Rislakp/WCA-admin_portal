@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../models/course_management_model.dart';
 import '../../../providers/course_management_provider.dart';
@@ -56,7 +56,7 @@ class _CourseContentSectionState extends State<CourseContentSection> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text(
             'Add New Lesson',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
           ),
           content: SizedBox(
             width: 450,
@@ -76,7 +76,7 @@ class _CourseContentSectionState extends State<CourseContentSection> {
                             m.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 13),
+                            style: const TextStyle(fontSize: 15),
                           ),
                         );
                       }).toList(),
@@ -137,8 +137,8 @@ class _CourseContentSectionState extends State<CourseContentSection> {
                     ),
                     const SizedBox(height: 16),
                     SwitchListTile(
-                      title: const Text('Require Enrollment Lock', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Students must buy course to unlock this lesson', style: TextStyle(fontSize: 11)),
+                      title: const Text('Require Enrollment Lock', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                      subtitle: const Text('Students must buy course to unlock this lesson', style: TextStyle(fontSize: 13)),
                       value: isLocked,
                       activeColor: Colors.teal,
                       contentPadding: EdgeInsets.zero,
@@ -236,7 +236,7 @@ class _CourseContentSectionState extends State<CourseContentSection> {
                   const Text(
                     'Course Content',
                     style: TextStyle(
-                      fontSize: 18,
+                      fontSize: 20,
                       fontWeight: FontWeight.bold,
                       color: Color(0xFF0F172A),
                     ),
@@ -245,7 +245,7 @@ class _CourseContentSectionState extends State<CourseContentSection> {
                   Text(
                     '${widget.course.modules.length} Modules • ${widget.course.modules.fold<int>(0, (sum, m) => sum + m.lessons.length)} Lessons total',
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 14,
                       color: Color(0xFF64748B),
                     ),
                   ),
@@ -274,7 +274,7 @@ class _CourseContentSectionState extends State<CourseContentSection> {
               child: const Center(
                 child: Text(
                   'No content modules found. Add a lesson to get started.',
-                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 15),
                 ),
               ),
             )
@@ -316,7 +316,7 @@ class _CourseContentSectionState extends State<CourseContentSection> {
                                 child: Text(
                                   module.title,
                                   style: const TextStyle(
-                                    fontSize: 14,
+                                    fontSize: 16,
                                     fontWeight: FontWeight.bold,
                                     color: Color(0xFF0F172A),
                                   ),
@@ -332,7 +332,7 @@ class _CourseContentSectionState extends State<CourseContentSection> {
                                 child: Text(
                                   '${module.lessons.length} Lessons',
                                   style: const TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.teal,
                                   ),
@@ -355,7 +355,7 @@ class _CourseContentSectionState extends State<CourseContentSection> {
                                   child: Center(
                                     child: Text(
                                       'No lessons in this module yet.',
-                                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
                                     ),
                                   ),
                                 )
@@ -381,3 +381,4 @@ class _CourseContentSectionState extends State<CourseContentSection> {
     );
   }
 }
+

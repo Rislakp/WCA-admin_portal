@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 class CourseTreeItem extends StatelessWidget {
   final String label;
@@ -53,7 +53,7 @@ class CourseTreeItem extends StatelessWidget {
               child: Text(
                 label,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 15,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                   color: isSelected ? primaryGreen : const Color(0xFF172033),
                 ),

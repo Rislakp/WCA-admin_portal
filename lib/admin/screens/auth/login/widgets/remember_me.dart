@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/utils/app_colors.dart';
 
@@ -53,7 +53,7 @@ class RememberMeSection extends StatelessWidget {
                 Text(
                   'Remember me',
                   style: GoogleFonts.inter(
-                    fontSize: 14,
+                    fontSize: 16,
                     fontWeight: FontWeight.w500,
                     color: darkColor,
                   ),
@@ -74,7 +74,7 @@ class RememberMeSection extends StatelessWidget {
           child: Text(
             'Forgot Password?',
             style: GoogleFonts.inter(
-              fontSize: 14,
+              fontSize: 16,
               fontWeight: FontWeight.w600,
               color: primaryColor,
             ),

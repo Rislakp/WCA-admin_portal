@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 class StatusChip extends StatelessWidget {
   final String status;
@@ -61,7 +61,7 @@ class StatusChip extends StatelessWidget {
             status,
             style: TextStyle(
               color: textColor,
-              fontSize: 12,
+              fontSize: 14,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -70,3 +70,4 @@ class StatusChip extends StatelessWidget {
     );
   }
 }
+

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class DeleteSubscriptionDialog extends StatelessWidget {
@@ -41,7 +41,7 @@ class DeleteSubscriptionDialog extends StatelessWidget {
             'Delete Plan',
             style: GoogleFonts.inter(
               fontWeight: FontWeight.bold,
-              fontSize: 20,
+              fontSize: 22,
               color: const Color(0xFF111827),
             ),
           ),
@@ -54,7 +54,7 @@ class DeleteSubscriptionDialog extends StatelessWidget {
           Text(
             'Are you sure you want to delete this subscription plan?',
             style: GoogleFonts.inter(
-              fontSize: 15,
+              fontSize: 17,
               fontWeight: FontWeight.w600,
               color: const Color(0xFF111827),
             ),
@@ -63,7 +63,7 @@ class DeleteSubscriptionDialog extends StatelessWidget {
           Text(
             '"$planName"',
             style: GoogleFonts.inter(
-              fontSize: 14,
+              fontSize: 16,
               fontStyle: FontStyle.italic,
               color: const Color(0xFF4B5563),
             ),
@@ -72,7 +72,7 @@ class DeleteSubscriptionDialog extends StatelessWidget {
           Text(
             'Students will no longer be able to subscribe to this plan. This action is permanent.',
             style: GoogleFonts.inter(
-              fontSize: 13,
+              fontSize: 15,
               color: const Color(0xFF9CA3AF),
             ),
           ),
@@ -120,3 +120,4 @@ class DeleteSubscriptionDialog extends StatelessWidget {
     );
   }
 }
+

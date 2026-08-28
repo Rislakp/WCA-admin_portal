@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../../theme/admin_colors.dart';
 
 class AdminSearchFilterBar extends StatelessWidget {
@@ -76,7 +76,7 @@ class AdminSearchFilterBar extends StatelessWidget {
           hintText: 'Search records...',
           hintStyle: const TextStyle(
             color: AppColors.textMuted,
-            fontSize: 13,
+            fontSize: 15,
           ),
           prefixIcon: const Icon(
             Icons.search_rounded,
@@ -122,7 +122,7 @@ class AdminSearchFilterBar extends StatelessWidget {
           ),
           style: const TextStyle(
             color: AppColors.textPrimary,
-            fontSize: 13,
+            fontSize: 15,
             fontWeight: FontWeight.w500,
           ),
           items: filters.map((f) {
@@ -154,4 +154,5 @@ class AdminSearchFilterBar extends StatelessWidget {
     );
   }
 }
+
 

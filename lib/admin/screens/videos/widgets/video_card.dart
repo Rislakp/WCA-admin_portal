@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/models/video_model.dart';
 import 'delete_video_dialog.dart';
@@ -114,7 +114,7 @@ class _VideoCardState extends State<VideoCard> {
                             widget.video.duration,
                             style: GoogleFonts.inter(
                               color: Colors.white,
-                              fontSize: 11,
+                              fontSize: 13,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -134,7 +134,7 @@ class _VideoCardState extends State<VideoCard> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
-                        fontSize: 16,
+                        fontSize: 18,
                         fontWeight: FontWeight.bold,
                         color: const Color(0xFF111827),
                         height: 1.25,
@@ -148,7 +148,7 @@ class _VideoCardState extends State<VideoCard> {
                         Text(
                           widget.video.course,
                           style: GoogleFonts.inter(
-                            fontSize: 13,
+                            fontSize: 15,
                             color: const Color(0xFF4B5563),
                             fontWeight: FontWeight.w500,
                           ),
@@ -170,7 +170,7 @@ class _VideoCardState extends State<VideoCard> {
                         child: Text(
                           'DEMO',
                           style: GoogleFonts.inter(
-                            fontSize: 11,
+                            fontSize: 13,
                             color: const Color(0xFF16A34A),
                             fontWeight: FontWeight.bold,
                           ),
@@ -188,7 +188,7 @@ class _VideoCardState extends State<VideoCard> {
                       icon: const Icon(Icons.remove_red_eye_outlined, size: 16),
                       label: Text(
                         'View',
-                        style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+                        style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15),
                       ),
                       style: TextButton.styleFrom(
                         foregroundColor: const Color(0xFF16A34A),
@@ -294,3 +294,4 @@ class _VideoCardState extends State<VideoCard> {
     );
   }
 }
+

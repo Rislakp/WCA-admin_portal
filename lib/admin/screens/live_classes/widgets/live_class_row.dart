@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/models/live_class_model.dart';
 import 'package:intl/intl.dart';
@@ -102,7 +102,7 @@ class _LiveClassRowState extends State<LiveClassRow> {
                 Text(
                   lc.title,
                   style: GoogleFonts.inter(
-                    fontSize: 15,
+                    fontSize: 17,
                     fontWeight: FontWeight.bold,
                     color: const Color(0xFF111827),
                   ),
@@ -114,7 +114,7 @@ class _LiveClassRowState extends State<LiveClassRow> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
-                    fontSize: 12,
+                    fontSize: 14,
                     color: const Color(0xFF6B7280),
                   ),
                 ),
@@ -136,7 +136,7 @@ class _LiveClassRowState extends State<LiveClassRow> {
                     lc.instructor,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
-                      fontSize: 14,
+                      fontSize: 16,
                       color: const Color(0xFF374151),
                       fontWeight: FontWeight.w500,
                     ),
@@ -160,7 +160,7 @@ class _LiveClassRowState extends State<LiveClassRow> {
                       Text(
                         dateStr,
                         style: GoogleFonts.inter(
-                          fontSize: 13,
+                          fontSize: 15,
                           fontWeight: FontWeight.w600,
                           color: const Color(0xFF374151),
                         ),
@@ -168,7 +168,7 @@ class _LiveClassRowState extends State<LiveClassRow> {
                       Text(
                         timeStr,
                         style: GoogleFonts.inter(
-                          fontSize: 12,
+                          fontSize: 14,
                           color: const Color(0xFF6B7280),
                         ),
                       ),
@@ -187,7 +187,7 @@ class _LiveClassRowState extends State<LiveClassRow> {
               child: Text(
                 lc.status,
                 style: GoogleFonts.inter(
-                  fontSize: 12,
+                  fontSize: 14,
                   color: _getStatusTextColor(lc.status),
                   fontWeight: FontWeight.bold,
                 ),
@@ -260,7 +260,7 @@ class _LiveClassRowState extends State<LiveClassRow> {
                                   Text(
                                     lc.duration,
                                     style: GoogleFonts.inter(
-                                      fontSize: 12,
+                                      fontSize: 14,
                                       color: const Color(0xFF4B5563),
                                     ),
                                   ),
@@ -278,7 +278,7 @@ class _LiveClassRowState extends State<LiveClassRow> {
                                   Text(
                                     '${lc.enrolledStudents}',
                                     style: GoogleFonts.inter(
-                                      fontSize: 12,
+                                      fontSize: 14,
                                       color: const Color(0xFF4B5563),
                                     ),
                                   ),
@@ -340,3 +340,4 @@ class _LiveClassRowState extends State<LiveClassRow> {
     );
   }
 }
+

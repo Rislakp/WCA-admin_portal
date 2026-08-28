@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../utils/app_colors.dart';
 import '../../../models/course_management_model.dart';
@@ -151,7 +151,7 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
                 children: [
                   const Text(
                     'Update Academic Course Information',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                   ),
                   const SizedBox(height: 20),
                   // Course Name
@@ -296,3 +296,4 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
     );
   }
 }
+

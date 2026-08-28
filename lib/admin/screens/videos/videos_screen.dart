@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/models/video_model.dart';
 import 'package:homeopathy/admin/providers/video_provider.dart';
@@ -53,7 +53,7 @@ class _VideosScreenState extends State<VideosScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           color: Colors.white,
-                          fontSize: 16,
+                          fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -108,11 +108,11 @@ class _VideosScreenState extends State<VideosScreen> {
                                 children: [
                                   Text(
                                     '02:15',
-                                    style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
+                                    style: GoogleFonts.inter(color: Colors.white70, fontSize: 14),
                                   ),
                                   Text(
                                     video.duration,
-                                    style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
+                                    style: GoogleFonts.inter(color: Colors.white70, fontSize: 14),
                                   ),
                                 ],
                               ),
@@ -136,7 +136,7 @@ class _VideosScreenState extends State<VideosScreen> {
                       child: Text(
                         video.course,
                         style: GoogleFonts.inter(
-                          fontSize: 12,
+                          fontSize: 14,
                           color: const Color(0xFF86EFAC),
                           fontWeight: FontWeight.bold,
                         ),
@@ -148,7 +148,7 @@ class _VideosScreenState extends State<VideosScreen> {
                         video.description.isNotEmpty 
                             ? video.description 
                             : 'No video description provided.',
-                        style: GoogleFonts.inter(color: Colors.white70, fontSize: 13),
+                        style: GoogleFonts.inter(color: Colors.white70, fontSize: 15),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -182,7 +182,7 @@ class _VideosScreenState extends State<VideosScreen> {
                   Text(
                     'Videos Management',
                     style: GoogleFonts.inter(
-                      fontSize: 28,
+                      fontSize: 30,
                       fontWeight: FontWeight.bold,
                       color: const Color(0xFF111827),
                     ),
@@ -191,7 +191,7 @@ class _VideosScreenState extends State<VideosScreen> {
                   Text(
                     'Upload, view, and organize video lectures for your curriculum.',
                     style: GoogleFonts.inter(
-                      fontSize: 15,
+                      fontSize: 17,
                       color: const Color(0xFF4B5563),
                     ),
                   ),
@@ -276,3 +276,4 @@ class _VideosScreenState extends State<VideosScreen> {
     );
   }
 }
+

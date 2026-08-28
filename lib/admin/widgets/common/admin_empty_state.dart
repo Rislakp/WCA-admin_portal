@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../../theme/admin_colors.dart';
 
 class AdminEmptyState extends StatelessWidget {
@@ -43,7 +43,7 @@ class AdminEmptyState extends StatelessWidget {
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: AppColors.textPrimary,
-                  fontSize: 18,
+                  fontSize: 20,
                 ),
           ),
           const SizedBox(height: 8),
@@ -70,4 +70,5 @@ class AdminEmptyState extends StatelessWidget {
     );
   }
 }
+
 

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../screen/course/course_details_screen.dart';
 
@@ -281,7 +281,7 @@ class _CourseHeaderSection extends StatelessWidget {
         Text(
           'Course Management',
           style: TextStyle(
-            fontSize: 28,
+            fontSize: 30,
             fontWeight: FontWeight.w800,
             color: Color(0xFF0F172A),
             letterSpacing: -0.6,
@@ -290,7 +290,7 @@ class _CourseHeaderSection extends StatelessWidget {
         SizedBox(height: 4),
         Text(
           'Manage all academy courses, pricing, instructors, and publishing.',
-          style: TextStyle(fontSize: 14, color: Color(0xFF64748B)),
+          style: TextStyle(fontSize: 16, color: Color(0xFF64748B)),
         ),
       ],
     );
@@ -303,7 +303,7 @@ class _CourseHeaderSection extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: () {},
           icon: const Icon(Icons.download_rounded, size: 18, color: Color(0xFF475569)),
-          label: const Text('Export', style: TextStyle(color: Color(0xFF334155), fontWeight: FontWeight.w600, fontSize: 13)),
+          label: const Text('Export', style: TextStyle(color: Color(0xFF334155), fontWeight: FontWeight.w600, fontSize: 15)),
           style: OutlinedButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             side: const BorderSide(color: Color(0xFFE2E8F0)),
@@ -315,7 +315,7 @@ class _CourseHeaderSection extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: () {},
           icon: const Icon(Icons.file_upload_outlined, size: 18, color: Color(0xFF475569)),
-          label: const Text('Import Courses', style: TextStyle(color: Color(0xFF334155), fontWeight: FontWeight.w600, fontSize: 13)),
+          label: const Text('Import Courses', style: TextStyle(color: Color(0xFF334155), fontWeight: FontWeight.w600, fontSize: 15)),
           style: OutlinedButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             side: const BorderSide(color: Color(0xFFE2E8F0)),
@@ -327,7 +327,7 @@ class _CourseHeaderSection extends StatelessWidget {
         ElevatedButton.icon(
           onPressed: () => _showAddCourseDialog(context, notifier),
           icon: const Icon(Icons.add_rounded, size: 20, color: Colors.white),
-          label: const Text('+ Add Course', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+          label: const Text('+ Add Course', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF16A34A),
             foregroundColor: Colors.white,
@@ -452,9 +452,9 @@ class _CourseStatCardsSection extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(s.title, style: const TextStyle(fontSize: 13, color: Color(0xFF64748B), fontWeight: FontWeight.w500)),
+                        Text(s.title, style: const TextStyle(fontSize: 15, color: Color(0xFF64748B), fontWeight: FontWeight.w500)),
                         const SizedBox(height: 4),
-                        Text(s.value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFF0F172A), letterSpacing: -0.5)),
+                        Text(s.value, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: Color(0xFF0F172A), letterSpacing: -0.5)),
                       ],
                     ),
                   ),
@@ -531,7 +531,7 @@ class _CourseFilterBarSection extends StatelessWidget {
         onChanged: notifier.setSearch,
         decoration: InputDecoration(
           hintText: 'Search Courses...',
-          hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+          hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 15),
           prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 20),
           filled: true,
           fillColor: const Color(0xFFF8FAFC),
@@ -557,7 +557,7 @@ class _CourseFilterBarSection extends StatelessWidget {
         child: DropdownButton<String>(
           value: items.contains(value) ? value : items.first,
           icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B), size: 18),
-          style: const TextStyle(color: Color(0xFF334155), fontSize: 13, fontWeight: FontWeight.w600),
+          style: const TextStyle(color: Color(0xFF334155), fontSize: 15, fontWeight: FontWeight.w600),
           items: items.map((i) => DropdownMenuItem(value: i, child: Text(i))).toList(),
           onChanged: (v) { if (v != null) onChanged(v); },
         ),
@@ -597,16 +597,16 @@ class _CourseTableSection extends StatelessWidget {
               columnSpacing: 24,
               dataRowMaxHeight: 68,
               columns: const [
-                DataColumn(label: Text('THUMBNAIL', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
-                DataColumn(label: Text('COURSE NAME', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
-                DataColumn(label: Text('CATEGORY', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
-                DataColumn(label: Text('INSTRUCTOR', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
-                DataColumn(label: Text('DURATION', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
-                DataColumn(label: Text('PRICE', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
-                DataColumn(label: Text('STUDENTS', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
-                DataColumn(label: Text('RATING', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
-                DataColumn(label: Text('STATUS', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
-                DataColumn(label: Text('ACTIONS', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
+                DataColumn(label: Text('THUMBNAIL', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF64748B)))),
+                DataColumn(label: Text('COURSE NAME', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF64748B)))),
+                DataColumn(label: Text('CATEGORY', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF64748B)))),
+                DataColumn(label: Text('INSTRUCTOR', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF64748B)))),
+                DataColumn(label: Text('DURATION', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF64748B)))),
+                DataColumn(label: Text('PRICE', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF64748B)))),
+                DataColumn(label: Text('STUDENTS', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF64748B)))),
+                DataColumn(label: Text('RATING', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF64748B)))),
+                DataColumn(label: Text('STATUS', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF64748B)))),
+                DataColumn(label: Text('ACTIONS', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF64748B)))),
               ],
               rows: courses.map((course) {
                 final isPublished = course.status == 'Published';
@@ -622,24 +622,24 @@ class _CourseTableSection extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(course.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF0F172A))),
-                        Text(course.id, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+                        Text(course.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0F172A))),
+                        Text(course.id, style: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8))),
                       ],
                     )),
                     DataCell(Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(6)),
-                      child: Text(course.category, style: const TextStyle(fontSize: 12, color: Color(0xFF475569), fontWeight: FontWeight.w500)),
+                      child: Text(course.category, style: const TextStyle(fontSize: 14, color: Color(0xFF475569), fontWeight: FontWeight.w500)),
                     )),
-                    DataCell(Text(course.instructor, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF334155)))),
-                    DataCell(Text(course.duration, style: const TextStyle(fontSize: 13, color: Color(0xFF475569)))),
-                    DataCell(Text(course.price, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)))),
-                    DataCell(Text('${course.students}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)))),
+                    DataCell(Text(course.instructor, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: Color(0xFF334155)))),
+                    DataCell(Text(course.duration, style: const TextStyle(fontSize: 15, color: Color(0xFF475569)))),
+                    DataCell(Text(course.price, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)))),
+                    DataCell(Text('${course.students}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF334155)))),
                     DataCell(Row(
                       children: [
                         const Icon(Icons.star_rounded, size: 16, color: Color(0xFFF59E0B)),
                         const SizedBox(width: 4),
-                        Text('${course.rating}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
+                        Text('${course.rating}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
                       ],
                     )),
                     DataCell(Container(
@@ -653,7 +653,7 @@ class _CourseTableSection extends StatelessWidget {
                         children: [
                           Container(width: 6, height: 6, decoration: BoxDecoration(color: isPublished ? const Color(0xFF16A34A) : const Color(0xFFD97706), shape: BoxShape.circle)),
                           const SizedBox(width: 6),
-                          Text(course.status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isPublished ? const Color(0xFF15803D) : const Color(0xFFB45309))),
+                          Text(course.status, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: isPublished ? const Color(0xFF15803D) : const Color(0xFFB45309))),
                         ],
                       ),
                     )),
@@ -710,7 +710,7 @@ class _CourseActivityFeedSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Recent Activity', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
+          const Text('Recent Activity', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
           const SizedBox(height: 16),
           ListView.separated(
             shrinkWrap: true,
@@ -731,8 +731,8 @@ class _CourseActivityFeedSection extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(act.text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF334155))),
-                        Text(act.time, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+                        Text(act.text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: Color(0xFF334155))),
+                        Text(act.time, style: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8))),
                       ],
                     ),
                   ),
@@ -745,3 +745,4 @@ class _CourseActivityFeedSection extends StatelessWidget {
     );
   }
 }
+

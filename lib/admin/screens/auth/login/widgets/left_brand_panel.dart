@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/utils/app_colors.dart';
 
@@ -111,7 +111,7 @@ class LeftBrandPanel extends StatelessWidget {
                                     Text(
                                       'White Coat Academy',
                                       style: GoogleFonts.outfit(
-                                        fontSize: 22,
+                                        fontSize: 24,
                                         fontWeight: FontWeight.w700,
                                         color: Colors.white,
                                         letterSpacing: -0.2,
@@ -120,7 +120,7 @@ class LeftBrandPanel extends StatelessWidget {
                                     Text(
                                       'Homeopathy E-Learning Platform',
                                       style: GoogleFonts.inter(
-                                        fontSize: 12,
+                                        fontSize: 14,
                                         fontWeight: FontWeight.w500,
                                         color: Colors.white.withValues(alpha: 0.8),
                                       ),
@@ -147,7 +147,7 @@ class LeftBrandPanel extends StatelessWidget {
                             Text(
                               'Empowering the next generation of\nHomeopathy practitioners.',
                               style: GoogleFonts.outfit(
-                                fontSize: 28,
+                                fontSize: 30,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white,
                                 height: 1.25,
@@ -157,7 +157,7 @@ class LeftBrandPanel extends StatelessWidget {
                             Text(
                               'Manage students, courses, live classes and payments\n—all from one beautifully organized admin workspace.',
                               style: GoogleFonts.inter(
-                                fontSize: 15,
+                                fontSize: 17,
                                 fontWeight: FontWeight.w400,
                                 color: Colors.white.withValues(alpha: 0.85),
                                 height: 1.5,
@@ -306,7 +306,7 @@ class LeftBrandPanel extends StatelessWidget {
                                 Text(
                                   'ACADEMY',
                                   style: GoogleFonts.inter(
-                                    fontSize: 8,
+                                    fontSize: 10,
                                     fontWeight: FontWeight.w700,
                                     color: goldColor,
                                   ),

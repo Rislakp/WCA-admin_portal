@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/services/auth_service.dart';
 
@@ -155,7 +155,7 @@ class AccessDeniedScreen extends StatelessWidget {
                     "HTTP 403 FORBIDDEN",
                     style: GoogleFonts.inter(
                       color: const Color(0xFF94A3B8),
-                      fontSize: 11,
+                      fontSize: 13,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.2,
                     ),
@@ -168,7 +168,7 @@ class AccessDeniedScreen extends StatelessWidget {
                   "Access Denied",
                   style: GoogleFonts.inter(
                     color: Colors.white,
-                    fontSize: 24,
+                    fontSize: 26,
                     fontWeight: FontWeight.bold,
                   ),
                   textAlign: TextAlign.center,
@@ -180,7 +180,7 @@ class AccessDeniedScreen extends StatelessWidget {
                   "You do not have the required permissions (${requiredRole.toUpperCase()}) to access this portal.",
                   style: GoogleFonts.inter(
                     color: const Color(0xFF94A3B8),
-                    fontSize: 14,
+                    fontSize: 16,
                     height: 1.5,
                   ),
                   textAlign: TextAlign.center,
@@ -243,3 +243,4 @@ class AccessDeniedScreen extends StatelessWidget {
     );
   }
 }
+

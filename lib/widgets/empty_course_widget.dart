@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
 
 class EmptyCourseWidget extends StatelessWidget {
@@ -46,7 +46,7 @@ class EmptyCourseWidget extends StatelessWidget {
               const Text(
                 'No Courses Found',
                 style: TextStyle(
-                  fontSize: 18,
+                  fontSize: 20,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textPrimary,
                 ),
@@ -56,7 +56,7 @@ class EmptyCourseWidget extends StatelessWidget {
                 'We couldn\'t find any courses matching your criteria.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 15,
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -82,3 +82,4 @@ class EmptyCourseWidget extends StatelessWidget {
     );
   }
 }
+

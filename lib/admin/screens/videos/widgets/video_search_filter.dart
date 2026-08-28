@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/providers/video_provider.dart';
 import 'package:provider/provider.dart';
@@ -60,7 +60,7 @@ class VideoSearchFilter extends StatelessWidget {
                   child: Text(
                     course,
                     style: GoogleFonts.inter(
-                      fontSize: 14,
+                      fontSize: 16,
                       color: const Color(0xFF111827),
                       fontWeight: FontWeight.w500,
                     ),
@@ -95,7 +95,7 @@ class VideoSearchFilter extends StatelessWidget {
               'Upload Video',
               style: GoogleFonts.inter(
                 fontWeight: FontWeight.bold,
-                fontSize: 14,
+                fontSize: 16,
               ),
             ),
             style: ElevatedButton.styleFrom(
@@ -140,3 +140,4 @@ class VideoSearchFilter extends StatelessWidget {
     );
   }
 }
+

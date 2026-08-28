@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/student_provider.dart';
 import '../utils/app_colors.dart';
@@ -73,13 +73,13 @@ class _StudentFiltersState extends State<StudentFilters> {
                 value: item,
                 child: Text(
                   item,
-                  style: const TextStyle(fontSize: 13, color: AppColors.textPrimary, fontWeight: FontWeight.w600),
+                  style: const TextStyle(fontSize: 15, color: AppColors.textPrimary, fontWeight: FontWeight.w600),
                 ),
               );
             }).toList(),
             onChanged: onChanged,
             icon: const Icon(Icons.arrow_drop_down, color: AppColors.textSecondary),
-            style: const TextStyle(fontSize: 13),
+            style: const TextStyle(fontSize: 15),
           ),
         ),
       );
@@ -95,7 +95,7 @@ class _StudentFiltersState extends State<StudentFilters> {
             onChanged: (val) => provider.searchStudents(val),
             decoration: InputDecoration(
               hintText: 'Search by name, email, phone...',
-              hintStyle: const TextStyle(fontSize: 13, color: AppColors.textLight),
+              hintStyle: const TextStyle(fontSize: 15, color: AppColors.textLight),
               prefixIcon: const Icon(Icons.search, size: 18, color: AppColors.textLight),
               suffixIcon: provider.searchQuery.isNotEmpty
                   ? IconButton(
@@ -120,7 +120,7 @@ class _StudentFiltersState extends State<StudentFilters> {
                 borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
               ),
             ),
-            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+            style: const TextStyle(fontSize: 15, color: AppColors.textPrimary),
           ),
         ),
       ),
@@ -160,7 +160,7 @@ class _StudentFiltersState extends State<StudentFilters> {
         icon: const Icon(Icons.refresh, size: 16, color: AppColors.textSecondary),
         label: const Text(
           'Clear Filter',
-          style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.bold, fontSize: 13),
+          style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.bold, fontSize: 15),
         ),
         style: TextButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -191,3 +191,4 @@ class _StudentFiltersState extends State<StudentFilters> {
     );
   }
 }
+

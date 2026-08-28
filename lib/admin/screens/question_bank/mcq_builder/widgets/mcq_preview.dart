@@ -1,4 +1,4 @@
-// import 'package:flutter/material.dart';
+﻿// import 'package:flutter/material.dart';
 
 // class McqPreview extends StatefulWidget {
 //   final String questionText;
@@ -46,7 +46,7 @@
 //           const Text(
 //             "LIVE PREVIEW",
 //             style: TextStyle(
-//               fontSize: 11,
+//               fontSize: 13,
 //               fontWeight: FontWeight.bold,
 //               color: labelColor,
 //               letterSpacing: 0.8,
@@ -79,7 +79,7 @@
 //                     const Text(
 //                       "Question 1",
 //                       style: TextStyle(
-//                         fontSize: 13,
+//                         fontSize: 15,
 //                         fontWeight: FontWeight.bold,
 //                         color: Color(0xFF667085),
 //                       ),
@@ -93,7 +93,7 @@
 //                       child: const Text(
 //                         "+4 / -1",
 //                         style: TextStyle(
-//                           fontSize: 11,
+//                           fontSize: 13,
 //                           fontWeight: FontWeight.bold,
 //                           color: Color(0xFF08A653),
 //                         ),
@@ -109,7 +109,7 @@
 //                       ? "A 58-year-old man presents with crushing retrosternal chest pain..."
 //                       : widget.questionText,
 //                   style: const TextStyle(
-//                     fontSize: 14,
+//                     fontSize: 16,
 //                     fontWeight: FontWeight.bold,
 //                     color: Color(0xFF172033),
 //                     height: 1.5,
@@ -180,7 +180,7 @@
 //                 child: Text(
 //                   optionText,
 //                   style: TextStyle(
-//                     fontSize: 13,
+//                     fontSize: 15,
 //                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
 //                     color: const Color(0xFF172033),
 //                   ),
@@ -193,3 +193,4 @@
 //     );
 //   }
 // }
+

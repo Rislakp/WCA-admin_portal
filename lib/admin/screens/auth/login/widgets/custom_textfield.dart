@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 
@@ -69,7 +69,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
         Text(
           widget.label,
           style: GoogleFonts.inter(
-            fontSize: 14,
+            fontSize: 16,
             fontWeight: FontWeight.w500,
             color: darkColor,
           ),
@@ -103,7 +103,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
             textInputAction: widget.textInputAction,
             onSubmitted: widget.onSubmitted,
             style: GoogleFonts.inter(
-              fontSize: 15,
+              fontSize: 17,
               color: darkColor,
               fontWeight: FontWeight.w400,
             ),
@@ -139,7 +139,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
               hintText: widget.hintText,
               hintStyle: GoogleFonts.inter(
                 color: textGrey.withValues(alpha: 0.6),
-                fontSize: 15,
+                fontSize: 17,
                 fontWeight: FontWeight.w400,
               ),
               border: InputBorder.none,
@@ -158,7 +158,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
               widget.errorText!,
               style: GoogleFonts.inter(
                 color: Colors.red.shade700,
-                fontSize: 12,
+                fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),
             ),

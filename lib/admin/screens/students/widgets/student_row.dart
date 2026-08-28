@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../model/student_model.dart';
 import 'status_chip.dart';
 import 'action_buttons.dart';
@@ -24,6 +24,8 @@ class StudentRow {
     required VoidCallback onView,
     required VoidCallback onEdit,
     required VoidCallback onDelete,
+    VoidCallback? onApprove,
+    VoidCallback? onReject,
   }) {
     final avatarColor = getAvatarBgColor(student.name);
     return DataRow(
@@ -38,7 +40,7 @@ class StudentRow {
               style: TextStyle(
                 color: avatarColor,
                 fontWeight: FontWeight.bold,
-                fontSize: 13,
+                fontSize: 15,
               ),
             ),
           ),
@@ -50,7 +52,7 @@ class StudentRow {
             style: const TextStyle(
               fontWeight: FontWeight.w600,
               color: Color(0xFF111827),
-              fontSize: 14,
+              fontSize: 16,
             ),
           ),
         ),
@@ -60,7 +62,7 @@ class StudentRow {
             student.email,
             style: const TextStyle(
               color: Color(0xFF4B5563),
-              fontSize: 14,
+              fontSize: 16,
             ),
           ),
         ),
@@ -70,7 +72,7 @@ class StudentRow {
             student.phone,
             style: const TextStyle(
               color: Color(0xFF4B5563),
-              fontSize: 14,
+              fontSize: 16,
             ),
           ),
         ),
@@ -81,7 +83,7 @@ class StudentRow {
             style: const TextStyle(
               color: Color(0xFF111827),
               fontWeight: FontWeight.w500,
-              fontSize: 14,
+              fontSize: 16,
             ),
           ),
         ),
@@ -97,7 +99,7 @@ class StudentRow {
             label: const Text(
               'View',
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: Color(0xFF3B82F6),
               ),
@@ -126,7 +128,7 @@ class StudentRow {
               student.subscription,
               style: const TextStyle(
                 color: Color(0xFF374151),
-                fontSize: 12,
+                fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -142,9 +144,12 @@ class StudentRow {
             onViewPressed: onView,
             onEditPressed: onEdit,
             onDeletePressed: onDelete,
+            onApprovePressed: onApprove,
+            onRejectPressed: onReject,
           ),
         ),
       ],
     );
   }
 }
+

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../widgets/loading_widget.dart';
 import '../../providers/course_management_provider.dart';
@@ -44,7 +44,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               ? const Center(
                   child: Text(
                     'Failed to load course details.',
-                    style: TextStyle(color: Colors.red, fontSize: 15, fontWeight: FontWeight.bold),
+                    style: TextStyle(color: Colors.red, fontSize: 17, fontWeight: FontWeight.bold),
                   ),
                 )
               : Column(
@@ -118,3 +118,4 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     );
   }
 }
+

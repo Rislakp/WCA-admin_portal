@@ -1,4 +1,4 @@
-import 'package:homeopathy/admin/theme/admin_colors.dart';
+﻿import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:flutter/material.dart';
 
 class AdminHeader extends StatelessWidget {
@@ -68,7 +68,7 @@ class AdminHeader extends StatelessWidget {
                     subtitle,
                     style: const TextStyle(
                       color: AppColors.textSecondary,
-                      fontSize: 12,
+                      fontSize: 14,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -86,7 +86,7 @@ class AdminHeader extends StatelessWidget {
               child: TextField(
                 decoration: InputDecoration(
                   hintText: "Search...",
-                  hintStyle: const TextStyle(color: AppColors.textLight, fontSize: 13),
+                  hintStyle: const TextStyle(color: AppColors.textLight, fontSize: 15),
                   prefixIcon: const Icon(Icons.search, color: AppColors.textLight, size: 18),
                   filled: true,
                   fillColor: AppColors.scaffoldBg,
@@ -172,7 +172,7 @@ class AdminHeader extends StatelessWidget {
                         "ADMIN",
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          fontSize: 13,
+                          fontSize: 15,
                           color: AppColors.textPrimary,
                         ),
                       ),
@@ -181,7 +181,7 @@ class AdminHeader extends StatelessWidget {
                         "Super Admin",
                         style: TextStyle(
                           color: AppColors.textSecondary,
-                          fontSize: 11,
+                          fontSize: 13,
                         ),
                       ),
                     ],
@@ -201,3 +201,4 @@ class AdminHeader extends StatelessWidget {
     );
   }
 }
+

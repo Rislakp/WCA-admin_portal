@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/providers/subscription_plan_provider.dart';
 import 'package:provider/provider.dart';
@@ -60,7 +60,7 @@ class SubscriptionSearchFilterBar extends StatelessWidget {
                   child: Text(
                     cycle,
                     style: GoogleFonts.inter(
-                      fontSize: 14,
+                      fontSize: 16,
                       color: const Color(0xFF111827),
                       fontWeight: FontWeight.w500,
                     ),
@@ -93,7 +93,7 @@ class SubscriptionSearchFilterBar extends StatelessWidget {
                   child: Text(
                     status,
                     style: GoogleFonts.inter(
-                      fontSize: 14,
+                      fontSize: 16,
                       color: const Color(0xFF111827),
                       fontWeight: FontWeight.w500,
                     ),
@@ -134,3 +134,4 @@ class SubscriptionSearchFilterBar extends StatelessWidget {
     );
   }
 }
+

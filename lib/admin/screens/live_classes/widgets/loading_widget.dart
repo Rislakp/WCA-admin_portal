@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class LoadingWidget extends StatelessWidget {
@@ -29,7 +29,7 @@ class LoadingWidget extends StatelessWidget {
           Text(
             message ?? 'Loading details...',
             style: GoogleFonts.inter(
-              fontSize: 14,
+              fontSize: 16,
               color: const Color(0xFF4B5563),
               fontWeight: FontWeight.w500,
             ),
@@ -39,3 +39,4 @@ class LoadingWidget extends StatelessWidget {
     );
   }
 }
+

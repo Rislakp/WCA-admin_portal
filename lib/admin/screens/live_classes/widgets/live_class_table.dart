@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/models/live_class_model.dart';
 import 'live_class_row.dart';
@@ -74,10 +74,11 @@ class LiveClassTable extends StatelessWidget {
     return Text(
       title,
       style: GoogleFonts.inter(
-        fontSize: 13,
+        fontSize: 15,
         fontWeight: FontWeight.bold,
         color: const Color(0xFF6B7280), // Neutral Muted Text
       ),
     );
   }
 }
+

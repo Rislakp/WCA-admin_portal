@@ -1,4 +1,4 @@
-
+﻿
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:provider/provider.dart';
@@ -229,7 +229,7 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
           hintText: 'Search students...',
           hintStyle: const TextStyle(
             color: Color(0xFF9CA3AF),
-            fontSize: 14,
+            fontSize: 16,
           ),
 
           prefixIcon: const Icon(
@@ -334,7 +334,7 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 14,
+                fontSize: 16,
                 color: Color(0xFF374151),
               ),
             ),
@@ -397,7 +397,7 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 14,
+                fontSize: 16,
                 color: Color(0xFF374151),
               ),
             ),
@@ -431,7 +431,7 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: Color(0xFF4B5563),
-            fontSize: 14,
+            fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -473,7 +473,7 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: Colors.white,
-            fontSize: 14,
+            fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -494,5 +494,6 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
     );
   }
 }
+
 
 

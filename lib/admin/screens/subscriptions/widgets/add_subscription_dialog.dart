@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/models/subscription_model.dart';
 import '../../../../utils/validators.dart';
@@ -110,7 +110,7 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                   Text(
                     'Add Subscription Plan',
                     style: GoogleFonts.inter(
-                      fontSize: 20,
+                      fontSize: 22,
                       fontWeight: FontWeight.bold,
                       color: const Color(0xFF111827),
                     ),
@@ -130,7 +130,7 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Plan Name
-                      Text('Plan Name', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13)),
+                      Text('Plan Name', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
                       const SizedBox(height: 6),
                       TextFormField(
                         controller: _nameController,
@@ -146,7 +146,7 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Price (\$)', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13)),
+                                Text('Price (\$)', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
                                 const SizedBox(height: 6),
                                 TextFormField(
                                   controller: _priceController,
@@ -162,7 +162,7 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Billing Cycle', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13)),
+                                Text('Billing Cycle', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
                                 const SizedBox(height: 6),
                                 DropdownButtonFormField<String>(
                                   value: _selectedBilling,
@@ -186,7 +186,7 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                       const SizedBox(height: 16),
 
                       // Description
-                      Text('Description', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13)),
+                      Text('Description', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
                       const SizedBox(height: 6),
                       TextFormField(
                         controller: _descriptionController,
@@ -197,7 +197,7 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                       const SizedBox(height: 16),
 
                       // Dynamic Features List Builder
-                      Text('Features', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13)),
+                      Text('Features', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
                       const SizedBox(height: 6),
                       Row(
                         children: [
@@ -244,7 +244,7 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                                     Expanded(
                                       child: Text(
                                         _features[index],
-                                        style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF374151)),
+                                        style: GoogleFonts.inter(fontSize: 15, color: const Color(0xFF374151)),
                                       ),
                                     ),
                                     IconButton(
@@ -268,7 +268,7 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                             child: SwitchListTile(
                               title: Text(
                                 'Popular Plan',
-                                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+                                style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600),
                               ),
                               value: _isPopular,
                               activeColor: const Color(0xFF16A34A),
@@ -285,7 +285,7 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                             child: SwitchListTile(
                               title: Text(
                                 'Active Status',
-                                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+                                style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600),
                               ),
                               value: _isActive,
                               activeColor: const Color(0xFF16A34A),
@@ -361,3 +361,4 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
     );
   }
 }
+

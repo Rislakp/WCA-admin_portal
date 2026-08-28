@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 class DeleteConfirmationDialog extends StatefulWidget {
   final String studentName;
@@ -90,7 +90,7 @@ class _DeleteConfirmationDialogState extends State<DeleteConfirmationDialog> {
                 const Text(
                   'Delete Student?',
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: 20,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF111827),
                   ),
@@ -101,7 +101,7 @@ class _DeleteConfirmationDialogState extends State<DeleteConfirmationDialog> {
             RichText(
               text: TextSpan(
                 style: const TextStyle(
-                  fontSize: 14,
+                  fontSize: 16,
                   color: Color(0xFF4B5563),
                   height: 1.5,
                   fontFamily: 'Inter',
@@ -132,7 +132,7 @@ class _DeleteConfirmationDialogState extends State<DeleteConfirmationDialog> {
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(fontSize: 13, color: Color(0xFF991B1B)),
+                        style: const TextStyle(fontSize: 15, color: Color(0xFF991B1B)),
                       ),
                     ),
                   ],
@@ -196,3 +196,4 @@ class _DeleteConfirmationDialogState extends State<DeleteConfirmationDialog> {
     );
   }
 }
+

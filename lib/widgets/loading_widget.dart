@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
 
 class LoadingWidget extends StatelessWidget {
@@ -17,7 +17,7 @@ class LoadingWidget extends StatelessWidget {
           Text(
             'Loading Catalog...',
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 15,
               fontWeight: FontWeight.bold,
               color: AppColors.textSecondary,
             ),
@@ -27,3 +27,4 @@ class LoadingWidget extends StatelessWidget {
     );
   }
 }
+

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 class DemoVideoCard extends StatefulWidget {
   const DemoVideoCard({super.key});
@@ -32,7 +32,7 @@ class _DemoVideoCardState extends State<DemoVideoCard> {
           const Text(
             'Demo Video Preview',
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 16,
               fontWeight: FontWeight.bold,
               color: Color(0xFF0F172A),
             ),
@@ -103,7 +103,7 @@ class _DemoVideoCardState extends State<DemoVideoCard> {
                             _isPlaying ? '04:12 / 12:00' : '00:00 / 12:00',
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 10,
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -150,3 +150,4 @@ class _DemoVideoCardState extends State<DemoVideoCard> {
     );
   }
 }
+

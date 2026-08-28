@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/course_model.dart';
 import '../providers/course_provider.dart';
@@ -68,7 +68,7 @@ class DeleteCourseDialog extends StatelessWidget {
                 const Text(
                   'Confirm Delete',
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: 20,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textPrimary,
                   ),
@@ -79,7 +79,7 @@ class DeleteCourseDialog extends StatelessWidget {
             Text(
               'Are you sure you want to delete the course "${course.title}"? This will permanently remove it from the course database.',
               style: const TextStyle(
-                fontSize: 13,
+                fontSize: 15,
                 color: AppColors.textSecondary,
                 height: 1.5,
               ),
@@ -120,3 +120,4 @@ class DeleteCourseDialog extends StatelessWidget {
     );
   }
 }
+

@@ -1,4 +1,4 @@
-
+﻿
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/question_bank/add_questions1.dart';
 import 'package:homeopathy/admin/screens/question_bank/mockdata/mock_data.dart';
@@ -197,7 +197,7 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
             const Text(
               "Question Bank",
               style: TextStyle(
-                fontSize: 28,
+                fontSize: 30,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF172033),
                 letterSpacing: -0.5,
@@ -209,7 +209,7 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
             Text(
               "$filteredCount of ${_allQuestions.length} questions",
               style: const TextStyle(
-                fontSize: 14,
+                fontSize: 16,
                 color: Color(0xFF667085),
               ),
             ),
@@ -303,7 +303,7 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
                 hintText: "Search question text or ID...",
                 hintStyle: TextStyle(
                   color: Color(0xFF667085),
-                  fontSize: 13,
+                  fontSize: 15,
                 ),
                 prefixIcon: Icon(
                   Icons.search_rounded,
@@ -318,7 +318,7 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
                 border: InputBorder.none,
               ),
               style: const TextStyle(
-                fontSize: 13,
+                fontSize: 15,
                 color: Color(0xFF172033),
               ),
             ),
@@ -533,3 +533,4 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
     );
   }
 }
+

@@ -1,4 +1,4 @@
-// import 'package:flutter/material.dart';
+﻿// import 'package:flutter/material.dart';
 
 // class McqEditor extends StatelessWidget {
 //   final TextEditingController controller;
@@ -42,7 +42,7 @@
 //           const Text(
 //             "QUESTION EDITOR",
 //             style: TextStyle(
-//               fontSize: 11,
+//               fontSize: 13,
 //               fontWeight: FontWeight.bold,
 //               color: labelColor,
 //               letterSpacing: 0.8,
@@ -77,14 +77,14 @@
 //             onChanged: onChanged,
 //             maxLines: 8,
 //             style: const TextStyle(
-//               fontSize: 14,
+//               fontSize: 16,
 //               color: Color(0xFF172033),
 //               fontWeight: FontWeight.w500,
 //               height: 1.5,
 //             ),
 //             decoration: const InputDecoration(
 //               hintText: "Type your question contents here...",
-//               hintStyle: TextStyle(color: Color(0xFF98A2B3), fontSize: 14),
+//               hintStyle: TextStyle(color: Color(0xFF98A2B3), fontSize: 16),
 //               border: InputBorder.none,
 //             ),
 //           ),
@@ -94,7 +94,7 @@
 //           const Text(
 //             "ATTACH MEDIA",
 //             style: TextStyle(
-//               fontSize: 10,
+//               fontSize: 12,
 //               fontWeight: FontWeight.bold,
 //               color: labelColor,
 //               letterSpacing: 0.5,
@@ -161,7 +161,7 @@
 //             Text(
 //               label,
 //               style: const TextStyle(
-//                 fontSize: 12,
+//                 fontSize: 14,
 //                 fontWeight: FontWeight.bold,
 //                 color: Color(0xFF172033),
 //               ),
@@ -172,3 +172,4 @@
 //     );
 //   }
 // }
+

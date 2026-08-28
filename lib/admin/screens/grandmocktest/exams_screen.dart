@@ -1,4 +1,4 @@
-import 'package:file_picker/file_picker.dart';
+﻿import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/grandmocktest/provider/test_provider.dart';
 import 'package:provider/provider.dart';
@@ -32,7 +32,7 @@ class GrandMockPage extends StatelessWidget {
           style: TextStyle(
             color: darkText,
             fontWeight: FontWeight.w700,
-            fontSize: 20,
+            fontSize: 22,
           ),
         ),
       ),
@@ -71,9 +71,9 @@ class GrandMockPage extends StatelessWidget {
   // ============================================================
   Widget _stepIndicator(int currentStep, GrandMockProvider provider) {
     const List<String> steps = [
-      '1. Upload PDF',
-      '2. Exam Details',
-      '3. MCQ Preview & Edit',
+      'Upload PDF',
+      'Exam Details',
+      'MCQ Preview & Edit',
     ];
 
     return Container(
@@ -92,7 +92,8 @@ class GrandMockPage extends StatelessWidget {
               child: InkWell(
                 onTap: () {
                   // Allow tapping to previous completed steps or if questions exist
-                  if (index <= currentStep || (index == 2 && provider.questions.isNotEmpty)) {
+                  if (index <= currentStep ||
+                      (index == 2 && provider.questions.isNotEmpty)) {
                     provider.setStep(index);
                   }
                 },
@@ -107,15 +108,18 @@ class GrandMockPage extends StatelessWidget {
                         shape: BoxShape.circle,
                         color: active ? primaryBlue : const Color(0xFFF1F5F9),
                         border: isCurrent
-                            ? Border.all(color: primaryBlue.withValues(alpha: 0.3), width: 4)
+                            ? Border.all(
+                                color: primaryBlue.withValues(alpha: 0.3),
+                                width: 4,
+                              )
                             : null,
                       ),
                       child: Text(
-                        '${index + 1}',
+                        '${index + 1}.',
                         style: TextStyle(
                           color: active ? Colors.white : secondaryText,
                           fontWeight: FontWeight.w700,
-                          fontSize: 13,
+                          fontSize: 15,
                         ),
                       ),
                     ),
@@ -124,8 +128,10 @@ class GrandMockPage extends StatelessWidget {
                       steps[index],
                       style: TextStyle(
                         color: active ? darkText : secondaryText,
-                        fontWeight: isCurrent ? FontWeight.w700 : (active ? FontWeight.w600 : FontWeight.w400),
-                        fontSize: 14,
+                        fontWeight: isCurrent
+                            ? FontWeight.w700
+                            : (active ? FontWeight.w600 : FontWeight.w400),
+                        fontSize: 16,
                       ),
                     ),
                   ],
@@ -185,7 +191,7 @@ class GrandMockPage extends StatelessWidget {
                     const Text(
                       'Upload Question Paper (PDF)',
                       style: TextStyle(
-                        fontSize: 20,
+                        fontSize: 22,
                         fontWeight: FontWeight.w700,
                         color: darkText,
                       ),
@@ -194,14 +200,17 @@ class GrandMockPage extends StatelessWidget {
                     const Text(
                       'Upload a PDF document to automatically extract and generate MCQs.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: secondaryText, fontSize: 14),
+                      style: TextStyle(color: secondaryText, fontSize: 16),
                     ),
                     const SizedBox(height: 24),
 
                     // Display selected file info if available
                     if (provider.selectedPdf != null) ...[
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(12),
@@ -209,7 +218,11 @@ class GrandMockPage extends StatelessWidget {
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.insert_drive_file, color: primaryBlue, size: 28),
+                            const Icon(
+                              Icons.insert_drive_file,
+                              color: primaryBlue,
+                              size: 28,
+                            ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
@@ -226,14 +239,23 @@ class GrandMockPage extends StatelessWidget {
                                   ),
                                   Text(
                                     '${(provider.selectedPdf!.size / 1024).toStringAsFixed(1)} KB',
-                                    style: const TextStyle(color: secondaryText, fontSize: 12),
+                                    style: const TextStyle(
+                                      color: secondaryText,
+                                      fontSize: 14,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.close, color: secondaryText, size: 20),
-                              onPressed: provider.isParsing ? null : provider.clearPdf,
+                              icon: const Icon(
+                                Icons.close,
+                                color: secondaryText,
+                                size: 20,
+                              ),
+                              onPressed: provider.isParsing
+                                  ? null
+                                  : provider.clearPdf,
                               tooltip: 'Remove file',
                             ),
                           ],
@@ -252,7 +274,8 @@ class GrandMockPage extends StatelessWidget {
                                   type: FileType.custom,
                                   allowedExtensions: const ['pdf'],
                                   allowMultiple: false,
-                                  withData: true, // Required for Web & in-memory bytes
+                                  withData:
+                                      true, // Required for Web & in-memory bytes
                                 );
 
                                 if (result == null || result.files.isEmpty) {
@@ -267,7 +290,9 @@ class GrandMockPage extends StatelessWidget {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
-                                        content: Text('Selected PDF exceeds the 50 MB limit.'),
+                                        content: Text(
+                                          'Selected PDF exceeds the 50 MB limit.',
+                                        ),
                                         backgroundColor: dangerRed,
                                       ),
                                     );
@@ -281,7 +306,9 @@ class GrandMockPage extends StatelessWidget {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
-                                        content: Text('Only files with a .pdf extension are allowed.'),
+                                        content: Text(
+                                          'Only files with a .pdf extension are allowed.',
+                                        ),
                                         backgroundColor: dangerRed,
                                       ),
                                     );
@@ -295,7 +322,9 @@ class GrandMockPage extends StatelessWidget {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      content: Text('File selection failed: $e'),
+                                      content: Text(
+                                        'File selection failed: $e',
+                                      ),
                                       backgroundColor: dangerRed,
                                     ),
                                   );
@@ -303,12 +332,19 @@ class GrandMockPage extends StatelessWidget {
                               }
                             },
                       icon: const Icon(Icons.file_upload_outlined),
-                      label: Text(provider.selectedPdf == null ? 'Choose PDF File' : 'Change PDF File'),
+                      label: Text(
+                        provider.selectedPdf == null
+                            ? 'Choose PDF File'
+                            : 'Change PDF File',
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: primaryBlue,
                         foregroundColor: Colors.white,
                         elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 14,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -331,7 +367,11 @@ class GrandMockPage extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.error_outline, color: dangerRed, size: 22),
+                      const Icon(
+                        Icons.error_outline,
+                        color: dangerRed,
+                        size: 22,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -342,7 +382,7 @@ class GrandMockPage extends StatelessWidget {
                               style: TextStyle(
                                 color: dangerRed,
                                 fontWeight: FontWeight.w700,
-                                fontSize: 14,
+                                fontSize: 16,
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -350,7 +390,7 @@ class GrandMockPage extends StatelessWidget {
                               provider.lastExtractionError!,
                               style: const TextStyle(
                                 color: Color(0xFF991B1B),
-                                fontSize: 13,
+                                fontSize: 15,
                               ),
                             ),
                           ],
@@ -406,7 +446,10 @@ class GrandMockPage extends StatelessWidget {
                             provider.nextStep();
                           }
                         } catch (e) {
-                          final cleanError = e.toString().replaceFirst('Exception: ', '');
+                          final cleanError = e.toString().replaceFirst(
+                            'Exception: ',
+                            '',
+                          );
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
@@ -445,7 +488,7 @@ class GrandMockPage extends StatelessWidget {
               const Text(
                 'Grand Mock Test Details',
                 style: TextStyle(
-                  fontSize: 24,
+                  fontSize: 26,
                   fontWeight: FontWeight.w800,
                   color: darkText,
                 ),
@@ -453,13 +496,15 @@ class GrandMockPage extends StatelessWidget {
               const SizedBox(height: 6),
               const Text(
                 'Configure test parameters and metadata before reviewing questions.',
-                style: TextStyle(color: secondaryText, fontSize: 14),
+                style: TextStyle(color: secondaryText, fontSize: 16),
               ),
               const SizedBox(height: 24),
 
               // Step 2 Container
               Container(
-                padding: EdgeInsets.all(MediaQuery.of(context).size.width < 600 ? 18 : 28),
+                padding: EdgeInsets.all(
+                  MediaQuery.of(context).size.width < 600 ? 18 : 28,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(18),
@@ -488,7 +533,9 @@ class GrandMockPage extends StatelessWidget {
                           _input(
                             label: 'Marks per Question',
                             initialValue: provider.marksPerQuestion.toString(),
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
                             onChanged: (val) {
                               provider.setMarks(double.tryParse(val) ?? 1.0);
                             },
@@ -497,9 +544,13 @@ class GrandMockPage extends StatelessWidget {
                           _input(
                             label: 'Negative Mark',
                             initialValue: provider.negativeMarks.toString(),
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
                             onChanged: (val) {
-                              provider.setNegativeMarks(double.tryParse(val)?.abs() ?? 0.0);
+                              provider.setNegativeMarks(
+                                double.tryParse(val)?.abs() ?? 0.0,
+                              );
                             },
                           ),
                           const SizedBox(height: 18),
@@ -519,7 +570,9 @@ class GrandMockPage extends StatelessWidget {
                                 : provider.numberOfQuestions.toString(),
                             keyboardType: TextInputType.number,
                             onChanged: (val) {
-                              provider.setQuestionCount(int.tryParse(val) ?? provider.questions.length);
+                              provider.setQuestionCount(
+                                int.tryParse(val) ?? provider.questions.length,
+                              );
                             },
                           ),
                         ] else ...[
@@ -528,10 +581,16 @@ class GrandMockPage extends StatelessWidget {
                               Expanded(
                                 child: _input(
                                   label: 'Marks per Question',
-                                  initialValue: provider.marksPerQuestion.toString(),
-                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  initialValue: provider.marksPerQuestion
+                                      .toString(),
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
                                   onChanged: (val) {
-                                    provider.setMarks(double.tryParse(val) ?? 1.0);
+                                    provider.setMarks(
+                                      double.tryParse(val) ?? 1.0,
+                                    );
                                   },
                                 ),
                               ),
@@ -539,10 +598,16 @@ class GrandMockPage extends StatelessWidget {
                               Expanded(
                                 child: _input(
                                   label: 'Negative Mark',
-                                  initialValue: provider.negativeMarks.toString(),
-                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  initialValue: provider.negativeMarks
+                                      .toString(),
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
                                   onChanged: (val) {
-                                    provider.setNegativeMarks(double.tryParse(val)?.abs() ?? 0.0);
+                                    provider.setNegativeMarks(
+                                      double.tryParse(val)?.abs() ?? 0.0,
+                                    );
                                   },
                                 ),
                               ),
@@ -554,10 +619,13 @@ class GrandMockPage extends StatelessWidget {
                               Expanded(
                                 child: _input(
                                   label: 'Duration (Minutes)',
-                                  initialValue: provider.durationMinutes.toString(),
+                                  initialValue: provider.durationMinutes
+                                      .toString(),
                                   keyboardType: TextInputType.number,
                                   onChanged: (val) {
-                                    provider.setDuration(int.tryParse(val) ?? 60);
+                                    provider.setDuration(
+                                      int.tryParse(val) ?? 60,
+                                    );
                                   },
                                 ),
                               ),
@@ -570,7 +638,10 @@ class GrandMockPage extends StatelessWidget {
                                       : provider.numberOfQuestions.toString(),
                                   keyboardType: TextInputType.number,
                                   onChanged: (val) {
-                                    provider.setQuestionCount(int.tryParse(val) ?? provider.questions.length);
+                                    provider.setQuestionCount(
+                                      int.tryParse(val) ??
+                                          provider.questions.length,
+                                    );
                                   },
                                 ),
                               ),
@@ -594,8 +665,13 @@ class GrandMockPage extends StatelessWidget {
                     label: const Text('Back to PDF'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: darkText,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 14,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       side: const BorderSide(color: borderColor),
                     ),
                   );
@@ -620,20 +696,13 @@ class GrandMockPage extends StatelessWidget {
                   if (isNarrow) {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        nextBtn,
-                        const SizedBox(height: 12),
-                        backBtn,
-                      ],
+                      children: [nextBtn, const SizedBox(height: 12), backBtn],
                     );
                   }
 
                   return Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      backBtn,
-                      nextBtn,
-                    ],
+                    children: [backBtn, nextBtn],
                   );
                 },
               ),
@@ -663,9 +732,11 @@ class GrandMockPage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          provider.title.trim().isEmpty ? 'Grand Mock MCQ Preview' : provider.title,
+                          provider.title.trim().isEmpty
+                              ? 'Grand Mock MCQ Preview'
+                              : provider.title,
                           style: const TextStyle(
-                            fontSize: 22,
+                            fontSize: 24,
                             fontWeight: FontWeight.w800,
                             color: darkText,
                           ),
@@ -679,28 +750,46 @@ class GrandMockPage extends StatelessWidget {
                           children: [
                             Text(
                               '${provider.durationMinutes} mins',
-                              style: const TextStyle(color: secondaryText, fontSize: 13),
+                              style: const TextStyle(
+                                color: secondaryText,
+                                fontSize: 15,
+                              ),
                             ),
-                            const Text('•', style: TextStyle(color: secondaryText)),
+                            const Text(
+                              '•',
+                              style: TextStyle(color: secondaryText),
+                            ),
                             Text(
                               '${provider.marksPerQuestion} mark/question',
-                              style: const TextStyle(color: secondaryText, fontSize: 13),
+                              style: const TextStyle(
+                                color: secondaryText,
+                                fontSize: 15,
+                              ),
                             ),
                             if (provider.negativeMarks.abs() > 0) ...[
-                              const Text('•', style: TextStyle(color: secondaryText)),
+                              const Text(
+                                '•',
+                                style: TextStyle(color: secondaryText),
+                              ),
                               Text(
                                 '-${provider.negativeMarks.abs()} negative/wrong',
                                 style: const TextStyle(
                                   color: dangerRed,
-                                  fontSize: 13,
+                                  fontSize: 15,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ],
-                            const Text('•', style: TextStyle(color: secondaryText)),
+                            const Text(
+                              '•',
+                              style: TextStyle(color: secondaryText),
+                            ),
                             Text(
                               '${provider.questions.length} total questions',
-                              style: const TextStyle(color: secondaryText, fontSize: 13),
+                              style: const TextStyle(
+                                color: secondaryText,
+                                fontSize: 15,
+                              ),
                             ),
                           ],
                         ),
@@ -719,12 +808,16 @@ class GrandMockPage extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: const [
-                          Icon(Icons.quiz_outlined, size: 64, color: secondaryText),
+                          Icon(
+                            Icons.quiz_outlined,
+                            size: 64,
+                            color: secondaryText,
+                          ),
                           SizedBox(height: 16),
                           Text(
                             'No MCQ questions found.',
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: 18,
                               fontWeight: FontWeight.w600,
                               color: darkText,
                             ),
@@ -732,7 +825,10 @@ class GrandMockPage extends StatelessWidget {
                           SizedBox(height: 8),
                           Text(
                             'You can add questions manually or re-upload a PDF.',
-                            style: TextStyle(color: secondaryText, fontSize: 14),
+                            style: TextStyle(
+                              color: secondaryText,
+                              fontSize: 16,
+                            ),
                           ),
                         ],
                       ),
@@ -763,13 +859,20 @@ class GrandMockPage extends StatelessWidget {
                   final bool isNarrow = constraints.maxWidth < 480;
 
                   final backBtn = OutlinedButton.icon(
-                    onPressed: provider.isPublishing ? null : provider.previousStep,
+                    onPressed: provider.isPublishing
+                        ? null
+                        : provider.previousStep,
                     icon: const Icon(Icons.arrow_back_rounded, size: 18),
                     label: const Text('Back to Details'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: darkText,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 14,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       side: const BorderSide(color: borderColor),
                     ),
                   );
@@ -796,7 +899,9 @@ class GrandMockPage extends StatelessWidget {
                             if (provider.title.trim().isEmpty) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('Please provide an exam title.'),
+                                  content: Text(
+                                    'Please provide an exam title.',
+                                  ),
                                   backgroundColor: dangerRed,
                                 ),
                               );
@@ -805,7 +910,9 @@ class GrandMockPage extends StatelessWidget {
                             if (provider.questions.isEmpty) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('Add at least one question before publishing.'),
+                                  content: Text(
+                                    'Add at least one question before publishing.',
+                                  ),
                                   backgroundColor: dangerRed,
                                 ),
                               );
@@ -817,17 +924,24 @@ class GrandMockPage extends StatelessWidget {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('Grand Mock Exam published successfully!'),
+                                    content: Text(
+                                      'Grand Mock Exam published successfully!',
+                                    ),
                                     backgroundColor: successGreen,
                                   ),
                                 );
                               }
                             } catch (e) {
-                              final cleanError = e.toString().replaceFirst('Exception: ', '');
+                              final cleanError = e.toString().replaceFirst(
+                                'Exception: ',
+                                '',
+                              );
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text('Failed to publish: $cleanError'),
+                                    content: Text(
+                                      'Failed to publish: $cleanError',
+                                    ),
                                     backgroundColor: dangerRed,
                                   ),
                                 );
@@ -849,10 +963,7 @@ class GrandMockPage extends StatelessWidget {
 
                   return Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      backBtn,
-                      publishBtn,
-                    ],
+                    children: [backBtn, publishBtn],
                   );
                 },
               ),
@@ -894,7 +1005,10 @@ class GrandMockPage extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: lightBlue,
                   borderRadius: BorderRadius.circular(8),
@@ -904,18 +1018,22 @@ class GrandMockPage extends StatelessWidget {
                   style: const TextStyle(
                     color: primaryBlue,
                     fontWeight: FontWeight.w700,
-                    fontSize: 13,
+                    fontSize: 15,
                   ),
                 ),
               ),
               const SizedBox(width: 10),
               Text(
                 '${question.marks} ${question.marks == 1.0 ? 'Mark' : 'Marks'}',
-                style: const TextStyle(color: secondaryText, fontSize: 13),
+                style: const TextStyle(color: secondaryText, fontSize: 15),
               ),
               const Spacer(),
               IconButton(
-                icon: const Icon(Icons.delete_outline_rounded, size: 18, color: dangerRed),
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  size: 18,
+                  color: dangerRed,
+                ),
                 onPressed: () => _confirmDelete(context, provider, index),
                 tooltip: 'Delete Question',
               ),
@@ -927,7 +1045,7 @@ class GrandMockPage extends StatelessWidget {
           Text(
             question.question,
             style: const TextStyle(
-              fontSize: 16,
+              fontSize: 18,
               fontWeight: FontWeight.w600,
               color: darkText,
               height: 1.4,
@@ -968,7 +1086,7 @@ class GrandMockPage extends StatelessWidget {
                       style: TextStyle(
                         color: isCorrect ? Colors.white : secondaryText,
                         fontWeight: FontWeight.w700,
-                        fontSize: 12,
+                        fontSize: 14,
                       ),
                     ),
                   ),
@@ -978,14 +1096,19 @@ class GrandMockPage extends StatelessWidget {
                       optText.isNotEmpty ? optText : '—',
                       style: TextStyle(
                         color: darkText,
-                        fontWeight: isCorrect ? FontWeight.w600 : FontWeight.w400,
-                        fontSize: 14,
+                        fontWeight: isCorrect
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        fontSize: 16,
                       ),
                     ),
                   ),
                   if (isCorrect)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: primaryBlue.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
@@ -1000,7 +1123,7 @@ class GrandMockPage extends StatelessWidget {
                             style: TextStyle(
                               color: primaryBlue,
                               fontWeight: FontWeight.w700,
-                              fontSize: 11,
+                              fontSize: 13,
                             ),
                           ),
                         ],
@@ -1012,7 +1135,8 @@ class GrandMockPage extends StatelessWidget {
           }),
 
           // Explanation (if available)
-          if (question.explanation != null && question.explanation!.trim().isNotEmpty) ...[
+          if (question.explanation != null &&
+              question.explanation!.trim().isNotEmpty) ...[
             const SizedBox(height: 12),
             Container(
               width: double.infinity,
@@ -1025,7 +1149,11 @@ class GrandMockPage extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.lightbulb_outline, color: Color(0xFFF59E0B), size: 18),
+                  const Icon(
+                    Icons.lightbulb_outline,
+                    color: Color(0xFFF59E0B),
+                    size: 18,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -1035,7 +1163,7 @@ class GrandMockPage extends StatelessWidget {
                           'Explanation',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            fontSize: 12,
+                            fontSize: 14,
                             color: Color(0xFF475569),
                           ),
                         ),
@@ -1043,7 +1171,7 @@ class GrandMockPage extends StatelessWidget {
                         Text(
                           question.explanation!,
                           style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: 15,
                             color: Color(0xFF334155),
                             height: 1.4,
                           ),
@@ -1060,12 +1188,14 @@ class GrandMockPage extends StatelessWidget {
     );
   }
 
-
-
   // ============================================================
   // DELETE CONFIRMATION
   // ============================================================
-  void _confirmDelete(BuildContext context, GrandMockProvider provider, int index) {
+  void _confirmDelete(
+    BuildContext context,
+    GrandMockProvider provider,
+    int index,
+  ) {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(

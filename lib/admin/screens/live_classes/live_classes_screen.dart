@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/models/live_class_model.dart';
 import 'package:homeopathy/admin/providers/live_class_provider.dart';
@@ -61,7 +61,7 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                       child: Text(
                         lc.status.toUpperCase(),
                         style: GoogleFonts.inter(
-                          fontSize: 11,
+                          fontSize: 13,
                           color: const Color(0xFF16A34A),
                           fontWeight: FontWeight.bold,
                         ),
@@ -79,7 +79,7 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                 Text(
                   lc.title,
                   style: GoogleFonts.inter(
-                    fontSize: 20,
+                    fontSize: 22,
                     fontWeight: FontWeight.bold,
                     color: const Color(0xFF111827),
                   ),
@@ -94,7 +94,7 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                     Text(
                       'Instructor: ${lc.instructor}',
                       style: GoogleFonts.inter(
-                        fontSize: 14,
+                        fontSize: 16,
                         color: const Color(0xFF4B5563),
                         fontWeight: FontWeight.w600,
                       ),
@@ -119,7 +119,7 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                   'About this Class',
                   style: GoogleFonts.inter(
                     fontWeight: FontWeight.bold,
-                    fontSize: 14,
+                    fontSize: 16,
                     color: const Color(0xFF374151),
                   ),
                 ),
@@ -127,7 +127,7 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                 Text(
                   lc.description,
                   style: GoogleFonts.inter(
-                    fontSize: 14,
+                    fontSize: 16,
                     color: const Color(0xFF4B5563),
                     height: 1.5,
                   ),
@@ -150,7 +150,7 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                     icon: const Icon(Icons.videocam_rounded, size: 20),
                     label: Text(
                       'Join Live Session',
-                      style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14),
+                      style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF16A34A),
@@ -182,12 +182,12 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
         Text(
           '$label: ',
           maxLines: 1,
-          style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF6B7280), fontWeight: FontWeight.w500),
+          style: GoogleFonts.inter(fontSize: 15, color: const Color(0xFF6B7280), fontWeight: FontWeight.w500),
         ),
         Expanded(
           child: Text(
             value,
-            style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF111827), fontWeight: FontWeight.w600),
+            style: GoogleFonts.inter(fontSize: 15, color: const Color(0xFF111827), fontWeight: FontWeight.w600),
           ),
         ),
       ],
@@ -213,7 +213,7 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                   Text(
                     'Live Classes',
                     style: GoogleFonts.inter(
-                      fontSize: 28,
+                      fontSize: 30,
                       fontWeight: FontWeight.bold,
                       color: const Color(0xFF111827),
                     ),
@@ -222,7 +222,7 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                   Text(
                     'Schedule and manage live sessions.',
                     style: GoogleFonts.inter(
-                      fontSize: 15,
+                      fontSize: 17,
                       color: const Color(0xFF4B5563),
                     ),
                   ),
@@ -313,3 +313,4 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
     );
   }
 }
+

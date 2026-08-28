@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 
@@ -12,7 +12,7 @@ class FooterText extends StatelessWidget {
     return Text(
       'Protected by enterprise-grade encryption 🔒',
       style: GoogleFonts.inter(
-        fontSize: 13,
+        fontSize: 15,
         fontWeight: FontWeight.w400,
         color: textGrey,
       ),

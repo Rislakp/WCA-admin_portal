@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/courses/provider/course_provider.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:provider/provider.dart';
@@ -59,7 +59,7 @@ class _CourseSearchFilterState extends State<CourseSearchFilter> {
                 child: Text(
                   cat,
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: 15,
                     color: AppColors.textPrimary,
                     fontWeight: FontWeight.bold,
                   ),
@@ -75,7 +75,7 @@ class _CourseSearchFilterState extends State<CourseSearchFilter> {
               Icons.arrow_drop_down,
               color: AppColors.textSecondary,
             ),
-            style: const TextStyle(fontSize: 13),
+            style: const TextStyle(fontSize: 15),
           ),
         ),
       );
@@ -89,7 +89,7 @@ class _CourseSearchFilterState extends State<CourseSearchFilter> {
         decoration: InputDecoration(
           hintText: 'Search courses...',
           hintStyle: const TextStyle(
-            fontSize: 13,
+            fontSize: 15,
             color: AppColors.textLight,
           ),
           prefixIcon: const Icon(
@@ -123,7 +123,7 @@ class _CourseSearchFilterState extends State<CourseSearchFilter> {
             ),
           ),
         ),
-        style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+        style: const TextStyle(fontSize: 15, color: AppColors.textPrimary),
       ),
     );
 
@@ -188,3 +188,4 @@ class _CourseSearchFilterState extends State<CourseSearchFilter> {
     );
   }
 }
+

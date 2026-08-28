@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../../models/admin_menu_item.dart';
 import '../../theme/admin_colors.dart';
 
@@ -91,7 +91,7 @@ class _DrawerItemTileState extends State<DrawerItemTile> {
                           style: TextStyle(
                             color: textColor,
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                            fontSize: 13,
+                            fontSize: 15,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -114,3 +114,4 @@ class _DrawerItemTileState extends State<DrawerItemTile> {
     return content;
   }
 }
+

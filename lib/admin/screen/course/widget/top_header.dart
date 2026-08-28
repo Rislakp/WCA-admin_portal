@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 class CourseDetailsHeader extends StatelessWidget {
   final String courseTitle;
@@ -44,7 +44,7 @@ class CourseDetailsHeader extends StatelessWidget {
                           child: const Text(
                             'Course Details',
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: 16,
                               color: Color(0xFF64748B),
                               fontWeight: FontWeight.w500,
                             ),
@@ -60,7 +60,7 @@ class CourseDetailsHeader extends StatelessWidget {
                         Text(
                           courseTitle,
                           style: const TextStyle(
-                            fontSize: 14,
+                            fontSize: 16,
                             color: Color(0xFF0F172A),
                             fontWeight: FontWeight.bold,
                           ),
@@ -78,7 +78,7 @@ class CourseDetailsHeader extends StatelessWidget {
               width: 240,
               height: 40,
               child: TextField(
-                style: const TextStyle(fontSize: 13),
+                style: const TextStyle(fontSize: 15),
                 decoration: InputDecoration(
                   hintText: 'Search...',
                   hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
@@ -131,7 +131,7 @@ class CourseDetailsHeader extends StatelessWidget {
                     'DR',
                     style: TextStyle(
                       color: Colors.white,
-                      fontSize: 11,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -146,7 +146,7 @@ class CourseDetailsHeader extends StatelessWidget {
                         'Dr. Renu Sharma',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          fontSize: 13,
+                          fontSize: 15,
                           color: Color(0xFF0F172A),
                         ),
                       ),
@@ -155,7 +155,7 @@ class CourseDetailsHeader extends StatelessWidget {
                         'Super Admin',
                         style: TextStyle(
                           color: Color(0xFF64748B),
-                          fontSize: 10,
+                          fontSize: 12,
                         ),
                       ),
                     ],
@@ -175,3 +175,4 @@ class CourseDetailsHeader extends StatelessWidget {
     );
   }
 }
+

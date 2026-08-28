@@ -239,4 +239,40 @@ class StudentApiService {
       throw Exception('Unable to connect to server. Please check your network connection.');
     }
   }
+
+  /// Updates student details including status/approval via API.
+  Future<StudentModel> updateStudent(StudentModel student) async {
+    if (student.id.trim().isEmpty) return student;
+
+    final url = Uri.parse(ApiConstants.adminStudentById(student.id.trim()));
+    debugPrint('API URL (PUT Student): $url');
+
+    try {
+      final headers = await _getHeaders();
+      final body = json.encode({
+        'name': student.name,
+        'email': student.email,
+        'phone': student.phone,
+        'course': student.course,
+        'subscription': student.subscription,
+        'status': student.status,
+        if (student.qualification != null) 'qualification': student.qualification,
+        if (student.dateOfBirth != null) 'dateOfBirth': student.dateOfBirth,
+      });
+
+      final response = await http.put(url, headers: headers, body: body);
+      debugPrint('STATUS (PUT Student): ${response.statusCode}');
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final Map<String, dynamic> responseData = json.decode(response.body);
+        final dynamic studentJson = responseData['student'] ?? responseData['data'];
+        if (studentJson is Map<String, dynamic>) {
+          return StudentModel.fromJson(studentJson);
+        }
+      }
+    } catch (e) {
+      debugPrint('StudentApiService.updateStudent error: $e');
+    }
+    return student;
+  }
 }

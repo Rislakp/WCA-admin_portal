@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class EmptySubscriptionWidget extends StatelessWidget {
@@ -46,7 +46,7 @@ class EmptySubscriptionWidget extends StatelessWidget {
             Text(
               'No Subscription Plans Found',
               style: GoogleFonts.inter(
-                fontSize: 22,
+                fontSize: 24,
                 fontWeight: FontWeight.bold,
                 color: const Color(0xFF111827),
               ),
@@ -56,7 +56,7 @@ class EmptySubscriptionWidget extends StatelessWidget {
               'Create your first subscription plan to offer pricing tiers to your academy students.',
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
-                fontSize: 14,
+                fontSize: 16,
                 color: const Color(0xFF4B5563),
                 height: 1.5,
               ),
@@ -85,3 +85,4 @@ class EmptySubscriptionWidget extends StatelessWidget {
     );
   }
 }
+

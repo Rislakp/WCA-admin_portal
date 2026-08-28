@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/courses/model/course_model.dart';
 import '../provider/course_provider.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
@@ -105,7 +105,7 @@ class CourseCard extends StatelessWidget {
                     course.status,
                     style: TextStyle(
                       color: _getStatusText(course.status),
-                      fontSize: 11,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -155,7 +155,7 @@ class CourseCard extends StatelessWidget {
                     style: const TextStyle(
                       color: AppColors.accent,
                       fontWeight: FontWeight.bold,
-                      fontSize: 13,
+                      fontSize: 15,
                     ),
                   ),
                 ),
@@ -175,7 +175,7 @@ class CourseCard extends StatelessWidget {
                     course.category.toUpperCase(),
                     style: const TextStyle(
                       color: AppColors.textLight,
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 0.5,
                     ),
@@ -186,7 +186,7 @@ class CourseCard extends StatelessWidget {
                     course.title,
                     style: const TextStyle(
                       color: AppColors.textPrimary,
-                      fontSize: 15,
+                      fontSize: 17,
                       fontWeight: FontWeight.bold,
                     ),
                     maxLines: 2,
@@ -198,7 +198,7 @@ class CourseCard extends StatelessWidget {
                     'Instructor: ${course.instructor}',
                     style: const TextStyle(
                       color: AppColors.textSecondary,
-                      fontSize: 12,
+                      fontSize: 14,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -213,7 +213,7 @@ class CourseCard extends StatelessWidget {
                         '${course.students} Enrolled Students',
                         style: const TextStyle(
                           color: AppColors.textSecondary,
-                          fontSize: 12,
+                          fontSize: 14,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -241,7 +241,7 @@ class CourseCard extends StatelessWidget {
                           ),
                           child: const Text(
                             'View',
-                            style: TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.bold),
+                            style: TextStyle(fontSize: 14, color: AppColors.textSecondary, fontWeight: FontWeight.bold),
                           ),
                         ),
                       ),
@@ -267,7 +267,7 @@ class CourseCard extends StatelessWidget {
                           ),
                           child: const Text(
                             'Edit',
-                            style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.bold),
+                            style: TextStyle(fontSize: 14, color: AppColors.primary, fontWeight: FontWeight.bold),
                           ),
                         ),
                       ),
@@ -294,7 +294,7 @@ class CourseCard extends StatelessWidget {
                           ),
                           child: const Text(
                             'Delete',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                           ),
                         ),
                       ),

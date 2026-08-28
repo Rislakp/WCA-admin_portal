@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/test_history/view_all_questions_screen.dart';
 import 'package:homeopathy/models/exam_summary_model.dart';
 import 'package:homeopathy/services/exam_service.dart';
@@ -561,7 +561,7 @@ class _DeleteTestDialogState extends State<_DeleteTestDialog> {
                       child: Text(
                         _errorMessage!,
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 15,
                           color: colorScheme.onErrorContainer,
                         ),
                       ),
@@ -625,4 +625,5 @@ class _DeleteTestDialogState extends State<_DeleteTestDialog> {
     );
   }
 }
+
 

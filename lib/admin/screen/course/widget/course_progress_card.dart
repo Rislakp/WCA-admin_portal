@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 class CourseProgressCard extends StatelessWidget {
   final int totalLessons;
@@ -37,7 +37,7 @@ class CourseProgressCard extends StatelessWidget {
               Text(
                 'Course Setup Progress',
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 16,
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF0F172A),
                 ),
@@ -45,7 +45,7 @@ class CourseProgressCard extends StatelessWidget {
               Text(
                 '68%',
                 style: TextStyle(
-                  fontSize: 16,
+                  fontSize: 18,
                   fontWeight: FontWeight.w800,
                   color: Colors.teal,
                 ),
@@ -87,7 +87,7 @@ class CourseProgressCard extends StatelessWidget {
             Text(
               label,
               style: const TextStyle(
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: Color(0xFF64748B),
               ),
@@ -98,7 +98,7 @@ class CourseProgressCard extends StatelessWidget {
         Text(
           value,
           style: const TextStyle(
-            fontSize: 13,
+            fontSize: 15,
             fontWeight: FontWeight.bold,
             color: Color(0xFF0F172A),
           ),
@@ -107,3 +107,4 @@ class CourseProgressCard extends StatelessWidget {
     );
   }
 }
+

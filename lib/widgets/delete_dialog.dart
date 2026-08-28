@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/student_model.dart';
 import '../providers/student_provider.dart';
@@ -65,7 +65,7 @@ class _DeleteDialogState extends State<DeleteDialog> {
                 const Text(
                   'Confirm Delete',
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: 20,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textPrimary,
                   ),
@@ -76,7 +76,7 @@ class _DeleteDialogState extends State<DeleteDialog> {
             Text(
               'Are you sure you want to delete the student "${widget.student.name}"? This will permanently erase their registration profile.',
               style: const TextStyle(
-                fontSize: 13,
+                fontSize: 15,
                 color: AppColors.textSecondary,
                 height: 1.5,
               ),
@@ -126,3 +126,4 @@ class _DeleteDialogState extends State<DeleteDialog> {
     );
   }
 }
+

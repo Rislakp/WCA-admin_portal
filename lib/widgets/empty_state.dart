@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_textstyles.dart';
 
@@ -39,7 +39,7 @@ class EmptyState extends StatelessWidget {
             const SizedBox(height: 24),
             Text(
               'No Students Found',
-              style: AppTextStyles.title.copyWith(fontSize: 20),
+              style: AppTextStyles.title.copyWith(fontSize: 22),
             ),
             const SizedBox(height: 8),
             Text(
@@ -68,3 +68,4 @@ class EmptyState extends StatelessWidget {
     );
   }
 }
+

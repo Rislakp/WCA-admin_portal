@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../../theme/admin_colors.dart';
 
 class AdminPagination extends StatelessWidget {
@@ -37,7 +37,7 @@ class AdminPagination extends StatelessWidget {
               children: [
                 Text(
                   'Showing $startRow-$endRow of $totalRows entries',
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
                 ),
                 const SizedBox(height: 10),
                 _buildPageButtons(),
@@ -50,7 +50,7 @@ class AdminPagination extends StatelessWidget {
                   children: [
                     const Text(
                       'Rows per page: ',
-                      style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
                     ),
                     DropdownButtonHideUnderline(
                       child: DropdownButton<int>(
@@ -58,7 +58,7 @@ class AdminPagination extends StatelessWidget {
                         items: [5, 8, 10, 20, 50].map((int value) {
                           return DropdownMenuItem<int>(
                             value: value,
-                            child: Text('$value', style: const TextStyle(fontSize: 12)),
+                            child: Text('$value', style: const TextStyle(fontSize: 14)),
                           );
                         }).toList(),
                         onChanged: (val) {
@@ -69,7 +69,7 @@ class AdminPagination extends StatelessWidget {
                     const SizedBox(width: 16),
                     Text(
                       'Showing $startRow to $endRow of $totalRows entries',
-                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
                     ),
                   ],
                 ),
@@ -98,7 +98,7 @@ class AdminPagination extends StatelessWidget {
             style: const TextStyle(
               color: AppColors.primaryDark,
               fontWeight: FontWeight.bold,
-              fontSize: 12,
+              fontSize: 14,
             ),
           ),
         ),
@@ -110,4 +110,5 @@ class AdminPagination extends StatelessWidget {
     );
   }
 }
+
 

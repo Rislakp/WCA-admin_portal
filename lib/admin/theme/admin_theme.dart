@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 
@@ -36,20 +36,20 @@ class AdminTheme {
         titleLarge: baseTextTheme.titleLarge?.copyWith(
           color: AppColors.textPrimary,
           fontWeight: FontWeight.w700,
-          fontSize: 20,
+          fontSize: 22,
         ),
         titleMedium: baseTextTheme.titleMedium?.copyWith(
           color: AppColors.textPrimary,
           fontWeight: FontWeight.w600,
-          fontSize: 16,
+          fontSize: 18,
         ),
         bodyLarge: baseTextTheme.bodyLarge?.copyWith(
           color: AppColors.textPrimary,
-          fontSize: 14,
+          fontSize: 16,
         ),
         bodyMedium: baseTextTheme.bodyMedium?.copyWith(
           color: AppColors.textSecondary,
-          fontSize: 13,
+          fontSize: 15,
         ),
         labelLarge: baseTextTheme.labelLarge?.copyWith(
           color: AppColors.textPrimary,
@@ -105,7 +105,7 @@ class AdminTheme {
           ),
           textStyle: GoogleFonts.inter(
             fontWeight: FontWeight.w600,
-            fontSize: 14,
+            fontSize: 16,
           ),
         ),
       ),
@@ -119,7 +119,7 @@ class AdminTheme {
           ),
           textStyle: GoogleFonts.inter(
             fontWeight: FontWeight.w600,
-            fontSize: 14,
+            fontSize: 16,
           ),
         ),
       ),
@@ -131,10 +131,11 @@ class AdminTheme {
         iconTheme: const IconThemeData(color: AppColors.accent),
         titleTextStyle: GoogleFonts.inter(
           color: AppColors.textPrimary,
-          fontSize: 18,
+          fontSize: 20,
           fontWeight: FontWeight.w700,
         ),
       ),
     );
   }
 }
+

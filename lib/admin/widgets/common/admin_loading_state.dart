@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../../theme/admin_colors.dart';
 
 class AdminLoadingState extends StatelessWidget {
@@ -30,7 +30,7 @@ class AdminLoadingState extends StatelessWidget {
               'Loading data...',
               style: TextStyle(
                 color: AppColors.textSecondary,
-                fontSize: 13,
+                fontSize: 15,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -40,4 +40,5 @@ class AdminLoadingState extends StatelessWidget {
     );
   }
 }
+
 

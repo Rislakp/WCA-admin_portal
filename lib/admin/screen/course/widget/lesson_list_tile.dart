@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../models/course_management_model.dart';
 import '../../../providers/course_management_provider.dart';
@@ -94,7 +94,7 @@ class LessonListTile extends StatelessWidget {
                 Text(
                   lesson.title,
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: 15,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF0F172A),
                   ),
@@ -103,7 +103,7 @@ class LessonListTile extends StatelessWidget {
                 Text(
                   lesson.subtitle,
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 13,
                     color: Color(0xFF64748B),
                   ),
                 ),
@@ -120,7 +120,7 @@ class LessonListTile extends StatelessWidget {
             child: Text(
               lesson.status,
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: FontWeight.bold,
                 color: _getStatusText(lesson.status),
               ),
@@ -208,3 +208,4 @@ class LessonListTile extends StatelessWidget {
     );
   }
 }
+

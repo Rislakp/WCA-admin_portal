@@ -1,4 +1,4 @@
-import 'package:homeopathy/admin/screens/auth/login/widgets/custom_textfield.dart';
+﻿import 'package:homeopathy/admin/screens/auth/login/widgets/custom_textfield.dart';
 import 'package:homeopathy/admin/screens/auth/login/widgets/footer_text.dart';
 import 'package:homeopathy/admin/screens/auth/login/widgets/login_button.dart';
 import 'package:homeopathy/admin/screens/auth/login/widgets/remember_me.dart';
@@ -67,7 +67,7 @@ class _LoginFormState extends State<LoginForm> {
               Text(
                 'Welcome, Admin! Entering Dashboard...',
                 style: GoogleFonts.inter(
-                  fontSize: 14,
+                  fontSize: 16,
                   fontWeight: FontWeight.w500,
                   color: Colors.white,
                 ),
@@ -146,7 +146,7 @@ class _LoginFormState extends State<LoginForm> {
                       Text(
                         'White Coat Academy',
                         style: GoogleFonts.outfit(
-                          fontSize: 18,
+                          fontSize: 20,
                           fontWeight: FontWeight.w700,
                           color: darkColor,
                           letterSpacing: -0.2,
@@ -155,7 +155,7 @@ class _LoginFormState extends State<LoginForm> {
                       Text(
                         'Homeopathy E-Learning Platform',
                         style: GoogleFonts.inter(
-                          fontSize: 10,
+                          fontSize: 12,
                           fontWeight: FontWeight.w500,
                           color: textGrey,
                         ),
@@ -181,7 +181,7 @@ class _LoginFormState extends State<LoginForm> {
             Text(
               'Sign in to manage your academy dashboard.',
               style: GoogleFonts.inter(
-                fontSize: 15,
+                fontSize: 17,
                 fontWeight: FontWeight.w400,
                 color: textGrey,
               ),
@@ -213,7 +213,7 @@ class _LoginFormState extends State<LoginForm> {
                         authProvider.errorMessage!,
                         style: GoogleFonts.inter(
                           color: Colors.red.shade800,
-                          fontSize: 14,
+                          fontSize: 16,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -271,7 +271,7 @@ class _LoginFormState extends State<LoginForm> {
                     SnackBar(
                       content: Text(
                         'Password recovery flow is disabled for the demo admin account.',
-                        style: GoogleFonts.inter(fontSize: 14),
+                        style: GoogleFonts.inter(fontSize: 16),
                       ),
                       backgroundColor: brandColor,
                       behavior: SnackBarBehavior.floating,

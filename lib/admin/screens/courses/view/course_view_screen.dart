@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/courses/course_view/add_lessons/add_lesson_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -386,12 +386,12 @@ class CourseViewScreen extends StatelessWidget {
               height: 40,
               child: TextField(
                 onChanged: provider.updateSearchQuery,
-                style: GoogleFonts.inter(color: primaryTextColor, fontSize: 13),
+                style: GoogleFonts.inter(color: primaryTextColor, fontSize: 15),
                 decoration: InputDecoration(
                   hintText: "Search lessons...",
                   hintStyle: GoogleFonts.inter(
                     color: secondaryTextColor,
-                    fontSize: 13,
+                    fontSize: 15,
                   ),
                   prefixIcon: Icon(
                     Icons.search,
@@ -501,21 +501,21 @@ class CourseViewScreen extends StatelessWidget {
                   value: 'profile',
                   child: Text(
                     'My Profile',
-                    style: GoogleFonts.inter(fontSize: 13),
+                    style: GoogleFonts.inter(fontSize: 15),
                   ),
                 ),
                 PopupMenuItem(
                   value: 'settings',
                   child: Text(
                     'Settings',
-                    style: GoogleFonts.inter(fontSize: 13),
+                    style: GoogleFonts.inter(fontSize: 15),
                   ),
                 ),
                 PopupMenuItem(
                   value: 'logout',
                   child: Text(
                     'Logout',
-                    style: GoogleFonts.inter(fontSize: 13, color: Colors.red),
+                    style: GoogleFonts.inter(fontSize: 15, color: Colors.red),
                   ),
                 ),
               ],
@@ -540,7 +540,7 @@ class CourseViewScreen extends StatelessWidget {
                         style: GoogleFonts.inter(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
-                          fontSize: 10,
+                          fontSize: 12,
                         ),
                       ),
                     ),
@@ -553,7 +553,7 @@ class CourseViewScreen extends StatelessWidget {
                           "Dr. Renu Sharma",
                           style: GoogleFonts.inter(
                             fontWeight: FontWeight.bold,
-                            fontSize: 13,
+                            fontSize: 15,
                             color: primaryTextColor,
                           ),
                         ),
@@ -562,7 +562,7 @@ class CourseViewScreen extends StatelessWidget {
                           "Super Admin",
                           style: GoogleFonts.inter(
                             color: secondaryTextColor,
-                            fontSize: 10,
+                            fontSize: 12,
                           ),
                         ),
                       ],
@@ -664,7 +664,7 @@ class CourseViewScreen extends StatelessWidget {
                     "CLASSICAL HOMEOPATHY",
                     style: GoogleFonts.inter(
                       color: Colors.white.withOpacity(0.8),
-                      fontSize: 11,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 2,
                     ),
@@ -700,7 +700,7 @@ class CourseViewScreen extends StatelessWidget {
         Text(
           provider.title,
           style: GoogleFonts.inter(
-            fontSize: 26,
+            fontSize: 28,
             fontWeight: FontWeight.w800,
             color: primaryTextColor,
             height: 1.2,
@@ -710,7 +710,7 @@ class CourseViewScreen extends StatelessWidget {
         Text(
           provider.description,
           style: GoogleFonts.inter(
-            fontSize: 15,
+            fontSize: 17,
             height: 1.6,
             color: secondaryTextColor,
           ),
@@ -756,12 +756,12 @@ class CourseViewScreen extends StatelessWidget {
         if (showInlineSearch) ...[
           TextField(
             onChanged: provider.updateSearchQuery,
-            style: GoogleFonts.inter(color: primaryTextColor, fontSize: 13),
+            style: GoogleFonts.inter(color: primaryTextColor, fontSize: 15),
             decoration: InputDecoration(
               hintText: "Search lessons...",
               hintStyle: GoogleFonts.inter(
                 color: secondaryTextColor,
-                fontSize: 13,
+                fontSize: 15,
               ),
               prefixIcon: Icon(
                 Icons.search,
@@ -799,7 +799,7 @@ class CourseViewScreen extends StatelessWidget {
             Text(
               "Course Content",
               style: GoogleFonts.inter(
-                fontSize: 18,
+                fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: primaryTextColor,
               ),
@@ -819,7 +819,7 @@ class CourseViewScreen extends StatelessWidget {
               label: Text(
                 "Add Lesson",
                 style: GoogleFonts.inter(
-                  fontSize: 12,
+                  fontSize: 14,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -879,7 +879,7 @@ class CourseViewScreen extends StatelessWidget {
                       child: Text(
                         "${index + 1}",
                         style: GoogleFonts.inter(
-                          fontSize: 12,
+                          fontSize: 14,
                           fontWeight: FontWeight.bold,
                           color: lesson.isCompleted
                               ? const Color(0xFF047857)
@@ -895,7 +895,7 @@ class CourseViewScreen extends StatelessWidget {
                           Text(
                             lesson.title,
                             style: GoogleFonts.inter(
-                              fontSize: 14,
+                              fontSize: 16,
                               fontWeight: FontWeight.w600,
                               color: primaryTextColor,
                             ),
@@ -904,7 +904,7 @@ class CourseViewScreen extends StatelessWidget {
                           Text(
                             lesson.duration,
                             style: GoogleFonts.inter(
-                              fontSize: 12,
+                              fontSize: 14,
                               color: secondaryTextColor,
                             ),
                           ),
@@ -1011,7 +1011,7 @@ class CourseViewScreen extends StatelessWidget {
           Text(
             "Demo Video",
             style: GoogleFonts.inter(
-              fontSize: 16,
+              fontSize: 18,
               fontWeight: FontWeight.bold,
               color: primaryTextColor,
             ),
@@ -1068,7 +1068,7 @@ class CourseViewScreen extends StatelessWidget {
                               "Streaming Demo Video...",
                               style: GoogleFonts.inter(
                                 color: Colors.white,
-                                fontSize: 12,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -1128,7 +1128,7 @@ class CourseViewScreen extends StatelessWidget {
                         provider.demoVideoDuration,
                         style: GoogleFonts.inter(
                           color: Colors.white,
-                          fontSize: 11,
+                          fontSize: 13,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -1164,7 +1164,7 @@ class CourseViewScreen extends StatelessWidget {
                 provider.isPlayingDemo ? "Pause Preview" : "Preview Demo",
                 style: GoogleFonts.inter(
                   fontWeight: FontWeight.bold,
-                  fontSize: 13,
+                  fontSize: 15,
                 ),
               ),
             ),
@@ -1196,7 +1196,7 @@ class CourseViewScreen extends StatelessWidget {
           Text(
             "Course Progress (avg.)",
             style: GoogleFonts.inter(
-              fontSize: 16,
+              fontSize: 18,
               fontWeight: FontWeight.bold,
               color: primaryTextColor,
             ),
@@ -1208,7 +1208,7 @@ class CourseViewScreen extends StatelessWidget {
               Text(
                 "Completion rate",
                 style: GoogleFonts.inter(
-                  fontSize: 14,
+                  fontSize: 16,
                   color: secondaryTextColor,
                   fontWeight: FontWeight.w500,
                 ),
@@ -1216,7 +1216,7 @@ class CourseViewScreen extends StatelessWidget {
               Text(
                 "${(provider.completionRate * 100).toInt()}%",
                 style: GoogleFonts.inter(
-                  fontSize: 16,
+                  fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: const Color(0xFF10B981), // Matching progress color
                 ),
@@ -1265,7 +1265,7 @@ class CourseViewScreen extends StatelessWidget {
           Text(
             "Version History",
             style: GoogleFonts.inter(
-              fontSize: 16,
+              fontSize: 18,
               fontWeight: FontWeight.bold,
               color: primaryTextColor,
             ),
@@ -1274,7 +1274,7 @@ class CourseViewScreen extends StatelessWidget {
           Text(
             provider.lastUpdated,
             style: GoogleFonts.inter(
-              fontSize: 12,
+              fontSize: 14,
               color: secondaryTextColor,
               fontStyle: FontStyle.italic,
             ),
@@ -1311,7 +1311,7 @@ class CourseViewScreen extends StatelessWidget {
                     child: Text(
                       log.version,
                       style: GoogleFonts.inter(
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: const Color(0xFF2563EB),
                       ),
@@ -1328,7 +1328,7 @@ class CourseViewScreen extends StatelessWidget {
                             Text(
                               log.author,
                               style: GoogleFonts.inter(
-                                fontSize: 12,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w600,
                                 color: primaryTextColor,
                               ),
@@ -1336,7 +1336,7 @@ class CourseViewScreen extends StatelessWidget {
                             Text(
                               log.timeAgo,
                               style: GoogleFonts.inter(
-                                fontSize: 10,
+                                fontSize: 12,
                                 color: secondaryTextColor,
                               ),
                             ),
@@ -1346,7 +1346,7 @@ class CourseViewScreen extends StatelessWidget {
                         Text(
                           log.description,
                           style: GoogleFonts.inter(
-                            fontSize: 11,
+                            fontSize: 13,
                             color: secondaryTextColor,
                             height: 1.4,
                           ),
@@ -1378,7 +1378,7 @@ class CourseViewScreen extends StatelessWidget {
         label,
         style: GoogleFonts.inter(
           color: textColor,
-          fontSize: 11,
+          fontSize: 13,
           fontWeight: FontWeight.bold,
         ),
       ),
@@ -1406,7 +1406,7 @@ class CourseViewScreen extends StatelessWidget {
             text,
             style: GoogleFonts.inter(
               color: textColor,
-              fontSize: 13,
+              fontSize: 15,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -1415,3 +1415,4 @@ class CourseViewScreen extends StatelessWidget {
     );
   }
 }
+

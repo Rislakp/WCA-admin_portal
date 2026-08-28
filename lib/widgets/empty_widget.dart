@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
 
 class EmptyWidget extends StatelessWidget {
@@ -38,7 +38,7 @@ class EmptyWidget extends StatelessWidget {
             const Text(
               'No Students Found',
               style: TextStyle(
-                fontSize: 18,
+                fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: AppColors.textPrimary,
               ),
@@ -48,7 +48,7 @@ class EmptyWidget extends StatelessWidget {
               'We couldn\'t find any students matching your criteria.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 15,
                 color: AppColors.textSecondary,
               ),
             ),
@@ -73,3 +73,4 @@ class EmptyWidget extends StatelessWidget {
     );
   }
 }
+

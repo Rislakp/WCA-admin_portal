@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../../models/admin_data_models.dart';
 import '../../models/admin_menu_item.dart';
 import '../../theme/admin_colors.dart';
@@ -314,14 +314,14 @@ class AdminDashboardScreen extends StatelessWidget {
                   title,
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 13,
+                    fontSize: 15,
                     color: AppColors.textPrimary,
                   ),
                 ),
                 Text(
                   desc,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 14,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -330,7 +330,7 @@ class AdminDashboardScreen extends StatelessWidget {
           ),
           Text(
             time,
-            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
           ),
         ],
       ),
@@ -357,7 +357,7 @@ class AdminDashboardScreen extends StatelessWidget {
             label,
             style: const TextStyle(
               color: AppColors.textPrimary,
-              fontSize: 13,
+              fontSize: 15,
             ),
           ),
         ),
@@ -372,3 +372,4 @@ class AdminDashboardScreen extends StatelessWidget {
     );
   }
 }
+

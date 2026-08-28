@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/providers/subscription_plan_provider.dart';
 import 'package:provider/provider.dart';
@@ -21,7 +21,7 @@ class SubscriptionHeader extends StatelessWidget {
             Text(
               'Subscription Plans',
               style: GoogleFonts.inter(
-                fontSize: 28,
+                fontSize: 30,
                 fontWeight: FontWeight.bold,
                 color: const Color(0xFF111827),
               ),
@@ -30,7 +30,7 @@ class SubscriptionHeader extends StatelessWidget {
             Text(
               'Manage pricing tiers available to students.',
               style: GoogleFonts.inter(
-                fontSize: 15,
+                fontSize: 17,
                 color: const Color(0xFF4B5563),
               ),
             ),
@@ -57,7 +57,7 @@ class SubscriptionHeader extends StatelessWidget {
           icon: const Icon(Icons.add, size: 20),
           label: Text(
             'Add Plan',
-            style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14),
+            style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16),
           ),
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF16A34A),
@@ -96,3 +96,4 @@ class SubscriptionHeader extends StatelessWidget {
     );
   }
 }
+

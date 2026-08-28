@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:homeopathy/responsive/extensions.dart';
@@ -99,6 +99,34 @@ class StudentBody extends StatelessWidget {
     );
   }
 
+  void _approveStudent(BuildContext context, StudentModel student) async {
+    final provider = context.read<StudentProvider>();
+    await provider.approveStudent(student);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Student "${student.name}" approved successfully.'),
+          backgroundColor: const Color(0xFF10B981),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  void _rejectStudent(BuildContext context, StudentModel student) async {
+    final provider = context.read<StudentProvider>();
+    await provider.rejectStudent(student);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Student "${student.name}" status set to Rejected.'),
+          backgroundColor: const Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<StudentProvider>();
@@ -133,7 +161,7 @@ class StudentBody extends StatelessWidget {
               ),*/
             ],
           ),
-          SizedBox(height: spacing),
+         // SizedBox(height: spacing),
 
           SearchFilterBar(
             onExportPressed: () => _showExportSnackbar(context),
@@ -182,7 +210,7 @@ class StudentBody extends StatelessWidget {
                 'Fetching students list...',
                 style: TextStyle(
                   color: Color(0xFF6B7280),
-                  fontSize: 14,
+                  fontSize: 16,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -221,7 +249,7 @@ class StudentBody extends StatelessWidget {
               const Text(
                 'Failed to Load Students',
                 style: TextStyle(
-                  fontSize: 18,
+                  fontSize: 20,
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF111827),
                 ),
@@ -231,7 +259,7 @@ class StudentBody extends StatelessWidget {
                 provider.errorMessage!,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 14,
+                  fontSize: 16,
                   color: Color(0xFF6B7280),
                 ),
               ),
@@ -260,6 +288,8 @@ class StudentBody extends StatelessWidget {
         onView: (student) => _viewStudentScores(context, student),
         onEdit: (student) => _showEditStudentDialog(context, student),
         onDelete: (student) => _showDeleteConfirmation(context, student),
+        onApprove: (student) => _approveStudent(context, student),
+        onReject: (student) => _rejectStudent(context, student),
         onClearFilters: () => provider.resetFilters(),
       ),
     );

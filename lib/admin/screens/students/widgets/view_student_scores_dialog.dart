@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:intl/intl.dart';
 import '../model/student_model.dart';
@@ -54,7 +54,7 @@ class ViewStudentScoresDialog extends StatelessWidget {
                   child: Text(
                     student.avatarText,
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 16,
                       fontWeight: FontWeight.bold,
                       color: avatarColor,
                     ),
@@ -81,7 +81,7 @@ class ViewStudentScoresDialog extends StatelessWidget {
                             ? student.course
                             : student.email,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 14,
                           color: Color(0xFF6B7280),
                         ),
                         maxLines: 1,
@@ -203,7 +203,7 @@ class ViewStudentScoresDialog extends StatelessWidget {
         Text(
           value,
           style: TextStyle(
-            fontSize: 16,
+            fontSize: 18,
             fontWeight: FontWeight.bold,
             color: valueColor,
           ),
@@ -212,7 +212,7 @@ class ViewStudentScoresDialog extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(
-            fontSize: 11,
+            fontSize: 13,
             fontWeight: FontWeight.w500,
             color: Color(0xFF6B7280),
           ),
@@ -273,7 +273,7 @@ class ViewStudentScoresDialog extends StatelessWidget {
                     Text(
                       exam.title,
                       style: const TextStyle(
-                        fontSize: 15,
+                        fontSize: 17,
                         fontWeight: FontWeight.w600,
                         color: Color(0xFF111827),
                       ),
@@ -287,7 +287,7 @@ class ViewStudentScoresDialog extends StatelessWidget {
                           Text(
                             DateFormat('MMM dd, yyyy • hh:mm a').format(exam.submittedAt!.toLocal()),
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 13,
                               color: Color(0xFF9CA3AF),
                             ),
                           ),
@@ -323,7 +323,7 @@ class ViewStudentScoresDialog extends StatelessWidget {
                       style: TextStyle(
                         color: statusColor,
                         fontWeight: FontWeight.bold,
-                        fontSize: 12,
+                        fontSize: 14,
                       ),
                     ),
                   ],
@@ -342,7 +342,7 @@ class ViewStudentScoresDialog extends StatelessWidget {
                 text: TextSpan(
                   text: 'Score: ',
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: 15,
                     color: Color(0xFF6B7280),
                     fontWeight: FontWeight.w500,
                   ),
@@ -350,7 +350,7 @@ class ViewStudentScoresDialog extends StatelessWidget {
                     TextSpan(
                       text: '$finalScoreInt',
                       style: const TextStyle(
-                        fontSize: 15,
+                        fontSize: 17,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF111827),
                       ),
@@ -358,7 +358,7 @@ class ViewStudentScoresDialog extends StatelessWidget {
                     TextSpan(
                       text: ' / ${exam.totalMarks % 1 == 0 ? exam.totalMarks.toInt() : exam.totalMarks}',
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 15,
                         fontWeight: FontWeight.w500,
                         color: Color(0xFF6B7280),
                       ),
@@ -375,7 +375,7 @@ class ViewStudentScoresDialog extends StatelessWidget {
                 child: Text(
                   '${adjustedPct.toStringAsFixed(1)}%',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 15,
                     fontWeight: FontWeight.bold,
                     color: isPassed ? const Color(0xFF047857) : const Color(0xFFB91C1C),
                   ),
@@ -424,7 +424,7 @@ class ViewStudentScoresDialog extends StatelessWidget {
     return Text(
       '$label: $value',
       style: TextStyle(
-        fontSize: 11,
+        fontSize: 13,
         fontWeight: FontWeight.w600,
         color: color,
       ),
@@ -461,7 +461,7 @@ class ViewStudentScoresDialog extends StatelessWidget {
           const Text(
             'No exams attended yet.',
             style: TextStyle(
-              fontSize: 15,
+              fontSize: 17,
               fontWeight: FontWeight.bold,
               color: Color(0xFF374151),
             ),
@@ -471,7 +471,7 @@ class ViewStudentScoresDialog extends StatelessWidget {
             'This student has not submitted any exam or test attempts.',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 14,
               color: Color(0xFF6B7280),
             ),
           ),
@@ -480,3 +480,4 @@ class ViewStudentScoresDialog extends StatelessWidget {
     );
   }
 }
+

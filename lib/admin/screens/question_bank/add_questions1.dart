@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/question_bank/mcq_builder/mcq_builder_screen.dart';
 
 class AddQuestionsScreen extends StatefulWidget {
@@ -100,7 +100,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
         const Text(
           "Add Question",
           style: TextStyle(
-            fontSize: 26,
+            fontSize: 28,
             fontWeight: FontWeight.bold,
             color: Color(0xFF172033),
             letterSpacing: -0.5,
@@ -109,7 +109,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
         const SizedBox(height: 4),
         const Text(
           "Create a new question for the White Coat Academy question bank",
-          style: TextStyle(fontSize: 13.5, color: Color(0xFF667085)),
+          style: TextStyle(fontSize: 15.5, color: Color(0xFF667085)),
         ),
       ],
     );
@@ -128,7 +128,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
           child: const Text(
             "Cancel",
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 15,
               fontWeight: FontWeight.bold,
               color: Color(0xFF667085),
             ),
@@ -151,7 +151,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
           ),
           child: const Text(
             "Save Draft",
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         const SizedBox(width: 12),
@@ -172,7 +172,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
           ),
           child: const Text(
             "Publish Question",
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
       ],
@@ -258,7 +258,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
           child: Text(
             stepNumber.toString(),
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 14,
               fontWeight: FontWeight.bold,
               color: isActive ? Colors.white : const Color(0xFF667085),
             ),
@@ -268,7 +268,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
         Text(
           stepLabel,
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 15,
             fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
             color: isActive ? const Color(0xFF172033) : const Color(0xFF667085),
           ),
@@ -312,7 +312,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
           TextField(
             controller: _titleController,
             style: const TextStyle(
-              fontSize: 14,
+              fontSize: 16,
               color: Color(0xFF172033),
               fontWeight: FontWeight.w500,
             ),
@@ -362,7 +362,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
             ),
             child: const Text(
               "Continue",
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -472,7 +472,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
       child: Text(
         label,
         style: const TextStyle(
-          fontSize: 12.5,
+          fontSize: 14.5,
           fontWeight: FontWeight.bold,
           color: Color(0xFF667085),
         ),
@@ -502,7 +502,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
               value: value,
               isExpanded: true,
               style: const TextStyle(
-                fontSize: 13.5,
+                fontSize: 15.5,
                 color: Color(0xFF172033),
                 fontWeight: FontWeight.w500,
               ),
@@ -529,7 +529,7 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
         TextField(
           controller: controller,
           style: const TextStyle(
-            fontSize: 13.5,
+            fontSize: 15.5,
             color: Color(0xFF172033),
             fontWeight: FontWeight.w500,
           ),
@@ -557,3 +557,4 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
     );
   }
 }
+

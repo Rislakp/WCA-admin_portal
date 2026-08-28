@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/providers/live_class_provider.dart';
 import 'package:provider/provider.dart';
@@ -60,7 +60,7 @@ class SearchFilterBar extends StatelessWidget {
                   child: Text(
                     status,
                     style: GoogleFonts.inter(
-                      fontSize: 14,
+                      fontSize: 16,
                       color: const Color(0xFF111827),
                       fontWeight: FontWeight.w500,
                     ),
@@ -93,7 +93,7 @@ class SearchFilterBar extends StatelessWidget {
                   child: Text(
                     sortType,
                     style: GoogleFonts.inter(
-                      fontSize: 14,
+                      fontSize: 16,
                       color: const Color(0xFF111827),
                       fontWeight: FontWeight.w500,
                     ),
@@ -124,7 +124,7 @@ class SearchFilterBar extends StatelessWidget {
           icon: const Icon(Icons.add, size: 20),
           label: Text(
             'Schedule Class',
-            style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14),
+            style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16),
           ),
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF16A34A),
@@ -171,3 +171,4 @@ class SearchFilterBar extends StatelessWidget {
     );
   }
 }
+

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class EmptyState extends StatelessWidget {
@@ -53,7 +53,7 @@ Widget build(BuildContext context) {
                 'No Live Classes Found',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
-                  fontSize: 20,
+                  fontSize: 22,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -64,7 +64,7 @@ Widget build(BuildContext context) {
                 'No classes match your current search/filter.\nAdjust your filters or schedule a new live class.',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
-                  fontSize: 14,
+                  fontSize: 16,
                   color: const Color(0xFF4B5563),
                   height: 1.5,
                 ),

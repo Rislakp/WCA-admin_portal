@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/question_bank/previews/preview_screen.dart';
 import 'widgets/mcq_stepper.dart';
 
@@ -143,7 +143,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
           child: const Text(
             "Cancel",
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 16,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -169,7 +169,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
           child: const Text(
             "Continue",
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 16,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -204,7 +204,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
           const Text(
             "QUESTION EDITOR",
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 13,
               fontWeight: FontWeight.bold,
               color: labelColor,
               letterSpacing: 0.8,
@@ -243,14 +243,14 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
             },
             maxLines: 6,
             style: const TextStyle(
-              fontSize: 14,
+              fontSize: 16,
               color: Color(0xFF172033),
               fontWeight: FontWeight.w500,
               height: 1.5,
             ),
             decoration: const InputDecoration(
               hintText: "Type your question contents here...",
-              hintStyle: TextStyle(color: Color(0xFF98A2B3), fontSize: 14),
+              hintStyle: TextStyle(color: Color(0xFF98A2B3), fontSize: 16),
               border: InputBorder.none,
             ),
           ),
@@ -260,7 +260,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
           const Text(
             "ATTACH MEDIA",
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: FontWeight.bold,
               color: labelColor,
               letterSpacing: 0.5,
@@ -285,7 +285,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
           const Text(
             "Options & Correct Answer",
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 15,
               fontWeight: FontWeight.bold,
               color: Color(0xFF172033),
             ),
@@ -331,7 +331,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
           const SizedBox(height: 6),
           Text(
             label,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF172033)),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF172033)),
           ),
         ],
       ),
@@ -376,7 +376,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
                 child: Text(
                   letter,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 14,
                     fontWeight: FontWeight.bold,
                     color: isCorrect ? Colors.white : const Color(0xFF667085),
                   ),
@@ -389,7 +389,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
                 child: Text(
                   text,
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: Color(0xFF172033),
                   ),
@@ -401,7 +401,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
                 const Text(
                   "Correct",
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 14,
                     fontWeight: FontWeight.bold,
                     color: green,
                   ),
@@ -439,7 +439,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
           const Text(
             "LIVE PREVIEW",
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 13,
               fontWeight: FontWeight.bold,
               color: labelColor,
               letterSpacing: 0.8,
@@ -472,7 +472,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
                     const Text(
                       "Question 1",
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 15,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF667085),
                       ),
@@ -486,7 +486,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
                       child: const Text(
                         "+4 / -1",
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 13,
                           fontWeight: FontWeight.bold,
                           color: Color(0xFF667085),
                         ),
@@ -502,7 +502,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
                       ? "A 58-year-old man presents with crushing retrosternal chest pain..."
                       : _questionText,
                   style: const TextStyle(
-                    fontSize: 14,
+                    fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF172033),
                     height: 1.5,
@@ -541,7 +541,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
             Text(
               "$letter ",
               style: const TextStyle(
-                fontSize: 13,
+                fontSize: 15,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF667085),
               ),
@@ -551,7 +551,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
               child: Text(
                 text,
                 style: const TextStyle(
-                  fontSize: 13,
+                  fontSize: 15,
                   fontWeight: FontWeight.w500,
                   color: Color(0xFF172033),
                 ),
@@ -571,7 +571,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
         const Text(
           "Add Question",
           style: TextStyle(
-            fontSize: 26,
+            fontSize: 28,
             fontWeight: FontWeight.bold,
             color: Color(0xFF172033),
             letterSpacing: -0.5,
@@ -581,7 +581,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
         const Text(
           "Create a new question for the White Coat Academy question bank",
           style: TextStyle(
-            fontSize: 13.5,
+            fontSize: 15.5,
             color: Color(0xFF667085),
           ),
         ),
@@ -597,7 +597,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
           child: const Text(
             "Cancel",
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 15,
               fontWeight: FontWeight.bold,
               color: Color(0xFF667085),
             ),
@@ -619,7 +619,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
           child: const Text(
             "Save Draft",
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 15,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -641,7 +641,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
           child: const Text(
             "Publish Question",
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 15,
               fontWeight: FontWeight.bold,
             ),
           ),

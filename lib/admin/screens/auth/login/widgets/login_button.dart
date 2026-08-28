@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/utils/app_colors.dart';
 
@@ -119,7 +119,7 @@ class _LoginButtonState extends State<LoginButton> {
               : Text(
                   widget.text,
                   style: GoogleFonts.inter(
-                    fontSize: 16,
+                    fontSize: 18,
                     fontWeight: FontWeight.w600,
                     color: Colors.white,
                     letterSpacing: 0.2,

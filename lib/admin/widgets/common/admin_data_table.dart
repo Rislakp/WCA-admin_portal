@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../../models/admin_data_models.dart';
 import '../../theme/admin_colors.dart';
 
@@ -108,7 +108,7 @@ class AdminDataTable extends StatelessWidget {
                         row.id,
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
-                          fontSize: 13,
+                          fontSize: 15,
                         ),
                       ),
                     ),
@@ -121,14 +121,14 @@ class AdminDataTable extends StatelessWidget {
                             row.title,
                             style: const TextStyle(
                               fontWeight: FontWeight.w600,
-                              fontSize: 13,
+                              fontSize: 15,
                               color: AppColors.textPrimary,
                             ),
                           ),
                           Text(
                             row.subtitle,
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 13,
                               color: AppColors.textMuted,
                             ),
                           ),
@@ -148,7 +148,7 @@ class AdminDataTable extends StatelessWidget {
                         child: Text(
                           row.category,
                           style: const TextStyle(
-                            fontSize: 12,
+                            fontSize: 14,
                             color: AppColors.textSecondary,
                           ),
                         ),
@@ -158,7 +158,7 @@ class AdminDataTable extends StatelessWidget {
                       Text(
                         row.date,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 14,
                           color: AppColors.textSecondary,
                         ),
                       ),
@@ -176,7 +176,7 @@ class AdminDataTable extends StatelessWidget {
                         child: Text(
                           row.status,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 13,
                             fontWeight: FontWeight.bold,
                             color: row.statusColor,
                           ),
@@ -188,7 +188,7 @@ class AdminDataTable extends StatelessWidget {
                         row.amountOrMeta,
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
-                          fontSize: 13,
+                          fontSize: 15,
                         ),
                       ),
                     ),
@@ -236,4 +236,5 @@ class AdminDataTable extends StatelessWidget {
     );
   }
 }
+
 

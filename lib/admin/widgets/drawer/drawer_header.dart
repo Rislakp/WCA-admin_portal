@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../../theme/admin_colors.dart';
 
 class AppDrawerHeader extends StatelessWidget {
@@ -73,7 +73,7 @@ class AppDrawerHeader extends StatelessWidget {
                             style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: AppColors.primary,
-                                  fontSize: 12,
+                                  fontSize: 14,
                                   letterSpacing: 1.2,
                                   height: 1.1,
                                 ),
@@ -89,7 +89,7 @@ class AppDrawerHeader extends StatelessWidget {
                               'ADMIN PORTAL',
                               style: TextStyle(
                                 color: AppColors.accent,
-                                fontSize: 9,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 0.8,
                               ),
@@ -105,3 +105,4 @@ class AppDrawerHeader extends StatelessWidget {
     );
   }
 }
+

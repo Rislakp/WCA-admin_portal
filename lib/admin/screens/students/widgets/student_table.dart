@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:homeopathy/responsive/extensions.dart';
 import '../model/student_model.dart';
@@ -10,6 +10,9 @@ class StudentTable extends StatelessWidget {
   final Function(StudentModel) onView;
   final Function(StudentModel) onEdit;
   final Function(StudentModel) onDelete;
+  final Function(StudentModel)? onApprove;
+  final Function(StudentModel)? onReject;
+  final Function(StudentModel)? onStatusTap;
   final VoidCallback onClearFilters;
 
   const StudentTable({
@@ -18,6 +21,9 @@ class StudentTable extends StatelessWidget {
     required this.onView,
     required this.onEdit,
     required this.onDelete,
+    this.onApprove,
+    this.onReject,
+    this.onStatusTap,
     required this.onClearFilters,
   });
 
@@ -88,12 +94,15 @@ class StudentTable extends StatelessWidget {
                 DataColumn(label: Text('Actions', style: _headerStyle)),
               ],
               rows: students.map((student) {
+                final isPending = student.status.toLowerCase() == 'pending';
                 return StudentRow.buildDataRow(
                   context,
                   student,
                   onView: () => onView(student),
                   onEdit: () => onEdit(student),
                   onDelete: () => onDelete(student),
+                  onApprove: (isPending && onApprove != null) ? () => onApprove!(student) : (onApprove != null ? () => onApprove!(student) : null),
+                  onReject: (isPending && onReject != null) ? () => onReject!(student) : (onReject != null ? () => onReject!(student) : null),
                 );
               }).toList(),
             ),
@@ -104,7 +113,7 @@ class StudentTable extends StatelessWidget {
   }
 
   static const TextStyle _headerStyle = TextStyle(
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: FontWeight.bold,
     color: Color(0xFF4B5563),
   );
@@ -137,7 +146,7 @@ class StudentTable extends StatelessWidget {
           const Text(
             'No Students Found',
             style: TextStyle(
-              fontSize: 18,
+              fontSize: 20,
               fontWeight: FontWeight.bold,
               color: Color(0xFF111827),
             ),
@@ -147,7 +156,7 @@ class StudentTable extends StatelessWidget {
             'Try adjusting your search query or filter settings.',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 16,
               color: Color(0xFF6B7280),
             ),
           ),
@@ -170,3 +179,4 @@ class StudentTable extends StatelessWidget {
     );
   }
 }
+

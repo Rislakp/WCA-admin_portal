@@ -144,13 +144,30 @@ class StudentProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Edit student locally.
-  void editStudent(StudentModel updatedStudent) {
+  /// Edit student locally and persist via API.
+  Future<void> editStudent(StudentModel updatedStudent) async {
     final index = _students.indexWhere((s) => s.id == updatedStudent.id);
     if (index != -1) {
       _students[index] = updatedStudent;
       notifyListeners();
     }
+    try {
+      await _apiService.updateStudent(updatedStudent);
+    } catch (e) {
+      debugPrint('Error updating student: $e');
+    }
+  }
+
+  /// Approves a student and updates list view & backend API.
+  Future<void> approveStudent(StudentModel student) async {
+    final updated = student.copyWith(status: 'Approved');
+    await editStudent(updated);
+  }
+
+  /// Rejects a student and updates list view & backend API.
+  Future<void> rejectStudent(StudentModel student) async {
+    final updated = student.copyWith(status: 'Rejected');
+    await editStudent(updated);
   }
 
   /// Permanently delete student via API and refresh the list upon success.

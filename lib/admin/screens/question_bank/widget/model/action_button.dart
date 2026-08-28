@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 class ActionButton extends StatelessWidget {
   final String label;
@@ -47,7 +47,7 @@ class ActionButton extends StatelessWidget {
             Text(
               label,
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: 14.5,
                 fontWeight: FontWeight.bold,
                 color: isPrimary ? Colors.white : darkText,
               ),
@@ -58,3 +58,4 @@ class ActionButton extends StatelessWidget {
     );
   }
 }
+

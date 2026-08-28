@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/question_bank/widget/model/question_model.dart';
 
 class QuestionTableRow extends StatelessWidget {
@@ -44,7 +44,7 @@ class QuestionTableRow extends StatelessWidget {
               question.id,
               style: const TextStyle(
                 fontFamily: 'monospace',
-                fontSize: 13,
+                fontSize: 15,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF172033),
               ),
@@ -59,7 +59,7 @@ class QuestionTableRow extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 13,
+                  fontSize: 15,
                   fontWeight: FontWeight.w600,
                   color: Color(0xFF172033),
                 ),
@@ -70,21 +70,21 @@ class QuestionTableRow extends StatelessWidget {
             flex: 2,
             child: Text(
               question.course,
-              style: const TextStyle(fontSize: 13, color: Color(0xFF172033), fontWeight: FontWeight.w500),
+              style: const TextStyle(fontSize: 15, color: Color(0xFF172033), fontWeight: FontWeight.w500),
             ),
           ),
           Expanded(
             flex: 2,
             child: Text(
               question.subject,
-              style: const TextStyle(fontSize: 13, color: Color(0xFF172033), fontWeight: FontWeight.w500),
+              style: const TextStyle(fontSize: 15, color: Color(0xFF172033), fontWeight: FontWeight.w500),
             ),
           ),
           Expanded(
             flex: 2,
             child: Text(
               question.module,
-              style: const TextStyle(fontSize: 13, color: Color(0xFF172033), fontWeight: FontWeight.w500),
+              style: const TextStyle(fontSize: 15, color: Color(0xFF172033), fontWeight: FontWeight.w500),
             ),
           ),
         ],
@@ -92,3 +92,4 @@ class QuestionTableRow extends StatelessWidget {
     );
   }
 }
+

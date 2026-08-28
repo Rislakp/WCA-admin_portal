@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../../models/admin_menu_item.dart';
 import '../../theme/admin_colors.dart';
 
@@ -23,7 +23,7 @@ class AdminBreadcrumbs extends StatelessWidget {
             'Portal',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: AppColors.textMuted,
-              fontSize: 12,
+              fontSize: 14,
             ),
           ),
           const Padding(
@@ -38,7 +38,7 @@ class AdminBreadcrumbs extends StatelessWidget {
             menuItem.section.title,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: AppColors.textMuted,
-              fontSize: 12,
+              fontSize: 14,
             ),
           ),
           const Padding(
@@ -54,7 +54,7 @@ class AdminBreadcrumbs extends StatelessWidget {
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: AppColors.primary,
               fontWeight: FontWeight.w600,
-              fontSize: 12,
+              fontSize: 14,
             ),
           ),
         ],
@@ -62,4 +62,5 @@ class AdminBreadcrumbs extends StatelessWidget {
     );
   }
 }
+
 

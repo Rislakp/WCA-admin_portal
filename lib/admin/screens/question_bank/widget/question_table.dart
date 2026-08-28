@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/question_bank/widget/model/question_model.dart';
 import 'package:homeopathy/admin/screens/question_bank/widget/table_row.dart';
 
@@ -72,7 +72,7 @@ class QuestionTable extends StatelessWidget {
                           child: Text(
                             "QUESTION ID",
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 13,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF667085),
                             ),
@@ -83,7 +83,7 @@ class QuestionTable extends StatelessWidget {
                           child: Text(
                             "QUESTION",
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 13,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF667085),
                             ),
@@ -94,7 +94,7 @@ class QuestionTable extends StatelessWidget {
                           child: Text(
                             "COURSE",
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 13,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF667085),
                             ),
@@ -105,7 +105,7 @@ class QuestionTable extends StatelessWidget {
                           child: Text(
                             "SUBJECT",
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 13,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF667085),
                             ),
@@ -116,7 +116,7 @@ class QuestionTable extends StatelessWidget {
                           child: Text(
                             "MODULE",
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 13,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF667085),
                             ),
@@ -133,7 +133,7 @@ class QuestionTable extends StatelessWidget {
                       alignment: Alignment.center,
                       child: const Text(
                         "No questions matched active filter selection.",
-                        style: TextStyle(fontSize: 13.5, color: Color(0xFF667085)),
+                        style: TextStyle(fontSize: 15.5, color: Color(0xFF667085)),
                       ),
                     )
                   else
@@ -167,11 +167,11 @@ class QuestionTable extends StatelessWidget {
               children: [
                 Text(
                   "Showing 1-${questions.length} of ${questions.length} entries",
-                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF667085), fontWeight: FontWeight.w500),
+                  style: const TextStyle(fontSize: 14.5, color: Color(0xFF667085), fontWeight: FontWeight.w500),
                 ),
                 Row(
                   children: [
-                    const Text("Rows per page: 10 ", style: TextStyle(fontSize: 12.5, color: Color(0xFF667085))),
+                    const Text("Rows per page: 10 ", style: TextStyle(fontSize: 14.5, color: Color(0xFF667085))),
                     const SizedBox(width: 8),
                     IconButton(
                       icon: const Icon(Icons.arrow_back_ios_rounded, size: 12),
@@ -180,7 +180,7 @@ class QuestionTable extends StatelessWidget {
                     ),
                     const Text(
                       "Page 1",
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF172033)),
+                      style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Color(0xFF172033)),
                     ),
                     IconButton(
                       icon: const Icon(Icons.arrow_forward_ios_rounded, size: 12),

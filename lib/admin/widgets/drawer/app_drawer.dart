@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/widgets/drawer/drawer_footer.dart';
 import 'package:homeopathy/admin/widgets/responsive/responsive_layout.dart';
 import 'package:provider/provider.dart';
@@ -61,7 +61,7 @@ class AppDrawer extends StatelessWidget {
                     decoration: InputDecoration(
                       hintText: 'Filter menu...',
                       hintStyle: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 14,
                         color: AppColors.textMuted,
                       ),
                       prefixIcon: const Icon(
@@ -161,3 +161,4 @@ class AppDrawer extends StatelessWidget {
     return widgets;
   }
 }
+

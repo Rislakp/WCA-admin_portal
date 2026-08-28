@@ -1,4 +1,4 @@
-import 'dart:math';
+﻿import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:provider/provider.dart';
@@ -267,7 +267,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
                     Text(
                       isEdit ? 'Edit Student Details' : 'Add New Student',
                       style: const TextStyle(
-                        fontSize: 20,
+                        fontSize: 22,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF111827),
                       ),
@@ -285,7 +285,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
                   isEdit
                       ? 'Update the student profile and configuration details.'
                       : 'Fill in the information below to enroll a new student.',
-                  style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+                  style: const TextStyle(fontSize: 15, color: Color(0xFF6B7280)),
                 ),
                 const SizedBox(height: 20),
 
@@ -311,7 +311,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
                           child: Text(
                             _apiError!,
                             style: const TextStyle(
-                              fontSize: 13,
+                              fontSize: 15,
                               color: Color(0xFFB91C1C),
                               height: 1.4,
                             ),
@@ -452,7 +452,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
                   const Text(
                     'A secure temporary password has been auto-generated. '
                     'The student should change it after first login.',
-                    style: TextStyle(fontSize: 11, color: Color(0xFF9CA3AF)),
+                    style: TextStyle(fontSize: 13, color: Color(0xFF9CA3AF)),
                   ),
                   const SizedBox(height: 16),
                 ],
@@ -573,7 +573,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     return Text(
       label,
       style: const TextStyle(
-        fontSize: 13,
+        fontSize: 15,
         fontWeight: FontWeight.w600,
         color: Color(0xFF374151),
       ),
@@ -743,7 +743,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
   InputDecoration _inputDecoration(String hintText, IconData icon) {
     return InputDecoration(
       hintText: hintText,
-      hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 14),
+      hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 16),
       prefixIcon: Icon(icon, color: const Color(0xFF9CA3AF), size: 18),
       contentPadding:
           const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -777,3 +777,4 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     );
   }
 }
+

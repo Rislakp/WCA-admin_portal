@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/models/subscription_model.dart';
 import 'delete_subscription_dialog.dart';
@@ -74,7 +74,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                           'POPULAR',
                           style: GoogleFonts.inter(
                             color: Colors.white,
-                            fontSize: 9,
+                            fontSize: 11,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 1,
                           ),
@@ -99,7 +99,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                             p.planName,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
-                              fontSize: 18,
+                              fontSize: 20,
                               fontWeight: FontWeight.bold,
                               color: const Color(0xFF111827),
                             ),
@@ -119,7 +119,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                           child: Text(
                             p.isActive ? 'Active' : 'Inactive',
                             style: GoogleFonts.inter(
-                              fontSize: 11,
+                              fontSize: 13,
                               color: p.isActive ? const Color(0xFF16A34A) : const Color(0xFF4B5563),
                               fontWeight: FontWeight.bold,
                             ),
@@ -137,7 +137,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                         Text(
                           '\$${p.price.toStringAsFixed(2)}',
                           style: GoogleFonts.inter(
-                            fontSize: 28,
+                            fontSize: 30,
                             fontWeight: FontWeight.w800,
                             color: const Color(0xFF111827),
                           ),
@@ -146,7 +146,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                         Text(
                           '/ ${p.billingCycle.toLowerCase()}',
                           style: GoogleFonts.inter(
-                            fontSize: 13,
+                            fontSize: 15,
                             color: const Color(0xFF6B7280),
                             fontWeight: FontWeight.w500,
                           ),
@@ -159,7 +159,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                     Text(
                       p.description,
                       style: GoogleFonts.inter(
-                        fontSize: 13,
+                        fontSize: 15,
                         color: const Color(0xFF4B5563),
                         height: 1.4,
                       ),
@@ -191,7 +191,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                                   child: Text(
                                     p.features[index],
                                     style: GoogleFonts.inter(
-                                      fontSize: 13,
+                                      fontSize: 15,
                                       color: const Color(0xFF374151),
                                       height: 1.3,
                                     ),
@@ -225,7 +225,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                             icon: const Icon(Icons.edit_outlined, size: 16),
                             label: Text(
                               'Edit',
-                              style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+                              style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15),
                             ),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: const Color(0xFF4B5563),
@@ -272,3 +272,4 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
     );
   }
 }
+

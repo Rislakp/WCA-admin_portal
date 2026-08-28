@@ -1,4 +1,4 @@
-// import 'package:flutter/material.dart';
+﻿// import 'package:flutter/material.dart';
 // import 'package:homeopathy/admin/models/course_management_model.dart';
 
 // class CourseStatCardsSection extends StatelessWidget {
@@ -52,9 +52,9 @@
 //                       crossAxisAlignment: CrossAxisAlignment.start,
 //                       mainAxisAlignment: MainAxisAlignment.center,
 //                       children: [
-//                         Text(s.title, style: const TextStyle(fontSize: 13, color: Color(0xFF64748B), fontWeight: FontWeight.w500)),
+//                         Text(s.title, style: const TextStyle(fontSize: 15, color: Color(0xFF64748B), fontWeight: FontWeight.w500)),
 //                         const SizedBox(height: 4),
-//                         Text(s.value, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A), letterSpacing: -0.5)),
+//                         Text(s.value, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A), letterSpacing: -0.5)),
 //                       ],
 //                     ),
 //                   ),
@@ -67,3 +67,4 @@
 //     );
 //   }
 // }
+

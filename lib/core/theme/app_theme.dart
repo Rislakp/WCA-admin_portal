@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_dimensions.dart';
@@ -50,26 +50,26 @@ class AppTheme {
         titleLarge: baseTextTheme.titleLarge?.copyWith(
           color: AppColors.textPrimary,
           fontWeight: FontWeight.w700,
-          fontSize: 20,
+          fontSize: 22,
         ),
         titleMedium: baseTextTheme.titleMedium?.copyWith(
           color: AppColors.textPrimary,
           fontWeight: FontWeight.w600,
-          fontSize: 16,
+          fontSize: 18,
         ),
         bodyLarge: baseTextTheme.bodyLarge?.copyWith(
           color: AppColors.textPrimary,
-          fontSize: 15,
+          fontSize: 17,
           height: 1.5,
         ),
         bodyMedium: baseTextTheme.bodyMedium?.copyWith(
           color: AppColors.textSecondary,
-          fontSize: 14,
+          fontSize: 16,
           height: 1.5,
         ),
         bodySmall: baseTextTheme.bodySmall?.copyWith(
           color: AppColors.textMuted,
-          fontSize: 12,
+          fontSize: 14,
         ),
         labelLarge: baseTextTheme.labelLarge?.copyWith(
           color: AppColors.textPrimary,
@@ -98,7 +98,7 @@ class AppTheme {
           ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           textStyle: GoogleFonts.inter(
-            fontSize: 14,
+            fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -112,7 +112,7 @@ class AppTheme {
           ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           textStyle: GoogleFonts.inter(
-            fontSize: 14,
+            fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -121,7 +121,7 @@ class AppTheme {
         style: TextButton.styleFrom(
           foregroundColor: AppColors.primary,
           textStyle: GoogleFonts.inter(
-            fontSize: 14,
+            fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -144,7 +144,7 @@ class AppTheme {
         ),
         hintStyle: GoogleFonts.inter(
           color: AppColors.textMuted,
-          fontSize: 14,
+          fontSize: 16,
         ),
       ),
       dividerTheme: const DividerThemeData(
@@ -159,10 +159,11 @@ class AppTheme {
         iconTheme: const IconThemeData(color: AppColors.textPrimary),
         titleTextStyle: GoogleFonts.inter(
           color: AppColors.textPrimary,
-          fontSize: 18,
+          fontSize: 20,
           fontWeight: FontWeight.w700,
         ),
       ),
     );
   }
 }
+

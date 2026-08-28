@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/courses/courses_screen.dart';
+import 'package:homeopathy/admin/screens/faculty/faculty_screen.dart';
 import 'package:homeopathy/admin/screens/students/students_screen.dart';
 import 'package:homeopathy/admin/screens/test_history/test_history_screen.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
@@ -96,7 +97,10 @@ class AdminShellLayout extends StatelessWidget {
         return const StudentsScreen();
       case AdminMenuItem.courses:
         return const CourseManagementPage();
+        case AdminMenuItem.faculty:
+        return const FacultyScreen();
       // // return const CoursesScreen();
+      
       // case AdminMenuItem.categories:
       //   return const CategoriesScreen();
       // case AdminMenuItem.videos:

@@ -4,12 +4,16 @@ class ActionButtons extends StatelessWidget {
   final VoidCallback onViewPressed;
   final VoidCallback onEditPressed;
   final VoidCallback onDeletePressed;
+  final VoidCallback? onApprovePressed;
+  final VoidCallback? onRejectPressed;
 
   const ActionButtons({
     super.key,
     required this.onViewPressed,
     required this.onEditPressed,
     required this.onDeletePressed,
+    this.onApprovePressed,
+    this.onRejectPressed,
   });
 
   @override
@@ -17,6 +21,26 @@ class ActionButtons extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (onApprovePressed != null) ...[
+          _buildActionButton(
+            context: context,
+            icon: Icons.check_circle_outline_rounded,
+            color: const Color(0xFF10B981), // Emerald Green
+            tooltip: 'Approve Student',
+            onPressed: onApprovePressed!,
+          ),
+          const SizedBox(width: 6),
+        ],
+        if (onRejectPressed != null) ...[
+          _buildActionButton(
+            context: context,
+            icon: Icons.cancel_outlined,
+            color: const Color(0xFFF97316), // Orange / Red
+            tooltip: 'Reject Student',
+            onPressed: onRejectPressed!,
+          ),
+          const SizedBox(width: 6),
+        ],
         _buildActionButton(
           context: context,
           icon: Icons.visibility_outlined,
@@ -24,7 +48,7 @@ class ActionButtons extends StatelessWidget {
           tooltip: 'View Exam Scores',
           onPressed: onViewPressed,
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
         _buildActionButton(
           context: context,
           icon: Icons.edit_outlined,
@@ -32,7 +56,7 @@ class ActionButtons extends StatelessWidget {
           tooltip: 'Edit Student',
           onPressed: onEditPressed,
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
         _buildActionButton(
           context: context,
           icon: Icons.delete_outline_rounded,
@@ -59,7 +83,7 @@ class ActionButtons extends StatelessWidget {
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 4,
               offset: const Offset(0, 2),
             ),
@@ -70,10 +94,10 @@ class ActionButtons extends StatelessWidget {
           child: InkWell(
             onTap: onPressed,
             customBorder: const CircleBorder(),
-            hoverColor: color.withOpacity(0.08),
-            splashColor: color.withOpacity(0.12),
+            hoverColor: color.withValues(alpha: 0.08),
+            splashColor: color.withValues(alpha: 0.12),
             child: Padding(
-              padding: const EdgeInsets.all(8.0),
+              padding: const EdgeInsets.all(7.0),
               child: Icon(
                 icon,
                 size: 18,

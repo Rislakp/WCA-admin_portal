@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/providers/video_provider.dart';
 import 'package:provider/provider.dart';
@@ -54,7 +54,7 @@ Widget build(BuildContext context) {
                 'No Videos Found',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
-                  fontSize: 20,
+                  fontSize: 22,
                   fontWeight: FontWeight.bold,
                   color: const Color(0xFF111827),
                 ),
@@ -66,7 +66,7 @@ Widget build(BuildContext context) {
                 "We couldn't find any videos matching your filters.\nTry clearing your filters or upload a new one.",
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
-                  fontSize: 14,
+                  fontSize: 16,
                   color: const Color(0xFF4B5563),
                   height: 1.5,
                 ),
