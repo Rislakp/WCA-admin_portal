@@ -82,6 +82,7 @@ class FacultyApiService {
     required String role,
     required String status,
     required String qualification,
+    String? profileImage,
   }) async {
     final url = Uri.parse(_adminFacultyUrl);
     final headers = await _getHeaders();
@@ -95,6 +96,8 @@ class FacultyApiService {
       'role': role,
       'status': status,
       'qualification': qualification,
+      if (profileImage != null) 'profileImage': profileImage,
+      if (profileImage != null) 'avatar': profileImage,
     });
 
     final response = await http.post(url, headers: headers, body: body);
@@ -114,6 +117,7 @@ class FacultyApiService {
         role: role,
         status: status,
         qualification: qualification,
+        profileImage: profileImage,
         joinedDate: DateTime.now(),
       );
     } else {
@@ -138,6 +142,7 @@ class FacultyApiService {
       role: faculty.role,
       status: faculty.status,
       qualification: faculty.qualification ?? '',
+      profileImage: faculty.profileImage,
     );
   }
 
@@ -151,6 +156,7 @@ class FacultyApiService {
     required String role,
     required String status,
     required String qualification,
+    String? profileImage,
   }) async {
     final url = Uri.parse('$_adminFacultyUrl/$id');
     final headers = await _getHeaders();
@@ -164,6 +170,8 @@ class FacultyApiService {
       'role': role,
       'status': status,
       'qualification': qualification,
+      if (profileImage != null) 'profileImage': profileImage,
+      if (profileImage != null) 'avatar': profileImage,
     });
 
     final response = await http.put(url, headers: headers, body: body);
@@ -183,6 +191,7 @@ class FacultyApiService {
         role: role,
         status: status,
         qualification: qualification,
+        profileImage: profileImage,
         joinedDate: DateTime.now(),
       );
     } else {
@@ -208,6 +217,7 @@ class FacultyApiService {
       role: faculty.role,
       status: faculty.status,
       qualification: faculty.qualification ?? '',
+      profileImage: faculty.profileImage,
     );
   }
 

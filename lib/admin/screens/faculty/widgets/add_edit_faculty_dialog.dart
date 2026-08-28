@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../../../admin/theme/admin_colors.dart';
 import '../model/faculty_model.dart';
@@ -29,6 +32,9 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
   String _selectedRole = 'Lecturer';
   String _selectedStatus = 'Active';
   bool _isLoading = false;
+
+  Uint8List? _selectedImageBytes;
+  String? _selectedProfileImageUrl;
 
   final List<String> _departments = [
     'Classical Homeopathy',
@@ -63,6 +69,44 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
       if (_departments.contains(item.department)) _selectedDepartment = item.department;
       if (_roles.contains(item.role)) _selectedRole = item.role;
       if (_statuses.contains(item.status)) _selectedStatus = item.status;
+      if (item.profileImage != null && item.profileImage!.trim().isNotEmpty) {
+        _selectedProfileImageUrl = item.profileImage;
+      }
+    }
+
+    _nameController.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  Future<void> _pickImage() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        withData: true,
+      );
+
+      if (result != null && result.files.isNotEmpty) {
+        final file = result.files.first;
+        if (file.bytes != null) {
+          final extension = file.extension ?? 'png';
+          final base64String = 'data:image/$extension;base64,${base64Encode(file.bytes!)}';
+          setState(() {
+            _selectedImageBytes = file.bytes;
+            _selectedProfileImageUrl = base64String;
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('Error picking profile image: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to select image: $e'),
+            backgroundColor: const Color(0xFFEF4444),
+          ),
+        );
+      }
     }
   }
 
@@ -93,6 +137,7 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
           role: _selectedRole,
           status: _selectedStatus,
           qualification: _qualificationController.text.trim(),
+          profileImage: _selectedProfileImageUrl,
         );
       } else {
         resultModel = await widget.facultyProvider.createFaculty(
@@ -103,6 +148,7 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
           role: _selectedRole,
           status: _selectedStatus,
           qualification: _qualificationController.text.trim(),
+          profileImage: _selectedProfileImageUrl,
         );
       }
 
@@ -126,6 +172,166 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
         );
       }
     }
+  }
+
+  Widget _buildAvatarSection() {
+    String initials = 'FM';
+    final nameText = _nameController.text.trim();
+    if (nameText.isNotEmpty) {
+      final cleanName = nameText.replaceAll(RegExp(r'^(Dr\.|Prof\.|Mr\.|Mrs\.|Ms\.)\s+'), '').trim();
+      final parts = cleanName.split(RegExp(r'\s+'));
+      if (parts.isNotEmpty && parts.first.isNotEmpty) {
+        if (parts.length == 1) {
+          initials = parts.first[0].toUpperCase();
+        } else {
+          initials = (parts.first[0] + parts.last[0]).toUpperCase();
+        }
+      }
+    }
+
+    ImageProvider? imageProvider;
+    if (_selectedImageBytes != null) {
+      imageProvider = MemoryImage(_selectedImageBytes!);
+    } else if (_selectedProfileImageUrl != null && _selectedProfileImageUrl!.isNotEmpty) {
+      if (_selectedProfileImageUrl!.startsWith('data:image')) {
+        try {
+          final base64Data = _selectedProfileImageUrl!.split(',').last;
+          final bytes = base64Decode(base64Data);
+          imageProvider = MemoryImage(bytes);
+        } catch (_) {}
+      } else if (_selectedProfileImageUrl!.startsWith('http')) {
+        imageProvider = NetworkImage(_selectedProfileImageUrl!);
+      }
+    }
+
+    final bool hasImage = imageProvider != null;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // Circular Avatar Preview
+          GestureDetector(
+            onTap: _pickImage,
+            child: Stack(
+              children: [
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.3), width: 2),
+                    image: hasImage ? DecorationImage(image: imageProvider, fit: BoxFit.cover) : null,
+                  ),
+                  child: !hasImage
+                      ? Center(
+                          child: Text(
+                            initials,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        )
+                      : null,
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                    child: const Icon(
+                      Icons.camera_alt,
+                      size: 13,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+
+          // Upload / Change & Remove Buttons
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Profile Photo',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF1E293B),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  'JPG, PNG or WEBP (Max 5MB)',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _isLoading ? null : _pickImage,
+                      icon: const Icon(Icons.upload_file_rounded, size: 16),
+                      label: Text(
+                        hasImage ? 'Change Avatar' : 'Upload Photo',
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        side: const BorderSide(color: Color(0xFFCBD5E1)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                      ),
+                    ),
+                    if (hasImage)
+                      TextButton.icon(
+                        onPressed: _isLoading
+                            ? null
+                            : () {
+                                setState(() {
+                                  _selectedImageBytes = null;
+                                  _selectedProfileImageUrl = null;
+                                });
+                              },
+                        icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFEF4444)),
+                        label: const Text(
+                          'Remove',
+                          style: TextStyle(fontSize: 13, color: Color(0xFFEF4444), fontWeight: FontWeight.w500),
+                        ),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -180,6 +386,10 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // Profile Avatar Section
+                      _buildAvatarSection(),
+                      const SizedBox(height: 16),
+
                       // Full Name
                       _buildLabel('Full Name'),
                       TextFormField(

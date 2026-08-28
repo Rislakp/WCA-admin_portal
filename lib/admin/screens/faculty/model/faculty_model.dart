@@ -11,6 +11,7 @@ class FacultyModel {
   final String status;
   final String? qualification;
   final String? dateOfBirth;
+  final String? profileImage;
   final DateTime joinedDate;
   final int totalClasses;
 
@@ -24,6 +25,7 @@ class FacultyModel {
     required this.status,
     this.qualification,
     this.dateOfBirth,
+    this.profileImage,
     required this.joinedDate,
     this.totalClasses = 0,
   });
@@ -58,12 +60,13 @@ class FacultyModel {
       id: json['id']?.toString() ?? json['_id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
       email: json['email']?.toString() ?? '',
-      phone: json['phone']?.toString() ?? json['contactNumber']?.toString() ?? '',
+      phone: json['phone']?.toString() ?? json['contactNumber']?.toString() ?? json['phoneNumber']?.toString() ?? '',
       department: json['department']?.toString() ?? json['subject']?.toString() ?? 'Classical Homeopathy',
       role: json['role']?.toString() ?? json['designation']?.toString() ?? 'Lecturer',
       status: json['status']?.toString() ?? 'Active',
       qualification: json['qualification']?.toString(),
       dateOfBirth: parseDate(json['dateOfBirth'] ?? json['dob']),
+      profileImage: json['profileImage']?.toString() ?? json['avatar']?.toString() ?? json['photo']?.toString(),
       joinedDate: parseDateTime(json['joinedDate'] ?? json['createdAt']),
       totalClasses: json['totalClasses'] is num ? (json['totalClasses'] as num).toInt() : 0,
     );
@@ -80,6 +83,8 @@ class FacultyModel {
       'status': status,
       if (qualification != null) 'qualification': qualification,
       if (dateOfBirth != null) 'dateOfBirth': dateOfBirth,
+      if (profileImage != null) 'profileImage': profileImage,
+      if (profileImage != null) 'avatar': profileImage,
       'joinedDate': joinedDate.toIso8601String(),
       'totalClasses': totalClasses,
     };
@@ -95,6 +100,7 @@ class FacultyModel {
     String? status,
     String? qualification,
     String? dateOfBirth,
+    String? profileImage,
     DateTime? joinedDate,
     int? totalClasses,
   }) {
@@ -108,6 +114,7 @@ class FacultyModel {
       status: status ?? this.status,
       qualification: qualification ?? this.qualification,
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
+      profileImage: profileImage ?? this.profileImage,
       joinedDate: joinedDate ?? this.joinedDate,
       totalClasses: totalClasses ?? this.totalClasses,
     );

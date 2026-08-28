@@ -111,6 +111,7 @@ class FacultyProvider with ChangeNotifier {
     required String role,
     required String status,
     required String qualification,
+    String? profileImage,
   }) async {
     _isLoading = true;
     _errorMessage = null;
@@ -124,6 +125,7 @@ class FacultyProvider with ChangeNotifier {
         role: role,
         status: status,
         qualification: qualification,
+        profileImage: profileImage,
       );
       _allFacultyList.insert(0, created);
       _applyLocalFilters();
@@ -146,6 +148,7 @@ class FacultyProvider with ChangeNotifier {
       role: newFaculty.role,
       status: newFaculty.status,
       qualification: newFaculty.qualification ?? '',
+      profileImage: newFaculty.profileImage,
     );
   }
 
@@ -158,6 +161,7 @@ class FacultyProvider with ChangeNotifier {
     required String role,
     required String status,
     required String qualification,
+    String? profileImage,
   }) async {
     _isLoading = true;
     _errorMessage = null;
@@ -172,6 +176,7 @@ class FacultyProvider with ChangeNotifier {
         role: role,
         status: status,
         qualification: qualification,
+        profileImage: profileImage,
       );
       final index = _allFacultyList.indexWhere((f) => f.id == id);
       if (index != -1) {
@@ -198,6 +203,7 @@ class FacultyProvider with ChangeNotifier {
       role: updatedFaculty.role,
       status: updatedFaculty.status,
       qualification: updatedFaculty.qualification ?? '',
+      profileImage: updatedFaculty.profileImage,
     );
   }
 
