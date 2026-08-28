@@ -10,6 +10,13 @@ class TestQuestionModel {
   final String? subject;
   final DateTime? createdAt;
 
+  // Rich Input Fields
+  final String? passage;
+  final String? imageUrl;
+  final String? imageCaption;
+  final List<String>? tableHeaders;
+  final List<List<String>>? tableRows;
+
   const TestQuestionModel({
     required this.id,
     required this.question,
@@ -21,6 +28,11 @@ class TestQuestionModel {
     this.explanation,
     this.subject,
     this.createdAt,
+    this.passage,
+    this.imageUrl,
+    this.imageCaption,
+    this.tableHeaders,
+    this.tableRows,
   });
 
   /// Get list of options in order A, B, C, D
@@ -157,6 +169,35 @@ class TestQuestionModel {
       }
     }
 
+    // 8. Parse Rich Inputs (Passage, Image URL/Caption, Table Headers/Rows)
+    final String? passage = (json['passage'] ?? json['passageText'] ?? json['boxText'])?.toString().trim();
+    final String? imageUrl = (json['imageUrl'] ?? json['image_url'] ?? json['imagePath'] ?? json['diagramUrl'])?.toString().trim();
+    final String? imageCaption = (json['imageCaption'] ?? json['image_caption'] ?? json['caption'])?.toString().trim();
+
+    List<String>? tableHeaders;
+    if (json['tableHeaders'] is List) {
+      tableHeaders = (json['tableHeaders'] as List).map((e) => e.toString()).toList();
+    } else if (json['tableData'] is Map && json['tableData']['headers'] is List) {
+      tableHeaders = (json['tableData']['headers'] as List).map((e) => e.toString()).toList();
+    }
+
+    List<List<String>>? tableRows;
+    if (json['tableRows'] is List) {
+      tableRows = (json['tableRows'] as List).map((row) {
+        if (row is List) {
+          return row.map((cell) => cell.toString()).toList();
+        }
+        return <String>[];
+      }).toList();
+    } else if (json['tableData'] is Map && json['tableData']['rows'] is List) {
+      tableRows = (json['tableData']['rows'] as List).map((row) {
+        if (row is List) {
+          return row.map((cell) => cell.toString()).toList();
+        }
+        return <String>[];
+      }).toList();
+    }
+
     return TestQuestionModel(
       id: id.isNotEmpty ? id : DateTime.now().millisecondsSinceEpoch.toString(),
       question: question,
@@ -168,6 +209,11 @@ class TestQuestionModel {
       explanation: explanation,
       subject: subject,
       createdAt: createdAt ?? DateTime.now(),
+      passage: passage,
+      imageUrl: imageUrl,
+      imageCaption: imageCaption,
+      tableHeaders: tableHeaders,
+      tableRows: tableRows,
     );
   }
 
@@ -197,6 +243,16 @@ class TestQuestionModel {
         'category': subject!.trim(),
       if (createdAt != null)
         'createdAt': createdAt!.toIso8601String(),
+      if (passage != null && passage!.trim().isNotEmpty)
+        'passage': passage!.trim(),
+      if (imageUrl != null && imageUrl!.trim().isNotEmpty)
+        'imageUrl': imageUrl!.trim(),
+      if (imageCaption != null && imageCaption!.trim().isNotEmpty)
+        'imageCaption': imageCaption!.trim(),
+      if (tableHeaders != null && tableHeaders!.isNotEmpty)
+        'tableHeaders': tableHeaders,
+      if (tableRows != null && tableRows!.isNotEmpty)
+        'tableRows': tableRows,
     };
   }
 
@@ -212,6 +268,11 @@ class TestQuestionModel {
     String? explanation,
     String? subject,
     DateTime? createdAt,
+    String? passage,
+    String? imageUrl,
+    String? imageCaption,
+    List<String>? tableHeaders,
+    List<List<String>>? tableRows,
   }) {
     return TestQuestionModel(
       id: id ?? this.id,
@@ -224,6 +285,11 @@ class TestQuestionModel {
       explanation: explanation ?? this.explanation,
       subject: subject ?? this.subject,
       createdAt: createdAt ?? this.createdAt,
+      passage: passage ?? this.passage,
+      imageUrl: imageUrl ?? this.imageUrl,
+      imageCaption: imageCaption ?? this.imageCaption,
+      tableHeaders: tableHeaders ?? this.tableHeaders,
+      tableRows: tableRows ?? this.tableRows,
     );
   }
 }

@@ -1,6 +1,11 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/question_bank/previews/preview_screen.dart';
+import 'package:homeopathy/models/test_question_model.dart';
 import 'widgets/mcq_stepper.dart';
+import 'widgets/rich_passage_editor.dart';
+import 'widgets/rich_image_editor.dart';
+import 'widgets/rich_table_editor.dart';
+import '../previews/widgets/rich_question_content_view.dart';
 
 class McqBuilderScreen extends StatefulWidget {
   const McqBuilderScreen({super.key});
@@ -24,6 +29,23 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
     "Posterior descending artery",
   ];
 
+  // Passage State
+  late final TextEditingController _passageController;
+  bool _hasPassage = false;
+
+  // Image / Diagram State
+  late final TextEditingController _imageUrlController;
+  late final TextEditingController _imageCaptionController;
+  bool _hasImage = false;
+
+  // Table Builder State
+  bool _hasTable = false;
+  List<String> _tableHeaders = ["Parameter", "Patient Value", "Reference Range"];
+  List<List<String>> _tableRows = [
+    ["Troponin I", "4.8 ng/mL", "< 0.04 ng/mL"],
+    ["CK-MB", "32 U/L", "0 - 25 U/L"],
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -31,11 +53,26 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
         "A 58-year-old man presents with crushing retrosternal chest pain radiating to the left arm. ECG shows ST elevation in leads II, III and aVF. Which coronary artery is most likely occluded?";
     _textController = TextEditingController(text: defaultText);
     _questionText = defaultText;
+
+    _passageController = TextEditingController(
+      text:
+          "Patient Profile: A 58-year-old male with a 10-year history of hypertension and dyslipidemia presents to the Emergency Department complaining of severe retrosternal chest pressure commencing 2 hours ago during light exertion.",
+    );
+    _imageUrlController = TextEditingController(
+      text:
+          "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=800&auto=format&fit=crop&q=60",
+    );
+    _imageCaptionController = TextEditingController(
+      text: "Figure 1: 12-lead ECG displaying ST elevation in inferior leads II, III, and aVF.",
+    );
   }
 
   @override
   void dispose() {
     _textController.dispose();
+    _passageController.dispose();
+    _imageUrlController.dispose();
+    _imageCaptionController.dispose();
     super.dispose();
   }
 
@@ -50,6 +87,88 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
     );
+  }
+
+  // Table Helper Actions
+  void _addColumn() {
+    setState(() {
+      _tableHeaders.add("Header ${_tableHeaders.length + 1}");
+      for (var row in _tableRows) {
+        row.add("");
+      }
+    });
+  }
+
+  void _removeColumn(int index) {
+    if (_tableHeaders.length <= 1) return;
+    setState(() {
+      _tableHeaders.removeAt(index);
+      for (var row in _tableRows) {
+        if (index < row.length) {
+          row.removeAt(index);
+        }
+      }
+    });
+  }
+
+  void _onHeaderChanged(int index, String val) {
+    setState(() {
+      _tableHeaders[index] = val;
+    });
+  }
+
+  void _addRow() {
+    setState(() {
+      _tableRows.add(List.filled(_tableHeaders.length, ""));
+    });
+  }
+
+  void _removeRow(int index) {
+    if (_tableRows.length <= 1) return;
+    setState(() {
+      _tableRows.removeAt(index);
+    });
+  }
+
+  void _onCellChanged(int rowIndex, int colIndex, String val) {
+    setState(() {
+      if (rowIndex < _tableRows.length && colIndex < _tableRows[rowIndex].length) {
+        _tableRows[rowIndex][colIndex] = val;
+      }
+    });
+  }
+
+  void _applyLabPreset() {
+    setState(() {
+      _hasTable = true;
+      _tableHeaders = ["Test Parameter", "Patient Result", "Reference Range", "Interpretation"];
+      _tableRows = [
+        ["Troponin I", "4.8 ng/mL", "< 0.04 ng/mL", "Elevated"],
+        ["CK-MB", "32 U/L", "0 - 25 U/L", "Elevated"],
+        ["Serum Creatinine", "1.1 mg/dL", "0.7 - 1.3 mg/dL", "Normal"],
+      ];
+    });
+  }
+
+  void _applyVitalsPreset() {
+    setState(() {
+      _hasTable = true;
+      _tableHeaders = ["Vital Parameter", "Recorded Value", "Normal Range"];
+      _tableRows = [
+        ["Heart Rate", "112 bpm", "60 - 100 bpm"],
+        ["Blood Pressure", "142/92 mmHg", "< 120/80 mmHg"],
+        ["Oxygen Saturation", "95% (Room Air)", "95 - 100%"],
+      ];
+    });
+  }
+
+  void _clearTable() {
+    setState(() {
+      _tableHeaders = ["Column 1", "Column 2"];
+      _tableRows = [
+        ["", ""],
+      ];
+    });
   }
 
   @override
@@ -149,13 +268,30 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
           ),
         ),
 
-        // Right Continue Button (Navigates to next screen)
+        // Right Continue Button (Navigates to preview screen)
         ElevatedButton(
           onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const PreviewScreen()),
-          );
+            final model = TestQuestionModel(
+              id: DateTime.now().millisecondsSinceEpoch.toString(),
+              question: _questionText,
+              optionA: _options.isNotEmpty ? _options[0] : '',
+              optionB: _options.length > 1 ? _options[1] : '',
+              optionC: _options.length > 2 ? _options[2] : '',
+              optionD: _options.length > 3 ? _options[3] : '',
+              correctAnswer: String.fromCharCode(65 + (_correctOptionIndex ?? 0)),
+              passage: _hasPassage ? _passageController.text : null,
+              imageUrl: _hasImage ? _imageUrlController.text : null,
+              imageCaption: _hasImage ? _imageCaptionController.text : null,
+              tableHeaders: _hasTable ? _tableHeaders : null,
+              tableRows: _hasTable ? _tableRows : null,
+            );
+
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => PreviewScreen(questionModel: model),
+              ),
+            );
           },
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF08A653),
@@ -227,7 +363,9 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
                 _buildToolbarButton(Icons.format_italic_rounded, "Italic"),
                 _buildToolbarButton(Icons.format_list_bulleted_rounded, "Bullet List"),
                 _buildToolbarButton(Icons.functions_rounded, "Math Formula"),
-                _buildToolbarButton(Icons.image_outlined, "Insert Image"),
+                _buildToolbarButton(Icons.image_outlined, "Insert Image", onPressed: () {
+                  setState(() => _hasImage = !_hasImage);
+                }),
               ],
             ),
           ),
@@ -241,7 +379,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
                 _questionText = val;
               });
             },
-            maxLines: 6,
+            maxLines: 4,
             style: const TextStyle(
               fontSize: 16,
               color: Color(0xFF172033),
@@ -249,16 +387,16 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
               height: 1.5,
             ),
             decoration: const InputDecoration(
-              hintText: "Type your question contents here...",
+              hintText: "Type your main question prompt here...",
               hintStyle: TextStyle(color: Color(0xFF98A2B3), fontSize: 16),
               border: InputBorder.none,
             ),
           ),
           const SizedBox(height: 24),
 
-          // Media Upload Row
+          // RICH INPUT CONTROLS SECTION
           const Text(
-            "ATTACH MEDIA",
+            "RICH INPUT ATTACHMENTS",
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.bold,
@@ -267,19 +405,43 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildUploadCard(Icons.image_outlined, "Upload Image"),
-                const SizedBox(width: 12),
-                _buildUploadCard(Icons.play_circle_outline_rounded, "Upload Diagram"),
-                const SizedBox(width: 12),
-                _buildUploadCard(Icons.description_outlined, "Upload PDF"),
-              ],
-            ),
+
+          // 1. Reading Passage Editor Box
+          RichPassageEditor(
+            enabled: _hasPassage,
+            controller: _passageController,
+            onToggle: (val) => setState(() => _hasPassage = val),
+            onChanged: (val) => setState(() {}),
           ),
-          const SizedBox(height: 32),
+
+          // 2. Image / Diagram Editor
+          RichImageEditor(
+            enabled: _hasImage,
+            urlController: _imageUrlController,
+            captionController: _imageCaptionController,
+            onToggle: (val) => setState(() => _hasImage = val),
+            onUrlChanged: (val) => setState(() {}),
+            onCaptionChanged: (val) => setState(() {}),
+          ),
+
+          // 3. Data Table Input Builder
+          RichTableEditor(
+            enabled: _hasTable,
+            headers: _tableHeaders,
+            rows: _tableRows,
+            onToggle: (val) => setState(() => _hasTable = val),
+            onAddColumn: _addColumn,
+            onRemoveColumn: _removeColumn,
+            onHeaderChanged: _onHeaderChanged,
+            onAddRow: _addRow,
+            onRemoveRow: _removeRow,
+            onCellChanged: _onCellChanged,
+            onApplyLabPreset: _applyLabPreset,
+            onApplyVitalsPreset: _applyVitalsPreset,
+            onClearTable: _clearTable,
+          ),
+
+          const SizedBox(height: 24),
 
           // Options & Correct Answer Section
           const Text(
@@ -306,35 +468,12 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
     );
   }
 
-  Widget _buildToolbarButton(IconData icon, String tooltip) {
+  Widget _buildToolbarButton(IconData icon, String tooltip, {VoidCallback? onPressed}) {
     return IconButton(
       icon: Icon(icon, size: 20, color: const Color(0xFF667085)),
       tooltip: tooltip,
-      onPressed: () {},
+      onPressed: onPressed ?? () {},
       splashRadius: 18,
-    );
-  }
-
-  Widget _buildUploadCard(IconData icon, String label) {
-    return Container(
-      width: 130,
-      height: 90,
-      decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE1E7EC)),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 24, color: const Color(0xFF667085)),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF172033)),
-          ),
-        ],
-      ),
     );
   }
 
@@ -496,19 +635,16 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Question Text Area
-                Text(
-                  _questionText.isEmpty
-                      ? "A 58-year-old man presents with crushing retrosternal chest pain..."
-                      : _questionText,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF172033),
-                    height: 1.5,
-                  ),
+                // Rich Question Content (Passage + Question Text + Image + Data Table)
+                RichQuestionContentView(
+                  passage: _hasPassage ? _passageController.text : null,
+                  questionText: _questionText,
+                  imageUrl: _hasImage ? _imageUrlController.text : null,
+                  imageCaption: _hasImage ? _imageCaptionController.text : null,
+                  tableHeaders: _hasTable ? _tableHeaders : null,
+                  tableRows: _hasTable ? _tableRows : null,
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
 
                 // Pill Shaped Option Buttons
                 Column(
@@ -563,7 +699,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
     );
   }
 
-  // HEADER BUILDER (DO NOT MODIFY AS PER CONSTRAINTS)
+  // HEADER BUILDER
   Widget _buildHeader(bool isMobile) {
     final titleCol = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -672,3 +808,4 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
     );
   }
 }
+

@@ -6,9 +6,7 @@ import 'package:provider/provider.dart';
 class GrandMockPage extends StatelessWidget {
   const GrandMockPage({super.key});
 
-  // ============================================================
   // COLORS & THEME (Deep Red #5F0515 & Gold #BD851E)
-  // ============================================================
   static const Color primaryBlue = Color(0xFF5F0515);
   static const Color accentRed = Color(0xFFBD851E);
   static const Color darkText = Color(0xFF111827);

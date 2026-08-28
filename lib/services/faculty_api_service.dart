@@ -60,6 +60,8 @@ class FacultyApiService {
           list = responseData['data'] as List;
         } else if (responseData['faculty'] is List) {
           list = responseData['faculty'] as List;
+        } else if (responseData['faculties'] is List) {
+          list = responseData['faculties'] as List;
         }
         return list.map((item) => FacultyModel.fromJson(item as Map<String, dynamic>)).toList();
       }
@@ -71,47 +73,145 @@ class FacultyApiService {
     return getSeedFaculty();
   }
 
-  /// Add new faculty member.
-  Future<FacultyModel> addFaculty(FacultyModel faculty) async {
+  /// Create a new faculty member via API POST endpoint.
+  Future<FacultyModel> createFaculty({
+    required String fullName,
+    required String email,
+    required String phoneNumber,
+    required String department,
+    required String role,
+    required String status,
+    required String qualification,
+  }) async {
     final url = Uri.parse(_adminFacultyUrl);
-    try {
-      final headers = await _getHeaders();
-      final body = json.encode(faculty.toJson());
-      final response = await http.post(url, headers: headers, body: body);
-      if (response.statusCode == 201 || response.statusCode == 200) {
-        final decoded = json.decode(response.body);
-        final item = decoded['data'] ?? decoded['faculty'];
-        if (item is Map<String, dynamic>) {
-          return FacultyModel.fromJson(item);
-        }
+    final headers = await _getHeaders();
+    final body = json.encode({
+      'fullName': fullName,
+      'name': fullName,
+      'email': email,
+      'phoneNumber': phoneNumber,
+      'phone': phoneNumber,
+      'department': department,
+      'role': role,
+      'status': status,
+      'qualification': qualification,
+    });
+
+    final response = await http.post(url, headers: headers, body: body);
+
+    if (response.statusCode == 201 || response.statusCode == 200) {
+      final decoded = json.decode(response.body);
+      final item = decoded['data'] ?? decoded['faculty'] ?? decoded;
+      if (item is Map<String, dynamic>) {
+        return FacultyModel.fromJson(item);
       }
-    } catch (e) {
-      debugPrint('FacultyApiService.addFaculty error: $e');
+      return FacultyModel(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        name: fullName,
+        email: email,
+        phone: phoneNumber,
+        department: department,
+        role: role,
+        status: status,
+        qualification: qualification,
+        joinedDate: DateTime.now(),
+      );
+    } else {
+      String errorMessage = 'Failed to create faculty member (${response.statusCode})';
+      try {
+        final errorData = json.decode(response.body);
+        if (errorData is Map<String, dynamic>) {
+          errorMessage = errorData['message'] ?? errorData['error'] ?? errorData['msg'] ?? errorMessage;
+        }
+      } catch (_) {}
+      throw Exception(errorMessage);
     }
-    return faculty;
   }
 
-  /// Update existing faculty member.
+  /// Add new faculty member (wrapper around [createFaculty]).
+  Future<FacultyModel> addFaculty(FacultyModel faculty) async {
+    return createFaculty(
+      fullName: faculty.name,
+      email: faculty.email,
+      phoneNumber: faculty.phone,
+      department: faculty.department,
+      role: faculty.role,
+      status: faculty.status,
+      qualification: faculty.qualification ?? '',
+    );
+  }
+
+  /// Update existing faculty member via API PUT endpoint /admin/faculty/:id.
+  Future<FacultyModel> updateFacultyById({
+    required String id,
+    required String fullName,
+    required String email,
+    required String phoneNumber,
+    required String department,
+    required String role,
+    required String status,
+    required String qualification,
+  }) async {
+    final url = Uri.parse('$_adminFacultyUrl/$id');
+    final headers = await _getHeaders();
+    final body = json.encode({
+      'fullName': fullName,
+      'name': fullName,
+      'email': email,
+      'phoneNumber': phoneNumber,
+      'phone': phoneNumber,
+      'department': department,
+      'role': role,
+      'status': status,
+      'qualification': qualification,
+    });
+
+    final response = await http.put(url, headers: headers, body: body);
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final decoded = json.decode(response.body);
+      final item = decoded['data'] ?? decoded['faculty'] ?? decoded;
+      if (item is Map<String, dynamic>) {
+        return FacultyModel.fromJson(item);
+      }
+      return FacultyModel(
+        id: id,
+        name: fullName,
+        email: email,
+        phone: phoneNumber,
+        department: department,
+        role: role,
+        status: status,
+        qualification: qualification,
+        joinedDate: DateTime.now(),
+      );
+    } else {
+      String errorMessage = 'Failed to update faculty member (${response.statusCode})';
+      try {
+        final errorData = json.decode(response.body);
+        if (errorData is Map<String, dynamic>) {
+          errorMessage = errorData['message'] ?? errorData['error'] ?? errorData['msg'] ?? errorMessage;
+        }
+      } catch (_) {}
+      throw Exception(errorMessage);
+    }
+  }
+
+  /// Update existing faculty member (wrapper around [updateFacultyById]).
   Future<FacultyModel> updateFaculty(FacultyModel faculty) async {
-    final url = Uri.parse('$_adminFacultyUrl/${faculty.id}');
-    try {
-      final headers = await _getHeaders();
-      final body = json.encode(faculty.toJson());
-      final response = await http.put(url, headers: headers, body: body);
-      if (response.statusCode == 200) {
-        final decoded = json.decode(response.body);
-        final item = decoded['data'] ?? decoded['faculty'];
-        if (item is Map<String, dynamic>) {
-          return FacultyModel.fromJson(item);
-        }
-      }
-    } catch (e) {
-      debugPrint('FacultyApiService.updateFaculty error: $e');
-    }
-    return faculty;
+    return updateFacultyById(
+      id: faculty.id,
+      fullName: faculty.name,
+      email: faculty.email,
+      phoneNumber: faculty.phone,
+      department: faculty.department,
+      role: faculty.role,
+      status: faculty.status,
+      qualification: faculty.qualification ?? '',
+    );
   }
 
-  /// Delete faculty member by ID.
+  /// Delete faculty member by ID via DELETE /admin/faculty/:id.
   Future<bool> deleteFaculty(String id) async {
     final url = Uri.parse('$_adminFacultyUrl/$id');
     try {
@@ -119,11 +219,20 @@ class FacultyApiService {
       final response = await http.delete(url, headers: headers);
       if (response.statusCode == 200 || response.statusCode == 204) {
         return true;
+      } else {
+        String errorMessage = 'Failed to delete faculty member (${response.statusCode})';
+        try {
+          final errorData = json.decode(response.body);
+          if (errorData is Map<String, dynamic>) {
+            errorMessage = errorData['message'] ?? errorData['error'] ?? errorData['msg'] ?? errorMessage;
+          }
+        } catch (_) {}
+        throw Exception(errorMessage);
       }
     } catch (e) {
       debugPrint('FacultyApiService.deleteFaculty error: $e');
+      rethrow;
     }
-    return true;
   }
 
   /// Seed mock faculty data

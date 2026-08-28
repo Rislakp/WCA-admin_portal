@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../admin/theme/admin_colors.dart';
 import '../../../responsive/extensions.dart';
@@ -78,6 +78,7 @@ class FacultyBody extends StatelessWidget {
     final bool? confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => DeleteConfirmationDialog(
+        title: 'Delete Faculty Member?',
         studentName: faculty.name,
         onConfirm: () => provider.deleteFaculty(faculty.id),
       ),

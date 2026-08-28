@@ -1,7 +1,14 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:homeopathy/models/test_question_model.dart';
+import 'widgets/rich_question_content_view.dart';
 
 class PreviewScreen extends StatefulWidget {
-  const PreviewScreen({super.key});
+  final TestQuestionModel? questionModel;
+
+  const PreviewScreen({
+    super.key,
+    this.questionModel,
+  });
 
   @override
   State<PreviewScreen> createState() => _PreviewScreenState();
@@ -14,13 +21,27 @@ class _PreviewScreenState extends State<PreviewScreen> {
   // MCQ Selection State
   int? _selectedOptionIndex;
 
-  final List<String> _options = const [
-    "Right coronary artery",
-    "Left anterior descending artery",
-    "Left circumflex artery",
-    "Left main coronary artery",
-    "Posterior descending artery",
-  ];
+  late final List<String> _options;
+  late final String _questionText;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.questionModel != null) {
+      _options = widget.questionModel!.options;
+      _questionText = widget.questionModel!.question;
+    } else {
+      _options = const [
+        "Right coronary artery",
+        "Left anterior descending artery",
+        "Left circumflex artery",
+        "Left main coronary artery",
+        "Posterior descending artery",
+      ];
+      _questionText =
+          "A 58-year-old man presents with crushing retrosternal chest pain radiating to the left arm. ECG shows ST elevation in leads II, III and aVF. Which coronary artery is most likely occluded?";
+    }
+  }
 
   void _showFeedback(String msg) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -191,6 +212,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
         break;
     }
 
+    final model = widget.questionModel;
+
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
       curve: Curves.easeInOut,
@@ -250,39 +273,14 @@ class _PreviewScreenState extends State<PreviewScreen> {
           ),
           const SizedBox(height: 20),
 
-          // Question Text
-          const Text(
-            "A 58-year-old man presents with crushing retrosternal chest pain radiating to the left arm. ECG shows ST elevation in leads II, III and aVF. Which coronary artery is most likely occluded?",
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF172033),
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Media Attachment Placeholder
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 40),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF9FAFB),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: const Color(0xFFE1E7EC),
-                style: BorderStyle.solid, // solid light gray border matches best
-              ),
-            ),
-            alignment: Alignment.center,
-            child: const Text(
-              "ECG attachment preview",
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                color: Color(0xFF98A2B3),
-              ),
-            ),
+          // Rich Question Content (Passage + Question Text + Image + Data Table)
+          RichQuestionContentView(
+            passage: model?.passage,
+            questionText: _questionText,
+            imageUrl: model?.imageUrl,
+            imageCaption: model?.imageCaption,
+            tableHeaders: model?.tableHeaders,
+            tableRows: model?.tableRows,
           ),
           const SizedBox(height: 24),
 
@@ -373,7 +371,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
           // Left: Outlined Back
           OutlinedButton(
             onPressed: () {
-              _showFeedback("Navigated Back.");
+              if (Navigator.canPop(context)) {
+                Navigator.of(context).pop();
+              } else {
+                _showFeedback("Navigated Back.");
+              }
             },
             style: OutlinedButton.styleFrom(
               foregroundColor: const Color(0xFF172033),

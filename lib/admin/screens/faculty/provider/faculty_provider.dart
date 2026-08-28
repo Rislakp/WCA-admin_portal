@@ -103,40 +103,116 @@ class FacultyProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> addFaculty(FacultyModel newFaculty) async {
-    _allFacultyList.insert(0, newFaculty);
-    _applyLocalFilters();
+  Future<FacultyModel> createFaculty({
+    required String fullName,
+    required String email,
+    required String phoneNumber,
+    required String department,
+    required String role,
+    required String status,
+    required String qualification,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
     notifyListeners();
     try {
-      await _apiService.addFaculty(newFaculty);
+      final created = await _apiService.createFaculty(
+        fullName: fullName,
+        email: email,
+        phoneNumber: phoneNumber,
+        department: department,
+        role: role,
+        status: status,
+        qualification: qualification,
+      );
+      _allFacultyList.insert(0, created);
+      _applyLocalFilters();
+      return created;
     } catch (e) {
-      debugPrint('Error adding faculty via API: $e');
+      _errorMessage = e.toString().replaceAll('Exception: ', '');
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> addFaculty(FacultyModel newFaculty) async {
+    await createFaculty(
+      fullName: newFaculty.name,
+      email: newFaculty.email,
+      phoneNumber: newFaculty.phone,
+      department: newFaculty.department,
+      role: newFaculty.role,
+      status: newFaculty.status,
+      qualification: newFaculty.qualification ?? '',
+    );
+  }
+
+  Future<FacultyModel> updateFaculty({
+    required String id,
+    required String fullName,
+    required String email,
+    required String phoneNumber,
+    required String department,
+    required String role,
+    required String status,
+    required String qualification,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      final updated = await _apiService.updateFacultyById(
+        id: id,
+        fullName: fullName,
+        email: email,
+        phoneNumber: phoneNumber,
+        department: department,
+        role: role,
+        status: status,
+        qualification: qualification,
+      );
+      final index = _allFacultyList.indexWhere((f) => f.id == id);
+      if (index != -1) {
+        _allFacultyList[index] = updated;
+      }
+      _applyLocalFilters();
+      return updated;
+    } catch (e) {
+      _errorMessage = e.toString().replaceAll('Exception: ', '');
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
   }
 
   Future<void> editFaculty(FacultyModel updatedFaculty) async {
-    final index = _allFacultyList.indexWhere((f) => f.id == updatedFaculty.id);
-    if (index != -1) {
-      _allFacultyList[index] = updatedFaculty;
-      _applyLocalFilters();
-      notifyListeners();
-    }
-    try {
-      await _apiService.updateFaculty(updatedFaculty);
-    } catch (e) {
-      debugPrint('Error updating faculty via API: $e');
-    }
+    await updateFaculty(
+      id: updatedFaculty.id,
+      fullName: updatedFaculty.name,
+      email: updatedFaculty.email,
+      phoneNumber: updatedFaculty.phone,
+      department: updatedFaculty.department,
+      role: updatedFaculty.role,
+      status: updatedFaculty.status,
+      qualification: updatedFaculty.qualification ?? '',
+    );
   }
 
   Future<bool> deleteFaculty(String id) async {
-    _allFacultyList.removeWhere((f) => f.id == id);
-    _applyLocalFilters();
-    notifyListeners();
     try {
-      return await _apiService.deleteFaculty(id);
+      final success = await _apiService.deleteFaculty(id);
+      if (success) {
+        _allFacultyList.removeWhere((f) => f.id == id);
+        _applyLocalFilters();
+        notifyListeners();
+      }
+      return success;
     } catch (e) {
       debugPrint('Error deleting faculty via API: $e');
-      return false;
+      rethrow;
     }
   }
 }

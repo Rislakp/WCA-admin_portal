@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../../../../admin/theme/admin_colors.dart';
 import '../model/faculty_model.dart';
 import '../provider/faculty_provider.dart';
@@ -81,32 +81,48 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
 
     try {
       final isEdit = widget.faculty != null;
-      final newOrUpdated = FacultyModel(
-        id: isEdit ? widget.faculty!.id : DateTime.now().millisecondsSinceEpoch.toString(),
-        name: _nameController.text.trim(),
-        email: _emailController.text.trim(),
-        phone: _phoneController.text.trim(),
-        department: _selectedDepartment,
-        role: _selectedRole,
-        status: _selectedStatus,
-        qualification: _qualificationController.text.trim(),
-        joinedDate: isEdit ? widget.faculty!.joinedDate : DateTime.now(),
-      );
+      FacultyModel resultModel;
 
       if (isEdit) {
-        await widget.facultyProvider.editFaculty(newOrUpdated);
+        resultModel = await widget.facultyProvider.updateFaculty(
+          id: widget.faculty!.id,
+          fullName: _nameController.text.trim(),
+          email: _emailController.text.trim(),
+          phoneNumber: _phoneController.text.trim(),
+          department: _selectedDepartment,
+          role: _selectedRole,
+          status: _selectedStatus,
+          qualification: _qualificationController.text.trim(),
+        );
       } else {
-        await widget.facultyProvider.addFaculty(newOrUpdated);
+        resultModel = await widget.facultyProvider.createFaculty(
+          fullName: _nameController.text.trim(),
+          email: _emailController.text.trim(),
+          phoneNumber: _phoneController.text.trim(),
+          department: _selectedDepartment,
+          role: _selectedRole,
+          status: _selectedStatus,
+          qualification: _qualificationController.text.trim(),
+        );
       }
 
+      // Refresh faculty table list
+      await widget.facultyProvider.fetchFaculty(showLoading: false);
+
       if (mounted) {
-        Navigator.of(context).pop(newOrUpdated);
+        Navigator.of(context).pop(resultModel);
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
+        final String errorMsg = e.toString().replaceAll('Exception: ', '');
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error saving faculty: $e'), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text('Failed to save faculty: $errorMsg'),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 4),
+          ),
         );
       }
     }
