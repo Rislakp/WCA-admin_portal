@@ -8,8 +8,10 @@ class CourseProvider extends ChangeNotifier {
   List<CourseModel> _allCourses = [];
   List<CourseModel> _filteredCourses = [];
   
+  CourseModel? _selectedCourse;
   bool _isLoading = false;
   bool _isCreating = false; 
+  bool _isFetchingSingle = false;
   String? _errorMessage;
 
   // Filter and Search States
@@ -19,10 +21,34 @@ class CourseProvider extends ChangeNotifier {
   // Getters
   bool get isLoading => _isLoading;
   bool get isCreating => _isCreating;
+  bool get isFetchingSingle => _isFetchingSingle;
+  CourseModel? get selectedCourse => _selectedCourse;
   String? get errorMessage => _errorMessage;
   List<CourseModel> get courses => _filteredCourses;
   String get searchQuery => _searchQuery;
   String get selectedCategory => _selectedCategory;
+
+  // ==========================================
+  // Fetch single course by ID (GET /api/courses/:id)
+  // ==========================================
+  Future<CourseModel?> fetchCourseById(String id) async {
+    _isFetchingSingle = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final course = await _apiService.getCourseById(id);
+      _selectedCourse = course;
+      return course;
+    } catch (e) {
+      debugPrint('Error fetching single course: $e');
+      _errorMessage = e.toString();
+      rethrow;
+    } finally {
+      _isFetchingSingle = false;
+      notifyListeners();
+    }
+  }
 
   // ==========================================
   // Fetch all courses (GET)

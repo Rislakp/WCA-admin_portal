@@ -1,10 +1,10 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/courses/model/course_model.dart';
+import 'package:homeopathy/widgets/delete_course_dialog.dart';
 import '../provider/course_provider.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'delete_course_dialog.dart';
 import 'edit course_dialog.dart';
 import '../screens/course_details_screen.dart';
 
@@ -144,7 +144,7 @@ class CourseCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.1),
+                        color: Colors.black.withValues(alpha: 0.1),
                         blurRadius: 6,
                         offset: const Offset(0, 2),
                       ),

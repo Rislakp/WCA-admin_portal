@@ -43,20 +43,51 @@ class CourseApiService {
     }
   }
 
+  // GET single course by ID: GET /api/courses/:id
+  Future<CourseModel> getCourseById(String id) async {
+    final url = Uri.parse('$_baseUrl/$id');
+    debugPrint('API URL (GET Single): $url');
+
+    try {
+      final response = await http.get(url);
+      debugPrint('STATUS (GET Single): ${response.statusCode}');
+      debugPrint('RESPONSE (GET Single): ${response.body}');
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final Map<String, dynamic> responseData = json.decode(response.body);
+        final Map<String, dynamic> data = responseData['data'] ?? responseData['course'] ?? responseData;
+        return CourseModel.fromJson(data);
+      } else {
+        final Map<String, dynamic> responseData = json.decode(response.body);
+        final errorMessage = responseData['message'] ?? responseData['error'] ?? 'Course not found';
+        throw Exception(errorMessage);
+      }
+    } catch (e) {
+      debugPrint('Error in getCourseById: $e');
+      rethrow;
+    }
+  }
+
   // POST create a new course
   Future<CourseModel> createCourse({
     required String courseTitle,
     required String instructor,
     required String category,
     required double price,
+    String duration = '~10 Months',
+    String status = 'Published',
+    String description = '',
   }) async {
     final url = Uri.parse(_baseUrl);
     final headers = await _getAuthHeaders();
     final body = json.encode({
       'courseTitle': courseTitle,
       'instructor': instructor,
-      'category': category,
       'price': price,
+      'duration': duration,
+      'category': category,
+      'status': status,
+      'description': description,
     });
 
     debugPrint('API URL (POST): $url');
@@ -75,7 +106,7 @@ class CourseApiService {
 
       final Map<String, dynamic> responseData = json.decode(response.body);
       if (response.statusCode == 200 || response.statusCode == 201) {
-        final Map<String, dynamic> data = responseData['data'] ?? responseData;
+        final Map<String, dynamic> data = responseData['data'] ?? responseData['course'] ?? responseData;
         return CourseModel.fromJson(data);
       } else {
         // Detailed validation feedback from backend
@@ -92,6 +123,18 @@ class CourseApiService {
     }
   }
 
+  Future<CourseModel> createCourseFromModel(CourseModel course) async {
+    return createCourse(
+      courseTitle: course.title,
+      instructor: course.instructor,
+      category: course.category,
+      price: course.price,
+      duration: course.duration,
+      status: course.status,
+      description: course.description,
+    );
+  }
+
   // PUT update an existing course
   Future<CourseModel> updateCourse({
     required String id,
@@ -99,14 +142,20 @@ class CourseApiService {
     required String instructor,
     required String category,
     required double price,
+    String duration = '~10 Months',
+    String status = 'Published',
+    String description = '',
   }) async {
     final url = Uri.parse('$_baseUrl/$id');
     final headers = await _getAuthHeaders();
     final body = json.encode({
       'courseTitle': courseTitle,
       'instructor': instructor,
-      'category': category,
       'price': price,
+      'duration': duration,
+      'category': category,
+      'status': status,
+      'description': description,
     });
 
     debugPrint('API URL (PUT): $url');
@@ -124,8 +173,8 @@ class CourseApiService {
       debugPrint('RESPONSE (PUT): ${response.body}');
 
       final Map<String, dynamic> responseData = json.decode(response.body);
-      if (response.statusCode == 200 || response.statusCode == 204) {
-        final Map<String, dynamic> data = responseData['data'] ?? responseData;
+      if (response.statusCode == 200 || response.statusCode == 201 || response.statusCode == 204) {
+        final Map<String, dynamic> data = responseData['data'] ?? responseData['course'] ?? responseData;
         if (data.isEmpty) {
           return CourseModel(
             id: id,
@@ -133,10 +182,11 @@ class CourseApiService {
             instructor: instructor,
             category: category,
             price: price,
+            duration: duration,
             students: 0,
-            status: 'Published',
-            description: '',
-            image: '',
+            status: status,
+            description: description,
+            image: 'menu_book',
           );
         }
         return CourseModel.fromJson(data);
@@ -148,6 +198,19 @@ class CourseApiService {
       debugPrint('Error in updateCourse: $e');
       rethrow;
     }
+  }
+
+  Future<CourseModel> updateCourseFromModel(CourseModel course) async {
+    return updateCourse(
+      id: course.id,
+      courseTitle: course.title,
+      instructor: course.instructor,
+      category: course.category,
+      price: course.price,
+      duration: course.duration,
+      status: course.status,
+      description: course.description,
+    );
   }
 
   // DELETE delete a course

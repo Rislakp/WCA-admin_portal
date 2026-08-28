@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/courses/model/course_model.dart';
 import 'package:homeopathy/admin/screens/courses/provider/course_provider.dart';
 
@@ -27,6 +27,7 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
   late String _instructor;
   late String _category;
   late double _price;
+  late String _duration;
   late int _students;
   late String _status;
   late String _description;
@@ -71,7 +72,7 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
     _instructor = c.instructor;
     _category = c.category;
     _price = c.price;
-  
+    _duration = c.duration.isNotEmpty ? c.duration : '~10 Months';
     _status = c.status;
     _description = c.description;
     _image = c.image;
@@ -93,6 +94,7 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
         instructor: _instructor,
         category: _category,
         price: _price,
+        duration: _duration,
         students: _students,
         status: _status,
         description: _description,

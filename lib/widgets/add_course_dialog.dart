@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/course_model.dart';
 import '../providers/course_provider.dart';
@@ -18,10 +18,12 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
   String _instructor = '';
   String _category = 'Materia Medica';
   double _price = 0.0;
+  String _duration = '~10 Months';
   int _students = 0;
   String _status = 'Published';
   String _description = '';
   String _image = 'menu_book'; // Default Icon code
+  bool _isSaving = false;
 
   final List<String> _categories = [
     'Anatomy',
@@ -57,6 +59,8 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
     if (!_formKey.currentState!.validate()) return;
     _formKey.currentState!.save();
 
+    setState(() => _isSaving = true);
+
     final provider = context.read<CourseProvider>();
     final newCourse = CourseModel(
       id: '',
@@ -64,6 +68,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
       instructor: _instructor,
       category: _category,
       price: _price,
+      duration: _duration,
       students: _students,
       status: _status,
       description: _description,
@@ -91,6 +96,10 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
             behavior: SnackBarBehavior.floating,
           ),
         );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
       }
     }
   }
@@ -202,6 +211,14 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                         ],
                       ),
                       const SizedBox(height: 16),
+                      // Duration
+                      TextFormField(
+                        initialValue: _duration,
+                        decoration: const InputDecoration(labelText: 'Duration', prefixIcon: Icon(Icons.schedule, size: 18)),
+                        validator: (v) => v == null || v.trim().isEmpty ? 'Duration is required' : null,
+                        onSaved: (v) => _duration = v?.trim() ?? '~10 Months',
+                      ),
+                      const SizedBox(height: 16),
                       // Dropdown of Illustration Icon
                       DropdownButtonFormField<String>(
                         value: _image,
@@ -239,7 +256,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: AppColors.border),
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -249,7 +266,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton(
-                    onPressed: _onSave,
+                    onPressed: _isSaving ? null : _onSave,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
@@ -257,7 +274,16 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       elevation: 0,
                     ),
-                    child: const Text('Save'),
+                    child: _isSaving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Text('Save'),
                   ),
                 ],
               ),

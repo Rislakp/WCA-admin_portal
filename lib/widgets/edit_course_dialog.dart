@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/course_model.dart';
 import '../providers/course_provider.dart';
@@ -23,10 +23,12 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
   late String _instructor;
   late String _category;
   late double _price;
+  late String _duration;
   late int _students;
   late String _status;
   late String _description;
   late String _image;
+  bool _isSaving = false;
 
   final List<String> _categories = [
     'Anatomy',
@@ -66,6 +68,7 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
     _instructor = c.instructor;
     _category = c.category;
     _price = c.price;
+    _duration = c.duration.isNotEmpty ? c.duration : '~10 Months';
     _students = c.students;
     _status = c.status;
     _description = c.description;
@@ -86,12 +89,15 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
     if (!_formKey.currentState!.validate()) return;
     _formKey.currentState!.save();
 
+    setState(() => _isSaving = true);
+
     final provider = context.read<CourseProvider>();
     final updated = widget.course.copyWith(
       title: _title,
       instructor: _instructor,
       category: _category,
       price: _price,
+      duration: _duration,
       students: _students,
       status: _status,
       description: _description,
@@ -114,11 +120,15 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text('Error updating course: $e'),
             backgroundColor: Colors.red,
             behavior: SnackBarBehavior.floating,
           ),
         );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
       }
     }
   }
@@ -272,7 +282,7 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: AppColors.border),
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -282,7 +292,7 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton(
-                    onPressed: _onSave,
+                    onPressed: _isSaving ? null : _onSave,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
@@ -290,7 +300,16 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       elevation: 0,
                     ),
-                    child: const Text('Save Changes'),
+                    child: _isSaving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Text('Save Changes'),
                   ),
                 ],
               ),

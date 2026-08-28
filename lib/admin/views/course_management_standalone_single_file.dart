@@ -327,7 +327,7 @@ class _CourseHeaderSection extends StatelessWidget {
         ElevatedButton.icon(
           onPressed: () => _showAddCourseDialog(context, notifier),
           icon: const Icon(Icons.add_rounded, size: 20, color: Colors.white),
-          label: const Text('+ Add Course', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+          label: const Text('Add Course', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF16A34A),
             foregroundColor: Colors.white,

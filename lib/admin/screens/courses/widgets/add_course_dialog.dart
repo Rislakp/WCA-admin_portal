@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/courses/provider/course_provider.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:provider/provider.dart';
@@ -19,6 +19,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
   String _instructor = '';
   String _category = 'Materia Medica';
   double _price = 0.0;
+  String _duration = '~10 Months';
   int _students = 0;
   String _status = 'Published';
   String _description = '';
@@ -74,7 +75,8 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
         students: _students,
         status: _status,
         description: _description,
-        image: _image,
+        image: _image, 
+        duration: _duration.isNotEmpty ? _duration : '~10 Months',
       );
 
       await provider.addCourse(newCourse);
@@ -229,6 +231,14 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                               ],
                             ),
                           ],
+                          const SizedBox(height: 16),
+                          // Duration
+                          TextFormField(
+                            initialValue: _duration,
+                            decoration: const InputDecoration(labelText: 'Duration', prefixIcon: Icon(Icons.schedule, size: 18)),
+                            validator: (v) => v == null || v.trim().isEmpty ? 'Duration is required' : null,
+                            onSaved: (v) => _duration = v?.trim() ?? '~10 Months',
+                          ),
                           const SizedBox(height: 16),
                           // Dropdown of Illustration Icon
                           DropdownButtonFormField<String>(
