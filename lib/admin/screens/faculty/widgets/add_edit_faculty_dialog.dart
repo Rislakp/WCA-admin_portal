@@ -27,24 +27,14 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
   late TextEditingController _emailController;
   late TextEditingController _phoneController;
   late TextEditingController _qualificationController;
+  late TextEditingController _departmentController;
 
-  String _selectedDepartment = 'Classical Homeopathy';
   String _selectedRole = 'Lecturer';
   String _selectedStatus = 'Active';
   bool _isLoading = false;
 
   Uint8List? _selectedImageBytes;
   String? _selectedProfileImageUrl;
-
-  final List<String> _departments = [
-    'Classical Homeopathy',
-    'Materia Medica',
-    'Repertory',
-    'Organon of Medicine',
-    'Pharmacy',
-    'Anatomy',
-    'Physiology',
-  ];
 
   final List<String> _roles = [
     'Senior Professor',
@@ -64,9 +54,9 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
     _emailController = TextEditingController(text: item?.email ?? '');
     _phoneController = TextEditingController(text: item?.phone ?? '');
     _qualificationController = TextEditingController(text: item?.qualification ?? 'MD (Hom)');
+    _departmentController = TextEditingController(text: item?.department ?? '');
 
     if (item != null) {
-      if (_departments.contains(item.department)) _selectedDepartment = item.department;
       if (_roles.contains(item.role)) _selectedRole = item.role;
       if (_statuses.contains(item.status)) _selectedStatus = item.status;
       if (item.profileImage != null && item.profileImage!.trim().isNotEmpty) {
@@ -116,6 +106,7 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
     _emailController.dispose();
     _phoneController.dispose();
     _qualificationController.dispose();
+    _departmentController.dispose();
     super.dispose();
   }
 
@@ -133,7 +124,7 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
           fullName: _nameController.text.trim(),
           email: _emailController.text.trim(),
           phoneNumber: _phoneController.text.trim(),
-          department: _selectedDepartment,
+          department: _departmentController.text.trim(),
           role: _selectedRole,
           status: _selectedStatus,
           qualification: _qualificationController.text.trim(),
@@ -144,7 +135,7 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
           fullName: _nameController.text.trim(),
           email: _emailController.text.trim(),
           phoneNumber: _phoneController.text.trim(),
-          department: _selectedDepartment,
+          department: _departmentController.text.trim(),
           role: _selectedRole,
           status: _selectedStatus,
           qualification: _qualificationController.text.trim(),
@@ -436,19 +427,10 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _buildLabel('Department / Subject'),
-                            DropdownButtonFormField<String>(
-                              value: _selectedDepartment,
-                              isExpanded: true,
-                              decoration: _inputDecoration('Select department', Icons.school_outlined),
-                              items: _departments.map((d) {
-                                return DropdownMenuItem(
-                                  value: d,
-                                  child: Text(d, overflow: TextOverflow.ellipsis, maxLines: 1),
-                                );
-                              }).toList(),
-                              onChanged: (val) {
-                                if (val != null) setState(() => _selectedDepartment = val);
-                              },
+                            TextFormField(
+                              controller: _departmentController,
+                              decoration: _inputDecoration('e.g. Classical Homeopathy', Icons.school_outlined),
+                              validator: (val) => val == null || val.trim().isEmpty ? 'Please enter department / subject' : null,
                             ),
                           ],
                         ),

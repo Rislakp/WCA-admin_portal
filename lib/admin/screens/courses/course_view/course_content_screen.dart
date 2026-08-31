@@ -1,8 +1,9 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'add_lessons/add_lesson_dialog.dart';
+import 'widgets/unified_lesson_action_modal.dart';
 
 // =============================================================================
 // MODELS
@@ -969,62 +970,94 @@ class CourseContentScreen extends StatelessWidget {
                                 _buildStatusBadge(lesson.status),
                                 const SizedBox(width: 16),
 
-                                // Actions Bar Row
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    // Lock Action
-                                    IconButton(
-                                      onPressed: () {
-                                        provider.toggleLock(module.id, lesson.id);
+                                // Unified Actions Bar Row
+                                UnifiedLessonActionModal.buildActionButtons(
+                                  context: context,
+                                  isLocked: lesson.isLocked,
+                                  onToggleLock: () {
+                                    provider.toggleLock(module.id, lesson.id);
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          "Lesson '${lesson.title}' ${!lesson.isLocked ? 'locked' : 'unlocked'}.",
+                                          style: GoogleFonts.inter(),
+                                        ),
+                                        behavior: SnackBarBehavior.floating,
+                                        width: 300,
+                                      ),
+                                    );
+                                  },
+                                  onView: () {
+                                    UnifiedLessonActionModal.showViewModal(
+                                      context: context,
+                                      title: lesson.title,
+                                      type: _getLessonTypeName(lesson.type),
+                                      duration: lesson.durationText,
+                                      status: lesson.status,
+                                      isLocked: lesson.isLocked,
+                                      moduleTitle: module.title,
+                                      onEditPressed: () {
+                                        UnifiedLessonActionModal.showEditModal(
+                                          context: context,
+                                          currentTitle: lesson.title,
+                                          currentType: _getLessonTypeName(lesson.type),
+                                          currentStatus: lesson.status,
+                                          moduleTitle: module.title,
+                                          onSave: (newTitle, newType, newStatus) {
+                                            provider.renameLesson(module.id, lesson.id, newTitle);
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text("Lesson '$newTitle' updated successfully!", style: GoogleFonts.inter()),
+                                                backgroundColor: AppColors.primary,
+                                                behavior: SnackBarBehavior.floating,
+                                              ),
+                                            );
+                                          },
+                                        );
+                                      },
+                                      onDeletePressed: () {
+                                        UnifiedLessonActionModal.showDeleteConfirmation(
+                                          context: context,
+                                          title: lesson.title,
+                                          onConfirmDelete: () {
+                                            provider.deleteLesson(module.id, lesson.id);
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text("Lesson '${lesson.title}' deleted successfully.", style: GoogleFonts.inter()),
+                                                backgroundColor: Colors.redAccent,
+                                                behavior: SnackBarBehavior.floating,
+                                                width: 320,
+                                              ),
+                                            );
+                                          },
+                                        );
+                                      },
+                                    );
+                                  },
+                                  onEdit: () {
+                                    UnifiedLessonActionModal.showEditModal(
+                                      context: context,
+                                      currentTitle: lesson.title,
+                                      currentType: _getLessonTypeName(lesson.type),
+                                      currentStatus: lesson.status,
+                                      moduleTitle: module.title,
+                                      onSave: (newTitle, newType, newStatus) {
+                                        provider.renameLesson(module.id, lesson.id, newTitle);
                                         ScaffoldMessenger.of(context).showSnackBar(
                                           SnackBar(
-                                            content: Text(
-                                              "Lesson '${lesson.title}' ${!lesson.isLocked ? 'locked' : 'unlocked'}.",
-                                              style: GoogleFonts.inter(),
-                                            ),
+                                            content: Text("Lesson '$newTitle' updated successfully!", style: GoogleFonts.inter()),
+                                            backgroundColor: AppColors.primary,
                                             behavior: SnackBarBehavior.floating,
-                                            width: 300,
                                           ),
                                         );
                                       },
-                                      icon: Icon(
-                                        lesson.isLocked ? Icons.lock : Icons.lock_open,
-                                        color: lesson.isLocked ? Colors.orange : Colors.grey,
-                                      ),
-                                      iconSize: 18,
-                                      tooltip: lesson.isLocked ? "Unlock Lesson" : "Lock Lesson",
-                                      constraints: const BoxConstraints(),
-                                      padding: const EdgeInsets.all(8),
-                                    ),
-
-                                    // View Action
-                                    IconButton(
-                                      onPressed: () {
-                                        _showPreviewDialog(context, lesson, provider.isDarkMode);
-                                      },
-                                      icon: const Icon(Icons.visibility, color: Colors.blue),
-                                      iconSize: 18,
-                                      tooltip: "Preview Lesson",
-                                      constraints: const BoxConstraints(),
-                                      padding: const EdgeInsets.all(8),
-                                    ),
-
-                                    // Edit Action
-                                    IconButton(
-                                      onPressed: () {
-                                        _showEditQuickDialog(context, module.id, lesson, provider);
-                                      },
-                                      icon: const Icon(Icons.edit, color: Colors.green),
-                                      iconSize: 18,
-                                      tooltip: "Edit Title",
-                                      constraints: const BoxConstraints(),
-                                      padding: const EdgeInsets.all(8),
-                                    ),
-
-                                    // Delete Action
-                                    IconButton(
-                                      onPressed: () {
+                                    );
+                                  },
+                                  onDelete: () {
+                                    UnifiedLessonActionModal.showDeleteConfirmation(
+                                      context: context,
+                                      title: lesson.title,
+                                      onConfirmDelete: () {
                                         provider.deleteLesson(module.id, lesson.id);
                                         ScaffoldMessenger.of(context).showSnackBar(
                                           SnackBar(
@@ -1035,13 +1068,8 @@ class CourseContentScreen extends StatelessWidget {
                                           ),
                                         );
                                       },
-                                      icon: const Icon(Icons.delete_outline, color: Colors.red),
-                                      iconSize: 18,
-                                      tooltip: "Delete Lesson",
-                                      constraints: const BoxConstraints(),
-                                      padding: const EdgeInsets.all(8),
-                                    ),
-                                  ],
+                                    );
+                                  },
                                 ),
                               ],
                             ),
@@ -1275,6 +1303,21 @@ class CourseContentScreen extends StatelessWidget {
   // =============================================================================
   // HELPER SUB-METHODS
   // =============================================================================
+
+  String _getLessonTypeName(LessonType type) {
+    switch (type) {
+      case LessonType.video:
+        return 'Video Lesson';
+      case LessonType.document:
+        return 'PDF Notes';
+      case LessonType.liveClass:
+        return 'Live Class';
+      case LessonType.quiz:
+        return 'Quiz';
+      case LessonType.assignment:
+        return 'Assignment / Task';
+    }
+  }
 
   IconData _getLessonIcon(LessonType type) {
     switch (type) {

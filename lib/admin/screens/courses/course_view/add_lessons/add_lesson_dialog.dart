@@ -1,4 +1,4 @@
-﻿import 'package:file_picker/file_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,27 +6,150 @@ import 'package:homeopathy/utils/app_colors.dart';
 import '../course_content_screen.dart';
 
 class AddLessonDialog extends StatefulWidget {
-  const AddLessonDialog({super.key});
+  final bool isEdit;
+  final String? initialModuleTitle;
+  final String? initialLessonTitle;
+  final String? initialCategory;
+  final String? initialMeetingUrl;
+  final String? initialScheduleTime;
+  final List<LessonAttachmentItem>? initialAttachments;
+  final Function(Map<String, dynamic> updatedData)? onUpdate;
+
+  const AddLessonDialog({
+    super.key,
+    this.isEdit = false,
+    this.initialModuleTitle,
+    this.initialLessonTitle,
+    this.initialCategory,
+    this.initialMeetingUrl,
+    this.initialScheduleTime,
+    this.initialAttachments,
+    this.onUpdate,
+  });
 
   @override
   State<AddLessonDialog> createState() => _AddLessonDialogState();
 }
 
+class LessonAttachmentItem {
+  String name;
+  String category;
+  int sizeInBytes;
+
+  LessonAttachmentItem({
+    required this.name,
+    this.category = 'Video Part 1',
+    this.sizeInBytes = 0,
+  });
+}
+
 class _AddLessonDialogState extends State<AddLessonDialog> {
   final _formKey = GlobalKey<FormState>();
+  final _moduleController = TextEditingController(text: 'Module 1 — Introduction to Homeopathy');
   final _titleController = TextEditingController();
+  final _typeController = TextEditingController(text: 'Recorded Video Part 1');
   
   String? _selectedModuleId;
-  LessonType _selectedType = LessonType.liveClass; // Default to Live Class as requested
-  String? _selectedFileName;
+  final LessonType _selectedType = LessonType.liveClass;
   
+  String _selectedCategory = 'Recorded Video';
+  final _scheduleTimeController = TextEditingController(text: 'Today, 10:00 AM - 11:30 AM');
+  final _platformController = TextEditingController(text: 'Zoom Video Conference');
+
+  final List<Map<String, dynamic>> _categoryCardOptions = [
+    {
+      'id': 'Live Class',
+      'title': 'Live Class',
+      'subtitle': 'Real-time session',
+      'icon': Icons.sensors_rounded,
+    },
+    {
+      'id': 'Recorded Video',
+      'title': 'Recorded Video',
+      'subtitle': 'Pre-recorded parts',
+      'icon': Icons.play_circle_fill_rounded,
+    },
+    {
+      'id': 'PDF Notes',
+      'title': 'PDF Notes',
+      'subtitle': 'Document & notes',
+      'icon': Icons.picture_as_pdf_rounded,
+    },
+    {
+      'id': 'Assignment',
+      'title': 'Assignment',
+      'subtitle': 'Homework & tasks',
+      'icon': Icons.assignment_turned_in_rounded,
+    },
+  ];
+
+  final List<LessonAttachmentItem> _attachments = [];
+  final List<String> _attachmentCategories = [
+    'Video Part 1',
+    'Video Part 2',
+    'Video Part 3',
+    'Lecture Notes PDF',
+    'Reference Material',
+    'Assignment PDF',
+  ];
+  
+  bool _isPlayingVideo = false;
+  int _activeVideoPartIndex = 0;
+  final _meetingUrlController = TextEditingController(text: 'https://us02web.zoom.us/j/987654321');
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialModuleTitle != null && widget.initialModuleTitle!.isNotEmpty) {
+      _moduleController.text = widget.initialModuleTitle!;
+    }
+    if (widget.initialLessonTitle != null && widget.initialLessonTitle!.isNotEmpty) {
+      _titleController.text = widget.initialLessonTitle!;
+    }
+    if (widget.initialCategory != null && widget.initialCategory!.isNotEmpty) {
+      _selectedCategory = widget.initialCategory!;
+    }
+    if (widget.initialMeetingUrl != null && widget.initialMeetingUrl!.isNotEmpty) {
+      _meetingUrlController.text = widget.initialMeetingUrl!;
+    }
+    if (widget.initialScheduleTime != null && widget.initialScheduleTime!.isNotEmpty) {
+      _scheduleTimeController.text = widget.initialScheduleTime!;
+    }
+    if (widget.initialAttachments != null && widget.initialAttachments!.isNotEmpty) {
+      _attachments.addAll(widget.initialAttachments!);
+    } else if (widget.isEdit) {
+      _attachments.addAll([
+        LessonAttachmentItem(
+          name: 'Lecture_Video_Part1.mp4',
+          category: 'Video Part 1',
+          sizeInBytes: 25 * 1024 * 1024,
+        ),
+        LessonAttachmentItem(
+          name: 'Homeopathy_Principles_Notes.pdf',
+          category: 'Lecture Notes PDF',
+          sizeInBytes: 2 * 1024 * 1024,
+        ),
+      ]);
+    }
+  }
+
   @override
   void dispose() {
+    _moduleController.dispose();
     _titleController.dispose();
+    _typeController.dispose();
+    _meetingUrlController.dispose();
+    _scheduleTimeController.dispose();
+    _platformController.dispose();
     super.dispose();
   }
 
-  Future<void> _pickFile() async {
+  bool _isPickingFile = false;
+
+  Future<void> _pickMultipleFiles() async {
+    if (_isPickingFile) return;
+    _isPickingFile = true;
+
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -35,55 +158,50 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp',
           'mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'
         ],
-        allowMultiple: false,
+        allowMultiple: true,
       );
       
       if (result == null || result.files.isEmpty) {
         return;
       }
       
-      final file = result.files.single;
-      
-      // Limit file size to 100 MB
-      const int maxSizeBytes = 100 * 1024 * 1024; // 100 MB
-      if (file.size > maxSizeBytes) {
-        if (mounted) {
-          _showErrorDialog(
-            "File Too Large",
-            "The selected file size is ${(file.size / (1024 * 1024)).toStringAsFixed(2)} MB, which exceeds the limit of 100 MB. Please select a smaller file.",
-          );
+      final newItems = <LessonAttachmentItem>[];
+      final existingNames = _attachments.map((a) => a.name.trim().toLowerCase()).toSet();
+
+      for (var file in result.files) {
+        final normalizedName = file.name.trim().toLowerCase();
+        if (!existingNames.contains(normalizedName)) {
+          existingNames.add(normalizedName);
+          final ext = file.extension?.toLowerCase() ?? '';
+          final isVideo = ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'].contains(ext);
+          final videoPartsCount = _attachments.where((a) => a.category.startsWith('Video Part')).length;
+          String defaultCat = isVideo
+              ? (videoPartsCount == 0 ? 'Video Part 1' : 'Video Part ${videoPartsCount + 1}')
+              : 'Lecture Notes PDF';
+
+          newItems.add(LessonAttachmentItem(
+            name: file.name,
+            category: defaultCat,
+            sizeInBytes: file.size,
+          ));
         }
-        return;
       }
 
-      // Validate file extension
-      final extension = file.extension?.toLowerCase();
-      final allowed = const [
-        'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 
-        'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp',
-        'mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'
-      ];
-      if (extension == null || !allowed.contains(extension)) {
-        if (mounted) {
-          _showErrorDialog(
-            "Unsupported File Type",
-            "The file format '.${extension ?? ''}' is not supported. Please select a PDF, Word, PowerPoint, Excel, Image, or Video file.",
-          );
-        }
-        return;
+      if (newItems.isNotEmpty && mounted) {
+        setState(() {
+          _attachments.addAll(newItems);
+        });
       }
-
-      setState(() {
-        _selectedFileName = file.name;
-      });
     } catch (e) {
-      debugPrint('Error picking file: $e');
+      debugPrint('Error picking files: $e');
       if (mounted) {
         _showErrorDialog(
-          "File Selection Failed",
-          "An error occurred while picking the file: ${e.toString()}",
+          "File Selection Error",
+          "Failed to select files: ${e.toString()}",
         );
       }
+    } finally {
+      _isPickingFile = false;
     }
   }
 
@@ -113,7 +231,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
               child: Text(
                 "OK",
                 style: GoogleFonts.inter(
-                  color: const Color(0xFF10B981),
+                  color: AppColors.primary,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -121,6 +239,234 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildInlineVideoPreviewPlayer(bool isDark, Color textColor, Color secColor) {
+    final videoParts = [
+      {'title': 'Part 1: Fundamentals of Organon & Case Taking.mp4', 'duration': '45:00', 'size': '245 MB'},
+      {'title': 'Part 2: Miasmatic Diagnosis & Potency Selection.mp4', 'duration': '35:00', 'size': '190 MB'},
+    ];
+
+    final activeVideo = videoParts[_activeVideoPartIndex < videoParts.length ? _activeVideoPartIndex : 0];
+
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F172A),
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Top Bar
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    "PREVIEW",
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    activeVideo['title']!,
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.fullscreen_rounded, size: 20, color: Colors.white70),
+                  onPressed: () {},
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  tooltip: "Fullscreen",
+                ),
+              ],
+            ),
+          ),
+
+          // Video Player Screen
+          GestureDetector(
+            onTap: () {
+              setState(() {
+                _isPlayingVideo = !_isPlayingVideo;
+              });
+            },
+            child: Container(
+              height: 180,
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Icon(
+                    Icons.ondemand_video_rounded,
+                    size: 72,
+                    color: Colors.white.withValues(alpha: 0.06),
+                  ),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: 0.4),
+                          blurRadius: 16,
+                          spreadRadius: 2,
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      _isPlayingVideo ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      size: 32,
+                      color: Colors.white,
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 12,
+                    left: 14,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.6),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        _isPlayingVideo ? "14:20 / ${activeVideo['duration']}" : "00:00 / ${activeVideo['duration']}",
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 12,
+                    right: 14,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.6),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        activeVideo['size']!,
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white70,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Timeline Scrubber & Part Tabs
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Column(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: _isPlayingVideo ? 0.32 : 0.0,
+                    backgroundColor: const Color(0xFF334155),
+                    valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                    minHeight: 4,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Text(
+                      "Parts:",
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white60,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: List.generate(videoParts.length, (index) {
+                            final bool isActivePart = _activeVideoPartIndex == index;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: ChoiceChip(
+                                label: Text("Part ${index + 1}"),
+                                selected: isActivePart,
+                                selectedColor: AppColors.primary,
+                                backgroundColor: const Color(0xFF1E293B),
+                                labelStyle: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: isActivePart ? Colors.white : Colors.white70,
+                                ),
+                                side: BorderSide(
+                                  color: isActivePart ? AppColors.primary : const Color(0xFF334155),
+                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                onSelected: (bool selected) {
+                                  if (selected) {
+                                    setState(() {
+                                      _activeVideoPartIndex = index;
+                                      _isPlayingVideo = false;
+                                    });
+                                  }
+                                },
+                              ),
+                            );
+                          }),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -159,7 +505,10 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 10,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 500),
+        constraints: BoxConstraints(
+          maxWidth: 650,
+          maxHeight: MediaQuery.of(context).size.height * 0.9,
+        ),
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Form(
@@ -175,7 +524,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      "Add Lesson",
+                      widget.isEdit ? "Edit Lesson Details" : "Add Lesson",
                       style: GoogleFonts.inter(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
@@ -209,7 +558,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // A. Module Dropdown
+                        // A. Module (Standard Text Input Field)
                         Text(
                           "Module",
                           style: GoogleFonts.inter(
@@ -219,42 +568,17 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        DropdownButtonFormField<String>(
-                          value: _selectedModuleId,
-                          dropdownColor: dialogBg,
-                          isExpanded: true,
-                          icon: Icon(Icons.keyboard_arrow_down, color: secColor, size: 20),
+                        TextFormField(
+                          controller: _moduleController,
                           style: GoogleFonts.inter(color: textColor, fontSize: 15),
-                          decoration: _getInputDecoration(fieldBg, border),
-                          items: modulesList.map((mod) {
-                            return DropdownMenuItem<String>(
-                              value: mod.id,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 4),
-                                decoration: BoxDecoration(
-                                  border: Border(
-                                    bottom: BorderSide(
-                                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE5E7EB),
-                                      width: 0.8,
-                                    ),
-                                  ),
-                                ),
-                                child: Text(
-                                  mod.title,
-                                  style: GoogleFonts.inter(
-                                    color: textColor,
-                                    fontSize: 15,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                          onChanged: (val) {
-                            setState(() {
-                              _selectedModuleId = val;
-                            });
-                          },
+                          validator: (val) => val == null || val.trim().isEmpty ? "Module is required" : null,
+                          decoration: _getInputDecoration(fieldBg, border).copyWith(
+                            hintText: "e.g. Module 1 — Introduction to Homeopathy",
+                            hintStyle: GoogleFonts.inter(
+                              color: isDark ? const Color(0xFF64748B) : const Color(0xFF9CA3AF),
+                              fontSize: 14,
+                            ),
+                          ),
                         ),
 
                         const SizedBox(height: 18),
@@ -284,9 +608,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
 
                         const SizedBox(height: 18),
 
-                        // C. Lesson Type Dropdown
+                        // C. Lesson Categories & Material Types (Interactive Grid Cards)
                         Text(
-                          "Lesson Type",
+                          "Lesson Categories & Material Types",
                           style: GoogleFonts.inter(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
@@ -294,164 +618,408 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        DropdownButtonFormField<LessonType>(
-                          value: _selectedType,
-                          dropdownColor: dialogBg,
-                          isExpanded: true,
-                          icon: Icon(Icons.keyboard_arrow_down, color: secColor, size: 20),
-                          style: GoogleFonts.inter(color: textColor, fontSize: 15),
-                          decoration: _getInputDecoration(fieldBg, border),
-                          items: [
-                            DropdownMenuItem(
-                              value: LessonType.liveClass,
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: BoxDecoration(
-                                      color: Colors.red,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: Colors.red.shade700, width: 0.5),
-                                    ),
+
+                        ListView.separated(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: _categoryCardOptions.length,
+                          separatorBuilder: (_, index) => const SizedBox(height: 8),
+                          itemBuilder: (context, idx) {
+                            final option = _categoryCardOptions[idx];
+                            final String catId = option['id'];
+                            final bool isSelected = _selectedCategory == catId;
+
+                            return InkWell(
+                              onTap: () {
+                                setState(() {
+                                  _selectedCategory = catId;
+                                });
+                              },
+                              borderRadius: BorderRadius.circular(10),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 150),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? AppColors.primary.withValues(alpha: 0.08)
+                                      : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? AppColors.primary
+                                        : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                    width: isSelected ? 1.8 : 1.0,
                                   ),
-                                  const SizedBox(width: 8),
-                                  Text("Live Class", style: GoogleFonts.inter(color: textColor)),
-                                ],
-                              ),
-                            ),
-                            DropdownMenuItem(
-                              value: LessonType.video,
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: const BoxDecoration(
-                                      color: Colors.blue,
-                                      shape: BoxShape.circle,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: isSelected
+                                            ? AppColors.primary
+                                            : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Icon(
+                                        option['icon'] as IconData,
+                                        size: 18,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text("Recorded Video", style: GoogleFonts.inter(color: textColor)),
-                                ],
-                              ),
-                            ),
-                            DropdownMenuItem(
-                              value: LessonType.document,
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: const BoxDecoration(
-                                      color: Colors.orange,
-                                      shape: BoxShape.circle,
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            option['title'],
+                                            style: GoogleFonts.inter(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.bold,
+                                              color: isSelected ? AppColors.primary : textColor,
+                                            ),
+                                          ),
+                                          Text(
+                                            option['subtitle'],
+                                            style: GoogleFonts.inter(
+                                              fontSize: 11.5,
+                                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text("PDF Notes", style: GoogleFonts.inter(color: textColor)),
-                                ],
-                              ),
-                            ),
-                            DropdownMenuItem(
-                              value: LessonType.quiz,
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: const BoxDecoration(
-                                      color: Colors.green,
-                                      shape: BoxShape.circle,
+                                    Icon(
+                                      isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                                      size: 22,
+                                      color: isSelected ? AppColors.primary : secColor,
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text("Quiz Assessment", style: GoogleFonts.inter(color: textColor)),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                            DropdownMenuItem(
-                              value: LessonType.assignment,
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: const BoxDecoration(
-                                      color: Colors.purple,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text("Assignment", style: GoogleFonts.inter(color: textColor)),
-                                ],
-                              ),
-                            ),
-                          ],
-                          onChanged: (val) {
-                            if (val != null) {
-                              setState(() {
-                                _selectedType = val;
-                              });
-                            }
+                            );
                           },
                         ),
 
                         const SizedBox(height: 18),
 
-                        // D. Upload File / Link (Custom Input perfectly matched to image)
-                        Text(
-                          "Upload File / Link",
-                          style: GoogleFonts.inter(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: labelColor,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        GestureDetector(
-                          onTap: _pickFile,
-                          child: InputDecorator(
-                            decoration: _getInputDecoration(fieldBg, border).copyWith(
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                        // D. Stacked Dynamic Upload Sections per Selected Tile
+                        // D. Conditional Dynamic Upload Sections per Selected Category
+                        if (_selectedCategory == 'Recorded Video') ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 14),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                             ),
-                            child: Row(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: isDark ? const Color(0xFF334155) : const Color(0xFFF3F4F6),
-                                    border: Border.all(
-                                      color: isDark ? const Color(0xFF475569) : const Color(0xFFD1D5DB),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Row(
+                                        children: [
+                                          const Icon(Icons.play_circle_fill_rounded, size: 18, color: AppColors.primary),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              "Recorded Video Upload & Preview Player",
+                                              style: GoogleFonts.inter(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.bold,
+                                                color: textColor,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
+                                              maxLines: 1,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                    borderRadius: BorderRadius.circular(4),
+                                    const SizedBox(width: 8),
+                                    OutlinedButton.icon(
+                                      onPressed: _pickMultipleFiles,
+                                      icon: const Icon(Icons.video_library_rounded, size: 16, color: AppColors.primary),
+                                      label: Text(
+                                        "Choose Videos",
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        side: const BorderSide(color: AppColors.primary),
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                _buildInlineVideoPreviewPlayer(isDark, textColor, secColor),
+                              ],
+                            ),
+                          ),
+                        ] else if (_selectedCategory == 'PDF Notes') ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 14),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Row(
+                                        children: [
+                                          const Icon(Icons.picture_as_pdf_rounded, size: 18, color: Colors.redAccent),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              "PDF Notes & Reference Documents",
+                                              style: GoogleFonts.inter(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.bold,
+                                                color: textColor,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
+                                              maxLines: 1,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    OutlinedButton.icon(
+                                      onPressed: _pickMultipleFiles,
+                                      icon: const Icon(Icons.picture_as_pdf_rounded, size: 16, color: AppColors.primary),
+                                      label: Text(
+                                        "Choose PDF Files",
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        side: const BorderSide(color: AppColors.primary),
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+
+                                if (_attachments.isEmpty)
+                                  GestureDetector(
+                                    onTap: _pickMultipleFiles,
+                                    child: Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                      decoration: BoxDecoration(
+                                        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          const Icon(Icons.upload_file_rounded, size: 20, color: AppColors.primary),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              "Click to select and upload PDF notes for this lesson...",
+                                              style: GoogleFonts.inter(fontSize: 13, color: secColor),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  ListView.separated(
+                                    shrinkWrap: true,
+                                    physics: const NeverScrollableScrollPhysics(),
+                                    itemCount: _attachments.length,
+                                    separatorBuilder: (_, index) => const SizedBox(height: 8),
+                                    itemBuilder: (context, index) {
+                                      final item = _attachments[index];
+                                      final double sizeMb = (item.sizeInBytes > 0) ? (item.sizeInBytes / (1024 * 1024)) : 1.8;
+
+                                      return Container(
+                                        padding: const EdgeInsets.all(10),
+                                        decoration: BoxDecoration(
+                                          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                          borderRadius: BorderRadius.circular(10),
+                                          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            const Icon(Icons.picture_as_pdf_rounded, size: 20, color: Colors.redAccent),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    item.name,
+                                                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: textColor),
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                                  Text(
+                                                    "${sizeMb.toStringAsFixed(1)} MB • PDF Document",
+                                                    style: GoogleFonts.inter(fontSize: 11, color: secColor),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const Icon(Icons.check_circle_rounded, size: 16, color: AppColors.primary),
+                                            IconButton(
+                                              icon: const Icon(Icons.close_rounded, size: 18, color: Colors.redAccent),
+                                              padding: EdgeInsets.zero,
+                                              constraints: const BoxConstraints(),
+                                              tooltip: "Remove file",
+                                              onPressed: () {
+                                                setState(() {
+                                                  _attachments.removeAt(index);
+                                                });
+                                              },
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
                                   ),
-                                  child: Text(
-                                    "Choose File",
-                                    style: GoogleFonts.inter(
-                                      fontSize: 14,
-                                      color: isDark ? Colors.white : const Color(0xFF374151),
+                              ],
+                            ),
+                          ),
+                        ] else if (_selectedCategory == 'Live Class') ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 14),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.sensors_rounded, size: 18, color: AppColors.primary),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        "Live Class Stream & Session Configuration",
+                                        style: GoogleFonts.inter(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                          color: textColor,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                        maxLines: 1,
+                                      ),
                                     ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  "Meeting Link / Stream URL",
+                                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: labelColor),
+                                ),
+                                const SizedBox(height: 6),
+                                TextFormField(
+                                  controller: _meetingUrlController,
+                                  style: GoogleFonts.inter(color: textColor, fontSize: 14),
+                                  decoration: _getInputDecoration(fieldBg, border).copyWith(
+                                    prefixIcon: const Icon(Icons.link_rounded, size: 18, color: AppColors.primary),
+                                    hintText: "https://us02web.zoom.us/j/987654321",
                                   ),
                                 ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    _selectedFileName ?? "No file chosen",
-                                    style: GoogleFonts.inter(
-                                      fontSize: 15,
-                                      color: _selectedFileName == null 
-                                          ? (isDark ? const Color(0xFF94A3B8) : const Color(0xFF4B5563))
-                                          : textColor,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
+                                const SizedBox(height: 12),
+                                Text(
+                                  "Scheduled Date & Time",
+                                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: labelColor),
+                                ),
+                                const SizedBox(height: 6),
+                                TextFormField(
+                                  controller: _scheduleTimeController,
+                                  style: GoogleFonts.inter(color: textColor, fontSize: 14),
+                                  decoration: _getInputDecoration(fieldBg, border).copyWith(
+                                    prefixIcon: const Icon(Icons.calendar_today_rounded, size: 18, color: AppColors.primary),
+                                    hintText: "Today, 10:00 AM - 11:30 AM",
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        ),
+                        ] else ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 14),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Row(
+                                        children: [
+                                          const Icon(Icons.assignment_turned_in_rounded, size: 18, color: AppColors.primary),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              "Assignment & Task Worksheets",
+                                              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: textColor),
+                                              overflow: TextOverflow.ellipsis,
+                                              maxLines: 1,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    OutlinedButton.icon(
+                                      onPressed: _pickMultipleFiles,
+                                      icon: const Icon(Icons.add_rounded, size: 16, color: AppColors.primary),
+                                      label: Text(
+                                        "Attach Worksheet",
+                                        style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.primary),
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        side: const BorderSide(color: AppColors.primary),
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+
+
                       ],
                     ),
                   ),
@@ -488,58 +1056,79 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                     // Add Lesson Button
                     ElevatedButton(
                       onPressed: () {
-                        if (_formKey.currentState!.validate() && _selectedModuleId != null) {
-                          final typeLabel = _selectedType == LessonType.liveClass
-                              ? "Live Class"
-                              : _selectedType == LessonType.video
-                                  ? "Recorded Video"
-                                  : _selectedType == LessonType.document
-                                      ? "PDF Notes"
-                                      : _selectedType == LessonType.quiz
-                                          ? "Quiz"
-                                          : "Assignment";
-
-                          final durationInfo = _selectedType == LessonType.liveClass 
-                              ? "10:00 AM" 
-                              : "15:00";
-
-                          final newLesson = LessonItem(
-                            id: DateTime.now().millisecondsSinceEpoch.toString(),
-                            title: _titleController.text.trim(),
-                            type: _selectedType,
-                            durationText: "$typeLabel • $durationInfo",
-                            status: "Published",
-                            isLocked: false,
-                          );
-
-                          if (provider != null) {
-                            provider.addLesson(_selectedModuleId!, newLesson);
-                          }
-
-                          Navigator.pop(context);
-
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                "Lesson '${_titleController.text.trim()}' added successfully!",
-                                style: GoogleFonts.inter(),
+                        if (_formKey.currentState!.validate()) {
+                          if (widget.isEdit) {
+                            if (widget.onUpdate != null) {
+                              widget.onUpdate!({
+                                'title': _titleController.text.trim(),
+                                'module': _moduleController.text.trim(),
+                                'category': _selectedCategory,
+                                'attachments': _attachments,
+                              });
+                            }
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  "Lesson '${_titleController.text.trim()}' updated successfully!",
+                                  style: GoogleFonts.inter(),
+                                ),
+                                backgroundColor: AppColors.primary,
+                                behavior: SnackBarBehavior.floating,
+                                width: 320,
                               ),
-                              backgroundColor: const Color(0xFF10B981), 
-                              behavior: SnackBarBehavior.floating,
-                              width: 320,
-                            ),
-                          );
+                            );
+                          } else {
+                            final targetModuleId = _selectedModuleId ?? (modulesList.isNotEmpty ? modulesList.first.id : 'mod-1');
+
+                            final newLesson = LessonItem(
+                              id: "l-${DateTime.now().millisecondsSinceEpoch}",
+                              title: _titleController.text.trim(),
+                              type: _selectedCategory == 'Live Class'
+                                  ? LessonType.liveClass
+                                  : (_selectedCategory == 'PDF Notes'
+                                      ? LessonType.document
+                                      : (_selectedCategory == 'Assignment'
+                                          ? LessonType.assignment
+                                          : LessonType.video)),
+                              durationText: _selectedCategory == 'Live Class'
+                                  ? 'Live Class • ${_scheduleTimeController.text.trim()}'
+                                  : (_selectedCategory == 'PDF Notes'
+                                      ? '${_attachments.length} PDF File(s)'
+                                      : 'Recorded Video • ${_attachments.length} Parts'),
+                              status: 'Published',
+                              isLocked: false,
+                            );
+
+                            if (provider != null) {
+                              provider.addLesson(targetModuleId, newLesson);
+                            }
+
+                            Navigator.pop(context);
+
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  "Lesson '${_titleController.text.trim()}' added successfully!",
+                                  style: GoogleFonts.inter(),
+                                ),
+                                backgroundColor: AppColors.primary,
+                                behavior: SnackBarBehavior.floating,
+                                width: 320,
+                              ),
+                            );
+                          }
                         }
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF10B981), // Vibrant exact green match
+                        backgroundColor: AppColors.primary, // Native primary theme
                         foregroundColor: Colors.white,
                         elevation: 0,
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       child: Text(
-                        "Add Lesson",
+                        widget.isEdit ? "Update" : "Add Lesson",
                         style: GoogleFonts.inter(
                           fontWeight: FontWeight.bold,
                           fontSize: 15,

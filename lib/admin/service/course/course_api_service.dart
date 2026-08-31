@@ -150,7 +150,6 @@ class CourseApiService {
         'instructor': course.instructor,
         'price': course.price,
         'duration': course.duration.isNotEmpty ? course.duration : '~10 Months',
-        'category': course.category,
         'status': course.status.isNotEmpty ? course.status : 'Published',
         'description': course.description,
       };
@@ -208,7 +207,6 @@ class CourseApiService {
         'instructor': course.instructor,
         'price': course.price,
         'duration': course.duration.isNotEmpty ? course.duration : '~10 Months',
-        'category': course.category,
         'status': course.status.isNotEmpty ? course.status : 'Published',
         'description': course.description,
       };

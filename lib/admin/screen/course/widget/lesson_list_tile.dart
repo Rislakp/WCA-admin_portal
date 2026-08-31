@@ -1,7 +1,8 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../models/course_management_model.dart';
 import '../../../providers/course_management_provider.dart';
+import 'package:homeopathy/admin/screens/courses/course_view/widgets/unified_lesson_action_modal.dart';
 
 class LessonListTile extends StatelessWidget {
   final String moduleId;
@@ -127,81 +128,88 @@ class LessonListTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Icon(
-            lesson.isLocked ? Icons.lock_outline_rounded : Icons.lock_open_rounded,
-            size: 16,
-            color: lesson.isLocked ? const Color(0xFF94A3B8) : Colors.teal,
-          ),
-          const SizedBox(width: 16),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Previewing: ${lesson.title}'),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                },
-                tooltip: 'Preview Lesson',
-                icon: const Icon(Icons.visibility_outlined, size: 18, color: Color(0xFF64748B)),
-                constraints: const BoxConstraints(),
-                padding: const EdgeInsets.all(6),
-              ),
-              IconButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Edit feature for: ${lesson.title}'),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                },
-                tooltip: 'Edit Lesson',
-                icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF64748B)),
-                constraints: const BoxConstraints(),
-                padding: const EdgeInsets.all(6),
-              ),
-              IconButton(
-                onPressed: () async {
-                  final confirm = await showDialog<bool>(
+          UnifiedLessonActionModal.buildActionButtons(
+            context: context,
+            isLocked: lesson.isLocked,
+            onToggleLock: () {
+              provider.toggleLock(moduleId, lesson.id);
+            },
+            onView: () {
+              UnifiedLessonActionModal.showViewModal(
+                context: context,
+                title: lesson.title,
+                type: lesson.type.name.toUpperCase(),
+                duration: lesson.subtitle,
+                status: lesson.status,
+                isLocked: lesson.isLocked,
+                onEditPressed: () {
+                  UnifiedLessonActionModal.showEditModal(
                     context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('Delete Lesson'),
-                      content: Text('Are you sure you want to delete "${lesson.title}"?'),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, false),
-                          child: const Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
-                        ),
-                        ElevatedButton(
-                          onPressed: () => Navigator.pop(ctx, true),
-                          style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-                          child: const Text('Delete'),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (confirm == true) {
-                    provider.deleteLesson(moduleId, lesson.id);
-                    if (context.mounted) {
+                    currentTitle: lesson.title,
+                    currentType: lesson.type.name.toUpperCase(),
+                    currentStatus: lesson.status,
+                    onSave: (newTitle, newType, newStatus) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Lesson deleted successfully.'),
+                        SnackBar(
+                          content: Text('Lesson "$newTitle" updated successfully.'),
                           behavior: SnackBarBehavior.floating,
                         ),
                       );
-                    }
+                    },
+                  );
+                },
+                onDeletePressed: () {
+                  UnifiedLessonActionModal.showDeleteConfirmation(
+                    context: context,
+                    title: lesson.title,
+                    onConfirmDelete: () {
+                      provider.deleteLesson(moduleId, lesson.id);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Lesson deleted successfully.'),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      }
+                    },
+                  );
+                },
+              );
+            },
+            onEdit: () {
+              UnifiedLessonActionModal.showEditModal(
+                context: context,
+                currentTitle: lesson.title,
+                currentType: lesson.type.name.toUpperCase(),
+                currentStatus: lesson.status,
+                onSave: (newTitle, newType, newStatus) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Lesson "$newTitle" updated successfully.'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
+              );
+            },
+            onDelete: () {
+              UnifiedLessonActionModal.showDeleteConfirmation(
+                context: context,
+                title: lesson.title,
+                onConfirmDelete: () {
+                  provider.deleteLesson(moduleId, lesson.id);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Lesson deleted successfully.'),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
                   }
                 },
-                tooltip: 'Delete Lesson',
-                icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFEF4444)),
-                constraints: const BoxConstraints(),
-                padding: const EdgeInsets.all(6),
-              ),
-            ],
+              );
+            },
           ),
         ],
       ),

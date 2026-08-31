@@ -44,11 +44,13 @@ class AdminShellLayout extends StatelessWidget {
                     // Top AppBar Header
                     AdminHeader(
                       title: selectedMenu.label,
+                      subtitle: selectedMenu == AdminMenuItem.courses
+                          ? 'Browse and manage your course catalog.'
+                          : '',
                       showMenuButton: isMobile,
                       onMenuPressed: () {
                         Scaffold.of(scaffoldContext).openDrawer();
                       },
-                      subtitle: '',
                     ),
 
                     // Animated Active Screen Container

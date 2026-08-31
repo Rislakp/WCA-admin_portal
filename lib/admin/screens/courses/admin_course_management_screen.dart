@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/models/course_model.dart';
-import 'package:homeopathy/widgets/view_course_dialog.dart';
 import 'package:provider/provider.dart';
 import 'provider/course_provider.dart';
 import 'widgets/add_edit_course_dialog.dart';
 import 'widgets/delete_course_dialog.dart';
+
+import 'course_details_screen.dart';
+import 'update_class_content_screen.dart';
 
 class AdminCourseManagementScreen extends StatefulWidget {
   const AdminCourseManagementScreen({super.key});
@@ -18,6 +20,11 @@ class AdminCourseManagementScreen extends StatefulWidget {
 
 class _AdminCourseManagementScreenState
     extends State<AdminCourseManagementScreen> {
+  bool _isGridView = true;
+  int _currentViewIndex = 0; // 0 = Catalog, 1 = Details, 2 = Update Class Content
+  CourseModel? _selectedCourse;
+  String _selectedLessonTitle = '1.1 Fundamentals of Organon of Medicine';
+
   @override
   void initState() {
     super.initState();
@@ -32,41 +39,85 @@ class _AdminCourseManagementScreenState
     final double width = MediaQuery.of(context).size.width;
     final bool isMobile = width < 768;
 
+    // View 1: Course Details Screen
+    if (_currentViewIndex == 1 && _selectedCourse != null) {
+      return CourseDetailsScreen(
+        course: _selectedCourse!,
+        onBack: () => setState(() => _currentViewIndex = 0),
+        onEditLesson: (lessonTitle) {
+          setState(() {
+            _selectedLessonTitle = lessonTitle;
+            _currentViewIndex = 2;
+          });
+        },
+      );
+    }
+
+    // View 2: Update Class Content Screen
+    if (_currentViewIndex == 2) {
+      return UpdateClassContentScreen(
+        lessonTitle: _selectedLessonTitle,
+        initialInstructor: _selectedCourse?.instructor,
+        initialDuration: _selectedCourse?.duration,
+        onBack: () => setState(() => _currentViewIndex = 1),
+        onSaved: (newTitle) {
+          setState(() => _selectedLessonTitle = newTitle);
+        },
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.scaffoldBg,
       body: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.all(isMobile ? 16.0 : 28.0),
+        bottom: true,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            isMobile ? 14.0 : 24.0,
+            isMobile ? 14.0 : 24.0,
+            isMobile ? 14.0 : 24.0,
+            isMobile ? 90.0 : 50.0,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header Row (+ Add Course Action Button)
-              _buildHeader(context, isMobile),
+              // KPI Stats Cards Row
+              _buildStatsRow(provider.courses),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
 
-              // KPI Stats Cards
-              _buildStatsRow(provider.courses, isMobile),
+              // Search & Filter Toolbar + Single "+ Add Course" Button
+              _buildFilterToolbar(provider),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
 
-              // Search & Filter Toolbar
-              _buildFilterToolbar(provider, isMobile),
-
-              const SizedBox(height: 20),
-
-              // Main Course Table / List View
-              Expanded(
-                child: provider.isLoading && provider.courses.isEmpty
-                    ? const Center(
-                        child: CircularProgressIndicator(
-                          color: AppColors.primary,
+              // Main Course Display Area (Grid or Table View)
+              provider.isLoading && provider.courses.isEmpty
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 40),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircularProgressIndicator(
+                              color: AppColors.primary,
+                            ),
+                            SizedBox(height: 12),
+                            Text(
+                              'Loading course catalog...',
+                              style: TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
                         ),
-                      )
-                    : provider.courses.isEmpty
-                        ? _buildEmptyState(provider)
-                        : _buildCourseTable(context, provider, isMobile),
-              ),
+                      ),
+                    )
+                  : provider.courses.isEmpty
+                      ? _buildEmptyState(provider)
+                      : _isGridView
+                          ? _buildCourseGrid(context, provider)
+                          : _buildCourseTable(context, provider, isMobile),
             ],
           ),
         ),
@@ -74,109 +125,95 @@ class _AdminCourseManagementScreenState
     );
   }
 
-  Widget _buildHeader(BuildContext context, bool isMobile) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Course Management',
-              style: AppTextStyles.headlineMedium.copyWith(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w800,
-                fontSize: isMobile ? 20 : 24,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'View, create, update, and manage academy course offerings',
-              style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.textMuted,
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
-
-        // "+ Add Course" Button
-        ElevatedButton.icon(
-          onPressed: () => _openAddCourseDialog(context),
-          icon: const Icon(Icons.add_rounded, size: 20),
-          label: Text(
-            isMobile ? 'Add' : 'Add Course',
-            style: AppTextStyles.button.copyWith(
-              fontWeight: FontWeight.w700,
-              fontSize: 14,
-            ),
-          ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: AppColors.textOnPrimary,
-            padding: EdgeInsets.symmetric(
-              horizontal: isMobile ? 14 : 20,
-              vertical: 14,
-            ),
-            elevation: 2,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStatsRow(List<CourseModel> courses, bool isMobile) {
+  Widget _buildStatsRow(List<CourseModel> courses) {
     final totalCourses = courses.length;
     final totalStudents =
         courses.fold<int>(0, (sum, item) => sum + item.students);
     final publishedCount =
         courses.where((c) => c.status.toLowerCase() == 'published').length;
 
-    return Row(
-      children: [
-        Expanded(
-          child: _buildStatCard(
-            'Total Courses',
-            '$totalCourses',
-            Icons.menu_book_rounded,
-            AppColors.primary,
-            AppColors.primaryLight,
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: _buildStatCard(
-            'Active Students',
-            '$totalStudents',
-            Icons.people_outline_rounded,
-            AppColors.accent,
-            AppColors.accentLight,
-          ),
-        ),
-        if (!isMobile) ...[
-          const SizedBox(width: 16),
-          Expanded(
-            child: _buildStatCard(
-              'Published Status',
-              '$publishedCount Active',
-              Icons.check_circle_outline_rounded,
-              AppColors.successText,
-              AppColors.successBg,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        if (width < 600) {
+          return Column(
+            children: [
+              _buildStatCard(
+                'Total Courses',
+                '$totalCourses',
+                Icons.menu_book_rounded,
+                AppColors.primary,
+                AppColors.primaryLight,
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildStatCard(
+                      'Active Students',
+                      '$totalStudents',
+                      Icons.people_outline_rounded,
+                      AppColors.accent,
+                      AppColors.accentLight,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _buildStatCard(
+                      'Published',
+                      '$publishedCount',
+                      Icons.check_circle_outline_rounded,
+                      AppColors.successText,
+                      AppColors.successBg,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+        }
+
+        return Row(
+          children: [
+            Expanded(
+              child: _buildStatCard(
+                'Total Courses',
+                '$totalCourses',
+                Icons.menu_book_rounded,
+                AppColors.primary,
+                AppColors.primaryLight,
+              ),
             ),
-          ),
-        ],
-      ],
+            const SizedBox(width: 14),
+            Expanded(
+              child: _buildStatCard(
+                'Active Students',
+                '$totalStudents',
+                Icons.people_outline_rounded,
+                AppColors.accent,
+                AppColors.accentLight,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: _buildStatCard(
+                'Published Status',
+                '$publishedCount Active',
+                Icons.check_circle_outline_rounded,
+                AppColors.successText,
+                AppColors.successBg,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
   Widget _buildStatCard(
       String title, String value, IconData icon, Color color, Color bg) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
@@ -197,6 +234,7 @@ class _AdminCourseManagementScreenState
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   title,
@@ -204,6 +242,8 @@ class _AdminCourseManagementScreenState
                     color: AppColors.textMuted,
                     fontSize: 12,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -213,6 +253,8 @@ class _AdminCourseManagementScreenState
                     fontWeight: FontWeight.w700,
                     fontSize: 16,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
@@ -222,7 +264,7 @@ class _AdminCourseManagementScreenState
     );
   }
 
-  Widget _buildFilterToolbar(CourseProvider provider, bool isMobile) {
+  Widget _buildFilterToolbar(CourseProvider provider) {
     final categories = [
       'All Categories',
       'PG Entrance',
@@ -234,86 +276,565 @@ class _AdminCourseManagementScreenState
       'Clinical Practice',
     ];
 
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final bool isDesktop = constraints.maxWidth >= 850;
+
+        if (isDesktop) {
+          return Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
+              boxShadow: AppColors.softShadow,
+            ),
+            child: Row(
+              children: [
+                // Search Field
+                Expanded(
+                  child: TextField(
+                    onChanged: (val) => provider.searchCourses(val),
+                    decoration: InputDecoration(
+                      hintText: 'Search courses...',
+                      hintStyle: AppTextStyles.bodyMedium.copyWith(
+                        color: AppColors.textMuted,
+                        fontSize: 13,
+                      ),
+                      prefixIcon: const Icon(Icons.search_rounded,
+                          color: AppColors.textMuted, size: 20),
+                      filled: true,
+                      fillColor: AppColors.scaffoldBg,
+                      contentPadding: const EdgeInsets.symmetric(
+                          vertical: 10, horizontal: 14),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+
+                // Category Filter Dropdown
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.scaffoldBg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: DropdownButton<String>(
+                    value: categories.contains(provider.selectedCategory)
+                        ? provider.selectedCategory
+                        : 'All Categories',
+                    underline: const SizedBox.shrink(),
+                    icon: const Icon(Icons.keyboard_arrow_down_rounded,
+                        color: AppColors.textMuted),
+                    items: categories.map((cat) {
+                      return DropdownMenuItem(
+                        value: cat,
+                        child: Text(
+                          cat,
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) provider.filterCategory(val);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+
+                // View Toggle & Refresh Buttons
+                IconButton(
+                  onPressed: () => setState(() => _isGridView = !_isGridView),
+                  icon: Icon(
+                    _isGridView
+                        ? Icons.view_list_rounded
+                        : Icons.grid_view_rounded,
+                    color: AppColors.primary,
+                  ),
+                  tooltip: _isGridView
+                      ? 'Switch to Table View'
+                      : 'Switch to Grid View',
+                ),
+                IconButton(
+                  onPressed: () => provider.fetchCourses(),
+                  icon: const Icon(Icons.refresh_rounded,
+                      color: AppColors.primary),
+                  tooltip: 'Refresh Courses List',
+                ),
+                const SizedBox(width: 12),
+
+                // Single "+ Add Course" Button (Right-aligned on Desktop)
+                ElevatedButton.icon(
+                  onPressed: () => _openAddCourseDialog(context),
+                  icon: const Icon(Icons.add_rounded, size: 20),
+                  label: const Text(
+                    'Add Course',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: AppColors.textOnPrimary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 14,
+                    ),
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        // Mobile / Compact Layout
+        return Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+            boxShadow: AppColors.softShadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                onChanged: (val) => provider.searchCourses(val),
+                decoration: InputDecoration(
+                  hintText: 'Search courses...',
+                  hintStyle: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.textMuted,
+                    fontSize: 13,
+                  ),
+                  prefixIcon: const Icon(Icons.search_rounded,
+                      color: AppColors.textMuted, size: 20),
+                  filled: true,
+                  fillColor: AppColors.scaffoldBg,
+                  contentPadding: const EdgeInsets.symmetric(
+                      vertical: 10, horizontal: 14),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: AppColors.scaffoldBg,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: DropdownButton<String>(
+                        isExpanded: true,
+                        value: categories.contains(provider.selectedCategory)
+                            ? provider.selectedCategory
+                            : 'All Categories',
+                        underline: const SizedBox.shrink(),
+                        icon: const Icon(Icons.keyboard_arrow_down_rounded,
+                            color: AppColors.textMuted),
+                        items: categories.map((cat) {
+                          return DropdownMenuItem(
+                            value: cat,
+                            child: Text(
+                              cat,
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.textPrimary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (val) {
+                          if (val != null) provider.filterCategory(val);
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    onPressed: () => setState(() => _isGridView = !_isGridView),
+                    icon: Icon(
+                      _isGridView
+                          ? Icons.view_list_rounded
+                          : Icons.grid_view_rounded,
+                      color: AppColors.primary,
+                    ),
+                    tooltip: _isGridView
+                        ? 'Switch to Table View'
+                        : 'Switch to Grid View',
+                  ),
+                  IconButton(
+                    onPressed: () => provider.fetchCourses(),
+                    icon: const Icon(Icons.refresh_rounded,
+                        color: AppColors.primary),
+                    tooltip: 'Refresh Courses',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+
+              // Single "+ Add Course" Button (Full-width on Mobile)
+              ElevatedButton.icon(
+                onPressed: () => _openAddCourseDialog(context),
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: const Text(
+                  'Add Course',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.textOnPrimary,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  elevation: 2,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // Modern Responsive Course Card Grid View
+  Widget _buildCourseGrid(BuildContext context, CourseProvider provider) {
+    final courses = provider.courses;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double width = constraints.maxWidth;
+        int crossAxisCount = 3;
+        if (width < 680) {
+          crossAxisCount = 1; // Mobile
+        } else if (width < 1200) {
+          crossAxisCount = 2; // Tablet / Small Desktop
+        } else {
+          crossAxisCount = 3; // Large Desktop
+        }
+
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 24),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
+            crossAxisSpacing: 16,
+            mainAxisSpacing: 16,
+            mainAxisExtent: 320,
+          ),
+          itemCount: courses.length,
+          itemBuilder: (context, index) {
+            return _buildCourseGridCard(context, courses[index]);
+          },
+        );
+      },
+    );
+  }
+
+  // Modern Course Card Component
+  Widget _buildCourseGridCard(BuildContext context, CourseModel course) {
+    final isPublished = course.status.toLowerCase() == 'published';
+    final priceStr = course.price > 0
+        ? '₹${course.price.toStringAsFixed(0)}'
+        : 'Free';
+
     return Container(
-      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.border),
         boxShadow: AppColors.softShadow,
       ),
-      child: Row(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Search Field
-          Expanded(
-            child: TextField(
-              onChanged: (val) => provider.searchCourses(val),
-              decoration: InputDecoration(
-                hintText: 'Search by title, instructor, duration, or ID...',
-                hintStyle: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.textMuted,
-                  fontSize: 13,
+          // Top Banner Area
+          Stack(
+            children: [
+              Container(
+                height: 110,
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [AppColors.primary, AppColors.primaryDark],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
                 ),
-                prefixIcon:
-                    const Icon(Icons.search_rounded, color: AppColors.textMuted),
-                filled: true,
-                fillColor: AppColors.scaffoldBg,
-                contentPadding: const EdgeInsets.symmetric(
-                    vertical: 10, horizontal: 14),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: AppColors.border),
+                child: Center(
+                  child: Icon(
+                    Icons.workspace_premium_rounded,
+                    size: 46,
+                    color: AppColors.textOnPrimary.withValues(alpha: 0.85),
+                  ),
                 ),
               ),
-            ),
+              // Status Badge (Top Left)
+              Positioned(
+                top: 12,
+                left: 12,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color:
+                        isPublished ? AppColors.successBg : AppColors.warningBg,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.1),
+                        blurRadius: 4,
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: isPublished
+                              ? AppColors.success
+                              : AppColors.warning,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        course.status,
+                        style: AppTextStyles.caption.copyWith(
+                          color: isPublished
+                              ? AppColors.successText
+                              : AppColors.warningText,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              // Price Badge (Top Right)
+              Positioned(
+                top: 12,
+                right: 12,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.12),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Text(
+                    priceStr,
+                    style: AppTextStyles.titleSmall.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
 
-          if (!isMobile) ...[
-            const SizedBox(width: 14),
-            // Category Filter Dropdown
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: AppColors.scaffoldBg,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: DropdownButton<String>(
-                value: categories.contains(provider.selectedCategory)
-                    ? provider.selectedCategory
-                    : 'All Categories',
-                underline: const SizedBox.shrink(),
-                icon: const Icon(Icons.keyboard_arrow_down_rounded,
-                    color: AppColors.textMuted),
-                items: categories.map((cat) {
-                  return DropdownMenuItem(
-                    value: cat,
-                    child: Text(
-                      cat,
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w500,
-                      ),
+          // Content Area
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    course.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.titleSmall.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      height: 1.25,
                     ),
-                  );
-                }).toList(),
-                onChanged: (val) {
-                  if (val != null) provider.filterCategory(val);
-                },
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.person_outline_rounded,
+                        size: 14,
+                        color: AppColors.textMuted,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          course.instructor,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.caption.copyWith(
+                            color: AppColors.textMuted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.warningBg,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.schedule_rounded,
+                              size: 12,
+                              color: AppColors.warningText,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              course.duration,
+                              style: AppTextStyles.caption.copyWith(
+                                color: AppColors.warningText,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 11,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.people_outline_rounded,
+                            size: 14,
+                            color: AppColors.textMuted,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${course.students} Enrolled',
+                            style: AppTextStyles.caption.copyWith(
+                              color: AppColors.textMuted,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 11,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  const Divider(height: 1, color: AppColors.divider),
+                  const SizedBox(height: 8),
+
+                  // Action Buttons Row (View, Edit, Delete)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () =>
+                              _openViewCourseDialog(context, course.id, course),
+                          icon: const Icon(Icons.visibility_rounded, size: 14),
+                          label: const Text('View'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.accent,
+                            side: const BorderSide(color: AppColors.border),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            textStyle: AppTextStyles.caption
+                                .copyWith(fontWeight: FontWeight.w700),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () =>
+                              _openEditCourseDialog(context, course),
+                          icon: const Icon(Icons.edit_rounded, size: 14),
+                          label: const Text('Edit'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.primary,
+                            side: const BorderSide(color: AppColors.primaryBorder),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            textStyle: AppTextStyles.caption
+                                .copyWith(fontWeight: FontWeight.w700),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        onPressed: () =>
+                            _openDeleteCourseDialog(context, course),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                        color: AppColors.dangerText,
+                        tooltip: 'Delete Course',
+                        style: IconButton.styleFrom(
+                          backgroundColor: AppColors.dangerBg,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.all(8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-          ],
-
-          const SizedBox(width: 10),
-          // Refresh Button
-          IconButton(
-            onPressed: () => provider.fetchCourses(),
-            icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
-            tooltip: 'Refresh Courses List',
           ),
         ],
       ),
@@ -339,7 +860,8 @@ class _AdminCourseManagementScreenState
             scrollDirection: Axis.horizontal,
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                minWidth: isMobile ? 800 : MediaQuery.of(context).size.width - 340,
+                minWidth:
+                    isMobile ? 800 : MediaQuery.of(context).size.width - 340,
               ),
               child: DataTable(
                 headingRowColor:
@@ -381,16 +903,6 @@ class _AdminCourseManagementScreenState
                   DataColumn(
                     label: Text(
                       'PRICE (₹)',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ),
-                  DataColumn(
-                    label: Text(
-                      'CATEGORY',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
@@ -518,27 +1030,6 @@ class _AdminCourseManagementScreenState
                         ),
                       ),
 
-                      // Category
-                      DataCell(
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppColors.scaffoldBg,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Text(
-                            course.category,
-                            style: AppTextStyles.caption.copyWith(
-                              color: AppColors.textSecondary,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ),
-
                       // Status
                       DataCell(
                         Container(
@@ -579,11 +1070,10 @@ class _AdminCourseManagementScreenState
                         ),
                       ),
 
-                      // Action Buttons (Eye View, Pencil Edit & Trash Delete)
+                      // Action Buttons
                       DataCell(
                         Row(
                           children: [
-                            // View Single Course Action (Calls GET /api/courses/:id)
                             IconButton(
                               icon: const Icon(
                                 Icons.visibility_rounded,
@@ -591,12 +1081,10 @@ class _AdminCourseManagementScreenState
                                 size: 20,
                               ),
                               tooltip: 'View Single Course Details',
-                              onPressed: () =>
-                                  _openViewCourseDialog(context, course.id, course),
+                              onPressed: () => _openViewCourseDialog(
+                                  context, course.id, course),
                             ),
                             const SizedBox(width: 4),
-
-                            // View/Edit Pencil Action
                             IconButton(
                               icon: const Icon(
                                 Icons.edit_rounded,
@@ -608,8 +1096,6 @@ class _AdminCourseManagementScreenState
                                   _openEditCourseDialog(context, course),
                             ),
                             const SizedBox(width: 4),
-
-                            // Delete Trash Action
                             IconButton(
                               icon: const Icon(
                                 Icons.delete_outline_rounded,
@@ -660,19 +1146,9 @@ class _AdminCourseManagementScreenState
           ),
           const SizedBox(height: 8),
           Text(
-            'Click "+ Add Course" to create your first academy course offering.',
+            'Click "+ Add Course" above to create your first academy course offering.',
             style: AppTextStyles.bodyMedium.copyWith(
               color: AppColors.textMuted,
-            ),
-          ),
-          const SizedBox(height: 20),
-          ElevatedButton.icon(
-            onPressed: () => _openAddCourseDialog(context),
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('Add New Course'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.textOnPrimary,
             ),
           ),
         ],
@@ -713,65 +1189,23 @@ class _AdminCourseManagementScreenState
     );
   }
 
-  /// Opens dialog displaying single course fetched via GET /api/courses/:id
-  void _openViewCourseDialog(BuildContext context, String courseId, [CourseModel? initialCourse]) {
+  void _openViewCourseDialog(BuildContext context, String courseId,
+      [CourseModel? initialCourse]) {
+    if (initialCourse != null) {
+      setState(() {
+        _selectedCourse = initialCourse;
+        _currentViewIndex = 1;
+      });
+      return;
+    }
     final provider = context.read<CourseProvider>();
-    showDialog(
-      context: context,
-      barrierDismissible: true,
-      builder: (dialogContext) {
-        return FutureBuilder<CourseModel?>(
-          future: provider.fetchCourseById(courseId),
-          initialData: initialCourse,
-          builder: (ctx, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting && snapshot.data == null) {
-              return Dialog(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                child: const Padding(
-                  padding: EdgeInsets.all(32.0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CircularProgressIndicator(color: AppColors.primary),
-                      SizedBox(height: 16),
-                      Text('Fetching course details from API...'),
-                    ],
-                  ),
-                ),
-              );
-            }
-
-            if (snapshot.hasError && snapshot.data == null) {
-              return AlertDialog(
-                title: const Text('Error Loading Course'),
-                content: Text('Failed to fetch course: ${snapshot.error}'),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(),
-                    child: const Text('Close'),
-                  ),
-                ],
-              );
-            }
-
-            final courseData = snapshot.data ?? initialCourse;
-            if (courseData == null) {
-              return AlertDialog(
-                title: const Text('Course Not Found'),
-                content: Text('No course details found for ID "$courseId".'),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(),
-                    child: const Text('Close'),
-                  ),
-                ],
-              );
-            }
-
-            return ViewCourseDialog(course: courseData);
-          },
-        );
-      },
-    );
+    provider.fetchCourseById(courseId).then((c) {
+      if (c != null && mounted) {
+        setState(() {
+          _selectedCourse = c;
+          _currentViewIndex = 1;
+        });
+      }
+    });
   }
 }

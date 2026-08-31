@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
@@ -20,44 +21,34 @@ class AddEditCourseDialog extends StatefulWidget {
 class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
   final _formKey = GlobalKey<FormState>();
 
-  late String _title;
-  late String _instructor;
-  late TextEditingController _categoryController;
-  late double _price;
-  late String _duration;
-  late String _description;
-  late String _status;
-  late String _image;
+  late TextEditingController _titleController;
+  late TextEditingController _instructorController;
+  late TextEditingController _priceController;
+  late TextEditingController _descriptionController;
+
+  String? _bannerFileName;
   bool _isSaving = false;
 
   bool get isEditing => widget.course != null;
-
-  final List<String> _statuses = [
-    'Published',
-    'Draft',
-    'Archived',
-  ];
 
   @override
   void initState() {
     super.initState();
     final c = widget.course;
-    // In Add mode (c == null), leave text fields blank with hintText placeholders
-    _title = c?.title ?? '';
-    _instructor = c?.instructor ?? '';
-    _categoryController = TextEditingController(
-      text: c?.category ?? '',
+    _titleController = TextEditingController(text: c?.title ?? '');
+    _instructorController = TextEditingController(text: c?.instructor ?? '');
+    _priceController = TextEditingController(
+      text: c != null && c.price > 0 ? c.price.toStringAsFixed(0) : '',
     );
-    _price = c?.price ?? 0.0;
-    _duration = c?.duration ?? '';
-    _description = c?.description ?? '';
-    _status = c?.status ?? 'Published';
-    _image = c?.image ?? 'menu_book';
+    _descriptionController = TextEditingController(text: c?.description ?? '');
   }
 
   @override
   void dispose() {
-    _categoryController.dispose();
+    _titleController.dispose();
+    _instructorController.dispose();
+    _priceController.dispose();
+    _descriptionController.dispose();
     super.dispose();
   }
 
@@ -65,7 +56,10 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
     if (!_formKey.currentState!.validate()) return;
     _formKey.currentState!.save();
 
-    final categoryValue = _categoryController.text.trim();
+    final title = _titleController.text.trim();
+    final instructor = _instructorController.text.trim();
+    final price = double.tryParse(_priceController.text.trim()) ?? 0.0;
+    final description = _descriptionController.text.trim();
 
     setState(() => _isSaving = true);
 
@@ -74,14 +68,10 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
 
       if (isEditing) {
         final updatedCourse = widget.course!.copyWith(
-          title: _title,
-          instructor: _instructor,
-          category: categoryValue,
-          price: _price,
-          duration: _duration,
-          description: _description,
-          status: _status,
-          image: _image,
+          title: title,
+          instructor: instructor,
+          price: price,
+          description: description,
         );
 
         await provider.updateCourse(updatedCourse);
@@ -90,7 +80,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
           Navigator.of(context).pop();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Course "$_title" updated successfully!'),
+              content: Text('Course "$title" updated successfully!'),
               backgroundColor: AppColors.primary,
               behavior: SnackBarBehavior.floating,
             ),
@@ -99,15 +89,15 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
       } else {
         final newCourse = CourseModel(
           id: 'WCA-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',
-          title: _title,
-          instructor: _instructor,
-          category: categoryValue,
-          price: _price,
-          duration: _duration,
+          title: title,
+          instructor: instructor,
+          price: price,
+          duration: '~10 Months',
           students: 0,
-          status: _status,
-          description: _description,
-          image: _image,
+          status: 'Published',
+          description: description,
+          category: '',
+          image: 'menu_book',
         );
 
         await provider.addCourse(newCourse);
@@ -116,7 +106,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
           Navigator.of(context).pop();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Course "$_title" created successfully!'),
+              content: Text('Course "$title" created successfully!'),
               backgroundColor: AppColors.primary,
               behavior: SnackBarBehavior.floating,
             ),
@@ -125,316 +115,447 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
       }
     } catch (e) {
       if (mounted) {
+        setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to save course: ${e.toString()}'),
+            content: Text('Failed to save course: $e'),
             backgroundColor: AppColors.danger,
             behavior: SnackBarBehavior.floating,
           ),
         );
       }
-    } finally {
-      if (mounted) {
-        setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _pickBannerImage() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        allowMultiple: false,
+      );
+      if (result != null && result.files.isNotEmpty) {
+        setState(() {
+          _bannerFileName = result.files.single.name;
+        });
       }
+    } catch (e) {
+      debugPrint('Error picking banner image: $e');
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final double width = MediaQuery.of(context).size.width;
+    final bool isMobile = width < 600;
+
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      elevation: 6,
       backgroundColor: AppColors.surface,
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 540),
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 520,
+          maxHeight: MediaQuery.of(context).size.height * 0.85,
+        ),
+        child: Padding(
+          padding: EdgeInsets.all(isMobile ? 18.0 : 24.0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Dialog Header
+              // HEADER
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
                           color: AppColors.primaryLight,
-                          shape: BoxShape.circle,
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Icon(
-                          isEditing
-                              ? Icons.edit_note_rounded
-                              : Icons.add_circle_outline_rounded,
+                        child: const Icon(
+                          Icons.add_circle_outline_rounded,
                           color: AppColors.primary,
-                          size: 24,
+                          size: 22,
                         ),
                       ),
                       const SizedBox(width: 12),
                       Text(
-                        isEditing ? 'Edit Course Details' : 'Add New Course',
-                        style: AppTextStyles.headlineSmall.copyWith(
+                        isEditing ? 'Edit Course' : 'Add New Course',
+                        style: AppTextStyles.titleMedium.copyWith(
                           color: AppColors.textPrimary,
                           fontWeight: FontWeight.w700,
-                          fontSize: 20,
+                          fontSize: 18,
                         ),
                       ),
                     ],
                   ),
                   IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded,
-                        color: AppColors.textMuted),
+                    onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                    color: AppColors.textMuted,
+                    tooltip: 'Close',
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              const Divider(height: 1, color: AppColors.divider),
-              const SizedBox(height: 20),
 
-              // Form Body
+              const SizedBox(height: 14),
+              const Divider(height: 1, color: AppColors.border),
+              const SizedBox(height: 18),
+
+              // FORM FIELDS
               Flexible(
                 child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      // Course Title
-                      TextFormField(
-                        initialValue: isEditing ? _title : '',
-                        decoration: InputDecoration(
-                          labelText: 'Course Title *',
-                          hintText: 'e.g. AIAPGET, UPSC/State PSC, NTET',
-                          prefixIcon: const Icon(Icons.title_rounded, size: 20),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // 0. Course Banner / Thumbnail Upload
+                        Text(
+                          'Course Banner / Thumbnail',
+                          style: AppTextStyles.labelMedium.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        validator: (v) => v == null || v.trim().isEmpty
-                            ? 'Course title is required'
-                            : null,
-                        onSaved: (v) => _title = v?.trim() ?? '',
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Instructor & Price Row
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              initialValue: isEditing ? _instructor : '',
-                              decoration: InputDecoration(
-                                labelText: 'Instructor / Coordinator *',
-                                hintText: 'e.g. Dr. Renu Sharma',
-                                prefixIcon: const Icon(
-                                    Icons.person_outline_rounded,
-                                    size: 20),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                              validator: (v) => v == null || v.trim().isEmpty
-                                  ? 'Instructor name is required'
-                                  : null,
-                              onSaved: (v) => _instructor = v?.trim() ?? '',
+                        const SizedBox(height: 6),
+                        InkWell(
+                          onTap: _isSaving ? null : _pickBannerImage,
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: AppColors.scaffoldBg,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: AppColors.border),
                             ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: TextFormField(
-                              initialValue: isEditing
-                                  ? (_price > 0 ? _price.toStringAsFixed(0) : '')
-                                  : '',
-                              keyboardType: TextInputType.number,
-                              decoration: InputDecoration(
-                                labelText: 'Price (₹) *',
-                                hintText: 'e.g. 19999',
-                                prefixIcon: const Icon(
-                                    Icons.currency_rupee_rounded,
-                                    size: 20),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(10),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryLight,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: const [
+                                      Icon(Icons.image_rounded,
+                                          size: 16, color: AppColors.primary),
+                                      SizedBox(width: 6),
+                                      Text(
+                                        'Choose Banner Image',
+                                        style: TextStyle(
+                                          color: AppColors.primary,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              validator: (v) {
-                                if (v == null || v.trim().isEmpty) {
-                                  return 'Price is required';
-                                }
-                                if (double.tryParse(v.trim()) == null) {
-                                  return 'Enter a valid number';
-                                }
-                                return null;
-                              },
-                              onSaved: (v) =>
-                                  _price = double.parse(v!.trim()),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Duration & Category Row
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              initialValue: isEditing ? _duration : '',
-                              decoration: InputDecoration(
-                                labelText: 'Duration *',
-                                hintText: 'e.g. ~10 Months, 6 Months',
-                                prefixIcon: const Icon(
-                                    Icons.schedule_rounded,
-                                    size: 20),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(10),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    _bannerFileName ??
+                                        'No image chosen (Default banner)',
+                                    style: AppTextStyles.bodyMedium.copyWith(
+                                      color: _bannerFileName == null
+                                          ? AppColors.textMuted
+                                          : AppColors.textPrimary,
+                                      fontSize: 13,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
-                              ),
-                              validator: (v) => v == null || v.trim().isEmpty
-                                  ? 'Duration is required'
-                                  : null,
-                              onSaved: (v) => _duration = v?.trim() ?? '',
+                              ],
                             ),
-                          ),
-                          const SizedBox(width: 16),
-                          // Category TextFormField
-                          Expanded(
-                            child: TextFormField(
-                              controller: _categoryController,
-                              decoration: InputDecoration(
-                                labelText: 'Category *',
-                                hintText: 'e.g. PG Entrance',
-                                prefixIcon: const Icon(
-                                    Icons.category_rounded,
-                                    size: 20),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                              validator: (v) {
-                                if (v == null || v.trim().isEmpty) {
-                                  return 'Please enter a category';
-                                }
-                                return null;
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Status Dropdown
-                      DropdownButtonFormField<String>(
-                        initialValue: _statuses.contains(_status)
-                            ? _status
-                            : _statuses.first,
-                        decoration: InputDecoration(
-                          labelText: 'Status *',
-                          prefixIcon: const Icon(
-                              Icons.published_with_changes_rounded,
-                              size: 20),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
                           ),
                         ),
-                        items: _statuses.map((st) {
-                          return DropdownMenuItem(
-                            value: st,
-                            child: Text(st),
-                          );
-                        }).toList(),
-                        onChanged: (v) {
-                          if (v != null) setState(() => _status = v);
-                        },
-                      ),
-                      const SizedBox(height: 16),
 
-                      // Description / Module Breakdown Summary
-                      TextFormField(
-                        initialValue: isEditing ? _description : '',
-                        maxLines: 3,
-                        decoration: InputDecoration(
-                          labelText: 'Description & Curriculum Overview *',
-                          hintText:
-                              'Enter a short summary of modules, format, and target audience...',
-                          alignLabelWithHint: true,
-                          prefixIcon: const Icon(
-                              Icons.description_rounded,
-                              size: 20),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+                        const SizedBox(height: 18),
+
+                        // 1. Course Title
+                        Text(
+                          'Course Title',
+                          style: AppTextStyles.labelMedium.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        validator: (v) => v == null || v.trim().isEmpty
-                            ? 'Description is required'
-                            : null,
-                        onSaved: (v) => _description = v?.trim() ?? '',
-                      ),
-                    ],
+                        const SizedBox(height: 6),
+                        TextFormField(
+                          controller: _titleController,
+                          enabled: !_isSaving,
+                          decoration: InputDecoration(
+                            hintText: 'e.g. Advanced Materia Medica & Clinical Practice',
+                            hintStyle: AppTextStyles.bodyMedium.copyWith(
+                              color: AppColors.textMuted,
+                              fontSize: 13,
+                            ),
+                            prefixIcon: const Icon(
+                              Icons.book_outlined,
+                              size: 18,
+                              color: AppColors.textMuted,
+                            ),
+                            filled: true,
+                            fillColor: AppColors.scaffoldBg,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 12,
+                              horizontal: 14,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: AppColors.border),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: AppColors.border),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(
+                                color: AppColors.primary,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Please enter course title';
+                            }
+                            return null;
+                          },
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // 2. Instructor
+                        Text(
+                          'Instructor',
+                          style: AppTextStyles.labelMedium.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        TextFormField(
+                          controller: _instructorController,
+                          enabled: !_isSaving,
+                          decoration: InputDecoration(
+                            hintText: 'e.g. Dr. A. K. Sharma',
+                            hintStyle: AppTextStyles.bodyMedium.copyWith(
+                              color: AppColors.textMuted,
+                              fontSize: 13,
+                            ),
+                            prefixIcon: const Icon(
+                              Icons.person_outline_rounded,
+                              size: 18,
+                              color: AppColors.textMuted,
+                            ),
+                            filled: true,
+                            fillColor: AppColors.scaffoldBg,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 12,
+                              horizontal: 14,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: AppColors.border),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: AppColors.border),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(
+                                color: AppColors.primary,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Please enter instructor name';
+                            }
+                            return null;
+                          },
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // 3. Price (₹)
+                        Text(
+                          'Price (₹)',
+                          style: AppTextStyles.labelMedium.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        TextFormField(
+                          controller: _priceController,
+                          enabled: !_isSaving,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(
+                            hintText: 'e.g. 4999',
+                            hintStyle: AppTextStyles.bodyMedium.copyWith(
+                              color: AppColors.textMuted,
+                              fontSize: 13,
+                            ),
+                            prefixIcon: const Icon(
+                              Icons.currency_rupee_rounded,
+                              size: 18,
+                              color: AppColors.textMuted,
+                            ),
+                            filled: true,
+                            fillColor: AppColors.scaffoldBg,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 12,
+                              horizontal: 14,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: AppColors.border),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: AppColors.border),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(
+                                color: AppColors.primary,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Please enter price';
+                            }
+                            if (double.tryParse(value.trim()) == null) {
+                              return 'Please enter a valid number';
+                            }
+                            return null;
+                          },
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // 4. Description
+                        Text(
+                          'Description',
+                          style: AppTextStyles.labelMedium.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        TextFormField(
+                          controller: _descriptionController,
+                          enabled: !_isSaving,
+                          maxLines: 3,
+                          decoration: InputDecoration(
+                            hintText: 'Enter course overview and summary...',
+                            hintStyle: AppTextStyles.bodyMedium.copyWith(
+                              color: AppColors.textMuted,
+                              fontSize: 13,
+                            ),
+                            alignLabelWithHint: true,
+                            filled: true,
+                            fillColor: AppColors.scaffoldBg,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 12,
+                              horizontal: 14,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: AppColors.border),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: AppColors.border),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(
+                                color: AppColors.primary,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
 
-              const SizedBox(height: 20),
-              const Divider(height: 1, color: AppColors.divider),
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
+              const Divider(height: 1, color: AppColors.border),
+              const SizedBox(height: 18),
 
-              // Action Buttons Row
+              // FOOTER BUTTONS
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   OutlinedButton(
-                    onPressed:
-                        _isSaving ? null : () => Navigator.of(context).pop(),
+                    onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 14),
+                      foregroundColor: AppColors.textSecondary,
                       side: const BorderSide(color: AppColors.border),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    child: Text(
-                      'Cancel',
-                      style: AppTextStyles.button.copyWith(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    child: const Text('Cancel'),
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton.icon(
                     onPressed: _isSaving ? null : _onSave,
                     icon: _isSaving
                         ? const SizedBox(
-                            width: 18,
-                            height: 18,
+                            width: 16,
+                            height: 16,
                             child: CircularProgressIndicator(
                               color: AppColors.textOnPrimary,
                               strokeWidth: 2,
                             ),
                           )
-                        : Icon(
-                            isEditing ? Icons.check_rounded : Icons.save_rounded,
-                            size: 18),
+                        : const Icon(Icons.check_circle_outline_rounded, size: 18),
                     label: Text(
                       _isSaving
                           ? 'Saving...'
-                          : isEditing
-                              ? 'Update Course'
-                              : 'Save Course',
+                          : (isEditing ? 'Save Changes' : 'Create Course'),
+                      style: AppTextStyles.button.copyWith(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: AppColors.textOnPrimary,
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 14),
+                        horizontal: 22,
+                        vertical: 12,
+                      ),
+                      elevation: 2,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
-                      ),
-                      textStyle: AppTextStyles.button.copyWith(
-                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),

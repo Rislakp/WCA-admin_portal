@@ -143,7 +143,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                       final bool isCompact = constraints.maxWidth < 420;
 
                       final categoryField = DropdownButtonFormField<String>(
-                        value: _category,
+                        initialValue: _category,
                         decoration: const InputDecoration(labelText: 'Category'),
                         items: _categories.map((c) {
                           return DropdownMenuItem(value: c, child: Text(c));
@@ -154,7 +154,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                       );
 
                       final statusField = DropdownButtonFormField<String>(
-                        value: _status,
+                        initialValue: _status,
                         decoration: const InputDecoration(labelText: 'Status'),
                         items: _statuses.map((s) {
                           return DropdownMenuItem(value: s, child: Text(s));
@@ -242,7 +242,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                           const SizedBox(height: 16),
                           // Dropdown of Illustration Icon
                           DropdownButtonFormField<String>(
-                            value: _image,
+                            initialValue: _image,
                             decoration: const InputDecoration(labelText: 'Course Icon/Illustration'),
                             items: _iconOptions.keys.map((k) {
                               return DropdownMenuItem(
@@ -263,7 +263,11 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                           const SizedBox(height: 16),
                           // Description
                           TextFormField(
-                            decoration: const InputDecoration(labelText: 'Description', alignLabelWithHint: true),
+                            decoration: const InputDecoration(
+                              labelText: 'Description',
+                              hintText: 'Enter course overview and summary...',
+                              alignLabelWithHint: true,
+                            ),
                             maxLines: 3,
                             validator: (v) => v == null || v.trim().isEmpty ? 'Description is required' : null,
                             onSaved: (v) => _description = v ?? '',
@@ -306,7 +310,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                               strokeWidth: 2,
                             ),
                           )
-                        : const Text('Save'),
+                        : const Text('Create Course'),
                   ),
                 ],
               ),

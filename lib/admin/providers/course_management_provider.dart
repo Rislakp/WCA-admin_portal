@@ -331,4 +331,6 @@ class CourseManagementNotifier extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  void toggleLock(String moduleId, String id) {}
 }

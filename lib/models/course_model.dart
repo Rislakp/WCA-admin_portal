@@ -16,7 +16,7 @@ class CourseModel {
     required this.id,
     required this.title,
     required this.instructor,
-    required this.category,
+    this.category = '',
     required this.price,
     this.duration = '~10 Months',
     required this.students,
