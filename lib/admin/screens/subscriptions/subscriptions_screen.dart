@@ -20,10 +20,17 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
   @override
   void initState() {
     super.initState();
-    // Load plans on init
+    // Lifecycle Fetch: Query GET /api/subscriptions upon screen initialization
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<SubscriptionPlanProvider>().loadPlans();
+      _fetchSubscriptionPlans();
     });
+  }
+
+  /// Triggers fetching of live subscription plans from GET /api/subscriptions
+  Future<void> _fetchSubscriptionPlans() async {
+    if (mounted) {
+      await context.read<SubscriptionPlanProvider>().loadPlans();
+    }
   }
 
   @override
@@ -75,7 +82,7 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
             context: context,
             builder: (ctx) => AddSubscriptionDialog(
               onSave: (newPlan) {
-                provider.addPlan(newPlan);
+                _fetchSubscriptionPlans();
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
@@ -130,25 +137,36 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
                   ),
                 );
               },
-              onDelete: (deleted) {
-                provider.deletePlan(deleted.id);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Plan "${deleted.planName}" deleted.',
-                      style: GoogleFonts.inter(),
-                    ),
-                    backgroundColor: const Color(0xFFEF4444),
-                    behavior: SnackBarBehavior.floating,
-                    action: SnackBarAction(
-                      label: 'Undo',
-                      textColor: Colors.white,
-                      onPressed: () {
-                        provider.addPlan(deleted);
-                      },
-                    ),
-                  ),
-                );
+              onDelete: (deleted) async {
+                try {
+                  await provider.deletePlanApi(deleted.id);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Plan "${deleted.planName}" deleted successfully!',
+                          style: GoogleFonts.inter(),
+                        ),
+                        backgroundColor: const Color(0xFFEF4444),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (context.mounted) {
+                    final errorMsg = e.toString().replaceAll('Exception: ', '');
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Failed to delete plan: $errorMsg',
+                          style: GoogleFonts.inter(),
+                        ),
+                        backgroundColor: const Color(0xFFEF4444),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                }
               },
             );
           },

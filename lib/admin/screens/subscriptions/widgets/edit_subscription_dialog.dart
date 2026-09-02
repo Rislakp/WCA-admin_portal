@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/models/subscription_model.dart';
+import 'package:homeopathy/admin/providers/subscription_plan_provider.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
+import 'package:provider/provider.dart';
 import '../../../../utils/validators.dart';
 
 class EditSubscriptionDialog extends StatefulWidget {
@@ -30,15 +32,22 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
   late String _selectedFrequency;
   late bool _isPopular;
   late bool _isActive;
+  bool _isSubmitting = false;
 
   final List<String> _features = [];
+  static const List<String> _validFrequencies = [
+    'Monthly',
+    'Quarterly',
+    'Half Yearly',
+    'Yearly',
+    'Lifetime',
+  ];
   final List<String> _frequencyOptions = [
     'Monthly',
     'Quarterly',
     'Half Yearly',
     'Yearly',
     'Lifetime',
-    'Custom',
   ];
 
   @override
@@ -47,12 +56,13 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
     final p = widget.plan;
     _nameController = TextEditingController(text: p.planName);
     _priceController = TextEditingController(text: p.price.toStringAsFixed(0));
-    _billingSuffixController = TextEditingController(text: p.billingCycle);
+    _billingSuffixController = TextEditingController(text: p.billingSuffix ?? p.billingCycle);
     _descriptionController = TextEditingController(text: p.description);
 
-    _selectedFrequency = _frequencyOptions.contains(p.billingCycle)
-        ? p.billingCycle
-        : 'Custom';
+    final initialFreq = p.frequency ?? p.billingCycle;
+    _selectedFrequency = _validFrequencies.contains(initialFreq)
+        ? initialFreq
+        : 'Monthly';
     _isPopular = p.isPopular;
     _isActive = p.isActive;
     _features.addAll(p.features);
@@ -88,8 +98,6 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
         case 'Lifetime':
           _billingSuffixController.text = 'one-time';
           break;
-        case 'Custom':
-          break;
       }
     });
   }
@@ -110,7 +118,9 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
     });
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_isSubmitting) return;
+
     if (_formKey.currentState!.validate()) {
       if (_features.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -126,22 +136,65 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
         return;
       }
 
-      final suffix = _billingSuffixController.text.trim();
-      final billingLabel = suffix.isNotEmpty ? suffix : _selectedFrequency;
+      final String planId = widget.plan.id.trim();
+      if (planId.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Invalid plan ID provided for update.',
+              style: GoogleFonts.inter(),
+            ),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
 
-      final updatedPlan = widget.plan.copyWith(
-        planName: _nameController.text.trim(),
-        price: double.tryParse(_priceController.text.trim()) ?? widget.plan.price,
-        billingCycle: billingLabel,
-        description: _descriptionController.text.trim(),
-        features: List.from(_features),
-        isPopular: _isPopular,
-        isActive: _isActive,
-        updatedAt: DateTime.now(),
-      );
+      setState(() {
+        _isSubmitting = true;
+      });
 
-      widget.onUpdate(updatedPlan);
-      Navigator.pop(context);
+      // 1. Capture the dialog's navigator pop reference safely BEFORE any async gaps
+      final navigator = Navigator.of(context);
+      final provider = context.read<SubscriptionPlanProvider>();
+
+      // 2. Extract form values for the API payload
+      final String frequency = _validFrequencies.contains(_selectedFrequency)
+          ? _selectedFrequency
+          : 'Monthly';
+      final String suffix = _billingSuffixController.text.trim();
+      final String billingSuffix = suffix.isNotEmpty ? suffix : '/month';
+      final num price = num.tryParse(_priceController.text.trim()) ?? widget.plan.price;
+
+      final updatedData = {
+        'title': _nameController.text.trim(),
+        'frequency': frequency,
+        'billingSuffix': billingSuffix,
+        'price': price,
+        'description': _descriptionController.text.trim(),
+        'isMostPopular': _isPopular,
+        'status': _isActive ? 'Active' : 'Inactive',
+        'features': List<String>.from(_features),
+      };
+
+      try {
+        // 3. Perform the network request inside the try block
+        final updatedPlan = await provider.updatePlanApi(planId, updatedData);
+
+        // 4. Safely close the dialog using the captured navigator reference
+        navigator.pop();
+
+        // 5. Trigger screen's refresh method/callback
+        widget.onUpdate(updatedPlan);
+      } catch (e) {
+        // 6. Reset submitting state without showing misleading red error banners
+        if (mounted) {
+          setState(() {
+            _isSubmitting = false;
+          });
+        }
+      }
     }
   }
 
@@ -240,7 +293,7 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                                 _buildFieldLabel('Frequency / Cycle'),
                                 const SizedBox(height: 6),
                                 DropdownButtonFormField<String>(
-                                  value: _selectedFrequency,
+                                  initialValue: _selectedFrequency,
                                   items: _frequencyOptions.map((freq) {
                                     return DropdownMenuItem(
                                       value: freq,
@@ -370,7 +423,7 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                             Switch(
                               value: _isPopular,
                               activeTrackColor: AppColors.accent,
-                              activeColor: Colors.white,
+                              activeThumbColor: Colors.white,
                               onChanged: (val) {
                                 setState(() {
                                   _isPopular = val;
@@ -522,7 +575,7 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton(
-                    onPressed: _submit,
+                    onPressed: _isSubmitting ? null : _submit,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
@@ -533,13 +586,22 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                         side: const BorderSide(color: AppColors.accent, width: 1),
                       ),
                     ),
-                    child: Text(
-                      'Update Plan',
-                      style: GoogleFonts.inter(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            'Update Plan',
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
                   ),
                 ],
               ),

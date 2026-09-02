@@ -21,13 +21,18 @@ class SubscriptionPlanProvider extends ChangeNotifier {
   String get billingFilter => _billingFilter;
   String get statusFilter => _statusFilter;
 
-  // Load plans
-  Future<void> loadPlans() async {
+  // Load plans from GET /api/subscriptions
+  Future<void> loadPlans({String? status, String? frequency}) async {
     _isLoading = true;
     notifyListeners();
 
     try {
-      _allPlans = await _subscriptionService.fetchPlans();
+      final activeStatus = status ?? (_statusFilter == 'All' ? null : _statusFilter);
+      final activeFreq = frequency ?? (_billingFilter == 'All' ? null : _billingFilter);
+      _allPlans = await _subscriptionService.fetchPlans(
+        status: activeStatus,
+        frequency: activeFreq,
+      );
       _applyFilters();
     } catch (e) {
       debugPrint('Error loading subscription plans: $e');
@@ -37,10 +42,98 @@ class SubscriptionPlanProvider extends ChangeNotifier {
     }
   }
 
-  // Add plan
+  // Refresh plans from GET API
+  Future<void> refreshPlans() async {
+    await loadPlans();
+  }
+
+  // Create plan via API POST request & auto-refresh via GET API
+  Future<SubscriptionPlanModel> createPlan({
+    required String title,
+    required String frequency,
+    required String billingSuffix,
+    required num price,
+    required String description,
+    required bool isMostPopular,
+    required String status,
+    required List<String> features,
+  }) async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final newPlan = await _subscriptionService.createSubscriptionPlan(
+        title: title,
+        frequency: frequency,
+        billingSuffix: billingSuffix,
+        price: price,
+        description: description,
+        isMostPopular: isMostPopular,
+        status: status,
+        features: features,
+      );
+
+      // Re-fetch live list from GET API for sync
+      _allPlans = await _subscriptionService.fetchPlans();
+      _applyFilters();
+      return newPlan;
+    } catch (e) {
+      debugPrint('Error creating plan: $e');
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  // Add plan (safely avoiding duplicate insertions)
   void addPlan(SubscriptionPlanModel plan) {
+    _allPlans.removeWhere((p) => p.id == plan.id);
     _allPlans.insert(0, plan);
     _applyFilters();
+  }
+
+  // Update plan via PUT /api/subscriptions/:id and auto-refresh
+  Future<SubscriptionPlanModel> updatePlanApi(
+      String id, Map<String, dynamic> updateData) async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final updated = await _subscriptionService.updateSubscriptionPlan(
+        id: id,
+        updateData: updateData,
+      );
+
+      await loadPlans();
+      return updated;
+    } catch (e) {
+      debugPrint('Error updating plan: $e');
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  // Delete plan via DELETE /api/subscriptions/:id and auto-refresh
+  Future<bool> deletePlanApi(String id) async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final success = await _subscriptionService.deleteSubscriptionPlan(id: id);
+      if (success) {
+        await loadPlans();
+      }
+      return success;
+    } catch (e) {
+      debugPrint('Error deleting plan: $e');
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 
   // Update plan

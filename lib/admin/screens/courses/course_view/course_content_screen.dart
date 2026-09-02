@@ -1767,15 +1767,17 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
 
                           setDialogState(() => isLoading = true);
 
+                          final targetCourseId = provider.courseId ?? widget.courseId;
+
                           try {
-                            if (provider.courseId != null && provider.courseId!.isNotEmpty) {
+                            if (targetCourseId != null && targetCourseId.isNotEmpty) {
                               await CourseApiService().addModule(
-                                courseId: provider.courseId!,
+                                courseId: targetCourseId,
                                 moduleName: moduleName,
                               );
                             }
 
-                            await _fetchModules(provider.courseId);
+                            await _fetchModules(targetCourseId);
 
                             if (dialogContext.mounted) {
                               Navigator.pop(dialogContext);

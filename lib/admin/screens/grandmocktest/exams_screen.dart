@@ -1,4 +1,4 @@
-﻿import 'package:file_picker/file_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/grandmocktest/provider/test_provider.dart';
 import 'package:provider/provider.dart';
@@ -187,7 +187,7 @@ class GrandMockPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 18),
                     const Text(
-                      'Upload Question Paper (PDF)',
+                      'Upload Question Paper (PDF, Image, Spreadsheet)',
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
@@ -196,7 +196,7 @@ class GrandMockPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Upload a PDF document to automatically extract and generate MCQs.',
+                      'Upload a PDF, Image (PNG, JPG, WEBP), or Spreadsheet (CSV, XLSX, XLS) to automatically extract MCQs.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: secondaryText, fontSize: 16),
                     ),
@@ -262,7 +262,7 @@ class GrandMockPage extends StatelessWidget {
                       const SizedBox(height: 20),
                     ],
 
-                    // Pick PDF Button
+                    // Pick File Button
                     ElevatedButton.icon(
                       onPressed: provider.isParsing
                           ? null
@@ -270,10 +270,18 @@ class GrandMockPage extends StatelessWidget {
                               try {
                                 final result = await FilePicker.platform.pickFiles(
                                   type: FileType.custom,
-                                  allowedExtensions: const ['pdf'],
+                                  allowedExtensions: const [
+                                    'pdf',
+                                    'png',
+                                    'jpg',
+                                    'jpeg',
+                                    'webp',
+                                    'csv',
+                                    'xlsx',
+                                    'xls',
+                                  ],
                                   allowMultiple: false,
-                                  withData:
-                                      true, // Required for Web & in-memory bytes
+                                  withData: true, // Required for Web & in-memory bytes
                                 );
 
                                 if (result == null || result.files.isEmpty) {
@@ -282,14 +290,14 @@ class GrandMockPage extends StatelessWidget {
 
                                 final file = result.files.single;
 
-                                // Validate file size (e.g. 50 MB limit)
+                                // Validate file size (50 MB limit)
                                 const int maxSizeBytes = 50 * 1024 * 1024;
                                 if (file.size > maxSizeBytes) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
                                         content: Text(
-                                          'Selected PDF exceeds the 50 MB limit.',
+                                          'Selected file exceeds the 50 MB limit.',
                                         ),
                                         backgroundColor: dangerRed,
                                       ),
@@ -299,13 +307,27 @@ class GrandMockPage extends StatelessWidget {
                                 }
 
                                 // Validate filename extension
-                                final fileName = file.name.toLowerCase();
-                                if (!fileName.endsWith('.pdf')) {
+                                const allowedExtensions = [
+                                  'pdf',
+                                  'png',
+                                  'jpg',
+                                  'jpeg',
+                                  'webp',
+                                  'csv',
+                                  'xlsx',
+                                  'xls',
+                                ];
+                                final ext = file.extension?.toLowerCase() ??
+                                    (file.name.contains('.')
+                                        ? file.name.split('.').last.toLowerCase()
+                                        : '');
+
+                                if (!allowedExtensions.contains(ext)) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
+                                      SnackBar(
                                         content: Text(
-                                          'Only files with a .pdf extension are allowed.',
+                                          'Unsupported file format: .$ext. Allowed formats: PDF, Images (PNG, JPG, WEBP), Spreadsheets (CSV, XLSX, XLS).',
                                         ),
                                         backgroundColor: dangerRed,
                                       ),
@@ -316,7 +338,7 @@ class GrandMockPage extends StatelessWidget {
 
                                 provider.setPdf(file);
                               } catch (e) {
-                                debugPrint('Error selecting PDF file: $e');
+                                debugPrint('Error selecting file: $e');
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(

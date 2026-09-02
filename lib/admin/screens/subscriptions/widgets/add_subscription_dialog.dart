@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/models/subscription_model.dart';
+import 'package:homeopathy/admin/providers/subscription_plan_provider.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
+import 'package:provider/provider.dart';
 import '../../../../utils/validators.dart';
 
 class AddSubscriptionDialog extends StatefulWidget {
@@ -28,6 +30,7 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
   String _selectedFrequency = 'Monthly';
   bool _isPopular = false;
   final bool _isActive = true;
+  bool _isSubmitting = false;
 
   final List<String> _features = [
     'Access to all Materia Medica courses',
@@ -99,7 +102,9 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
     });
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_isSubmitting) return;
+
     if (_formKey.currentState!.validate()) {
       if (_features.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -115,24 +120,53 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
         return;
       }
 
-      final suffix = _billingSuffixController.text.trim();
-      final billingLabel = suffix.isNotEmpty ? suffix : _selectedFrequency;
+      setState(() {
+        _isSubmitting = true;
+      });
 
-      final newPlan = SubscriptionPlanModel(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        planName: _nameController.text.trim(),
-        price: double.tryParse(_priceController.text.trim()) ?? 0.0,
-        billingCycle: billingLabel,
-        description: _descriptionController.text.trim(),
-        features: List.from(_features),
-        isPopular: _isPopular,
-        isActive: _isActive,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      );
+      final title = _nameController.text.trim();
+      final frequency = _selectedFrequency;
+      final billingSuffix = _billingSuffixController.text.trim();
+      final price = double.tryParse(_priceController.text.trim()) ?? 0.0;
+      final description = _descriptionController.text.trim();
+      final isMostPopular = _isPopular;
+      final status = _isActive ? 'Active' : 'Inactive';
 
-      widget.onSave(newPlan);
-      Navigator.pop(context);
+      try {
+        final provider = context.read<SubscriptionPlanProvider>();
+        final createdPlan = await provider.createPlan(
+          title: title,
+          frequency: frequency,
+          billingSuffix: billingSuffix,
+          price: price,
+          description: description,
+          isMostPopular: isMostPopular,
+          status: status,
+          features: List.from(_features),
+        );
+
+        if (mounted) {
+          widget.onSave(createdPlan);
+          Navigator.pop(context);
+        }
+      } catch (e) {
+        if (mounted) {
+          setState(() {
+            _isSubmitting = false;
+          });
+          final errorMsg = e.toString().replaceAll('Exception: ', '');
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Failed to create plan: $errorMsg',
+                style: GoogleFonts.inter(),
+              ),
+              backgroundColor: const Color(0xFFEF4444),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
     }
   }
 
@@ -236,7 +270,7 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                                 _buildFieldLabel('Frequency / Cycle'),
                                 const SizedBox(height: 6),
                                 DropdownButtonFormField<String>(
-                                  value: _selectedFrequency,
+                                  initialValue: _selectedFrequency,
                                   items: _frequencyOptions.map((freq) {
                                     return DropdownMenuItem(
                                       value: freq,
@@ -368,7 +402,7 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                             Switch(
                               value: _isPopular,
                               activeTrackColor: AppColors.accent,
-                              activeColor: Colors.white,
+                              activeThumbColor: Colors.white,
                               onChanged: (val) {
                                 setState(() {
                                   _isPopular = val;
@@ -525,7 +559,7 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
 
                   // Save Plan Button (Solid Primary)
                   ElevatedButton(
-                    onPressed: _submit,
+                    onPressed: _isSubmitting ? null : _submit,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
@@ -536,13 +570,22 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                         side: const BorderSide(color: AppColors.accent, width: 1),
                       ),
                     ),
-                    child: Text(
-                      'Save Plan',
-                      style: GoogleFonts.inter(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            'Save Plan',
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
                   ),
                 ],
               ),

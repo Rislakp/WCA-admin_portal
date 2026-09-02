@@ -23,6 +23,8 @@ class ApiConstants {
 
   /// Feature Endpoints
   static String get courses => '$baseUrl/courses';
+  static String get subscriptions => '$baseUrl/subscriptions';
+  static String subscriptionById(String id) => '$baseUrl/subscriptions/$id';
   static String get extractMcqs => '$baseUrl/exams/extract-mcqs';
   static String get grandMock => '$baseUrl/exams/grand-mock';
   static String get testQuestions => '$baseUrl/test-questions';

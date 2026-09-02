@@ -9,6 +9,8 @@ class SubscriptionPlanModel {
   final bool isActive;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final String? billingSuffix;
+  final String? frequency;
 
   const SubscriptionPlanModel({
     required this.id,
@@ -21,7 +23,71 @@ class SubscriptionPlanModel {
     required this.isActive,
     required this.createdAt,
     required this.updatedAt,
+    this.billingSuffix,
+    this.frequency,
   });
+
+  factory SubscriptionPlanModel.fromJson(Map<String, dynamic> json) {
+    return SubscriptionPlanModel(
+      id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
+      planName: json['title']?.toString() ?? json['planName']?.toString() ?? '',
+      price: (json['price'] is num)
+          ? (json['price'] as num).toDouble()
+          : (double.tryParse(json['price']?.toString() ?? '0') ?? 0.0),
+      billingCycle: json['billingSuffix']?.toString() ??
+          json['frequency']?.toString() ??
+          json['billingCycle']?.toString() ??
+          'Monthly',
+      description: json['description']?.toString() ?? '',
+      features: json['features'] != null
+          ? List<String>.from(json['features'].map((x) => x.toString()))
+          : [],
+      isPopular: json['isMostPopular'] == true || json['isPopular'] == true,
+      isActive: json['status'] == 'Active' || json['isActive'] == true,
+      createdAt: json['createdAt'] != null
+          ? DateTime.tryParse(json['createdAt'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+      updatedAt: json['updatedAt'] != null
+          ? DateTime.tryParse(json['updatedAt'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+      billingSuffix: json['billingSuffix']?.toString(),
+      frequency: json['frequency']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toApiJson({String? billingSuffixOverride}) {
+    return {
+      'title': planName,
+      'frequency': frequency ?? billingCycle,
+      'billingSuffix': billingSuffixOverride ?? billingSuffix ?? '/month',
+      'price': price,
+      'description': description,
+      'isMostPopular': isPopular,
+      'status': isActive ? 'Active' : 'Inactive',
+      'features': features,
+    };
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      '_id': id,
+      'title': planName,
+      'planName': planName,
+      'price': price,
+      'frequency': frequency ?? billingCycle,
+      'billingSuffix': billingSuffix ?? billingCycle,
+      'billingCycle': billingCycle,
+      'description': description,
+      'features': features,
+      'isMostPopular': isPopular,
+      'isPopular': isPopular,
+      'status': isActive ? 'Active' : 'Inactive',
+      'isActive': isActive,
+      'createdAt': createdAt.toIso8601String(),
+      'updatedAt': updatedAt.toIso8601String(),
+    };
+  }
 
   SubscriptionPlanModel copyWith({
     String? id,
@@ -34,6 +100,8 @@ class SubscriptionPlanModel {
     bool? isActive,
     DateTime? createdAt,
     DateTime? updatedAt,
+    String? billingSuffix,
+    String? frequency,
   }) {
     return SubscriptionPlanModel(
       id: id ?? this.id,
@@ -46,6 +114,8 @@ class SubscriptionPlanModel {
       isActive: isActive ?? this.isActive,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      billingSuffix: billingSuffix ?? this.billingSuffix,
+      frequency: frequency ?? this.frequency,
     );
   }
 }

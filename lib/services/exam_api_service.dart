@@ -11,29 +11,47 @@ class ExamApiService {
     return await AuthService().getToken();
   }
 
-  // Extract MCQs from PDF
-  Future<Map<String, dynamic>> extractMcqs(PlatformFile pdfFile) async {
+  // Extract MCQs from PDF, Image, or Spreadsheet files
+  Future<Map<String, dynamic>> extractMcqs(PlatformFile pickedFile) async {
     final url = Uri.parse(ApiConstants.extractMcqs);
     debugPrint('API URL (POST Multipart): $url');
 
-    String fileName = pdfFile.name;
-    if (!fileName.toLowerCase().endsWith('.pdf')) {
-      fileName = '$fileName.pdf';
+    final String fileName = pickedFile.name;
+    final String extension = (pickedFile.extension ??
+        (fileName.contains('.') ? fileName.split('.').last : 'pdf')).toLowerCase();
+    final bytes = pickedFile.bytes;
+    final byteLength = bytes?.length ?? pickedFile.size;
+
+    MediaType getMediaType(String ext) {
+      switch (ext) {
+        case 'png':
+          return MediaType('image', 'png');
+        case 'jpg':
+        case 'jpeg':
+          return MediaType('image', 'jpeg');
+        case 'webp':
+          return MediaType('image', 'webp');
+        case 'csv':
+          return MediaType('text', 'csv');
+        case 'xlsx':
+          return MediaType('application', 'vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        case 'xls':
+          return MediaType('application', 'vnd.ms-excel');
+        case 'pdf':
+        default:
+          return MediaType('application', 'pdf');
+      }
     }
 
-    final extension = pdfFile.extension ??
-        (fileName.contains('.') ? fileName.split('.').last : 'pdf');
-    final bytes = pdfFile.bytes;
-    final byteLength = bytes?.length ?? pdfFile.size;
-    final mimeType = 'application/pdf';
+    final mediaType = getMediaType(extension);
 
-    debugPrint('========== PDF UPLOAD DETAILS ==========');
+    debugPrint('========== MULTIPART UPLOAD DETAILS ==========');
     debugPrint('Selected File Name : $fileName');
     debugPrint('Extension          : $extension');
-    debugPrint('MIME Type          : $mimeType');
+    debugPrint('MIME Type          : ${mediaType.mimeType}');
     debugPrint('Byte Length        : $byteLength bytes');
     debugPrint('Is Flutter Web     : $kIsWeb');
-    debugPrint('========================================');
+    debugPrint('=============================================');
 
     try {
       final request = http.MultipartRequest('POST', url);
@@ -48,24 +66,41 @@ class ExamApiService {
 
       if (kIsWeb || bytes != null) {
         if (bytes == null) {
-          throw Exception('File bytes are not available for web upload.');
+          throw Exception('File bytes are not available for upload.');
         }
+        // Attach file bytes under 'file' and 'pdf' fields for backend compatibility
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'file',
+            bytes,
+            filename: fileName,
+            contentType: mediaType,
+          ),
+        );
         request.files.add(
           http.MultipartFile.fromBytes(
             'pdf',
             bytes,
             filename: fileName,
-            contentType: MediaType('application', 'pdf'),
+            contentType: mediaType,
           ),
         );
       } else {
-        if (pdfFile.path != null) {
+        if (pickedFile.path != null) {
+          request.files.add(
+            await http.MultipartFile.fromPath(
+              'file',
+              pickedFile.path!,
+              filename: fileName,
+              contentType: mediaType,
+            ),
+          );
           request.files.add(
             await http.MultipartFile.fromPath(
               'pdf',
-              pdfFile.path!,
+              pickedFile.path!,
               filename: fileName,
-              contentType: MediaType('application', 'pdf'),
+              contentType: mediaType,
             ),
           );
         } else {
@@ -92,12 +127,14 @@ class ExamApiService {
       }
 
       if (streamedResponse.statusCode == 200 || streamedResponse.statusCode == 201) {
-        if (responseData['success'] == true) {
+        if (responseData['success'] == true ||
+            responseData.containsKey('questions') ||
+            responseData.containsKey('data')) {
           return responseData;
         } else {
           final errorMessage = responseData['message'] ??
               responseData['error'] ??
-              'Failed to extract MCQs from PDF';
+              'Failed to extract MCQs from file';
           throw Exception(errorMessage);
         }
       } else {
