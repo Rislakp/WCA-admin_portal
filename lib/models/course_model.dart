@@ -1,3 +1,5 @@
+import '../core/constants/api_constants.dart';
+
 class CourseModel {
   final String id;
   final String title;
@@ -9,6 +11,20 @@ class CourseModel {
   final String status; // 'Published', 'Draft', 'Archived'
   final String description;
   final String image; // Icon or illustration code/identifier
+  final String? _courseBanner;
+
+  String? get courseBanner {
+    final b = _courseBanner?.trim();
+    if (b == null || b.isEmpty) return null;
+    if (b.startsWith('http://') || b.startsWith('https://') || b.startsWith('data:') || b.startsWith('blob:')) {
+      return b;
+    }
+    final baseUrl = ApiConstants.baseUrl.replaceAll('/api', '');
+    if (b.startsWith('/')) {
+      return '$baseUrl$b';
+    }
+    return '$baseUrl/uploads/$b';
+  }
 
   String get courseId => id;
 
@@ -23,7 +39,8 @@ class CourseModel {
     required this.status,
     required this.description,
     required this.image,
-  });
+    String? courseBanner,
+  }) : _courseBanner = courseBanner;
 
   CourseModel copyWith({
     String? id,
@@ -36,6 +53,7 @@ class CourseModel {
     String? status,
     String? description,
     String? image,
+    String? courseBanner,
   }) {
     return CourseModel(
       id: id ?? this.id,
@@ -48,6 +66,7 @@ class CourseModel {
       status: status ?? this.status,
       description: description ?? this.description,
       image: image ?? this.image,
+      courseBanner: courseBanner ?? this._courseBanner,
     );
   }
 
@@ -65,6 +84,8 @@ class CourseModel {
       'status': status,
       'description': description,
       'image': image,
+      'courseBanner': courseBanner,
+      'banner': courseBanner,
     };
   }
 
@@ -80,6 +101,14 @@ class CourseModel {
       status: (json['status'] ?? 'Published') as String,
       description: (json['description'] ?? '') as String,
       image: (json['image'] ?? 'menu_book') as String,
+      courseBanner: (json['courseBanner'] ??
+              json['banner'] ??
+              json['bannerUrl'] ??
+              json['course_banner'] ??
+              json['thumbnail'] ??
+              json['thumbnailUrl'] ??
+              json['imageUrl']) as String?,
     );
   }
 }
+

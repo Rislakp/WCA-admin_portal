@@ -41,6 +41,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
       text: c != null && c.price > 0 ? c.price.toStringAsFixed(0) : '',
     );
     _descriptionController = TextEditingController(text: c?.description ?? '');
+    _bannerFileName = c?.courseBanner;
   }
 
   @override
@@ -72,6 +73,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
           instructor: instructor,
           price: price,
           description: description,
+          courseBanner: _bannerFileName,
         );
 
         await provider.updateCourse(updatedCourse);
@@ -98,6 +100,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
           description: description,
           category: '',
           image: 'menu_book',
+          courseBanner: _bannerFileName,
         );
 
         await provider.addCourse(newCourse);

@@ -1,4 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:universal_html/html.dart' as html;
+import '../core/theme/app_colors.dart';
 import '../models/student_model.dart';
 import '../services/student_api_service.dart';
 
@@ -6,6 +10,7 @@ class StudentProvider extends ChangeNotifier {
   List<StudentModel> _allStudents = [];
   List<StudentModel> _filteredStudents = [];
   bool _isLoading = false;
+  bool _isExporting = false;
 
   // Filters State
   String _searchQuery = '';
@@ -23,6 +28,7 @@ class StudentProvider extends ChangeNotifier {
 
   // Getters
   bool get isLoading => _isLoading;
+  bool get isExporting => _isExporting;
   List<StudentModel> get students => _filteredStudents; // Visible/filtered students
   List<StudentModel> get filteredStudents => _filteredStudents; // Alias as requested
 
@@ -232,5 +238,107 @@ class StudentProvider extends ChangeNotifier {
     if (_currentPage > totalPages) {
       _currentPage = totalPages;
     }
+  }
+
+  /// Handles exporting student records: calls backend endpoint /api/admin/students/export,
+  /// falls back to generating a formatted CSV from current filtered list,
+  /// and downloads directly to the admin's device via browser file stream.
+  Future<void> exportStudentsData(BuildContext context) async {
+    if (_isExporting) return;
+    _isExporting = true;
+    notifyListeners();
+
+    try {
+      final apiService = StudentApiService();
+      List<int> bytes = await apiService.exportStudentsBytes(
+        search: _searchQuery,
+        course: _selectedCourse,
+        status: _selectedStatus,
+      );
+
+      // Fallback: If backend stream is empty, generate CSV dynamically from current filtered list
+      if (bytes.isEmpty) {
+        final csvContent = _generateCsvContent(_filteredStudents);
+        bytes = utf8.encode(csvContent);
+      }
+
+      final now = DateTime.now();
+      final dateStr = "${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}_${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}";
+      final fileName = "students_export_$dateStr.csv";
+
+      // Download file to user's device via universal_html
+      final blob = html.Blob([bytes], 'text/csv;charset=utf-8');
+      final url = html.Url.createObjectUrlFromBlob(blob);
+      html.AnchorElement(href: url)
+        ..setAttribute('download', fileName)
+        ..click();
+      html.Url.revokeObjectUrl(url);
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.file_download_done_rounded, color: Colors.white, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Student list exported successfully ($fileName)!',
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: AppColors.primary, // Maroon theme (#5F0515)
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('Export error: $e');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to export students: ${e.toString()}'),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      _isExporting = false;
+      notifyListeners();
+    }
+  }
+
+  String _generateCsvContent(List<StudentModel> list) {
+    final buffer = StringBuffer();
+    buffer.writeln('ID,Full Name,Email,Phone,Course,Subscription Plan,Status,Joined Date');
+
+    for (final student in list) {
+      final id = _escapeCsv(student.id);
+      final name = _escapeCsv(student.name);
+      final email = _escapeCsv(student.email);
+      final phone = _escapeCsv(student.phone);
+      final course = _escapeCsv(student.course);
+      final sub = _escapeCsv(student.subscription);
+      final status = _escapeCsv(student.status);
+      final joined = _escapeCsv(student.joinedDate.toIso8601String().split('T').first);
+
+      buffer.writeln('$id,$name,$email,$phone,$course,$sub,$status,$joined');
+    }
+
+    return buffer.toString();
+  }
+
+  String _escapeCsv(String field) {
+    if (field.contains(',') || field.contains('"') || field.contains('\n')) {
+      final escaped = field.replaceAll('"', '""');
+      return '"$escaped"';
+    }
+    return field;
   }
 }

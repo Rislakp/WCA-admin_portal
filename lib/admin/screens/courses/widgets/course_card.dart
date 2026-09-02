@@ -57,6 +57,7 @@ class CourseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final currencyFormat = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
+    final courseBanner = course.courseBanner;
 
     return Container(
       decoration: BoxDecoration(
@@ -79,6 +80,7 @@ class CourseCard extends StatelessWidget {
             children: [
               Container(
                 height: 140,
+                width: double.infinity,
                 decoration: const BoxDecoration(
                   borderRadius: BorderRadius.only(
                     topLeft: Radius.circular(19),
@@ -90,6 +92,14 @@ class CourseCard extends StatelessWidget {
                     end: Alignment.bottomRight,
                   ),
                 ),
+                clipBehavior: Clip.antiAlias,
+                child: courseBanner != null && courseBanner.isNotEmpty
+                    ? Image.network(
+                        courseBanner,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => const Icon(Icons.school, color: Colors.white),
+                      )
+                    : const Icon(Icons.school, color: Colors.white),
               ),
               // Top Left Status Badge
               Positioned(
@@ -111,28 +121,30 @@ class CourseCard extends StatelessWidget {
                   ),
                 ),
               ),
-              // Top Right Icon Illustration
-              Positioned(
-                top: 20,
-                right: 20,
-                child: Opacity(
-                  opacity: 0.15,
+              // Top Right Icon Illustration (if banner is not set)
+              if (courseBanner == null || courseBanner.isEmpty) ...[
+                Positioned(
+                  top: 20,
+                  right: 20,
+                  child: Opacity(
+                    opacity: 0.15,
+                    child: Icon(
+                      _getIconData(course.category),
+                      size: 80,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 40,
+                  right: 32,
                   child: Icon(
                     _getIconData(course.category),
-                    size: 80,
+                    size: 40,
                     color: Colors.white,
                   ),
                 ),
-              ),
-              Positioned(
-                top: 40,
-                right: 32,
-                child: Icon(
-                  _getIconData(course.category),
-                  size: 40,
-                  color: Colors.white,
-                ),
-              ),
+              ],
               // Price Badge (White Floating Badge bottom right)
               Positioned(
                 bottom: 12,

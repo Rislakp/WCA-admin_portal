@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/courses/courses_screen.dart';
 import 'package:homeopathy/admin/screens/faculty/faculty_screen.dart';
 import 'package:homeopathy/admin/screens/students/students_screen.dart';
+import 'package:homeopathy/admin/screens/subscriptions/subscriptions_screen.dart';
 import 'package:homeopathy/admin/screens/test_history/test_history_screen.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:provider/provider.dart';
@@ -120,31 +121,10 @@ class AdminShellLayout extends StatelessWidget {
       //   return const QuestionBankScreen();
       case AdminMenuItem.grandmocktest:
         return const GrandMockPage();
-        case AdminMenuItem.testHistory:
+      case AdminMenuItem.testHistory:
         return const TestHistoryScreen();
-      // case AdminMenuItem.admissions:
-      //   return const AdmissionsScreen();
-      // case AdminMenuItem.fees:
-      //   return const SubscriptionPlansScreen();
-
-      // Events
-      // case AdminMenuItem.events:
-      //   return const EventsScreen();
-      // case AdminMenuItem.workshops:
-      //   return const WorkshopsScreen();
-      // case AdminMenuItem.webinars:
-      //   return const WebinarsScreen();
-      // case AdminMenuItem.placements:
-      //   return const PlacementsScreen();
-
-      // Communication
-      // case AdminMenuItem.notifications:
-      //   return const NotificationsScreen();
-
-      // // Finance
-     
-      // case AdminMenuItem.subscriptions:
-      //   return const SubscriptionPlansScreen();
+      case AdminMenuItem.subscriptions:
+        return const SubscriptionPlansScreen();
     
       // // User Management
       // case AdminMenuItem.admins:

@@ -275,4 +275,46 @@ class StudentApiService {
     }
     return student;
   }
+
+  /// Exports student records as file bytes from GET /api/admin/students/export
+  Future<List<int>> exportStudentsBytes({
+    String? search,
+    String? course,
+    String? status,
+  }) async {
+    final Map<String, String> queryParams = {};
+    if (search != null && search.trim().isNotEmpty) {
+      queryParams['search'] = search.trim();
+    }
+    if (course != null && course.trim().isNotEmpty && course != 'All' && course != 'All Courses') {
+      queryParams['course'] = course.trim();
+    }
+    if (status != null && status.trim().isNotEmpty && status != 'All' && status != 'All Status') {
+      queryParams['status'] = status.trim();
+    }
+
+    final baseUri = Uri.parse('$_adminStudentsUrl/export');
+    final url = Uri(
+      scheme: baseUri.scheme,
+      host: baseUri.host,
+      port: baseUri.hasPort ? baseUri.port : null,
+      path: baseUri.path,
+      queryParameters: queryParams.isNotEmpty ? queryParams : null,
+    );
+
+    debugPrint('API URL (GET Export Students): $url');
+
+    try {
+      final headers = await _getHeaders();
+      final response = await http.get(url, headers: headers);
+      debugPrint('STATUS (GET Export Students): ${response.statusCode}');
+
+      if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+        return response.bodyBytes;
+      }
+    } catch (e) {
+      debugPrint('StudentApiService.exportStudentsBytes error: $e');
+    }
+    return [];
+  }
 }

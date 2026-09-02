@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
+import 'package:homeopathy/services/course_api_service.dart';
 import 'add_lessons/add_lesson_dialog.dart';
 import 'widgets/unified_lesson_action_modal.dart';
 
@@ -50,11 +51,15 @@ class LessonItem {
 class ModuleContent {
   final String id;
   final String title;
+  final String duration;
+  final String description;
   final List<LessonItem> lessons;
 
   ModuleContent({
     required this.id,
     required this.title,
+    this.duration = '',
+    this.description = '',
     required this.lessons,
   });
 }
@@ -78,267 +83,135 @@ class TimelineItem {
 // =============================================================================
 
 class CourseContentProvider extends ChangeNotifier {
-  // Mock modules matching UI description
-  final List<ModuleContent> _modules = [
-    ModuleContent(
-      id: "mod-1",
-      title: "Module 1 — Introduction to Classical Homeopathy",
-      lessons: [
-        LessonItem(
-          id: "les-1-1",
-          title: "History & Origins of Homeopathic Medicine",
-          type: LessonType.video,
-          durationText: "Recorded Video • 14:20",
-          status: "Published",
-          isLocked: false,
-        ),
-        LessonItem(
-          id: "les-1-2",
-          title: "The Law of Similars (Similia Similibus Curentur)",
-          type: LessonType.video,
-          durationText: "Recorded Video • 22:45",
-          status: "Published",
-          isLocked: false,
-        ),
-        LessonItem(
-          id: "les-1-3",
-          title: "Vital Force and Health Dynamics",
-          type: LessonType.liveClass,
-          durationText: "Live Class • 45:00",
-          status: "Published",
-          isLocked: true,
-        ),
-        LessonItem(
-          id: "les-1-4",
-          title: "Hahnemannian Philosophy Lecture Notes",
-          type: LessonType.document,
-          durationText: "PDF Notes • 12 pages",
-          status: "Published",
-          isLocked: false,
-        ),
-      ],
-    ),
-    ModuleContent(
-      id: "mod-2",
-      title: "Module 2 — Homeopathic Posology & Potency",
-      lessons: [
-        LessonItem(
-          id: "les-2-1",
-          title: "Concept of Drug Dynamisation & Potentisation",
-          type: LessonType.video,
-          durationText: "Recorded Video • 18:30",
-          status: "Published",
-          isLocked: false,
-        ),
-        LessonItem(
-          id: "les-2-2",
-          title: "The Scale of Potencies: Decimal, Centesimal & LM",
-          type: LessonType.video,
-          durationText: "Recorded Video • 25:10",
-          status: "Published",
-          isLocked: false,
-        ),
-        LessonItem(
-          id: "les-2-3",
-          title: "Selection of Potency & Dose Repetition",
-          type: LessonType.liveClass,
-          durationText: "Live Class • 10:00 AM",
-          status: "Published",
-          isLocked: true,
-        ),
-        LessonItem(
-          id: "les-2-4",
-          title: "Materia Medica Study Guide (Aconitum & Belladonna)",
-          type: LessonType.document,
-          durationText: "PDF Notes • 6 pages",
-          status: "Published",
-          isLocked: false,
-        ),
-        LessonItem(
-          id: "les-2-5",
-          title: "Potency Selection Practical Assessment",
-          type: LessonType.quiz,
-          durationText: "Quiz Assessment • 10 Qs",
-          status: "Published",
-          isLocked: false,
-        ),
-      ],
-    ),
-    ModuleContent(
-      id: "mod-3",
-      title: "Module 3 — Organon of Medicine Analysis",
-      lessons: [
-        LessonItem(
-          id: "les-3-1",
-          title: "Aphorisms 1 to 20: The Mission of Physician",
-          type: LessonType.video,
-          durationText: "Recorded Video • 35:15",
-          status: "Published",
-          isLocked: false,
-        ),
-        LessonItem(
-          id: "les-3-2",
-          title: "Understanding Healing Principles & Law of Cure",
-          type: LessonType.liveClass,
-          durationText: "Live Class • 3:00 PM",
-          status: "Published",
-          isLocked: false,
-        ),
-        LessonItem(
-          id: "les-3-3",
-          title: "Organon Introduction Study Guides",
-          type: LessonType.document,
-          durationText: "PDF Notes • 15 pages",
-          status: "Published",
-          isLocked: false,
-        ),
-      ],
-    ),
-    ModuleContent(
-      id: "mod-4",
-      title: "Module 4 — Theory of Miasms & Chronic Disease",
-      lessons: [
-        LessonItem(
-          id: "les-4-1",
-          title: "Hahnemann's Concept of Chronic Miasms",
-          type: LessonType.video,
-          durationText: "Recorded Video • 40:00",
-          status: "Published",
-          isLocked: false,
-        ),
-        LessonItem(
-          id: "les-4-2",
-          title: "Psora - The Mother of All True Chronic Diseases",
-          type: LessonType.video,
-          durationText: "Recorded Video • 32:20",
-          status: "Published",
-          isLocked: true,
-        ),
-        LessonItem(
-          id: "les-4-3",
-          title: "Sycosis (The Hydremoid State) Case Analyses",
-          type: LessonType.liveClass,
-          durationText: "Live Class • 11:30 AM",
-          status: "Published",
-          isLocked: false,
-        ),
-        LessonItem(
-          id: "les-4-4",
-          title: "Sypilitic Miasm & Chronic Treatment Methods",
-          type: LessonType.assignment,
-          durationText: "Assignment • Case study PDF",
-          status: "Published",
-          isLocked: false,
-        ),
-      ],
-    ),
-    ModuleContent(
-      id: "mod-5",
-      title: "Module 5 — Case Taking Methodology",
-      lessons: [
-        LessonItem(
-          id: "les-5-1",
-          title: "Art of Homeopathic Case Taking (§83-104)",
-          type: LessonType.video,
-          durationText: "Recorded Video • 28:45",
-          status: "Published",
-          isLocked: false,
-        ),
-        LessonItem(
-          id: "les-5-2",
-          title: "Eliciting Symptoms: Subjective vs Objective",
-          type: LessonType.liveClass,
-          durationText: "Live Class • 5:00 PM",
-          status: "Published",
-          isLocked: false,
-        ),
-        LessonItem(
-          id: "les-5-3",
-          title: "Case Taking Template & Questionnaires",
-          type: LessonType.document,
-          durationText: "PDF Notes • 4 pages",
-          status: "Published",
-          isLocked: false,
-        ),
-      ],
-    ),
-    ModuleContent(
-      id: "mod-6",
-      title: "Module 6 — Repertorization Foundations",
-      lessons: [
-        LessonItem(
-          id: "les-6-1",
-          title: "Evolution of Repertory & Symptom Valuation",
-          type: LessonType.video,
-          durationText: "Recorded Video • 26:12",
-          status: "Published",
-          isLocked: false,
-        ),
-        LessonItem(
-          id: "les-6-2",
-          title: "Introduction to Kent's Repertory structure",
-          type: LessonType.video,
-          durationText: "Recorded Video • 31:40",
-          status: "Published",
-          isLocked: false,
-        ),
-        LessonItem(
-          id: "les-6-3",
-          title: "Case Rubric Selection Exercises",
-          type: LessonType.liveClass,
-          durationText: "Live Class • 2:00 PM",
-          status: "Published",
-          isLocked: true,
-        ),
-        LessonItem(
-          id: "les-6-4",
-          title: "Final Case Rubric Sheet",
-          type: LessonType.document,
-          durationText: "PDF Notes • 10 pages",
-          status: "Published",
-          isLocked: false,
-        ),
-      ],
-    ),
-  ];
+  // Modules list initialized as empty array for live backend API binding
+  final List<ModuleContent> _modules = [];
 
-  // Timeline logs (mock data)
-  final List<TimelineItem> _timeline = [
-    TimelineItem(
-      id: "log-1",
-      action: "Replaced lesson video and updated duration",
-      author: "Dr. Anjali Verma",
-      timeAgo: "2 hours ago",
-    ),
-    TimelineItem(
-      id: "log-2",
-      action: "Published Module 6: Repertorization Foundations",
-      author: "Super Admin",
-      timeAgo: "1 day ago",
-    ),
-    TimelineItem(
-      id: "log-3",
-      action: "Added Live Class schedules to Module 3 Organon",
-      author: "Dr. Anjali Verma",
-      timeAgo: "3 days ago",
-    ),
-    TimelineItem(
-      id: "log-4",
-      action: "Initial curriculum syllabus draft uploaded",
-      author: "Super Admin",
-      timeAgo: "1 week ago",
-    ),
-  ];
+  // Timeline logs initialized as empty array
+  final List<TimelineItem> _timeline = [];
 
-  // Interactivity States
+  // Interactivity & API Loading States
   bool _isDarkMode = false;
   String _searchQuery = "";
+  String? courseId;
+  bool _isLoading = false;
+  String? _errorMessage;
 
   // Getters
   List<ModuleContent> get modules => _modules;
   List<TimelineItem> get timeline => _timeline;
   bool get isDarkMode => _isDarkMode;
   String get searchQuery => _searchQuery;
+  bool get isLoading => _isLoading;
+  String? get errorMessage => _errorMessage;
+
+  Future<void> fetchModules([String? targetCourseId]) async {
+    final cid = targetCourseId ?? courseId;
+    if (cid != null && cid.isNotEmpty) {
+      courseId = cid;
+      _isLoading = true;
+      _errorMessage = null;
+      notifyListeners();
+      try {
+        final apiModules = await CourseApiService().getModules(cid);
+        _modules.clear();
+        for (var item in apiModules) {
+          final List<LessonItem> parsedLessons = [];
+          for (var l in item.lessons) {
+            if (l is LessonItem) {
+              parsedLessons.add(l);
+            } else if (l is Map<String, dynamic>) {
+              final id = (l['_id'] ?? l['id'] ?? '').toString();
+              final title = (l['lessonTitle'] ?? l['title'] ?? l['name'] ?? 'Untitled Lesson').toString();
+              final rawType = (l['lessonType'] ?? l['type'] ?? 'Recorded Video').toString();
+              final durationOrPages = (l['durationOrPages'] ?? l['duration'] ?? l['pages'] ?? '').toString();
+              final status = (l['status'] ?? 'Published').toString();
+              final isLocked = l['isLocked'] == true;
+
+              String durationText = rawType;
+              if (durationOrPages.isNotEmpty) {
+                durationText = '$rawType • $durationOrPages';
+              }
+
+              parsedLessons.add(LessonItem(
+                id: id,
+                title: title,
+                type: _parseLessonType(rawType),
+                durationText: durationText,
+                status: status,
+                isLocked: isLocked,
+              ));
+            }
+          }
+
+          _modules.add(ModuleContent(
+            id: item.id,
+            title: item.title,
+            duration: item.duration,
+            description: item.description,
+            lessons: parsedLessons,
+          ));
+        }
+        _isLoading = false;
+        notifyListeners();
+      } catch (e) {
+        debugPrint('Error fetching modules: $e');
+        _errorMessage = e.toString().replaceAll('Exception: ', '');
+        _isLoading = false;
+        notifyListeners();
+      }
+    } else {
+      _modules.clear();
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshModules() async {
+    await fetchModules(courseId);
+  }
+
+  static LessonType _parseLessonType(String? typeStr) {
+    final lower = (typeStr ?? '').toLowerCase();
+    if (lower.contains('video') || lower.contains('recorded')) {
+      return LessonType.video;
+    } else if (lower.contains('live')) {
+      return LessonType.liveClass;
+    } else if (lower.contains('quiz')) {
+      return LessonType.quiz;
+    } else if (lower.contains('assignment')) {
+      return LessonType.assignment;
+    } else {
+      return LessonType.document;
+    }
+  }
+
+  void updateModuleName(String moduleId, String newTitle) {
+    final modIndex = _modules.indexWhere((m) => m.id == moduleId);
+    if (modIndex != -1) {
+      _modules[modIndex] = ModuleContent(
+        id: _modules[modIndex].id,
+        title: newTitle,
+        duration: _modules[modIndex].duration,
+        description: _modules[modIndex].description,
+        lessons: _modules[modIndex].lessons,
+      );
+      notifyListeners();
+    }
+  }
+
+  void addModuleLocal(String moduleName) {
+    _modules.add(ModuleContent(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      title: moduleName,
+      lessons: [],
+    ));
+    notifyListeners();
+  }
+
+  void deleteModuleItem(String moduleId) {
+    _modules.removeWhere((m) => m.id == moduleId);
+    notifyListeners();
+  }
 
   int get totalLessonsCount {
     int total = 0;
@@ -467,13 +340,44 @@ class CourseContentProvider extends ChangeNotifier {
 // MAIN VIEW SCREEN
 // =============================================================================
 
-class CourseContentScreen extends StatelessWidget {
-  const CourseContentScreen({super.key});
+class CourseContentScreen extends StatefulWidget {
+  final String? courseId;
+  const CourseContentScreen({super.key, this.courseId});
+
+  @override
+  State<CourseContentScreen> createState() => _CourseContentScreenState();
+}
+
+class _CourseContentScreenState extends State<CourseContentScreen> {
+  late CourseContentProvider _provider;
+
+  @override
+  void initState() {
+    super.initState();
+    _provider = CourseContentProvider();
+    if (widget.courseId != null) {
+      _provider.courseId = widget.courseId;
+    }
+    _fetchModules(widget.courseId);
+  }
+
+  Future<void> _fetchModules([String? courseId]) async {
+    await _provider.fetchModules(courseId ?? widget.courseId);
+  }
+
+  @override
+  void didUpdateWidget(covariant CourseContentScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.courseId != oldWidget.courseId) {
+      _provider.courseId = widget.courseId;
+      _fetchModules(widget.courseId);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => CourseContentProvider(),
+    return ChangeNotifierProvider.value(
+      value: _provider,
       child: Consumer<CourseContentProvider>(
         builder: (context, provider, child) {
           final isDark = provider.isDarkMode;
@@ -512,20 +416,54 @@ class CourseContentScreen extends StatelessWidget {
                   
                   // Main Body
                   Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(24),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final isWide = constraints.maxWidth >= 1024;
-                          
-                          if (isWide) {
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Left Column (65%)
-                                Expanded(
-                                  flex: 65,
-                                  child: _buildLeftColumn(
+                    child: RefreshIndicator(
+                      onRefresh: () => _fetchModules(provider.courseId),
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.all(24),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final isWide = constraints.maxWidth >= 1024;
+                            
+                            if (isWide) {
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Left Column (65%)
+                                  Expanded(
+                                    flex: 65,
+                                    child: _buildLeftColumn(
+                                      context,
+                                      provider,
+                                      cardBgColor,
+                                      primaryTextColor,
+                                      secondaryTextColor,
+                                      borderColor,
+                                      dividerColor,
+                                      false,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 24),
+                                  // Right Column (35%)
+                                  Expanded(
+                                    flex: 35,
+                                    child: _buildRightColumn(
+                                      context,
+                                      provider,
+                                      cardBgColor,
+                                      primaryTextColor,
+                                      secondaryTextColor,
+                                      borderColor,
+                                      dividerColor,
+                                    ),
+                                  ),
+                                ],
+                              );
+                            } else {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _buildLeftColumn(
                                     context,
                                     provider,
                                     cardBgColor,
@@ -533,14 +471,10 @@ class CourseContentScreen extends StatelessWidget {
                                     secondaryTextColor,
                                     borderColor,
                                     dividerColor,
-                                    false,
+                                    true,
                                   ),
-                                ),
-                                const SizedBox(width: 24),
-                                // Right Column (35%)
-                                Expanded(
-                                  flex: 35,
-                                  child: _buildRightColumn(
+                                  const SizedBox(height: 24),
+                                  _buildRightColumn(
                                     context,
                                     provider,
                                     cardBgColor,
@@ -549,37 +483,11 @@ class CourseContentScreen extends StatelessWidget {
                                     borderColor,
                                     dividerColor,
                                   ),
-                                ),
-                              ],
-                            );
-                          } else {
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _buildLeftColumn(
-                                  context,
-                                  provider,
-                                  cardBgColor,
-                                  primaryTextColor,
-                                  secondaryTextColor,
-                                  borderColor,
-                                  dividerColor,
-                                  true,
-                                ),
-                                const SizedBox(height: 24),
-                                _buildRightColumn(
-                                  context,
-                                  provider,
-                                  cardBgColor,
-                                  primaryTextColor,
-                                  secondaryTextColor,
-                                  borderColor,
-                                  dividerColor,
-                                ),
-                              ],
-                            );
-                          }
-                        },
+                                ],
+                              );
+                            }
+                          },
+                        ),
                       ),
                     ),
                   ),
@@ -687,14 +595,15 @@ class CourseContentScreen extends StatelessWidget {
           ),
 
           IconButton(
-            onPressed: () {
+            onPressed: () async {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text("Syncing curriculum items to live server...", style: GoogleFonts.inter()),
+                  content: Text("Syncing curriculum items from live server...", style: GoogleFonts.inter()),
                   behavior: SnackBarBehavior.floating,
-                  width: 300,
+                  width: 320,
                 ),
               );
+              await provider.refreshModules();
             },
             icon: Icon(Icons.sync_rounded, color: primaryTextColor),
             tooltip: 'Sync Changes',
@@ -779,22 +688,13 @@ class CourseContentScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 16),
-            OutlinedButton.icon(
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (dialogCtx) => ChangeNotifierProvider.value(
-                    value: provider,
-                    child: const AddLessonDialog(),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.add, size: 16),
-              label: Text("Add Lesson", style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15)),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                side: const BorderSide(color: AppColors.primary),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            ElevatedButton.icon(
+              onPressed: () => _showAddModuleDialog(context, provider),
+              icon: const Icon(Icons.add, size: 18, color: Colors.white),
+              label: Text("+ Add Module", style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
@@ -827,8 +727,60 @@ class CourseContentScreen extends StatelessWidget {
           const SizedBox(height: 20),
         ],
 
-        // 2. Modules list
-        if (provider.filteredModules.isEmpty)
+        // 2. Modules list & States
+        if (provider.isLoading)
+          Container(
+            padding: const EdgeInsets.all(40),
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: cardBgColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: borderColor),
+            ),
+            child: const Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
+            ),
+          )
+        else if (provider.errorMessage != null)
+          Container(
+            padding: const EdgeInsets.all(24),
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF2F2),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFFCA5A5)),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.error_outline_rounded, color: Color(0xFFEF4444)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        "Error loading modules: ${provider.errorMessage}",
+                        style: GoogleFonts.inter(color: const Color(0xFF991B1B), fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: ElevatedButton.icon(
+                    onPressed: () => provider.refreshModules(),
+                    icon: const Icon(Icons.refresh, size: 16),
+                    label: Text("Retry", style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFEF4444),
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else if (provider.filteredModules.isEmpty)
           Container(
             padding: const EdgeInsets.all(40),
             width: double.infinity,
@@ -839,7 +791,9 @@ class CourseContentScreen extends StatelessWidget {
             ),
             child: Center(
               child: Text(
-                "No lessons found matching search criteria.",
+                provider.searchQuery.isNotEmpty
+                    ? "No lessons found matching search criteria."
+                    : "No modules found for this course. Click '+ Add Module' to create the first module.",
                 style: GoogleFonts.inter(color: secondaryTextColor),
               ),
             ),
@@ -864,7 +818,7 @@ class CourseContentScreen extends StatelessWidget {
                   children: [
                     // Module Header Card Segment
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                       decoration: BoxDecoration(
                         color: provider.isDarkMode ? const Color(0xFF2E3B4E) : const Color(0xFFF8FAFC),
                         borderRadius: const BorderRadius.only(
@@ -873,28 +827,117 @@ class CourseContentScreen extends StatelessWidget {
                         ),
                         border: Border(bottom: BorderSide(color: borderColor)),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Text(
-                              module.title,
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Wrap(
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  children: [
+                                    Text(
+                                      module.title,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.bold,
+                                        color: primaryTextColor,
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primary.withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Text(
+                                        "${module.lessons.length} lessons",
+                                        style: GoogleFonts.inter(
+                                          color: AppColors.primary,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    if (module.duration.isNotEmpty)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: Colors.amber.withValues(alpha: 0.15),
+                                          borderRadius: BorderRadius.circular(20),
+                                        ),
+                                        child: Text(
+                                          module.duration,
+                                          style: GoogleFonts.inter(
+                                            color: Colors.amber.shade800,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  // Contextual Add Lesson Button
+                                  TextButton.icon(
+                                    onPressed: () {
+                                      showDialog(
+                                        context: context,
+                                        builder: (dialogCtx) => ChangeNotifierProvider.value(
+                                          value: provider,
+                                          child: AddLessonDialog(
+                                            courseId: provider.courseId,
+                                            initialModuleTitle: module.title,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    icon: const Icon(Icons.add_rounded, size: 16, color: AppColors.primary),
+                                    label: Text(
+                                      'Add Lesson',
+                                      style: GoogleFonts.inter(
+                                        color: AppColors.primary,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    style: TextButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                      backgroundColor: AppColors.primary.withValues(alpha: 0.08),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  IconButton(
+                                    icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF4B5563)),
+                                    tooltip: 'Edit Module Title',
+                                    onPressed: () => _showEditModuleDialog(context, provider.courseId ?? '', module, () => provider.refreshModules()),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFEF4444)),
+                                    tooltip: 'Delete Module',
+                                    onPressed: () => _showDeleteModuleDialog(context, provider.courseId ?? '', module, () => provider.refreshModules()),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          if (module.description.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              module.description,
                               style: GoogleFonts.inter(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                color: primaryTextColor,
+                                fontSize: 13,
+                                color: secondaryTextColor,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            "${module.lessons.length} lessons",
-                            style: GoogleFonts.inter(
-                              color: secondaryTextColor,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
+                          ],
                         ],
                       ),
                     ),
@@ -1530,6 +1573,247 @@ class CourseContentScreen extends StatelessWidget {
               child: Text("Save", style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Colors.white)),
             ),
           ],
+        );
+      },
+    );
+  }
+
+  void _showEditModuleDialog(
+    BuildContext context,
+    String courseId,
+    ModuleContent module,
+    VoidCallback onRefresh,
+  ) {
+    final textController = TextEditingController(text: module.title);
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text('Edit Module Name', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 18)),
+          content: TextField(
+            controller: textController,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Module Name',
+              hintText: 'Enter updated module title',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text('Cancel', style: GoogleFonts.inter(color: Colors.grey)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              onPressed: () async {
+                final newName = textController.text.trim();
+                if (newName.isEmpty) return;
+                Navigator.pop(dialogContext);
+
+                try {
+                  if (courseId.isNotEmpty) {
+                    await CourseApiService().updateModule(
+                      courseId: courseId,
+                      moduleId: module.id,
+                      moduleName: newName,
+                    );
+                  }
+                  await _fetchModules(courseId);
+                  onRefresh();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Module updated successfully to "$newName"'),
+                        backgroundColor: AppColors.primary,
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Failed to update module: $e'),
+                        backgroundColor: const Color(0xFFEF4444),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                }
+              },
+              child: Text('Save Changes', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Colors.white)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showDeleteModuleDialog(
+    BuildContext context,
+    String courseId,
+    ModuleContent module,
+    VoidCallback onRefresh,
+  ) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            'Delete Module',
+            style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 18, color: const Color(0xFFEF4444)),
+          ),
+          content: Text(
+            'Are you sure you want to delete "${module.title}"? All associated lessons in this module will be permanently removed.',
+            style: GoogleFonts.inter(fontSize: 14),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text('Cancel', style: GoogleFonts.inter(color: Colors.grey)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              onPressed: () async {
+                Navigator.pop(dialogContext);
+
+                try {
+                  if (courseId.isNotEmpty) {
+                    await CourseApiService().deleteModule(
+                      courseId: courseId,
+                      moduleId: module.id,
+                    );
+                  }
+                  await _fetchModules(courseId);
+                  onRefresh();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Module "${module.title}" deleted successfully.'),
+                        backgroundColor: const Color(0xFFEF4444),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Failed to delete module: $e'),
+                        backgroundColor: const Color(0xFFEF4444),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                }
+              },
+              child: Text('Delete', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Colors.white)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showAddModuleDialog(BuildContext context, CourseContentProvider provider) {
+    final nameController = TextEditingController();
+    bool isLoading = false;
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: Text(
+                '+ Add New Module',
+                style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 18),
+              ),
+              content: TextField(
+                controller: nameController,
+                autofocus: true,
+                enabled: !isLoading,
+                decoration: const InputDecoration(
+                  labelText: 'Module Name',
+                  hintText: 'e.g. Module 1 — Fundamentals of Homeopathy',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isLoading ? null : () => Navigator.pop(dialogContext),
+                  child: Text('Cancel', style: GoogleFonts.inter(color: Colors.grey)),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  onPressed: isLoading
+                      ? null
+                      : () async {
+                          final moduleName = nameController.text.trim();
+                          if (moduleName.isEmpty) return;
+
+                          setDialogState(() => isLoading = true);
+
+                          try {
+                            if (provider.courseId != null && provider.courseId!.isNotEmpty) {
+                              await CourseApiService().addModule(
+                                courseId: provider.courseId!,
+                                moduleName: moduleName,
+                              );
+                            }
+
+                            await _fetchModules(provider.courseId);
+
+                            if (dialogContext.mounted) {
+                              Navigator.pop(dialogContext);
+                            }
+
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Module "$moduleName" created successfully!'),
+                                  backgroundColor: AppColors.primary,
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            setDialogState(() => isLoading = false);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Failed to create module: $e'),
+                                  backgroundColor: const Color(0xFFEF4444),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          }
+                        },
+                  child: isLoading
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : Text('Create Module', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Colors.white)),
+                ),
+              ],
+            );
+          },
         );
       },
     );

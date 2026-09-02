@@ -1,4 +1,4 @@
-﻿
+
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:provider/provider.dart';
@@ -414,42 +414,46 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
   }
 
   Widget _buildExportButton() {
+    final isExporting = context.watch<StudentProvider>().isExporting;
+
     return SizedBox(
       height: 46,
       child: OutlinedButton.icon(
-        onPressed: widget.onExportPressed,
-
-        icon: const Icon(
-          Icons.download_rounded,
-          size: 18,
-          color: Color(0xFF4B5563),
-        ),
-
-        label: const Text(
-          'Export',
+        onPressed: isExporting ? null : widget.onExportPressed,
+        icon: isExporting
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                ),
+              )
+            : const Icon(
+                Icons.file_download_outlined,
+                size: 18,
+                color: AppColors.primary,
+              ),
+        label: Text(
+          isExporting ? 'Exporting...' : 'Export',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: Color(0xFF4B5563),
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
+            color: isExporting ? const Color(0xFF94A3B8) : AppColors.primary,
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
           ),
         ),
-
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
-
-          side: const BorderSide(
-            color: Color(0xFFD1D5DB),
+          side: BorderSide(
+            color: isExporting ? const Color(0xFFE2E8F0) : AppColors.primary.withValues(alpha: 0.5),
+            width: 1.2,
           ),
-
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
           ),
-
-          padding: const EdgeInsets.symmetric(
-            horizontal: 14,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
         ),
       ),
     );

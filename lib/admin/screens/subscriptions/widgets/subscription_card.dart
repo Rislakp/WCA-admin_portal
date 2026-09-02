@@ -1,6 +1,7 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/models/subscription_model.dart';
+import 'package:homeopathy/core/theme/app_colors.dart';
 import 'delete_subscription_dialog.dart';
 import 'edit_subscription_dialog.dart';
 
@@ -26,6 +27,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
   @override
   Widget build(BuildContext context) {
     final p = widget.plan;
+    final isPopular = p.isPopular || p.billingCycle.toLowerCase() == 'quarterly';
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
@@ -35,164 +37,210 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeInOut,
         transform: Matrix4.identity()
-          ..translate(_isHovered ? -2.0 : 0.0, _isHovered ? -2.0 : 0.0)
-          ..scale(_isHovered ? 1.018 : 1.0),
+          ..translate(0.0, _isHovered ? -4.0 : 0.0),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: p.isPopular
-                ? const Color(0xFF16A34A)
-                : (_isHovered ? const Color(0xFF16A34A).withOpacity(0.4) : const Color(0xFFE5E7EB)),
-            width: p.isPopular ? 2 : 1,
+            color: isPopular
+                ? AppColors.accent
+                : (_isHovered ? AppColors.primary.withValues(alpha: 0.4) : const Color(0xFFE2E8F0)),
+            width: isPopular ? 2.5 : 1.2,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(_isHovered ? 0.08 : 0.04),
-              blurRadius: _isHovered ? 18 : 12,
-              offset: _isHovered ? const Offset(0, 6) : const Offset(0, 4),
+              color: isPopular
+                  ? AppColors.accent.withValues(alpha: _isHovered ? 0.25 : 0.12)
+                  : Colors.black.withValues(alpha: _isHovered ? 0.08 : 0.04),
+              blurRadius: _isHovered ? 20 : 12,
+              offset: _isHovered ? const Offset(0, 8) : const Offset(0, 4),
             ),
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           child: Stack(
+            clipBehavior: Clip.none,
             children: [
-              // Banner for Popular Plan
-              if (p.isPopular)
+              // Highlight Ribbon for Most Popular Plan
+              if (isPopular)
                 Positioned(
-                  top: 14,
-                  right: -32,
-                  child: Transform.rotate(
-                    angle: 0.785398, // 45 degrees
-                    child: Container(
-                      width: 120,
-                      color: const Color(0xFF16A34A),
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Center(
-                        child: Text(
-                          'POPULAR',
+                  top: 0,
+                  right: 20,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: const BoxDecoration(
+                      color: AppColors.accent,
+                      borderRadius: BorderRadius.only(
+                        bottomLeft: Radius.circular(8),
+                        bottomRight: Radius.circular(8),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Color(0x33BD851E),
+                          blurRadius: 6,
+                          offset: Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.star_rounded,
+                          color: Colors.white,
+                          size: 13,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'MOST POPULAR',
                           style: GoogleFonts.inter(
                             color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-              // Main content
-              Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Plan Name & Active Badge
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            p.planName,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFF111827),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        // Active/Inactive Badge
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: p.isActive ? const Color(0xFFDCFCE7) : const Color(0xFFF3F4F6),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: p.isActive ? const Color(0xFF86EFAC) : const Color(0xFFD1D5DB),
-                            ),
-                          ),
-                          child: Text(
-                            p.isActive ? 'Active' : 'Inactive',
-                            style: GoogleFonts.inter(
-                              fontSize: 13,
-                              color: p.isActive ? const Color(0xFF16A34A) : const Color(0xFF4B5563),
-                              fontWeight: FontWeight.bold,
-                            ),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                  ),
+                ),
 
-                    // Price & Billing Period
+              // Main content body
+              Padding(
+                padding: const EdgeInsets.all(22.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Top Row: Plan Name & Status Badge
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(right: isPopular ? 90.0 : 8.0),
+                            child: Text(
+                              p.planName,
+                              style: GoogleFonts.inter(
+                                fontSize: 19,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                        if (!isPopular)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: p.isActive
+                                  ? const Color(0xFFDCFCE7)
+                                  : const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: p.isActive
+                                    ? const Color(0xFF86EFAC)
+                                    : const Color(0xFFCBD5E1),
+                              ),
+                            ),
+                            child: Text(
+                              p.isActive ? 'Active' : 'Inactive',
+                              style: GoogleFonts.inter(
+                                fontSize: 11.5,
+                                color: p.isActive
+                                    ? const Color(0xFF15803D)
+                                    : const Color(0xFF64748B),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Price & Duration Label
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.baseline,
                       textBaseline: TextBaseline.alphabetic,
                       children: [
                         Text(
-                          '\$${p.price.toStringAsFixed(2)}',
+                          '₹${p.price.toStringAsFixed(0)}',
                           style: GoogleFonts.inter(
-                            fontSize: 30,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF111827),
+                            fontSize: 32,
+                            fontWeight: FontWeight.w900,
+                            color: const Color(0xFF0F172A),
+                            letterSpacing: -0.5,
                           ),
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 6),
                         Text(
                           '/ ${p.billingCycle.toLowerCase()}',
                           style: GoogleFonts.inter(
-                            fontSize: 15,
-                            color: const Color(0xFF6B7280),
-                            fontWeight: FontWeight.w500,
+                            fontSize: 14,
+                            color: const Color(0xFF64748B),
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 10),
 
-                    // Description
+                    // Short Description
                     Text(
                       p.description,
                       style: GoogleFonts.inter(
-                        fontSize: 15,
-                        color: const Color(0xFF4B5563),
+                        fontSize: 13.5,
+                        color: const Color(0xFF475569),
                         height: 1.4,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 20),
-                    const Divider(height: 1, color: Color(0xFFE5E7EB)),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
 
-                    // Features List
+                    const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                    const SizedBox(height: 16),
+
+                    // Feature Checklist Section
+                    Text(
+                      'Included Features:',
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
                     Expanded(
                       child: ListView.builder(
                         physics: const NeverScrollableScrollPhysics(),
                         itemCount: p.features.length,
                         itemBuilder: (context, index) {
                           return Padding(
-                            padding: const EdgeInsets.only(bottom: 10.0),
+                            padding: const EdgeInsets.only(bottom: 8.0),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(
-                                  Icons.check_circle_rounded,
-                                  color: Color(0xFF16A34A),
-                                  size: 16,
+                                Container(
+                                  margin: const EdgeInsets.only(top: 2),
+                                  child: const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: Color(0xFF10B981), // Green check icon
+                                    size: 16,
+                                  ),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     p.features[index],
                                     style: GoogleFonts.inter(
-                                      fontSize: 15,
-                                      color: const Color(0xFF374151),
+                                      fontSize: 13,
+                                      color: const Color(0xFF334155),
                                       height: 1.3,
                                     ),
                                     maxLines: 2,
@@ -207,7 +255,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Bottom Buttons
+                    // Bottom Action Buttons (Edit & Delete)
                     Row(
                       children: [
                         // Edit Button
@@ -225,19 +273,24 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                             icon: const Icon(Icons.edit_outlined, size: 16),
                             label: Text(
                               'Edit',
-                              style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15),
+                              style: GoogleFonts.inter(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
                             ),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF4B5563),
-                              side: const BorderSide(color: Color(0xFFD1D5DB)),
+                              foregroundColor: AppColors.primary,
+                              side: BorderSide(
+                                color: AppColors.primary.withValues(alpha: 0.4),
+                              ),
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(8),
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                         // Delete Button
                         IconButton(
                           onPressed: () {
@@ -254,9 +307,9 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                           color: const Color(0xFFEF4444),
                           style: IconButton.styleFrom(
                             backgroundColor: const Color(0xFFFEE2E2),
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.all(10),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(8),
                             ),
                           ),
                         ),
@@ -272,4 +325,3 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
     );
   }
 }
-

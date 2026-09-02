@@ -107,29 +107,7 @@ class SubscriptionPlanProvider extends ChangeNotifier {
 
   // Internal filter logic
   void _applyFilters() {
-    _filteredPlans = _allPlans.where((plan) {
-      // 1. Search Query Match
-      final matchesQuery = plan.planName.toLowerCase().contains(_searchQuery.trim().toLowerCase()) ||
-          plan.billingCycle.toLowerCase().contains(_searchQuery.trim().toLowerCase()) ||
-          plan.price.toString().contains(_searchQuery.trim()) ||
-          plan.description.toLowerCase().contains(_searchQuery.trim().toLowerCase());
-
-      // 2. Billing Cycle Match
-      final matchesBilling = _billingFilter == 'All' || plan.billingCycle.toLowerCase() == _billingFilter.toLowerCase();
-
-      // 3. Status Match
-      bool matchesStatus = true;
-      if (_statusFilter == 'Active') {
-        matchesStatus = plan.isActive;
-      } else if (_statusFilter == 'Inactive') {
-        matchesStatus = !plan.isActive;
-      } else if (_statusFilter == 'Popular') {
-        matchesStatus = plan.isPopular;
-      }
-
-      return matchesQuery && matchesBilling && matchesStatus;
-    }).toList();
-
+    _filteredPlans = List.from(_allPlans);
     notifyListeners();
   }
 }

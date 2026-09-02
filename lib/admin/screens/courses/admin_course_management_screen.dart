@@ -594,13 +594,27 @@ class _AdminCourseManagementScreenState
                     end: Alignment.bottomRight,
                   ),
                 ),
-                child: Center(
-                  child: Icon(
-                    Icons.workspace_premium_rounded,
-                    size: 46,
-                    color: AppColors.textOnPrimary.withValues(alpha: 0.85),
-                  ),
-                ),
+                clipBehavior: Clip.antiAlias,
+                child: course.courseBanner != null &&
+                        course.courseBanner!.trim().isNotEmpty
+                    ? Image.network(
+                        course.courseBanner!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Center(
+                          child: Icon(
+                            Icons.workspace_premium_rounded,
+                            size: 46,
+                            color: AppColors.textOnPrimary.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      )
+                    : Center(
+                        child: Icon(
+                          Icons.workspace_premium_rounded,
+                          size: 46,
+                          color: AppColors.textOnPrimary.withValues(alpha: 0.85),
+                        ),
+                      ),
               ),
               // Status Badge (Top Left)
               Positioned(

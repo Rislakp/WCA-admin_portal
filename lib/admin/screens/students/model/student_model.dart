@@ -344,6 +344,9 @@ class StudentModel {
     return 'Active';
   }
 
+  /// Get joined date (backward-compatible)
+  DateTime get joinedDate => subscriptionDetails.joinedDate ?? createdAt ?? DateTime.now();
+
   /// Alias for attended exams
   List<ExamScore> get exams => attendedExams;
 

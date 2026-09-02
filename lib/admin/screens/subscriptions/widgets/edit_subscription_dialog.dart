@@ -1,6 +1,7 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/models/subscription_model.dart';
+import 'package:homeopathy/core/theme/app_colors.dart';
 import '../../../../utils/validators.dart';
 
 class EditSubscriptionDialog extends StatefulWidget {
@@ -22,25 +23,36 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
 
   late TextEditingController _nameController;
   late TextEditingController _priceController;
+  late TextEditingController _billingSuffixController;
   late TextEditingController _descriptionController;
   final _featureInputController = TextEditingController();
 
-  late String _selectedBilling;
+  late String _selectedFrequency;
   late bool _isPopular;
   late bool _isActive;
 
   final List<String> _features = [];
-  final List<String> _billingCycles = ['Monthly', 'Quarterly', 'Half Yearly', 'Yearly', 'Lifetime'];
+  final List<String> _frequencyOptions = [
+    'Monthly',
+    'Quarterly',
+    'Half Yearly',
+    'Yearly',
+    'Lifetime',
+    'Custom',
+  ];
 
   @override
   void initState() {
     super.initState();
     final p = widget.plan;
     _nameController = TextEditingController(text: p.planName);
-    _priceController = TextEditingController(text: p.price.toString());
+    _priceController = TextEditingController(text: p.price.toStringAsFixed(0));
+    _billingSuffixController = TextEditingController(text: p.billingCycle);
     _descriptionController = TextEditingController(text: p.description);
 
-    _selectedBilling = p.billingCycle;
+    _selectedFrequency = _frequencyOptions.contains(p.billingCycle)
+        ? p.billingCycle
+        : 'Custom';
     _isPopular = p.isPopular;
     _isActive = p.isActive;
     _features.addAll(p.features);
@@ -50,9 +62,36 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
   void dispose() {
     _nameController.dispose();
     _priceController.dispose();
+    _billingSuffixController.dispose();
     _descriptionController.dispose();
     _featureInputController.dispose();
     super.dispose();
+  }
+
+  void _onFrequencyChanged(String? newFrequency) {
+    if (newFrequency == null) return;
+    setState(() {
+      _selectedFrequency = newFrequency;
+      switch (newFrequency) {
+        case 'Monthly':
+          _billingSuffixController.text = '/month';
+          break;
+        case 'Quarterly':
+          _billingSuffixController.text = '/quarter';
+          break;
+        case 'Half Yearly':
+          _billingSuffixController.text = '/6-months';
+          break;
+        case 'Yearly':
+          _billingSuffixController.text = '/year';
+          break;
+        case 'Lifetime':
+          _billingSuffixController.text = 'one-time';
+          break;
+        case 'Custom':
+          break;
+      }
+    });
   }
 
   void _addFeature() {
@@ -75,18 +114,25 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
     if (_formKey.currentState!.validate()) {
       if (_features.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Please add at least one feature for this plan.'),
-            backgroundColor: Color(0xFFEF4444),
+          SnackBar(
+            content: Text(
+              'Please add at least one feature for this plan.',
+              style: GoogleFonts.inter(),
+            ),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
           ),
         );
         return;
       }
 
+      final suffix = _billingSuffixController.text.trim();
+      final billingLabel = suffix.isNotEmpty ? suffix : _selectedFrequency;
+
       final updatedPlan = widget.plan.copyWith(
         planName: _nameController.text.trim(),
-        price: double.parse(_priceController.text.trim()),
-        billingCycle: _selectedBilling,
+        price: double.tryParse(_priceController.text.trim()) ?? widget.plan.price,
+        billingCycle: billingLabel,
         description: _descriptionController.text.trim(),
         features: List.from(_features),
         isPopular: _isPopular,
@@ -104,12 +150,15 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
     return Dialog(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
+      elevation: 12,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Container(
-        width: 550,
-        height: MediaQuery.of(context).size.height * 0.9,
+        width: 600,
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.88,
+        ),
         padding: const EdgeInsets.all(24),
         child: Form(
           key: _formKey,
@@ -121,21 +170,45 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Edit Subscription Plan',
-                    style: GoogleFonts.inter(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF111827),
-                    ),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.edit_note_rounded,
+                          color: AppColors.primary,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        'Edit Subscription Plan',
+                        style: GoogleFonts.inter(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                    ],
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    color: const Color(0xFF64748B),
+                    padding: const EdgeInsets.all(6),
+                    constraints: const BoxConstraints(),
+                    tooltip: 'Close',
                   ),
                 ],
               ),
-              const Divider(height: 24),
+              const SizedBox(height: 16),
+              const Divider(height: 1, color: Color(0xFFE2E8F0)),
+              const SizedBox(height: 20),
 
               // Form content
               Expanded(
@@ -143,129 +216,272 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Plan Name
-                      Text('Plan Name', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
+                      // 1. Plan Title
+                      _buildFieldLabel('Plan Title'),
                       const SizedBox(height: 6),
                       TextFormField(
                         controller: _nameController,
-                        decoration: _inputDecoration('e.g. Monthly Professional'),
-                        validator: (value) => Validators.required(value, 'Plan Name'),
+                        style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF0F172A)),
+                        decoration: _inputDecoration(
+                          hint: 'e.g. Quarterly Explorer / Lifetime Scholar',
+                          icon: Icons.title_rounded,
+                        ),
+                        validator: (value) => Validators.required(value, 'Plan Title'),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 18),
 
-                      // Price & Billing Cycle Row
+                      // 2. Frequency & Billing Suffix Row
                       Row(
                         children: [
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Price (\$)', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
+                                _buildFieldLabel('Frequency / Cycle'),
                                 const SizedBox(height: 6),
-                                TextFormField(
-                                  controller: _priceController,
-                                  decoration: _inputDecoration('e.g. 49.00'),
-                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                  validator: (value) => Validators.price(value),
+                                DropdownButtonFormField<String>(
+                                  value: _selectedFrequency,
+                                  items: _frequencyOptions.map((freq) {
+                                    return DropdownMenuItem(
+                                      value: freq,
+                                      child: Text(
+                                        freq,
+                                        style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF0F172A)),
+                                      ),
+                                    );
+                                  }).toList(),
+                                  onChanged: _onFrequencyChanged,
+                                  decoration: _inputDecoration(
+                                    hint: 'Select frequency',
+                                    icon: Icons.repeat_rounded,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(width: 16),
+                          const SizedBox(width: 14),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Billing Cycle', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
+                                _buildFieldLabel('Billing Suffix'),
                                 const SizedBox(height: 6),
-                                DropdownButtonFormField<String>(
-                                  value: _selectedBilling,
-                                  items: _billingCycles.map((cycle) {
-                                    return DropdownMenuItem(value: cycle, child: Text(cycle));
-                                  }).toList(),
-                                  onChanged: (val) {
-                                    if (val != null) {
-                                      setState(() {
-                                        _selectedBilling = val;
-                                      });
-                                    }
-                                  },
-                                  decoration: _inputDecoration(''),
+                                TextFormField(
+                                  controller: _billingSuffixController,
+                                  style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF0F172A)),
+                                  decoration: _inputDecoration(
+                                    hint: 'e.g. /month, /year, one-time',
+                                    icon: Icons.label_outlined,
+                                  ),
+                                  validator: (value) => Validators.required(value, 'Billing Suffix'),
                                 ),
                               ],
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 18),
 
-                      // Description
-                      Text('Description', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
+                      // 3. Price (₹)
+                      _buildFieldLabel('Price (₹)'),
+                      const SizedBox(height: 6),
+                      TextFormField(
+                        controller: _priceController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600),
+                        decoration: _inputDecoration(
+                          hint: 'e.g. 2999',
+                          prefixText: '₹ ',
+                          icon: Icons.currency_rupee_rounded,
+                        ),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Please enter a valid price';
+                          }
+                          if (double.tryParse(value.trim()) == null) {
+                            return 'Price must be a number';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 18),
+
+                      // 4. Description
+                      _buildFieldLabel('Description'),
                       const SizedBox(height: 6),
                       TextFormField(
                         controller: _descriptionController,
                         maxLines: 2,
-                        decoration: _inputDecoration('Enter plan description...'),
+                        style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF0F172A)),
+                        decoration: _inputDecoration(
+                          hint: 'Enter plan description...',
+                          icon: Icons.description_outlined,
+                        ),
                         validator: (value) => Validators.required(value, 'Description'),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 20),
 
-                      // Dynamic Features List Builder
-                      Text('Features', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
-                      const SizedBox(height: 6),
+                      // 5. Badge Selection ("Most Popular" Highlight Badge)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: _isPopular
+                              ? AppColors.accent.withValues(alpha: 0.08)
+                              : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: _isPopular ? AppColors.accent : const Color(0xFFE2E8F0),
+                            width: _isPopular ? 1.5 : 1.0,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.star_rounded,
+                                  color: _isPopular ? AppColors.accent : const Color(0xFF94A3B8),
+                                  size: 22,
+                                ),
+                                const SizedBox(width: 12),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Highlight as "Most Popular"',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                        color: const Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                    Text(
+                                      'Displays prominent gold border & badge ribbon',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12,
+                                        color: const Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            Switch(
+                              value: _isPopular,
+                              activeTrackColor: AppColors.accent,
+                              activeColor: Colors.white,
+                              onChanged: (val) {
+                                setState(() {
+                                  _isPopular = val;
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      // 6. Features List Builder Header
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _buildFieldLabel('Features List'),
+                          Text(
+                            '${_features.length} added',
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Feature Input & Add Button Row
                       Row(
                         children: [
                           Expanded(
                             child: TextFormField(
                               controller: _featureInputController,
-                              decoration: _inputDecoration('Enter a feature detail...'),
+                              style: GoogleFonts.inter(fontSize: 14),
+                              decoration: _inputDecoration(
+                                hint: 'e.g. Access to live webinars & recordings',
+                                icon: Icons.check_circle_outline_rounded,
+                              ),
                               onFieldSubmitted: (_) => _addFeature(),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          ElevatedButton(
+                          const SizedBox(width: 10),
+                          ElevatedButton.icon(
                             onPressed: _addFeature,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF16A34A),
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            icon: const Icon(Icons.add_rounded, size: 18, color: Colors.white),
+                            label: Text(
+                              'Add Feature',
+                              style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                color: Colors.white,
+                              ),
                             ),
-                            child: const Icon(Icons.add, size: 18),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              elevation: 0,
+                            ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
 
-                      // Rendered features list with delete options
+                      // Rendered Features List
                       if (_features.isNotEmpty)
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.grey.withOpacity(0.02),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFE5E7EB)),
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
                           ),
                           child: Column(
                             children: List.generate(_features.length, (index) {
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 6.0),
+                              return Container(
+                                margin: EdgeInsets.only(bottom: index == _features.length - 1 ? 0 : 8),
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                                ),
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.check, color: Color(0xFF16A34A), size: 16),
-                                    const SizedBox(width: 8),
+                                    const Icon(
+                                      Icons.check_circle_rounded,
+                                      color: Color(0xFF10B981),
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 10),
                                     Expanded(
                                       child: Text(
                                         _features[index],
-                                        style: GoogleFonts.inter(fontSize: 15, color: const Color(0xFF374151)),
+                                        style: GoogleFonts.inter(
+                                          fontSize: 13.5,
+                                          color: const Color(0xFF1E293B),
+                                          fontWeight: FontWeight.w500,
+                                        ),
                                       ),
                                     ),
                                     IconButton(
                                       onPressed: () => _removeFeature(index),
-                                      icon: const Icon(Icons.close_rounded, size: 14, color: Color(0xFFEF4444)),
+                                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                                      color: const Color(0xFFEF4444),
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),
+                                      tooltip: 'Remove feature',
                                     ),
                                   ],
                                 ),
@@ -273,76 +489,56 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                             }),
                           ),
                         ),
-                      const SizedBox(height: 20),
-
-                      // Switches Row
-                      Row(
-                        children: [
-                          Expanded(
-                            child: SwitchListTile(
-                              title: Text(
-                                'Popular Plan',
-                                style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600),
-                              ),
-                              value: _isPopular,
-                              activeColor: const Color(0xFF16A34A),
-                              contentPadding: EdgeInsets.zero,
-                              onChanged: (val) {
-                                setState(() {
-                                  _isPopular = val;
-                                });
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: SwitchListTile(
-                              title: Text(
-                                'Active Status',
-                                style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600),
-                              ),
-                              value: _isActive,
-                              activeColor: const Color(0xFF16A34A),
-                              contentPadding: EdgeInsets.zero,
-                              onChanged: (val) {
-                                setState(() {
-                                  _isActive = val;
-                                });
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
                     ],
                   ),
                 ),
               ),
+
+              const SizedBox(height: 20),
+              const Divider(height: 1, color: Color(0xFFE2E8F0)),
               const SizedBox(height: 16),
 
               // Actions
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  TextButton(
+                  OutlinedButton(
                     onPressed: () => Navigator.pop(context),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF475569),
+                      side: const BorderSide(color: Color(0xFFCBD5E1)),
+                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
                     child: Text(
                       'Cancel',
-                      style: GoogleFonts.inter(color: const Color(0xFF4B5563), fontWeight: FontWeight.w600),
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton(
                     onPressed: _submit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF16A34A),
+                      backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        side: const BorderSide(color: AppColors.accent, width: 1),
+                      ),
                     ),
                     child: Text(
                       'Update Plan',
-                      style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
                     ),
                   ),
                 ],
@@ -354,25 +550,55 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
     );
   }
 
-  InputDecoration _inputDecoration(String hint) {
+  Widget _buildFieldLabel(String label) {
+    return Text(
+      label,
+      style: GoogleFonts.inter(
+        fontSize: 13.5,
+        fontWeight: FontWeight.bold,
+        color: const Color(0xFF334155),
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration({
+    required String hint,
+    IconData? icon,
+    String? prefixText,
+  }) {
     return InputDecoration(
       hintText: hint,
+      hintStyle: GoogleFonts.inter(fontSize: 13.5, color: const Color(0xFF94A3B8)),
+      prefixText: prefixText,
+      prefixStyle: GoogleFonts.inter(
+        fontSize: 15,
+        fontWeight: FontWeight.bold,
+        color: AppColors.primary,
+      ),
+      prefixIcon: icon != null ? Icon(icon, size: 18, color: AppColors.primary) : null,
       filled: true,
-      fillColor: Colors.grey.withOpacity(0.03),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      fillColor: const Color(0xFFF8FAFC),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFF16A34A), width: 2),
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.8),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: Color(0xFFEF4444)),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.8),
       ),
     );
   }
 }
-

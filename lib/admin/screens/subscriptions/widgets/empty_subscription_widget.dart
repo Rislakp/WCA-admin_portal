@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class EmptySubscriptionWidget extends StatelessWidget {
@@ -32,13 +32,13 @@ class EmptySubscriptionWidget extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(20),
-              decoration: const BoxDecoration(
-                color: Color(0xFFF0FDF4), // light green
+              decoration: BoxDecoration(
+                color: const Color(0xFF5F0515).withValues(alpha: 0.08),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.card_membership_outlined,
-                color: Color(0xFF16A34A), // primary green
+                color: Color(0xFF5F0515),
                 size: 48,
               ),
             ),
@@ -56,7 +56,7 @@ class EmptySubscriptionWidget extends StatelessWidget {
               'Create your first subscription plan to offer pricing tiers to your academy students.',
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
-                fontSize: 16,
+                fontSize: 15,
                 color: const Color(0xFF4B5563),
                 height: 1.5,
               ),
@@ -70,12 +70,13 @@ class EmptySubscriptionWidget extends StatelessWidget {
                 style: GoogleFonts.inter(fontWeight: FontWeight.bold),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF16A34A),
+                backgroundColor: const Color(0xFF5F0515),
                 foregroundColor: Colors.white,
                 elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(color: Color(0xFFBD851E)),
                 ),
               ),
             ),

@@ -24,6 +24,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
   String _status = 'Published';
   String _description = '';
   String _image = 'menu_book'; // Default Icon code
+  String _courseBanner = '';
   bool _isSaving = false;
 
   final List<String> _categories = [
@@ -77,6 +78,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
         description: _description,
         image: _image, 
         duration: _duration.isNotEmpty ? _duration : '~10 Months',
+        courseBanner: _courseBanner,
       );
 
       await provider.addCourse(newCourse);
@@ -259,6 +261,16 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                             onChanged: (v) {
                               if (v != null) setState(() => _image = v);
                             },
+                          ),
+                          const SizedBox(height: 16),
+                          // Course Banner URL / Path
+                          TextFormField(
+                            decoration: const InputDecoration(
+                              labelText: 'Course Banner Image URL / Path',
+                              prefixIcon: Icon(Icons.image_outlined, size: 18),
+                              hintText: 'e.g. banner.png or https://example.com/banner.jpg',
+                            ),
+                            onSaved: (v) => _courseBanner = v?.trim() ?? '',
                           ),
                           const SizedBox(height: 16),
                           // Description

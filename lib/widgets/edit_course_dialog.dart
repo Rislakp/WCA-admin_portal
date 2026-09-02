@@ -28,6 +28,7 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
   late String _status;
   late String _description;
   late String _image;
+  late String _courseBanner;
   bool _isSaving = false;
 
   final List<String> _categories = [
@@ -73,6 +74,7 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
     _status = c.status;
     _description = c.description;
     _image = c.image;
+    _courseBanner = c.courseBanner ?? '';
 
     if (!_categories.contains(_category)) {
       _categories.add(_category);
@@ -102,6 +104,7 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
       status: _status,
       description: _description,
       image: _image,
+      courseBanner: _courseBanner,
     );
 
     try {
@@ -263,6 +266,17 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
                         onChanged: (v) {
                           if (v != null) setState(() => _image = v);
                         },
+                      ),
+                      const SizedBox(height: 16),
+                      // Course Banner URL / Path
+                      TextFormField(
+                        initialValue: _courseBanner,
+                        decoration: const InputDecoration(
+                          labelText: 'Course Banner Image URL / Path',
+                          prefixIcon: Icon(Icons.image_outlined, size: 18),
+                          hintText: 'e.g. banner.png or https://example.com/banner.jpg',
+                        ),
+                        onSaved: (v) => _courseBanner = v?.trim() ?? '',
                       ),
                       const SizedBox(height: 16),
                       // Description

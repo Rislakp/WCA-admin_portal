@@ -31,22 +31,34 @@ class UnifiedLessonActionModal {
     final textColor = isDark ? Colors.white : AppColors.textPrimary;
     final secColor = isDark ? const Color(0xFF94A3B8) : AppColors.textSecondary;
 
-    final videoList = videos ?? [
-      {'title': 'Part 1 — Core Concepts & Fundamentals.mp4', 'size': '24.5 MB'},
-      {'title': 'Part 2 — Clinical Case Demonstrations.mp4', 'size': '18.2 MB'},
-    ];
+    final videoList =
+        videos ??
+        [
+          {
+            'title': 'Part 1 — Core Concepts & Fundamentals.mp4',
+            'size': '24.5 MB',
+          },
+          {
+            'title': 'Part 2 — Clinical Case Demonstrations.mp4',
+            'size': '18.2 MB',
+          },
+        ];
 
-    final pdfList = pdfs ?? [
-      {'title': 'Lesson_Lecture_Notes_Summary.pdf', 'size': '1.8 MB'},
-      {'title': 'Clinical_Reference_Worksheet.pdf', 'size': '2.4 MB'},
-    ];
+    final pdfList =
+        pdfs ??
+        [
+          {'title': 'Lesson_Lecture_Notes_Summary.pdf', 'size': '1.8 MB'},
+          {'title': 'Clinical_Reference_Worksheet.pdf', 'size': '2.4 MB'},
+        ];
 
     showDialog(
       context: context,
       builder: (context) {
         return Dialog(
           backgroundColor: dialogBg,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxWidth: 580,
@@ -70,7 +82,11 @@ class UnifiedLessonActionModal {
                               color: AppColors.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(Icons.menu_book_rounded, color: AppColors.primary, size: 22),
+                            child: const Icon(
+                              Icons.menu_book_rounded,
+                              color: AppColors.primary,
+                              size: 22,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Text(
@@ -84,13 +100,22 @@ class UnifiedLessonActionModal {
                         ],
                       ),
                       IconButton(
-                        icon: Icon(Icons.close_rounded, size: 20, color: secColor),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 20,
+                          color: secColor,
+                        ),
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                     ],
                   ),
                   const SizedBox(height: 14),
-                  Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  Divider(
+                    height: 1,
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0),
+                  ),
                   const SizedBox(height: 14),
 
                   // Scrollable Body Content
@@ -102,19 +127,31 @@ class UnifiedLessonActionModal {
                           // 1. Module Title Banner
                           Container(
                             width: double.infinity,
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.primary.withValues(alpha: 0.06),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: AppColors.primary.withValues(alpha: 0.15)),
+                              border: Border.all(
+                                color: AppColors.primary.withValues(
+                                  alpha: 0.15,
+                                ),
+                              ),
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.folder_special_rounded, size: 16, color: AppColors.primary),
+                                const Icon(
+                                  Icons.folder_special_rounded,
+                                  size: 16,
+                                  color: AppColors.primary,
+                                ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    moduleTitle ?? "Module 1 — Introduction to Homeopathy",
+                                    moduleTitle ??
+                                        "Module 1 — Introduction to Homeopathy",
                                     style: GoogleFonts.inter(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.bold,
@@ -146,11 +183,20 @@ class UnifiedLessonActionModal {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primary.withValues(alpha: 0.08),
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.08,
+                                  ),
                                   borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                                  border: Border.all(
+                                    color: AppColors.primary.withValues(
+                                      alpha: 0.2,
+                                    ),
+                                  ),
                                 ),
                                 child: Text(
                                   type,
@@ -162,7 +208,10 @@ class UnifiedLessonActionModal {
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
                                   color: status.toLowerCase() == 'published'
                                       ? Colors.green.withValues(alpha: 0.1)
@@ -172,7 +221,9 @@ class UnifiedLessonActionModal {
                                 child: Text(
                                   status,
                                   style: GoogleFonts.inter(
-                                    color: status.toLowerCase() == 'published' ? Colors.green : Colors.orange,
+                                    color: status.toLowerCase() == 'published'
+                                        ? Colors.green
+                                        : Colors.orange,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 12,
                                   ),
@@ -182,16 +233,22 @@ class UnifiedLessonActionModal {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    isLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
+                                    isLocked
+                                        ? Icons.lock_rounded
+                                        : Icons.lock_open_rounded,
                                     size: 14,
-                                    color: isLocked ? Colors.orange : Colors.grey,
+                                    color: isLocked
+                                        ? Colors.orange
+                                        : Colors.grey,
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
                                     isLocked ? "Locked" : "Unlocked",
                                     style: GoogleFonts.inter(
                                       fontSize: 12,
-                                      color: isLocked ? Colors.orange : secColor,
+                                      color: isLocked
+                                          ? Colors.orange
+                                          : secColor,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -204,7 +261,11 @@ class UnifiedLessonActionModal {
                           // 3. Videos List Section (Item by Item)
                           Row(
                             children: [
-                              const Icon(Icons.play_circle_fill_rounded, size: 16, color: AppColors.primary),
+                              const Icon(
+                                Icons.play_circle_fill_rounded,
+                                size: 16,
+                                color: AppColors.primary,
+                              ),
                               const SizedBox(width: 6),
                               Text(
                                 "Videos List (${videoList.length})",
@@ -223,54 +284,93 @@ class UnifiedLessonActionModal {
                                 margin: const EdgeInsets.only(bottom: 8),
                                 padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                  color: isDark
+                                      ? const Color(0xFF0F172A)
+                                      : const Color(0xFFF8FAFC),
                                   borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                  border: Border.all(
+                                    color: isDark
+                                        ? const Color(0xFF334155)
+                                        : const Color(0xFFE2E8F0),
+                                  ),
                                 ),
                                 child: Row(
                                   children: [
                                     Container(
                                       padding: const EdgeInsets.all(6),
                                       decoration: BoxDecoration(
-                                        color: AppColors.primary.withValues(alpha: 0.1),
+                                        color: AppColors.primary.withValues(
+                                          alpha: 0.1,
+                                        ),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
-                                      child: const Icon(Icons.play_circle_fill_rounded, size: 18, color: AppColors.primary),
+                                      child: const Icon(
+                                        Icons.play_circle_fill_rounded,
+                                        size: 18,
+                                        color: AppColors.primary,
+                                      ),
                                     ),
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             video['title'] ?? 'Lecture Video',
-                                            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: textColor),
+                                            style: GoogleFonts.inter(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.bold,
+                                              color: textColor,
+                                            ),
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                           Text(
                                             "${video['size'] ?? '24.5 MB'} • MP4 Video",
-                                            style: GoogleFonts.inter(fontSize: 11, color: secColor),
+                                            style: GoogleFonts.inter(
+                                              fontSize: 11,
+                                              color: secColor,
+                                            ),
                                           ),
                                         ],
                                       ),
                                     ),
                                     OutlinedButton.icon(
                                       onPressed: () {
-                                        ScaffoldMessenger.of(context).showSnackBar(
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
                                           SnackBar(
-                                            content: Text("Playing ${video['title']}..."),
+                                            content: Text(
+                                              "Playing ${video['title']}...",
+                                            ),
                                             behavior: SnackBarBehavior.floating,
                                             width: 320,
                                           ),
                                         );
                                       },
-                                      icon: const Icon(Icons.play_arrow_rounded, size: 16),
-                                      label: Text("Play", style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
+                                      icon: const Icon(
+                                        Icons.play_arrow_rounded,
+                                        size: 16,
+                                      ),
+                                      label: Text(
+                                        "Play",
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
                                       style: OutlinedButton.styleFrom(
-                                        side: const BorderSide(color: AppColors.primary),
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                        side: const BorderSide(
+                                          color: AppColors.primary,
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
                                         minimumSize: Size.zero,
-                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
                                       ),
                                     ),
                                   ],
@@ -283,7 +383,11 @@ class UnifiedLessonActionModal {
                           // 4. PDFs & Attachments List Section (Item by Item)
                           Row(
                             children: [
-                              const Icon(Icons.picture_as_pdf_rounded, size: 16, color: Colors.redAccent),
+                              const Icon(
+                                Icons.picture_as_pdf_rounded,
+                                size: 16,
+                                color: Colors.redAccent,
+                              ),
                               const SizedBox(width: 6),
                               Text(
                                 "PDFs & Attachments (${pdfList.length})",
@@ -302,46 +406,75 @@ class UnifiedLessonActionModal {
                                 margin: const EdgeInsets.only(bottom: 8),
                                 padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                  color: isDark
+                                      ? const Color(0xFF0F172A)
+                                      : const Color(0xFFF8FAFC),
                                   borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                  border: Border.all(
+                                    color: isDark
+                                        ? const Color(0xFF334155)
+                                        : const Color(0xFFE2E8F0),
+                                  ),
                                 ),
                                 child: Row(
                                   children: [
                                     Container(
                                       padding: const EdgeInsets.all(6),
                                       decoration: BoxDecoration(
-                                        color: Colors.redAccent.withValues(alpha: 0.1),
+                                        color: Colors.redAccent.withValues(
+                                          alpha: 0.1,
+                                        ),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
-                                      child: const Icon(Icons.picture_as_pdf_rounded, size: 18, color: Colors.redAccent),
+                                      child: const Icon(
+                                        Icons.picture_as_pdf_rounded,
+                                        size: 18,
+                                        color: Colors.redAccent,
+                                      ),
                                     ),
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            pdf['title'] ?? 'Document Notes.pdf',
-                                            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: textColor),
+                                            pdf['title'] ??
+                                                'Document Notes.pdf',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.bold,
+                                              color: textColor,
+                                            ),
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                           Text(
                                             "${pdf['size'] ?? '1.8 MB'} • PDF Document",
-                                            style: GoogleFonts.inter(fontSize: 11, color: secColor),
+                                            style: GoogleFonts.inter(
+                                              fontSize: 11,
+                                              color: secColor,
+                                            ),
                                           ),
                                         ],
                                       ),
                                     ),
                                     IconButton(
-                                      icon: const Icon(Icons.visibility_outlined, size: 18, color: Colors.blue),
+                                      icon: const Icon(
+                                        Icons.visibility_outlined,
+                                        size: 18,
+                                        color: Colors.blue,
+                                      ),
                                       tooltip: "View PDF",
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),
                                       onPressed: () {
-                                        ScaffoldMessenger.of(context).showSnackBar(
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
                                           SnackBar(
-                                            content: Text("Viewing ${pdf['title']}..."),
+                                            content: Text(
+                                              "Viewing ${pdf['title']}...",
+                                            ),
                                             behavior: SnackBarBehavior.floating,
                                             width: 320,
                                           ),
@@ -350,14 +483,22 @@ class UnifiedLessonActionModal {
                                     ),
                                     const SizedBox(width: 8),
                                     IconButton(
-                                      icon: const Icon(Icons.download_rounded, size: 18, color: AppColors.primary),
+                                      icon: const Icon(
+                                        Icons.download_rounded,
+                                        size: 18,
+                                        color: AppColors.primary,
+                                      ),
                                       tooltip: "Download PDF",
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),
                                       onPressed: () {
-                                        ScaffoldMessenger.of(context).showSnackBar(
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
                                           SnackBar(
-                                            content: Text("Downloading ${pdf['title']}..."),
+                                            content: Text(
+                                              "Downloading ${pdf['title']}...",
+                                            ),
                                             behavior: SnackBarBehavior.floating,
                                             width: 320,
                                           ),
@@ -382,9 +523,16 @@ class UnifiedLessonActionModal {
                       OutlinedButton(
                         onPressed: () => Navigator.of(context).pop(),
                         style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                          side: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0),
+                          ),
                         ),
-                        child: Text("Close", style: GoogleFonts.inter(color: secColor)),
+                        child: Text(
+                          "Close",
+                          style: GoogleFonts.inter(color: secColor),
+                        ),
                       ),
                       if (onDeletePressed != null) ...[
                         const SizedBox(width: 10),
@@ -393,8 +541,15 @@ class UnifiedLessonActionModal {
                             Navigator.of(context).pop();
                             onDeletePressed();
                           },
-                          icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Colors.redAccent),
-                          label: Text("Delete", style: GoogleFonts.inter(color: Colors.redAccent)),
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 16,
+                            color: Colors.redAccent,
+                          ),
+                          label: Text(
+                            "Delete",
+                            style: GoogleFonts.inter(color: Colors.redAccent),
+                          ),
                           style: OutlinedButton.styleFrom(
                             side: const BorderSide(color: Colors.redAccent),
                           ),
@@ -408,7 +563,12 @@ class UnifiedLessonActionModal {
                             onEditPressed();
                           },
                           icon: const Icon(Icons.edit_rounded, size: 16),
-                          label: Text("Edit Lesson", style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+                          label: Text(
+                            "Edit Lesson",
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primary,
                             foregroundColor: Colors.white,
@@ -433,13 +593,19 @@ class UnifiedLessonActionModal {
     required String currentType,
     required String currentStatus,
     String? moduleTitle,
-    required Function(String updatedTitle, String updatedType, String updatedStatus) onSave,
+    required Function(
+      String updatedTitle,
+      String updatedType,
+      String updatedStatus,
+    )
+    onSave,
   }) {
     showDialog(
       context: context,
       builder: (context) => AddLessonDialog(
         isEdit: true,
-        initialModuleTitle: moduleTitle ?? "Module 1 — Introduction to Homeopathy",
+        initialModuleTitle:
+            moduleTitle ?? "Module 1 — Introduction to Homeopathy",
         initialLessonTitle: currentTitle,
         initialCategory: currentType,
         onUpdate: (data) {
@@ -469,14 +635,24 @@ class UnifiedLessonActionModal {
       builder: (context) {
         return AlertDialog(
           backgroundColor: dialogBg,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           title: Row(
             children: [
-              const Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 24),
+              const Icon(
+                Icons.warning_amber_rounded,
+                color: Colors.redAccent,
+                size: 24,
+              ),
               const SizedBox(width: 10),
               Text(
                 "Delete Lesson",
-                style: GoogleFonts.inter(color: textColor, fontWeight: FontWeight.bold, fontSize: 18),
+                style: GoogleFonts.inter(
+                  color: textColor,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
               ),
             ],
           ),
@@ -498,7 +674,10 @@ class UnifiedLessonActionModal {
                 backgroundColor: Colors.redAccent,
                 foregroundColor: Colors.white,
               ),
-              child: Text("Delete", style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+              child: Text(
+                "Delete",
+                style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         );
@@ -547,7 +726,10 @@ class UnifiedLessonActionModal {
         ),
         IconButton(
           onPressed: onDelete,
-          icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
+          icon: const Icon(
+            Icons.delete_outline_rounded,
+            color: Colors.redAccent,
+          ),
           iconSize: 18,
           tooltip: "Delete Lesson",
           constraints: const BoxConstraints(),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/models/course_model.dart';
+import 'package:homeopathy/services/course_api_service.dart';
 import 'course_view/add_lessons/add_lesson_dialog.dart';
 import 'course_view/widgets/unified_lesson_action_modal.dart';
 
@@ -447,19 +448,14 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             ),
             const SizedBox(width: 12),
             ElevatedButton.icon(
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (context) => const AddLessonDialog(),
-                );
-              },
+              onPressed: () => _showAddModuleDialogHeader(),
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Add Lesson'),
+              label: const Text('Add Module'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.textOnPrimary,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
               ),
@@ -509,6 +505,60 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                     color: AppColors.textMuted,
                     fontSize: 12,
                   ),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () {
+                        showDialog(
+                          context: context,
+                          builder: (context) => AddLessonDialog(
+                            courseId: widget.course.id,
+                            initialModuleTitle: mod['title'],
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.add_rounded, size: 16, color: AppColors.primary),
+                      label: Text(
+                        'Add Lesson',
+                        style: AppTextStyles.caption.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        backgroundColor: AppColors.primary.withValues(alpha: 0.08),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        size: 18,
+                        color: Color(0xFF4B5563),
+                      ),
+                      tooltip: 'Edit Module',
+                      onPressed: () => _showEditModuleDialog(mod),
+                    ),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 18,
+                        color: Color(0xFFEF4444),
+                      ),
+                      tooltip: 'Delete Module',
+                      onPressed: () => _showDeleteModuleDialog(mod),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: Color(0xFF4B5563),
+                      size: 22,
+                    ),
+                  ],
                 ),
                 children: [
                   Padding(
@@ -1622,6 +1672,234 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             content: Text("Lesson '${lesson['title']}' deleted successfully."),
             backgroundColor: AppColors.primary,
           ),
+        );
+      },
+    );
+  }
+
+  void _showEditModuleDialog(Map<String, dynamic> mod) {
+    final titleController = TextEditingController(text: mod['title'] ?? '');
+    final subtitleController = TextEditingController(text: mod['subtitle'] ?? '');
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            'Edit Module',
+            style: AppTextStyles.titleMedium.copyWith(
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleController,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Module Title',
+                  hintText: 'e.g. Module 1 — Introduction to Homeopathy',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: subtitleController,
+                decoration: const InputDecoration(
+                  labelText: 'Description / Subtitle',
+                  hintText: 'e.g. 3 Lessons • 2 Hours 0 Mins',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              onPressed: () async {
+                final newTitle = titleController.text.trim();
+                final newSubtitle = subtitleController.text.trim();
+                if (newTitle.isEmpty) return;
+
+                Navigator.pop(dialogContext);
+
+                try {
+                  if (widget.course.id.isNotEmpty) {
+                    await CourseApiService().updateModule(
+                      courseId: widget.course.id,
+                      moduleId: mod['id'] ?? '',
+                      moduleName: newTitle,
+                    );
+                  }
+                } catch (e) {
+                  debugPrint('Error updating module API: $e');
+                }
+
+                setState(() {
+                  mod['title'] = newTitle;
+                  mod['subtitle'] = newSubtitle;
+                });
+
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Module updated successfully to "$newTitle"'),
+                      backgroundColor: AppColors.primary,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              },
+              child: const Text('Save Changes', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showDeleteModuleDialog(Map<String, dynamic> mod) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            'Delete Module',
+            style: AppTextStyles.titleMedium.copyWith(
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFFEF4444),
+            ),
+          ),
+          content: Text(
+            'Are you sure you want to delete "${mod['title']}"? All associated lessons in this module will be permanently removed.',
+            style: AppTextStyles.bodyMedium,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              onPressed: () async {
+                Navigator.pop(dialogContext);
+
+                try {
+                  if (widget.course.id.isNotEmpty) {
+                    await CourseApiService().deleteModule(
+                      courseId: widget.course.id,
+                      moduleId: mod['id'] ?? '',
+                    );
+                  }
+                } catch (e) {
+                  debugPrint('Error deleting module API: $e');
+                }
+
+                setState(() {
+                  _modules.removeWhere((m) => m['id'] == mod['id']);
+                });
+
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Module "${mod['title']}" deleted successfully.'),
+                      backgroundColor: const Color(0xFFEF4444),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              },
+              child: const Text('Delete', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showAddModuleDialogHeader() {
+    final nameController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            '+ Add New Module',
+            style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.bold),
+          ),
+          content: TextField(
+            controller: nameController,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Module Title',
+              hintText: 'e.g. Module 1 — Fundamentals of Homeopathy',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              onPressed: () async {
+                final moduleName = nameController.text.trim();
+                if (moduleName.isEmpty) return;
+                Navigator.pop(dialogContext);
+
+                try {
+                  if (widget.course.id.isNotEmpty) {
+                    await CourseApiService().addModule(
+                      courseId: widget.course.id,
+                      moduleName: moduleName,
+                    );
+                  }
+                } catch (e) {
+                  debugPrint('Error adding module via API: $e');
+                }
+
+                setState(() {
+                  _modules.add({
+                    'id': 'mod_${DateTime.now().millisecondsSinceEpoch}',
+                    'title': moduleName,
+                    'subtitle': '0 Lessons • 0 Mins',
+                    'lessons': <Map<String, dynamic>>[],
+                  });
+                });
+
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Module "$moduleName" created successfully!'),
+                      backgroundColor: AppColors.primary,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              },
+              child: const Text('Create Module', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+          ],
         );
       },
     );

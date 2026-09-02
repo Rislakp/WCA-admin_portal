@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:homeopathy/responsive/extensions.dart';
@@ -89,16 +89,6 @@ class StudentBody extends StatelessWidget {
     }
   }
 
-  void _showExportSnackbar(BuildContext context) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Export feature coming soon'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
   void _approveStudent(BuildContext context, StudentModel student) async {
     final provider = context.read<StudentProvider>();
     await provider.approveStudent(student);
@@ -164,7 +154,7 @@ class StudentBody extends StatelessWidget {
          // SizedBox(height: spacing),
 
           SearchFilterBar(
-            onExportPressed: () => _showExportSnackbar(context),
+            onExportPressed: () => context.read<StudentProvider>().exportStudentsData(context),
             onAddStudentPressed: () => _showAddStudentDialog(context),
           ),
           SizedBox(height: spacing),

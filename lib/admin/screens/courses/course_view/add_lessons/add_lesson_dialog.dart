@@ -2,11 +2,13 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/utils/app_colors.dart';
 import '../course_content_screen.dart';
 
 class AddLessonDialog extends StatefulWidget {
   final bool isEdit;
+  final String? courseId;
   final String? initialModuleTitle;
   final String? initialLessonTitle;
   final String? initialCategory;
@@ -18,6 +20,7 @@ class AddLessonDialog extends StatefulWidget {
   const AddLessonDialog({
     super.key,
     this.isEdit = false,
+    this.courseId,
     this.initialModuleTitle,
     this.initialLessonTitle,
     this.initialCategory,
@@ -490,11 +493,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     // Changed to Colors.white for an exact match with the screenshot's crisp UI
     final fieldBg = isDark ? const Color(0xFF0F172A) : Colors.white;
 
-    // Mock modules for standalone mode if provider is not present
-    final modulesList = provider?.modules ?? [
-      ModuleContent(id: "mod-1", title: "Module 1 — Introduction to Homeopathy", lessons: []),
-      ModuleContent(id: "mod-2", title: "Module 2 — Chronic Miasms", lessons: []),
-    ];
+    // Modules list from live provider state
+    final modulesList = provider?.modules ?? [];
 
     if (_selectedModuleId == null && modulesList.isNotEmpty) {
       _selectedModuleId = modulesList.first.id;
@@ -558,9 +558,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // A. Module (Standard Text Input Field)
+                        // A. Target Module Field (Read-only / Fixed Context)
                         Text(
-                          "Module",
+                          "Target Module",
                           style: GoogleFonts.inter(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
@@ -570,13 +570,34 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                         const SizedBox(height: 8),
                         TextFormField(
                           controller: _moduleController,
-                          style: GoogleFonts.inter(color: textColor, fontSize: 15),
-                          validator: (val) => val == null || val.trim().isEmpty ? "Module is required" : null,
-                          decoration: _getInputDecoration(fieldBg, border).copyWith(
-                            hintText: "e.g. Module 1 — Introduction to Homeopathy",
-                            hintStyle: GoogleFonts.inter(
-                              color: isDark ? const Color(0xFF64748B) : const Color(0xFF9CA3AF),
-                              fontSize: 14,
+                          readOnly: true,
+                          enabled: false,
+                          style: GoogleFonts.inter(
+                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          decoration: InputDecoration(
+                            filled: true,
+                            fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                            prefixIcon: const Icon(Icons.folder_special_rounded, size: 18, color: Color(0xFF64748B)),
+                            suffixIcon: const Padding(
+                              padding: EdgeInsets.only(right: 12),
+                              child: Icon(Icons.lock_outline_rounded, size: 18, color: Color(0xFF94A3B8)),
+                            ),
+                            suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(
+                                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            disabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(
+                                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                              ),
                             ),
                           ),
                         ),
@@ -1055,8 +1076,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
 
                     // Add Lesson Button
                     ElevatedButton(
-                      onPressed: () {
+                      onPressed: () async {
                         if (_formKey.currentState!.validate()) {
+                          _formKey.currentState!.save();
                           if (widget.isEdit) {
                             if (widget.onUpdate != null) {
                               widget.onUpdate!({
@@ -1066,7 +1088,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                 'attachments': _attachments,
                               });
                             }
-                            Navigator.pop(context);
+                            Navigator.pop(context, true);
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
@@ -1079,11 +1101,39 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                               ),
                             );
                           } else {
-                            final targetModuleId = _selectedModuleId ?? (modulesList.isNotEmpty ? modulesList.first.id : 'mod-1');
+                            final typedModuleName = _moduleController.text.trim();
+                            // Find matching module by title or id, or fallback cleanly
+                            final matchedModule = modulesList.firstWhere(
+                              (m) => m.title.trim().toLowerCase() == typedModuleName.toLowerCase() || m.id == typedModuleName,
+                              orElse: () => modulesList.isNotEmpty ? modulesList.first : ModuleContent(id: typedModuleName, title: typedModuleName, lessons: []),
+                            );
+                            final targetModuleId = matchedModule.id.isNotEmpty ? matchedModule.id : typedModuleName;
+
+                            final lessonTitle = _titleController.text.trim();
+                            // Exact string expected by backend: "Live Class" | "Recorded Video" | "PDF Notes" | "Assignment"
+                            final lessonType = _selectedCategory;
+                            final fileOrLink = _selectedCategory == 'Live Class'
+                                ? _meetingUrlController.text.trim()
+                                : (_attachments.isNotEmpty ? _attachments.first.name : lessonTitle);
+
+                            if (widget.courseId != null && widget.courseId!.isNotEmpty && targetModuleId.isNotEmpty) {
+                              try {
+                                final apiService = CourseApiService();
+                                await apiService.addLesson(
+                                  courseId: widget.courseId!,
+                                  moduleId: targetModuleId,
+                                  lessonTitle: lessonTitle,
+                                  lessonType: lessonType,
+                                  fileOrLink: fileOrLink,
+                                );
+                              } catch (e) {
+                                debugPrint("API addLesson exception: $e");
+                              }
+                            }
 
                             final newLesson = LessonItem(
                               id: "l-${DateTime.now().millisecondsSinceEpoch}",
-                              title: _titleController.text.trim(),
+                              title: lessonTitle,
                               type: _selectedCategory == 'Live Class'
                                   ? LessonType.liveClass
                                   : (_selectedCategory == 'PDF Notes'
@@ -1100,23 +1150,25 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                               isLocked: false,
                             );
 
-                            if (provider != null) {
+                            if (provider != null && targetModuleId.isNotEmpty) {
                               provider.addLesson(targetModuleId, newLesson);
+                              provider.refreshModules();
                             }
 
-                            Navigator.pop(context);
-
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  "Lesson '${_titleController.text.trim()}' added successfully!",
-                                  style: GoogleFonts.inter(),
+                            if (context.mounted) {
+                              Navigator.pop(context, true);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    "Lesson '$lessonTitle' added successfully!",
+                                    style: GoogleFonts.inter(),
+                                  ),
+                                  backgroundColor: AppColors.primary,
+                                  behavior: SnackBarBehavior.floating,
+                                  width: 320,
                                 ),
-                                backgroundColor: AppColors.primary,
-                                behavior: SnackBarBehavior.floating,
-                                width: 320,
-                              ),
-                            );
+                              );
+                            }
                           }
                         }
                       },

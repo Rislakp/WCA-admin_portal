@@ -152,6 +152,8 @@ class CourseApiService {
         'duration': course.duration.isNotEmpty ? course.duration : '~10 Months',
         'status': course.status.isNotEmpty ? course.status : 'Published',
         'description': course.description,
+        if (course.courseBanner != null) 'courseBanner': course.courseBanner,
+        if (course.courseBanner != null) 'banner': course.courseBanner,
       };
 
       debugPrint('CourseAPI [POST]: ${ApiConstants.courses}');
@@ -209,6 +211,8 @@ class CourseApiService {
         'duration': course.duration.isNotEmpty ? course.duration : '~10 Months',
         'status': course.status.isNotEmpty ? course.status : 'Published',
         'description': course.description,
+        if (course.courseBanner != null) 'courseBanner': course.courseBanner,
+        if (course.courseBanner != null) 'banner': course.courseBanner,
       };
 
       final url = '${ApiConstants.courses}/${course.id}';
@@ -280,6 +284,87 @@ class CourseApiService {
       }
     } catch (e) {
       debugPrint('CourseAPI [DELETE] Exception: $e');
+      rethrow;
+    }
+  }
+
+  // GET: Fetch modules for a course GET /api/courses/:courseId/modules
+  Future<List<Map<String, dynamic>>> getModules(String courseId) async {
+    try {
+      final headers = await _getAuthHeaders();
+      final url = '${ApiConstants.courses}/$courseId/modules';
+      debugPrint('CourseAPI [GET Modules]: $url');
+
+      final response = await http
+          .get(Uri.parse(url), headers: headers)
+          .timeout(_timeout);
+
+      debugPrint('CourseAPI [GET Modules] Status: ${response.statusCode}');
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final dynamic decoded = json.decode(response.body);
+        List<dynamic> rawList = [];
+        if (decoded is List) {
+          rawList = decoded;
+        } else if (decoded is Map<String, dynamic>) {
+          if (decoded['data'] is List) {
+            rawList = decoded['data'];
+          } else if (decoded['modules'] is List) {
+            rawList = decoded['modules'];
+          } else if (decoded['data'] is Map<String, dynamic> &&
+              decoded['data']['modules'] is List) {
+            rawList = decoded['data']['modules'];
+          }
+        }
+        return rawList.whereType<Map<String, dynamic>>().toList();
+      }
+      return [];
+    } catch (e) {
+      debugPrint('CourseAPI [GET Modules] Exception: $e');
+      rethrow;
+    }
+  }
+
+  // POST: Add lesson to module POST /api/courses/:courseId/modules/:moduleId/lessons
+  Future<Map<String, dynamic>> addLesson({
+    required String courseId,
+    required String moduleId,
+    required String lessonTitle,
+    required String lessonType,
+    required String fileOrLink,
+  }) async {
+    try {
+      final headers = await _getAuthHeaders();
+      final url = '${ApiConstants.courses}/$courseId/modules/$moduleId/lessons';
+      final body = {
+        'lessonTitle': lessonTitle,
+        'lessonType': lessonType, // "Live Class" | "Recorded Video" | "PDF Notes" | "Assignment"
+        'fileOrLink': fileOrLink,
+      };
+
+      debugPrint('CourseAPI [POST Lesson]: $url');
+      debugPrint('CourseAPI [POST Lesson] Body: ${json.encode(body)}');
+
+      final response = await http
+          .post(
+            Uri.parse(url),
+            headers: headers,
+            body: json.encode(body),
+          )
+          .timeout(_timeout);
+
+      debugPrint('CourseAPI [POST Lesson] Status: ${response.statusCode}');
+      debugPrint('CourseAPI [POST Lesson] Response: ${response.body}');
+
+      final Map<String, dynamic> responseData = json.decode(response.body);
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return responseData['data'] ?? responseData['lesson'] ?? responseData;
+      } else {
+        final errorMessage = responseData['message'] ?? responseData['error'] ?? 'Failed to add lesson (${response.statusCode})';
+        throw Exception(errorMessage);
+      }
+    } catch (e) {
+      debugPrint('CourseAPI [POST Lesson] Exception: $e');
       rethrow;
     }
   }

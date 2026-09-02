@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/providers/subscription_plan_provider.dart';
 import 'package:homeopathy/admin/screens/live_classes/widgets/loading_widget.dart';
 import 'package:homeopathy/admin/screens/subscriptions/widgets/add_subscription_dialog.dart';
 import 'package:homeopathy/admin/screens/subscriptions/widgets/empty_subscription_widget.dart';
 import 'package:homeopathy/admin/screens/subscriptions/widgets/subscription_card.dart';
 import 'package:homeopathy/admin/screens/subscriptions/widgets/subscription_header.dart';
-import 'package:homeopathy/admin/screens/subscriptions/widgets/subscription_search_filter_bar.dart';
+import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
-
 
 class SubscriptionPlansScreen extends StatefulWidget {
   const SubscriptionPlansScreen({super.key});
@@ -38,15 +38,11 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Header Row
+              // 1. Header Section
               const SubscriptionHeader(),
               const SizedBox(height: 24),
 
-              // 2. Search & Filter Bar
-              const SubscriptionSearchFilterBar(),
-              const SizedBox(height: 24),
-
-              // 3. Grid / Empty / Loading Body Switcher
+              // 2. Grid / Empty / Loading Body Switcher
               Expanded(
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 300),
@@ -81,9 +77,13 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
               onSave: (newPlan) {
                 provider.addPlan(newPlan);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Subscription plan added successfully!'),
-                    backgroundColor: Color(0xFF16A34A),
+                  SnackBar(
+                    content: Text(
+                      'Subscription plan "${newPlan.planName}" added successfully!',
+                      style: GoogleFonts.inter(),
+                    ),
+                    backgroundColor: AppColors.primary,
+                    behavior: SnackBarBehavior.floating,
                   ),
                 );
               },
@@ -97,9 +97,9 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
       key: const ValueKey('grid'),
       builder: (context, constraints) {
         int crossAxisCount = 4;
-        if (constraints.maxWidth < 600) {
+        if (constraints.maxWidth < 650) {
           crossAxisCount = 1; // Mobile
-        } else if (constraints.maxWidth < 1000) {
+        } else if (constraints.maxWidth < 1100) {
           crossAxisCount = 2; // Tablet
         } else {
           crossAxisCount = 4; // Desktop
@@ -111,7 +111,7 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: 24,
             mainAxisSpacing: 24,
-            mainAxisExtent: 440, // fixed height for unified row lengths
+            mainAxisExtent: 475, // unified height for pricing card rows
           ),
           itemBuilder: (context, index) {
             final plan = provider.plans[index];
@@ -121,8 +121,12 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
                 provider.updatePlan(updated);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Plan "${updated.planName}" updated!'),
-                    backgroundColor: const Color(0xFF16A34A),
+                    content: Text(
+                      'Plan "${updated.planName}" updated successfully!',
+                      style: GoogleFonts.inter(),
+                    ),
+                    backgroundColor: AppColors.primary,
+                    behavior: SnackBarBehavior.floating,
                   ),
                 );
               },
@@ -130,8 +134,12 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
                 provider.deletePlan(deleted.id);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Plan "${deleted.planName}" deleted.'),
+                    content: Text(
+                      'Plan "${deleted.planName}" deleted.',
+                      style: GoogleFonts.inter(),
+                    ),
                     backgroundColor: const Color(0xFFEF4444),
+                    behavior: SnackBarBehavior.floating,
                     action: SnackBarAction(
                       label: 'Undo',
                       textColor: Colors.white,

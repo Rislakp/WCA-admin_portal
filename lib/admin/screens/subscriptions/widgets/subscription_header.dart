@@ -1,6 +1,7 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/providers/subscription_plan_provider.dart';
+import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'add_subscription_dialog.dart';
 
@@ -18,22 +19,8 @@ class SubscriptionHeader extends StatelessWidget {
         final textBlock = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Subscription Plans',
-              style: GoogleFonts.inter(
-                fontSize: 30,
-                fontWeight: FontWeight.bold,
-                color: const Color(0xFF111827),
-              ),
-            ),
             const SizedBox(height: 6),
-            Text(
-              'Manage pricing tiers available to students.',
-              style: GoogleFonts.inter(
-                fontSize: 17,
-                color: const Color(0xFF4B5563),
-              ),
-            ),
+           
           ],
         );
 
@@ -45,28 +32,39 @@ class SubscriptionHeader extends StatelessWidget {
                 onSave: (newPlan) {
                   provider.addPlan(newPlan);
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Subscription plan added successfully!'),
-                      backgroundColor: Color(0xFF16A34A),
+                    SnackBar(
+                      content: Text(
+                        'Subscription plan "${newPlan.planName}" added successfully!',
+                        style: GoogleFonts.inter(fontWeight: FontWeight.w500),
+                      ),
+                      backgroundColor: AppColors.primary,
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
                   );
                 },
               ),
             );
           },
-          icon: const Icon(Icons.add, size: 20),
+          icon: const Icon(Icons.add_rounded, size: 20, color: Colors.white),
           label: Text(
             'Add Plan',
-            style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16),
+            style: GoogleFonts.inter(
+              fontWeight: FontWeight.w700,
+              fontSize: 15,
+              color: Colors.white,
+            ),
           ),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF16A34A),
+            backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
             elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
+              side: const BorderSide(color: AppColors.accent, width: 1),
             ),
+            shadowColor: AppColors.primary.withValues(alpha: 0.3),
           ),
         );
 
@@ -96,4 +94,3 @@ class SubscriptionHeader extends StatelessWidget {
     );
   }
 }
-
