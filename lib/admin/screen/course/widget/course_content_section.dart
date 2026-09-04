@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../models/course_management_model.dart';
 import '../../../providers/course_management_provider.dart';
@@ -270,11 +270,34 @@ class _CourseContentSectionState extends State<CourseContentSection> {
           const SizedBox(height: 24),
           if (widget.course.modules.isEmpty)
             Container(
-              padding: const EdgeInsets.symmetric(vertical: 40),
+              padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
               child: const Center(
-                child: Text(
-                  'No content modules found. Add a lesson to get started.',
-                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 15),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.view_module_outlined,
+                      size: 44,
+                      color: Color(0xFF94A3B8),
+                    ),
+                    SizedBox(height: 12),
+                    Text(
+                      'No modules added yet',
+                      style: TextStyle(
+                        color: Color(0xFF0F172A),
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Add a module to get started.',
+                      style: TextStyle(
+                        color: Color(0xFF94A3B8),
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             )
@@ -353,9 +376,24 @@ class _CourseContentSectionState extends State<CourseContentSection> {
                               ? const Padding(
                                   padding: EdgeInsets.symmetric(vertical: 20),
                                   child: Center(
-                                    child: Text(
-                                      'No lessons in this module yet.',
-                                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.auto_stories_outlined,
+                                          size: 32,
+                                          color: Color(0xFF94A3B8),
+                                        ),
+                                        SizedBox(height: 8),
+                                        Text(
+                                          'No lessons available',
+                                          style: TextStyle(
+                                            color: Color(0xFF94A3B8),
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 )

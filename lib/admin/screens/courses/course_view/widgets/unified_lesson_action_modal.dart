@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/admin/screens/courses/course_view/add_lessons/add_lesson_dialog.dart';
+import 'package:homeopathy/utils/document_viewer_utils.dart';
 
 /// Unified action modal manager and widget builder for lesson rows.
 /// Handles View (item-by-item detailed metadata modal), Edit (pre-filled form modal with Update button),
@@ -402,6 +403,7 @@ class UnifiedLessonActionModal {
                           const SizedBox(height: 8),
                           Column(
                             children: pdfList.map((pdf) {
+                              final pdfUrl = pdf['url'] ?? pdf['path'] ?? pdf['fileOrLink'];
                               return Container(
                                 margin: const EdgeInsets.only(bottom: 8),
                                 padding: const EdgeInsets.all(10),
@@ -468,16 +470,10 @@ class UnifiedLessonActionModal {
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),
                                       onPressed: () {
-                                        ScaffoldMessenger.of(
+                                        DocumentViewerUtils.launchDocumentUrl(
                                           context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              "Viewing ${pdf['title']}...",
-                                            ),
-                                            behavior: SnackBarBehavior.floating,
-                                            width: 320,
-                                          ),
+                                          pdfUrl?.toString(),
+                                          title: pdf['title']?.toString(),
                                         );
                                       },
                                     ),
@@ -492,16 +488,10 @@ class UnifiedLessonActionModal {
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),
                                       onPressed: () {
-                                        ScaffoldMessenger.of(
+                                        DocumentViewerUtils.launchDocumentUrl(
                                           context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              "Downloading ${pdf['title']}...",
-                                            ),
-                                            behavior: SnackBarBehavior.floating,
-                                            width: 320,
-                                          ),
+                                          pdfUrl?.toString(),
+                                          title: pdf['title']?.toString(),
                                         );
                                       },
                                     ),
@@ -589,9 +579,14 @@ class UnifiedLessonActionModal {
   /// Opens a Pre-filled Edit Form Modal with Update button.
   static void showEditModal({
     required BuildContext context,
+    String? courseId,
+    String? moduleId,
+    String? lessonId,
     required String currentTitle,
     required String currentType,
     required String currentStatus,
+    String? durationOrPages,
+    String? mediaUrl,
     String? moduleTitle,
     required Function(
       String updatedTitle,
@@ -604,10 +599,15 @@ class UnifiedLessonActionModal {
       context: context,
       builder: (context) => AddLessonDialog(
         isEdit: true,
-        initialModuleTitle:
-            moduleTitle ?? "Module 1 — Introduction to Homeopathy",
+        courseId: courseId,
+        initialModuleId: moduleId,
+        initialLessonId: lessonId,
+        initialModuleTitle: moduleTitle ?? "Module Content",
         initialLessonTitle: currentTitle,
         initialCategory: currentType,
+        initialStatus: currentStatus,
+        initialDurationOrPages: durationOrPages,
+        initialMediaUrl: mediaUrl,
         onUpdate: (data) {
           onSave(
             data['title']?.toString() ?? currentTitle,
@@ -705,24 +705,24 @@ class UnifiedLessonActionModal {
           ),
           iconSize: 18,
           tooltip: isLocked ? "Unlock Lesson" : "Lock Lesson",
-          constraints: const BoxConstraints(),
-          padding: const EdgeInsets.all(8),
+          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+          padding: const EdgeInsets.all(6),
         ),
         IconButton(
           onPressed: onView,
           icon: const Icon(Icons.visibility_outlined, color: Colors.blue),
           iconSize: 18,
           tooltip: "View Lesson Details",
-          constraints: const BoxConstraints(),
-          padding: const EdgeInsets.all(8),
+          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+          padding: const EdgeInsets.all(6),
         ),
         IconButton(
           onPressed: onEdit,
           icon: const Icon(Icons.edit_outlined, color: Colors.green),
           iconSize: 18,
           tooltip: "Edit Lesson Details",
-          constraints: const BoxConstraints(),
-          padding: const EdgeInsets.all(8),
+          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+          padding: const EdgeInsets.all(6),
         ),
         IconButton(
           onPressed: onDelete,
@@ -732,8 +732,8 @@ class UnifiedLessonActionModal {
           ),
           iconSize: 18,
           tooltip: "Delete Lesson",
-          constraints: const BoxConstraints(),
-          padding: const EdgeInsets.all(8),
+          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+          padding: const EdgeInsets.all(6),
         ),
       ],
     );

@@ -69,7 +69,7 @@ class GrandMockPage extends StatelessWidget {
   // ============================================================
   Widget _stepIndicator(int currentStep, GrandMockProvider provider) {
     const List<String> steps = [
-      'Upload PDF',
+      'Upload File',
       'Exam Details',
       'MCQ Preview & Edit',
     ];
@@ -354,8 +354,8 @@ class GrandMockPage extends StatelessWidget {
                       icon: const Icon(Icons.file_upload_outlined),
                       label: Text(
                         provider.selectedPdf == null
-                            ? 'Choose PDF File'
-                            : 'Change PDF File',
+                            ? 'Choose Question File'
+                            : 'Change Question File',
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: primaryBlue,
@@ -398,7 +398,7 @@ class GrandMockPage extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              'PDF Extraction Error',
+                              'Extraction Error',
                               style: TextStyle(
                                 color: dangerRed,
                                 fontWeight: FontWeight.w700,
@@ -431,7 +431,7 @@ class GrandMockPage extends StatelessWidget {
                     const CircularProgressIndicator(color: primaryBlue),
                     const SizedBox(width: 16),
                     const Text(
-                      'Extracting MCQs from PDF...',
+                      'Extracting MCQs from File...',
                       style: TextStyle(
                         color: primaryBlue,
                         fontWeight: FontWeight.w600,
@@ -445,7 +445,7 @@ class GrandMockPage extends StatelessWidget {
                         if (provider.selectedPdf == null) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Please select a PDF file first.'),
+                              content: Text('Please select a file first.'),
                               backgroundColor: dangerRed,
                             ),
                           );
@@ -682,7 +682,7 @@ class GrandMockPage extends StatelessWidget {
                   final backBtn = OutlinedButton.icon(
                     onPressed: provider.previousStep,
                     icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                    label: const Text('Back to PDF'),
+                    label: const Text('Back to File Upload'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: darkText,
                       padding: const EdgeInsets.symmetric(
@@ -844,7 +844,7 @@ class GrandMockPage extends StatelessWidget {
                           ),
                           SizedBox(height: 8),
                           Text(
-                            'You can add questions manually or re-upload a PDF.',
+                            'You can add questions manually or re-upload a file.',
                             style: TextStyle(
                               color: secondaryText,
                               fontSize: 16,

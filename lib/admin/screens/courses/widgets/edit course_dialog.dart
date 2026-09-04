@@ -106,7 +106,7 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
 
       await provider.updateCourse(updated);
       if (mounted) {
-        Navigator.of(context).pop();
+        Navigator.of(context).pop(true);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Course updated successfully!'),

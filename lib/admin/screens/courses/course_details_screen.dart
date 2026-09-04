@@ -3,13 +3,14 @@ import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/models/course_model.dart';
 import 'package:homeopathy/services/course_api_service.dart';
+import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'course_view/add_lessons/add_lesson_dialog.dart';
 import 'course_view/widgets/unified_lesson_action_modal.dart';
 
 class CourseDetailsScreen extends StatefulWidget {
   final CourseModel course;
   final VoidCallback onBack;
-  final ValueChanged<String> onEditLesson;
+  final Function(String lessonTitle, [Map<String, dynamic>? lessonData]) onEditLesson;
 
   const CourseDetailsScreen({
     super.key,
@@ -31,114 +32,91 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 
 
 
-  // Mock modules data structure
-  final List<Map<String, dynamic>> _modules = [
-    {
-      'id': 'm1',
-      'title': 'Module 1 — Introduction to Homeopathy',
-      'subtitle': '3 Lessons • 2 Hours 0 Mins',
-      'lessons': [
-        {
-          'id': 'l1_1',
-          'title': '1.1 Fundamentals of Organon of Medicine',
-          'type': 'Recorded Video',
-          'duration': '45 mins',
-          'status': 'Published',
-          'icon': Icons.play_circle_fill_rounded,
-          'color': const Color(0xFF10B981), // Emerald
-          'bgColor': const Color(0xFFDCFCE7),
-        },
-        {
-          'id': 'l1_2',
-          'title': '1.2 Case Taking Techniques & Principles',
-          'type': 'Live Class',
-          'duration': '60 mins',
-          'status': 'Published',
-          'icon': Icons.video_camera_front_rounded,
-          'color': const Color(0xFF8B5CF6), // Purple
-          'bgColor': const Color(0xFFF3E8FF),
-        },
-        {
-          'id': 'l1_3',
-          'title': '1.3 Posology & Potency Selection Notes',
-          'type': 'PDF Notes',
-          'duration': '15 pages',
-          'status': 'Published',
-          'icon': Icons.picture_as_pdf_rounded,
-          'color': const Color(0xFFF59E0B), // Amber
-          'bgColor': const Color(0xFFFEF3C7),
-        },
-      ],
-    },
-    {
-      'id': 'm2',
-      'title': 'Module 2 — Organon & Chronic Diseases',
-      'subtitle': '3 Lessons • 2 Hours 25 Mins',
-      'lessons': [
-        {
-          'id': 'l2_1',
-          'title': '2.1 Theory of Miasms (Psora, Sycosis, Syphilis)',
-          'type': 'Recorded Video',
-          'duration': '50 mins',
-          'status': 'Published',
-          'icon': Icons.play_circle_fill_rounded,
-          'color': const Color(0xFF10B981),
-          'bgColor': const Color(0xFFDCFCE7),
-        },
-        {
-          'id': 'l2_2',
-          'title': '2.2 Chronic Case Evaluation & Hierarchy',
-          'type': 'Live Class',
-          'duration': '75 mins',
-          'status': 'Draft',
-          'icon': Icons.video_camera_front_rounded,
-          'color': const Color(0xFF8B5CF6),
-          'bgColor': const Color(0xFFF3E8FF),
-        },
-        {
-          'id': 'l2_3',
-          'title': '2.3 Symptom Grading Reference Guide',
-          'type': 'PDF Notes',
-          'duration': '22 pages',
-          'status': 'Published',
-          'icon': Icons.picture_as_pdf_rounded,
-          'color': const Color(0xFFF59E0B),
-          'bgColor': const Color(0xFFFEF3C7),
-        },
-      ],
-    },
-    {
-      'id': 'm3',
-      'title': 'Module 3 — Materia Medica & Therapeutics',
-      'subtitle': '2 Lessons • 1 Hour 10 Mins',
-      'lessons': [
-        {
-          'id': 'l3_1',
-          'title': '3.1 Polychrest Remedy Profiles (Sulphur, Calcarea)',
-          'type': 'Recorded Video',
-          'duration': '40 mins',
-          'status': 'Published',
-          'icon': Icons.play_circle_fill_rounded,
-          'color': const Color(0xFF10B981),
-          'bgColor': const Color(0xFFDCFCE7),
-        },
-        {
-          'id': 'l3_2',
-          'title': '3.2 Keynote Differentiation Matrix',
-          'type': 'PDF Notes',
-          'duration': '18 pages',
-          'status': 'Published',
-          'icon': Icons.picture_as_pdf_rounded,
-          'color': const Color(0xFFF59E0B),
-          'bgColor': const Color(0xFFFEF3C7),
-        },
-      ],
-    },
-  ];
+  bool _isLoadingModules = false;
+  List<Map<String, dynamic>> _modules = [];
 
   @override
   void initState() {
     super.initState();
+    _fetchModules();
+  }
+
+  Future<void> _fetchModules() async {
+    if (mounted) {
+      setState(() => _isLoadingModules = true);
+    }
+    try {
+      final apiModules = await CourseApiService().getModules(widget.course.id);
+      final List<Map<String, dynamic>> loadedModules = [];
+      for (var item in apiModules) {
+        final modId = item.id;
+        List<dynamic> rawLessons = item.lessons;
+        try {
+          final liveLessons = await CourseApiService().getLessons(
+            courseId: widget.course.id,
+            moduleId: modId,
+          );
+          if (liveLessons.isNotEmpty) {
+            rawLessons = liveLessons;
+          }
+        } catch (_) {}
+
+        final List<Map<String, dynamic>> parsedLessons = [];
+        for (var l in rawLessons) {
+          if (l is Map) {
+            final map = Map<String, dynamic>.from(l);
+            final lId = (map['_id'] ?? map['id'] ?? map['lessonId'] ?? '').toString();
+
+            Map<String, dynamic>? existingLesson;
+            for (var m in _modules) {
+              if (m['lessons'] is List) {
+                for (var existingL in m['lessons']) {
+                  if (existingL is Map && existingL['id'] == lId) {
+                    existingLesson = Map<String, dynamic>.from(existingL);
+                    break;
+                  }
+                }
+              }
+            }
+
+            final parsedTitle = (map['lessonTitle'] ?? map['title'] ?? map['name'] ?? '').toString();
+            final parsedDuration = (map['durationOrPages'] ?? map['duration'] ?? map['pages'] ?? '').toString();
+
+            parsedLessons.add({
+              'id': lId,
+              'moduleId': modId,
+              'title': parsedTitle.isNotEmpty ? parsedTitle : (existingLesson?['title'] ?? 'Untitled Lesson'),
+              'type': (map['lessonType'] ?? map['type'] ?? existingLesson?['type'] ?? 'Recorded Video').toString(),
+              'duration': parsedDuration.isNotEmpty ? parsedDuration : (existingLesson?['duration'] ?? ''),
+              'durationOrPages': parsedDuration.isNotEmpty ? parsedDuration : (existingLesson?['durationOrPages'] ?? ''),
+              'status': (map['status'] ?? existingLesson?['status'] ?? 'Published').toString(),
+              'mediaUrlOrPath': (map['mediaUrlOrPath'] ?? map['fileOrLink'] ?? existingLesson?['mediaUrlOrPath'] ?? '').toString(),
+              'videoParts': map['videoParts'] ?? existingLesson?['videoParts'] ?? [],
+              'attachments': map['attachments'] ?? existingLesson?['attachments'] ?? [],
+              'icon': Icons.play_circle_fill_rounded,
+              'color': const Color(0xFF10B981),
+              'bgColor': const Color(0xFFDCFCE7),
+            });
+          }
+        }
+
+        loadedModules.add({
+          'id': modId,
+          'title': item.title.isNotEmpty ? item.title : 'Untitled Module',
+          'subtitle': '${parsedLessons.length} Lessons',
+          'lessons': parsedLessons,
+        });
+      }
+      if (mounted) {
+        _modules = loadedModules;
+      }
+    } catch (e) {
+      debugPrint('Error loading modules: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingModules = false);
+      }
+    }
   }
 
   @override
@@ -147,8 +125,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     super.dispose();
   }
 
-  void _scrollToFormAndEdit(String lessonTitle) {
-    widget.onEditLesson(lessonTitle);
+  void _scrollToFormAndEdit(String lessonTitle, [Map<String, dynamic>? lessonData]) {
+    widget.onEditLesson(lessonTitle, lessonData);
   }
 
   @override
@@ -466,111 +444,182 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         const SizedBox(height: 16),
 
         // Modules List
-        Column(
-          children: _modules.map((mod) {
-            final lessons = (mod['lessons'] as List<Map<String, dynamic>>);
-            final filteredLessons = lessons.where((l) {
-              if (_searchQuery.trim().isEmpty) return true;
-              return l['title']
-                  .toString()
-                  .toLowerCase()
-                  .contains(_searchQuery.toLowerCase().trim());
-            }).toList();
-
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFF1F5F9)),
-                boxShadow: AppColors.softShadow,
-              ),
-              child: ExpansionTile(
-                initiallyExpanded: true,
-                shape: const Border(),
-                collapsedShape: const Border(),
-                tilePadding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                title: Text(
-                  mod['title'],
-                  style: AppTextStyles.titleSmall.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                  ),
+        _isLoadingModules
+            ? const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
                 ),
-                subtitle: Text(
-                  mod['subtitle'],
-                  style: AppTextStyles.caption.copyWith(
-                    color: AppColors.textMuted,
-                    fontSize: 12,
-                  ),
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextButton.icon(
-                      onPressed: () {
-                        showDialog(
-                          context: context,
-                          builder: (context) => AddLessonDialog(
-                            courseId: widget.course.id,
-                            initialModuleTitle: mod['title'],
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.add_rounded, size: 16, color: AppColors.primary),
-                      label: Text(
-                        'Add Lesson',
-                        style: AppTextStyles.caption.copyWith(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.bold,
+              )
+            : _modules.isEmpty
+                ? Container(
+                    padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFF1F5F9)),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.view_module_outlined,
+                          size: 48,
+                          color: AppColors.textMuted,
                         ),
-                      ),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        backgroundColor: AppColors.primary.withValues(alpha: 0.08),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'No modules added yet',
+                          style: AppTextStyles.titleSmall.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Click "Add Module" to create your first content module.',
+                          style: AppTextStyles.caption.copyWith(
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.edit_outlined,
-                        size: 18,
-                        color: Color(0xFF4B5563),
-                      ),
-                      tooltip: 'Edit Module',
-                      onPressed: () => _showEditModuleDialog(mod),
-                    ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        size: 18,
-                        color: Color(0xFFEF4444),
-                      ),
-                      tooltip: 'Delete Module',
-                      onPressed: () => _showDeleteModuleDialog(mod),
-                    ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: Color(0xFF4B5563),
-                      size: 22,
-                    ),
-                  ],
-                ),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(
-                        left: 16, right: 16, bottom: 16, top: 4),
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: filteredLessons.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: 10),
-                      itemBuilder: (context, idx) {
+                  )
+                : Column(
+                    children: _modules.map((mod) {
+                      final lessons = (mod['lessons'] as List<Map<String, dynamic>>);
+                      final filteredLessons = lessons.where((l) {
+                        if (_searchQuery.trim().isEmpty) return true;
+                        return l['title']
+                            .toString()
+                            .toLowerCase()
+                            .contains(_searchQuery.toLowerCase().trim());
+                      }).toList();
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFF1F5F9)),
+                          boxShadow: AppColors.softShadow,
+                        ),
+                        child: ExpansionTile(
+                          initiallyExpanded: true,
+                          shape: const Border(),
+                          collapsedShape: const Border(),
+                          tilePadding:
+                              const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                          title: Text(
+                            mod['title'],
+                            style: AppTextStyles.titleSmall.copyWith(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                            ),
+                          ),
+                          subtitle: Text(
+                            mod['subtitle'],
+                            style: AppTextStyles.caption.copyWith(
+                              color: AppColors.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton.icon(
+                                onPressed: () async {
+                                  final success = await showDialog<bool>(
+                                    context: context,
+                                    builder: (context) => AddLessonDialog(
+                                      courseId: widget.course.id,
+                                      initialModuleId: mod['id'],
+                                      initialModuleTitle: mod['title'],
+                                    ),
+                                  );
+                                  if (success == true) {
+                                    await _fetchModules();
+                                    if (mounted) setState(() {});
+                                  }
+                                },
+                                icon: const Icon(Icons.add_rounded, size: 16, color: AppColors.primary),
+                                label: Text(
+                                  'Add Lesson',
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  backgroundColor: AppColors.primary.withValues(alpha: 0.08),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.edit_outlined,
+                                  size: 18,
+                                  color: Color(0xFF4B5563),
+                                ),
+                                tooltip: 'Edit Module',
+                                onPressed: () => _showEditModuleDialog(mod),
+                              ),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 18,
+                                  color: Color(0xFFEF4444),
+                                ),
+                                tooltip: 'Delete Module',
+                                onPressed: () => _showDeleteModuleDialog(mod),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                color: Color(0xFF4B5563),
+                                size: 22,
+                              ),
+                            ],
+                          ),
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                  left: 16, right: 16, bottom: 16, top: 4),
+                              child: filteredLessons.isEmpty
+                                  ? Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 20),
+                                      child: Center(
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.auto_stories_outlined,
+                                              size: 32,
+                                              color: AppColors.textMuted,
+                                            ),
+                                            const SizedBox(height: 8),
+                                            Text(
+                                              'No lessons available',
+                                              style: AppTextStyles.caption.copyWith(
+                                                color: AppColors.textMuted,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    )
+                                  : ListView.separated(
+                                      shrinkWrap: true,
+                                      physics: const NeverScrollableScrollPhysics(),
+                                      itemCount: filteredLessons.length,
+                                      separatorBuilder: (context, index) =>
+                                          const SizedBox(height: 10),
+                                      itemBuilder: (context, idx) {
                         final lesson = filteredLessons[idx];
                         final lessonId = lesson['id'] as String;
                         final isLocked = _lockedLessons.contains(lessonId);
@@ -952,7 +1001,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                             'Edit / Update Class Content',
                                         onPressed: () {
                                           _scrollToFormAndEdit(
-                                              lesson['title'] as String);
+                                              lesson['title'] as String,
+                                              lesson);
                                         },
                                       ),
                                       IconButton(
@@ -1001,29 +1051,112 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 );
 }
 
-  // Detailed Lesson Material Breakdown (Recorded Class Parts + PDF Notes)
   Widget _buildLessonMaterialBreakdown(Map<String, dynamic> lesson) {
+    final rawType = (lesson['lessonType'] ?? lesson['type'] ?? 'Recorded Video').toString();
+    final isVideoOrLive = rawType.toLowerCase().contains('video') || rawType.toLowerCase().contains('live');
+    final mediaUrlOrPath = (lesson['mediaUrlOrPath'] ?? lesson['mediaUrl'] ?? '').toString();
+    final fileOrLink = (lesson['fileOrLink'] ?? '').toString();
+    final lessonTitle = (lesson['lessonTitle'] ?? lesson['title'] ?? 'Lesson').toString();
+    final durationOrPages = (lesson['durationOrPages'] ?? lesson['duration'] ?? '').toString();
+
+    // Extract or synthesize video parts
+    List<Map<String, dynamic>> videoParts = [];
+    if (lesson['videoParts'] is List && (lesson['videoParts'] as List).isNotEmpty) {
+      for (var vp in lesson['videoParts']) {
+        if (vp is Map) {
+          videoParts.add(Map<String, dynamic>.from(vp));
+        } else if (vp is String && vp.isNotEmpty) {
+          videoParts.add({'title': vp, 'subtitle': 'Video Part', 'url': mediaUrlOrPath});
+        }
+      }
+    }
+    if (videoParts.isEmpty && isVideoOrLive) {
+      final url = mediaUrlOrPath.isNotEmpty ? mediaUrlOrPath : (fileOrLink.isNotEmpty ? fileOrLink : '');
+      videoParts.add({
+        'title': 'Part 1: Main Video',
+        'subtitle': durationOrPages.isNotEmpty ? durationOrPages : 'Full Video Content',
+        'url': url,
+      });
+    }
+
+    // Extract or synthesize attachments
+    List<Map<String, dynamic>> attachments = [];
+    if (lesson['attachments'] is List && (lesson['attachments'] as List).isNotEmpty) {
+      for (var att in lesson['attachments']) {
+        if (att is Map) {
+          attachments.add(Map<String, dynamic>.from(att));
+        } else if (att is String && att.isNotEmpty) {
+          attachments.add({'name': att, 'size': 'Document File', 'url': att});
+        }
+      }
+    }
+    if (attachments.isEmpty && !isVideoOrLive) {
+      final fileName = fileOrLink.isNotEmpty
+          ? fileOrLink
+          : (mediaUrlOrPath.isNotEmpty ? mediaUrlOrPath : '${lessonTitle}_Notes.pdf');
+      attachments.add({
+        'name': fileName,
+        'size': durationOrPages.isNotEmpty ? durationOrPages : '1.8 MB • PDF Document',
+        'url': mediaUrlOrPath.isNotEmpty ? mediaUrlOrPath : fileOrLink,
+      });
+    }
+
+    final subItems = isVideoOrLive ? videoParts : attachments;
+    final headerTitle = isVideoOrLive
+        ? 'Recorded Class Parts (${subItems.length})'
+        : 'Notes & Attachments (${subItems.length})';
+
+    if (subItems.isEmpty) {
+      return Container(
+        margin: const EdgeInsets.only(top: 8, left: 16, right: 8, bottom: 4),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              isVideoOrLive ? Icons.video_library_rounded : Icons.picture_as_pdf_rounded,
+              size: 16,
+              color: AppColors.textMuted,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              isVideoOrLive ? 'No video parts uploaded yet' : 'No notes or attachments uploaded yet',
+              style: AppTextStyles.caption.copyWith(
+                color: AppColors.textMuted,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
-      margin: const EdgeInsets.only(top: 10),
+      margin: const EdgeInsets.only(top: 8, left: 16, right: 8, bottom: 4),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.softShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Section 1: Recorded Class Parts
           Row(
-            children: const [
-              Icon(Icons.video_library_rounded,
-                  size: 16, color: AppColors.primary),
-              SizedBox(width: 6),
+            children: [
+              Icon(
+                isVideoOrLive ? Icons.video_library_rounded : Icons.picture_as_pdf_rounded,
+                size: 16,
+                color: isVideoOrLive ? AppColors.primary : Colors.redAccent,
+              ),
+              const SizedBox(width: 6),
               Text(
-                'Recorded Class Parts (2)',
-                style: TextStyle(
+                headerTitle,
+                style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
                   color: AppColors.textPrimary,
@@ -1032,255 +1165,86 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.scaffoldBg,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.play_circle_fill_rounded,
-                    size: 20, color: AppColors.primary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text(
-                        'Part 1: Core Fundamentals & Principles',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12.5,
-                            color: AppColors.textPrimary),
-                      ),
-                      Text(
-                        'Duration: 45 mins • HD 1080p',
-                        style: TextStyle(
-                            fontSize: 11, color: AppColors.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Playing Part 1 video...'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.play_arrow_rounded,
-                      size: 16, color: AppColors.primary),
-                  label: const Text('Play',
-                      style: TextStyle(
-                          color: AppColors.primary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold)),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 4),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.scaffoldBg,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.play_circle_fill_rounded,
-                    size: 20, color: AppColors.primary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text(
-                        'Part 2: Clinical Practice & Case Studies',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12.5,
-                            color: AppColors.textPrimary),
-                      ),
-                      Text(
-                        'Duration: 35 mins • HD 1080p',
-                        style: TextStyle(
-                            fontSize: 11, color: AppColors.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Playing Part 2 video...'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.play_arrow_rounded,
-                      size: 16, color: AppColors.primary),
-                  label: const Text('Play',
-                      style: TextStyle(
-                          color: AppColors.primary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold)),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 4),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: subItems.length,
+            separatorBuilder: (context, idx) => const SizedBox(height: 6),
+            itemBuilder: (context, idx) {
+              final item = subItems[idx];
+              final titleStr = (item['title'] ?? item['name'] ?? 'Part ${idx + 1}').toString();
+              final subStr = (item['subtitle'] ?? item['duration'] ?? item['category'] ?? item['size'] ?? '').toString();
+              final urlStr = (item['url'] ?? item['path'] ?? item['mediaUrlOrPath'] ?? '').toString();
 
-          const SizedBox(height: 12),
-
-          // Section 2: Notes & PDF Attachments
-          Row(
-            children: const [
-              Icon(Icons.picture_as_pdf_rounded,
-                  size: 16, color: AppColors.primary),
-              SizedBox(width: 6),
-              Text(
-                'Notes & Attachments (2)',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                  color: AppColors.textPrimary,
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.scaffoldBg,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.picture_as_pdf_rounded,
-                    size: 20, color: Colors.redAccent),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text(
-                        'Organon_Aphorisms_Keynotes.pdf',
+                child: Row(
+                  children: [
+                    Icon(
+                      isVideoOrLive ? Icons.play_circle_fill_rounded : Icons.picture_as_pdf_rounded,
+                      size: 18,
+                      color: isVideoOrLive ? AppColors.primary : Colors.redAccent,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            titleStr,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12.5,
+                              color: AppColors.textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (subStr.isNotEmpty)
+                            Text(
+                              subStr,
+                              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                            ),
+                        ],
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () {
+                        final targetStr = urlStr.isNotEmpty ? urlStr : mediaUrlOrPath;
+                        DocumentViewerUtils.launchDocumentUrl(
+                          context,
+                          targetStr,
+                          title: titleStr,
+                        );
+                      },
+                      icon: Icon(
+                        isVideoOrLive ? Icons.play_arrow_rounded : Icons.download_rounded,
+                        size: 16,
+                        color: isVideoOrLive ? AppColors.primary : Colors.redAccent,
+                      ),
+                      label: Text(
+                        isVideoOrLive ? 'Play' : 'Download',
                         style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12.5,
-                            color: AppColors.textPrimary),
+                          color: isVideoOrLive ? AppColors.primary : Colors.redAccent,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                      Text(
-                        'Size: 1.8 MB • PDF Document',
-                        style: TextStyle(
-                            fontSize: 11, color: AppColors.textMuted),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                IconButton(
-                  icon: const Icon(Icons.visibility_outlined,
-                      size: 18, color: AppColors.primary),
-                  tooltip: 'View Document',
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Opening PDF document...'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                ),
-                IconButton(
-                  icon: const Icon(Icons.download_rounded,
-                      size: 18, color: AppColors.primary),
-                  tooltip: 'Download File',
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                            'Downloading Organon_Aphorisms_Keynotes.pdf...'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.scaffoldBg,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.picture_as_pdf_rounded,
-                    size: 20, color: Colors.redAccent),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text(
-                        'Clinical_Prescribing_Chart.pdf',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12.5,
-                            color: AppColors.textPrimary),
-                      ),
-                      Text(
-                        'Size: 2.4 MB • PDF Document',
-                        style: TextStyle(
-                            fontSize: 11, color: AppColors.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.visibility_outlined,
-                      size: 18, color: AppColors.primary),
-                  tooltip: 'View Document',
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Opening PDF document...'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                ),
-                IconButton(
-                  icon: const Icon(Icons.download_rounded,
-                      size: 18, color: AppColors.primary),
-                  tooltip: 'Download File',
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                            'Downloading Clinical_Prescribing_Chart.pdf...'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
+              );
+            },
           ),
         ],
       ),
@@ -1639,40 +1603,86 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   }
 
   // Unified Action Handler 2: Edit Dialog
-  void _showEditLessonDialog(BuildContext context, Map<String, dynamic> lesson) {
-    UnifiedLessonActionModal.showEditModal(
+  void _showEditLessonDialog(BuildContext context, Map<String, dynamic> lesson) async {
+    final moduleId = lesson['moduleId']?.toString() ?? (_modules.isNotEmpty ? _modules.first['id']?.toString() : '');
+    final lessonId = (lesson['id'] ?? lesson['_id'] ?? '').toString();
+
+    final result = await showDialog(
       context: context,
-      currentTitle: lesson['title']?.toString() ?? '',
-      currentType: lesson['type']?.toString() ?? 'Video Lesson',
-      currentStatus: lesson['status']?.toString() ?? 'Published',
-      onSave: (newTitle, newType, newStatus) {
-        setState(() {
-          lesson['title'] = newTitle;
-          lesson['type'] = newType;
-          lesson['status'] = newStatus;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text("Lesson '$newTitle' updated successfully."),
-            backgroundColor: AppColors.primary,
-          ),
-        );
-      },
+      builder: (ctx) => AddLessonDialog(
+        isEdit: true,
+        courseId: widget.course.id,
+        initialModuleId: moduleId,
+        initialLessonId: lessonId,
+        initialLessonTitle: lesson['title']?.toString() ?? '',
+        initialCategory: lesson['type']?.toString() ?? 'Recorded Video',
+        initialStatus: lesson['status']?.toString() ?? 'Published',
+        initialDurationOrPages: (lesson['durationOrPages'] ?? lesson['duration'] ?? '').toString(),
+        initialMediaUrl: (lesson['mediaUrlOrPath'] ?? '').toString(),
+        onUpdate: (data) {
+          if (mounted) {
+            setState(() {
+              if (data['title'] != null) lesson['title'] = data['title'];
+              if (data['type'] != null) lesson['type'] = data['type'];
+              if (data['durationOrPages'] != null) {
+                lesson['duration'] = data['durationOrPages'];
+                lesson['durationOrPages'] = data['durationOrPages'];
+              }
+            });
+          }
+        },
+      ),
     );
+
+    if ((result == true || result != null) && mounted) {
+      await _fetchModules();
+      setState(() {});
+    }
   }
 
   // Unified Action Handler 3: Delete Confirmation Dialog
   void _showDeleteLessonConfirmationDialog(BuildContext context, Map<String, dynamic> lesson) {
+    final lessonTitle = lesson['title']?.toString() ?? 'Lesson';
+    final moduleId = lesson['moduleId']?.toString() ?? (_modules.isNotEmpty ? _modules.first['id']?.toString() : '');
+    final lessonId = (lesson['id'] ?? lesson['_id'] ?? '').toString();
+    final messenger = ScaffoldMessenger.of(context);
+
     UnifiedLessonActionModal.showDeleteConfirmation(
       context: context,
-      title: lesson['title']?.toString() ?? 'Lesson',
-      onConfirmDelete: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text("Lesson '${lesson['title']}' deleted successfully."),
-            backgroundColor: AppColors.primary,
-          ),
-        );
+      title: lessonTitle,
+      onConfirmDelete: () async {
+        if (widget.course.id.isNotEmpty && moduleId != null && moduleId.isNotEmpty && lessonId.isNotEmpty) {
+          try {
+            await CourseApiService().deleteLesson(
+              courseId: widget.course.id,
+              moduleId: moduleId,
+              lessonId: lessonId,
+            );
+          } catch (e) {
+            debugPrint("API deleteLesson error: $e");
+          }
+        }
+
+        // Instant local state update
+        if (mounted) {
+          setState(() {
+            for (var mod in _modules) {
+              final lessons = mod['lessons'] as List<Map<String, dynamic>>?;
+              if (lessons != null) {
+                lessons.removeWhere((l) => (l['id'] ?? l['_id']) == lessonId || l['title'] == lessonTitle);
+              }
+            }
+          });
+
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text("Lesson '$lessonTitle' deleted successfully."),
+              backgroundColor: Colors.redAccent,
+              behavior: SnackBarBehavior.floating,
+              width: 320,
+            ),
+          );
+        }
       },
     );
   }

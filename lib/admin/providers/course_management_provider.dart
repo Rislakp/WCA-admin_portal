@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/models/course_management_model.dart';
+import 'package:homeopathy/admin/service/course/course_api_service.dart';
 
 class CourseManagementNotifier extends ChangeNotifier {
   String searchQuery = '';
@@ -30,67 +31,9 @@ class CourseManagementNotifier extends ChangeNotifier {
   final List<String> languages = ['All Languages', 'English', 'Hindi', 'Bilingual'];
   final List<String> sortOptions = ['Newest', 'Popularity', 'Rating', 'Price: Low to High'];
 
-  final List<CourseItem> _courses = [
-    const CourseItem(
-      id: 'WCA-01',
-      name: 'Advanced Materia Medica',
-      category: 'Materia Medica',
-      instructor: 'Dr. Renu Sharma',
-      duration: '32 Hours',
-      price: '₹2,499',
-      students: 425,
-      rating: 4.9,
-      status: 'Published',
-      thumbnailIcon: Icons.menu_book_rounded,
-      thumbnailBgColor: Color(0xFF16A34A),
-    ),
-    const CourseItem(
-      id: 'WCA-02',
-      name: 'Organon of Medicine',
-      category: 'Organon',
-      instructor: 'Dr. Arjun',
-      duration: '28 Hours',
-      price: '₹1,999',
-      students: 312,
-      rating: 4.8,
-      status: 'Published',
-      thumbnailIcon: Icons.psychology_rounded,
-      thumbnailBgColor: Color(0xFF2563EB),
-    ),
-    const CourseItem(
-      id: 'WCA-03',
-      name: 'Homeopathic Pharmacy',
-      category: 'Pharmacy',
-      instructor: 'Dr. Meera',
-      duration: '18 Hours',
-      price: '₹999',
-      students: 208,
-      rating: 4.6,
-      status: 'Draft',
-      thumbnailIcon: Icons.science_rounded,
-      thumbnailBgColor: Color(0xFFD97706),
-    ),
-    const CourseItem(
-      id: 'WCA-04',
-      name: 'Case Studies & Therapeutics',
-      category: 'Clinical',
-      instructor: 'Dr. Ahmed',
-      duration: '40 Hours',
-      price: '₹2,999',
-      students: 520,
-      rating: 4.9,
-      status: 'Published',
-      thumbnailIcon: Icons.medical_services_rounded,
-      thumbnailBgColor: Color(0xFF9333EA),
-    ),
-  ];
+  List<CourseItem> _courses = [];
 
-  final List<ActivityLog> activities = const [
-    ActivityLog(text: 'New course "Advanced Materia Medica" added', time: '12 mins ago', icon: Icons.add_circle_outline_rounded),
-    ActivityLog(text: 'Course "Organon of Medicine" updated', time: '1 hour ago', icon: Icons.edit_note_rounded),
-    ActivityLog(text: 'Draft "Homeopathic Pharmacy" awaiting approval', time: '3 hours ago', icon: Icons.pending_actions_rounded),
-    ActivityLog(text: 'New instructor Dr. Ahmed assigned', time: '5 hours ago', icon: Icons.person_add_alt_1_rounded),
-  ];
+  final List<ActivityLog> activities = const [];
 
   List<CourseItem> get filteredCourses {
     return _courses.where((c) {
@@ -125,91 +68,123 @@ class CourseManagementNotifier extends ChangeNotifier {
   List<VersionHistoryItem> versionHistory = [];
   bool isLoading = false;
 
+  Future<void> fetchCourses() async {
+    isLoading = true;
+    notifyListeners();
+    try {
+      final apiCourses = await CourseApiService().getCourses();
+      _courses = apiCourses.map((c) => CourseItem(
+        id: c.id,
+        name: c.title,
+        category: c.category,
+        instructor: c.instructor,
+        duration: c.duration,
+        price: '₹${c.price.toStringAsFixed(0)}',
+        students: c.students,
+        rating: 4.8,
+        status: c.status,
+        thumbnailIcon: Icons.menu_book_rounded,
+        thumbnailBgColor: const Color(0xFF16A34A),
+      )).toList();
+    } catch (e) {
+      debugPrint('Error fetching courses in provider: $e');
+      _courses = [];
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> fetchCourseDetails(String courseId) async {
     isLoading = true;
     notifyListeners();
 
     try {
-      await Future.delayed(const Duration(milliseconds: 600));
+      final apiModules = await CourseApiService().getModules(courseId);
+      final List<ModuleDetailModel> modules = [];
 
-      final modules = [
-        const ModuleDetailModel(
-          id: 'MOD-01',
-          title: 'Module 1 - Introduction to Homeopathy Principles',
-          lessons: [
-            LessonDetailModel(
-              id: 'LES-101',
-              title: 'Welcome & Course Overview',
-              subtitle: 'Recorded Video • 14:20',
-              type: LessonType.video,
-              status: 'Published',
-              isLocked: false,
-            ),
-            LessonDetailModel(
-              id: 'LES-102',
-              title: 'History of Dr. Samuel Hahnemann',
-              subtitle: 'PDF Document • 4.5 MB',
-              type: LessonType.file,
-              status: 'Published',
-              isLocked: false,
-            ),
-            LessonDetailModel(
-              id: 'LES-103',
-              title: 'Live Q&A foundational concepts',
-              subtitle: 'Live Session • Aug 15, 2:00 PM',
-              type: LessonType.live,
-              status: 'Draft',
-              isLocked: true,
-            ),
-          ],
-        ),
-        const ModuleDetailModel(
-          id: 'MOD-02',
-          title: 'Module 2 - Vital Force & Law of Similars',
-          lessons: [
-            LessonDetailModel(
-              id: 'LES-201',
-              title: 'Understanding the Law of Similars',
-              subtitle: 'Recorded Video • 35 mins',
-              type: LessonType.video,
-              status: 'Published',
-              isLocked: false,
-            ),
-          ],
-        ),
-      ];
+      for (var m in apiModules) {
+        final modId = (m['_id'] ?? m['id'] ?? '').toString();
+        final title = (m['moduleName'] ?? m['title'] ?? 'Untitled Module').toString();
+        List<dynamic> rawLessons = m['lessons'] ?? m['lessonList'] ?? [];
+        try {
+          final liveLessons = await CourseApiService().getLessons(
+            courseId: courseId,
+            moduleId: modId,
+          );
+          if (liveLessons.isNotEmpty) {
+            rawLessons = liveLessons;
+          }
+        } catch (_) {}
 
-      final existing = _courses.firstWhere((c) => c.id == courseId, orElse: () => _courses.first);
+        final List<LessonDetailModel> lessons = [];
+        for (var l in rawLessons) {
+          if (l is Map<String, dynamic>) {
+            final id = (l['_id'] ?? l['id'] ?? '').toString();
+            final lTitle = (l['lessonTitle'] ?? l['title'] ?? 'Untitled Lesson').toString();
+            final rawType = (l['lessonType'] ?? l['type'] ?? 'Recorded Video').toString();
+            final duration = (l['durationOrPages'] ?? l['duration'] ?? '').toString();
+            final status = (l['status'] ?? 'Published').toString();
+            final isLocked = l['isLocked'] == true;
+
+            LessonType type = LessonType.video;
+            if (rawType.toLowerCase().contains('live')) {
+              type = LessonType.live;
+            } else if (rawType.toLowerCase().contains('pdf') || rawType.toLowerCase().contains('file') || rawType.toLowerCase().contains('doc')) {
+              type = LessonType.file;
+            }
+
+            lessons.add(LessonDetailModel(
+              id: id,
+              title: lTitle,
+              subtitle: duration.isNotEmpty ? '$rawType • $duration' : rawType,
+              type: type,
+              status: status,
+              isLocked: isLocked,
+            ));
+          }
+        }
+
+        modules.add(ModuleDetailModel(
+          id: modId,
+          title: title,
+          lessons: lessons,
+        ));
+      }
+
+      CourseItem? existingItem;
+      try {
+        existingItem = _courses.firstWhere((c) => c.id == courseId);
+      } catch (_) {}
 
       selectedCourseData = CourseDetailModel(
-        id: existing.id,
-        title: existing.name,
-        description: 'Master the fundamental laws, concepts of Vital Force, Potentization, and chronic disease theory in classical homeopathic medicine. Designed for advanced clinical practice.',
-        instructor: existing.instructor,
-        duration: existing.duration,
-        students: existing.students,
-        price: existing.price,
-        status: existing.status,
-        isBestseller: existing.id == 'WCA-01',
+        id: courseId,
+        title: existingItem?.name ?? 'Course Details',
+        description: 'Course content and curriculum modules.',
+        instructor: existingItem?.instructor ?? 'Instructor',
+        duration: existingItem?.duration ?? '~10 Months',
+        students: existingItem?.students ?? 0,
+        price: existingItem?.price ?? 'Free',
+        status: existingItem?.status ?? 'Published',
+        isBestseller: false,
         modules: modules,
       );
 
-      versionHistory = [
-        const VersionHistoryItem(
-          id: 'V-1',
-          action: 'Replaced lesson video for "Understanding the Law of Similars"',
-          author: 'Dr. Renu Sharma',
-          timestamp: '2 hours ago',
-        ),
-        const VersionHistoryItem(
-          id: 'V-2',
-          action: 'Updated lesson description and metadata for Module 1 overview',
-          author: 'Admin Support',
-          timestamp: '1 day ago',
-        ),
-      ];
+      versionHistory = [];
     } catch (e) {
       debugPrint('Error fetching details: $e');
+      selectedCourseData = CourseDetailModel(
+        id: courseId,
+        title: 'Course Details',
+        description: '',
+        instructor: '',
+        duration: '',
+        students: 0,
+        price: '',
+        status: 'Published',
+        isBestseller: false,
+        modules: [],
+      );
     } finally {
       isLoading = false;
       notifyListeners();

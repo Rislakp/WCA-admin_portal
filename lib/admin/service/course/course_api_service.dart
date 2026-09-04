@@ -90,19 +90,15 @@ class CourseApiService {
           }
         }
 
-        final parsedList = rawList
+        return rawList
             .whereType<Map<String, dynamic>>()
             .map((item) => CourseModel.fromJson(item))
             .toList();
-
-        if (parsedList.isNotEmpty) {
-          return parsedList;
-        }
       }
-      return initialCourses;
+      return [];
     } catch (e) {
-      debugPrint('CourseAPI [GET] Exception: $e. Returning initial courses.');
-      return initialCourses;
+      debugPrint('CourseAPI [GET] Exception: $e.');
+      return [];
     }
   }
 
@@ -306,22 +302,69 @@ class CourseApiService {
         List<dynamic> rawList = [];
         if (decoded is List) {
           rawList = decoded;
-        } else if (decoded is Map<String, dynamic>) {
-          if (decoded['data'] is List) {
-            rawList = decoded['data'];
-          } else if (decoded['modules'] is List) {
-            rawList = decoded['modules'];
-          } else if (decoded['data'] is Map<String, dynamic> &&
-              decoded['data']['modules'] is List) {
-            rawList = decoded['data']['modules'];
+        } else if (decoded is Map) {
+          final map = Map<String, dynamic>.from(decoded);
+          if (map['data'] is List) {
+            rawList = map['data'];
+          } else if (map['modules'] is List) {
+            rawList = map['modules'];
+          } else if (map['data'] is Map && map['data']['modules'] is List) {
+            rawList = map['data']['modules'];
           }
         }
-        return rawList.whereType<Map<String, dynamic>>().toList();
+        return rawList
+            .where((item) => item is Map)
+            .map((item) => Map<String, dynamic>.from(item as Map))
+            .toList();
       }
       return [];
     } catch (e) {
       debugPrint('CourseAPI [GET Modules] Exception: $e');
       rethrow;
+    }
+  }
+
+  // GET: Fetch all lessons in a module GET /api/courses/:courseId/modules/:moduleId/lessons
+  Future<List<Map<String, dynamic>>> getLessons({
+    required String courseId,
+    required String moduleId,
+  }) async {
+    final url = Uri.parse(ApiConstants.lessons(courseId.trim(), moduleId.trim()));
+    final headers = await _getAuthHeaders();
+
+    debugPrint('CourseAPI [GET Lessons]: $url');
+
+    try {
+      final response = await http.get(url, headers: headers).timeout(_timeout);
+      debugPrint('CourseAPI [GET Lessons] Status: ${response.statusCode}');
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final dynamic decoded = json.decode(response.body);
+        List<dynamic> rawList = [];
+
+        if (decoded is List) {
+          rawList = decoded;
+        } else if (decoded is Map) {
+          final map = Map<String, dynamic>.from(decoded);
+          if (map['data'] is List) {
+            rawList = map['data'];
+          } else if (map['lessons'] is List) {
+            rawList = map['lessons'];
+          } else if (map['data'] is Map && map['data']['lessons'] is List) {
+            rawList = map['data']['lessons'];
+          }
+        }
+
+        return rawList
+            .where((item) => item is Map)
+            .map((item) => Map<String, dynamic>.from(item as Map))
+            .toList();
+      } else {
+        return [];
+      }
+    } catch (e) {
+      debugPrint('CourseAPI [GET Lessons] Exception: $e');
+      return [];
     }
   }
 
@@ -331,15 +374,23 @@ class CourseApiService {
     required String moduleId,
     required String lessonTitle,
     required String lessonType,
-    required String fileOrLink,
+    String durationOrPages = '45 mins',
+    String status = 'Published',
+    String? mediaUrlOrPath,
+    List<dynamic> videoParts = const [],
+    String? fileOrLink,
   }) async {
     try {
       final headers = await _getAuthHeaders();
-      final url = '${ApiConstants.courses}/$courseId/modules/$moduleId/lessons';
+      final url = ApiConstants.lessons(courseId.trim(), moduleId.trim());
       final body = {
         'lessonTitle': lessonTitle,
         'lessonType': lessonType, // "Live Class" | "Recorded Video" | "PDF Notes" | "Assignment"
-        'fileOrLink': fileOrLink,
+        'durationOrPages': durationOrPages,
+        'status': status,
+        'mediaUrlOrPath': mediaUrlOrPath ?? fileOrLink ?? '',
+        'videoParts': videoParts,
+        if (fileOrLink != null && fileOrLink.isNotEmpty) 'fileOrLink': fileOrLink,
       };
 
       debugPrint('CourseAPI [POST Lesson]: $url');
@@ -365,6 +416,96 @@ class CourseApiService {
       }
     } catch (e) {
       debugPrint('CourseAPI [POST Lesson] Exception: $e');
+      rethrow;
+    }
+  }
+
+  // PUT: Update lesson PUT /api/courses/:courseId/modules/:moduleId/lessons/:lessonId
+  Future<Map<String, dynamic>> updateLesson({
+    required String courseId,
+    required String moduleId,
+    required String lessonId,
+    String? lessonTitle,
+    String? lessonType,
+    String? durationOrPages,
+    String? status,
+    String? mediaUrlOrPath,
+    List<dynamic>? videoParts,
+    bool? isLocked,
+  }) async {
+    try {
+      final headers = await _getAuthHeaders();
+      final url = ApiConstants.lessonById(courseId.trim(), moduleId.trim(), lessonId.trim());
+      final Map<String, dynamic> bodyData = {};
+      if (lessonTitle != null) bodyData['lessonTitle'] = lessonTitle;
+      if (lessonType != null) bodyData['lessonType'] = lessonType;
+      if (durationOrPages != null) bodyData['durationOrPages'] = durationOrPages;
+      if (status != null) bodyData['status'] = status;
+      if (mediaUrlOrPath != null) bodyData['mediaUrlOrPath'] = mediaUrlOrPath;
+      if (videoParts != null) bodyData['videoParts'] = videoParts;
+      if (isLocked != null) bodyData['isLocked'] = isLocked;
+
+      final body = json.encode(bodyData);
+
+      debugPrint('CourseAPI [PUT Lesson]: $url');
+      debugPrint('CourseAPI [PUT Lesson] Body: $body');
+
+      final response = await http
+          .put(
+            Uri.parse(url),
+            headers: headers,
+            body: body,
+          )
+          .timeout(_timeout);
+
+      debugPrint('CourseAPI [PUT Lesson] Status: ${response.statusCode}');
+      debugPrint('CourseAPI [PUT Lesson] Response: ${response.body}');
+
+      final Map<String, dynamic> responseData = json.decode(response.body);
+      if (response.statusCode == 200 || response.statusCode == 201 || response.statusCode == 204) {
+        if (responseData['data'] is Map<String, dynamic>) {
+          return responseData['data'];
+        } else if (responseData['lesson'] is Map<String, dynamic>) {
+          return responseData['lesson'];
+        }
+        return responseData;
+      } else {
+        final errorMessage = responseData['message'] ?? responseData['error'] ?? 'Failed to update lesson (${response.statusCode})';
+        throw Exception(errorMessage);
+      }
+    } catch (e) {
+      debugPrint('CourseAPI [PUT Lesson] Exception: $e');
+      rethrow;
+    }
+  }
+
+  // DELETE: Delete lesson DELETE /api/courses/:courseId/modules/:moduleId/lessons/:lessonId
+  Future<bool> deleteLesson({
+    required String courseId,
+    required String moduleId,
+    required String lessonId,
+  }) async {
+    try {
+      final headers = await _getAuthHeaders();
+      final url = ApiConstants.lessonById(courseId.trim(), moduleId.trim(), lessonId.trim());
+
+      debugPrint('CourseAPI [DELETE Lesson]: $url');
+
+      final response = await http
+          .delete(Uri.parse(url), headers: headers)
+          .timeout(_timeout);
+
+      debugPrint('CourseAPI [DELETE Lesson] Status: ${response.statusCode}');
+
+      if (response.statusCode == 200 || response.statusCode == 204) {
+        return true;
+      } else {
+        final Map<String, dynamic> responseData = json.decode(response.body);
+        final errorMessage = responseData['message'] ?? responseData['error'] ?? 'Failed to delete lesson (${response.statusCode})';
+        throw Exception(errorMessage);
+      }
+    } catch (e) {
+      debugPrint('CourseAPI [DELETE Lesson] Exception: $e');
       rethrow;
     }
   }

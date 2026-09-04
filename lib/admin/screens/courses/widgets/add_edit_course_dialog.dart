@@ -79,7 +79,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
         await provider.updateCourse(updatedCourse);
 
         if (mounted) {
-          Navigator.of(context).pop();
+          Navigator.of(context).pop(true);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Course "$title" updated successfully!'),
@@ -106,7 +106,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
         await provider.addCourse(newCourse);
 
         if (mounted) {
-          Navigator.of(context).pop();
+          Navigator.of(context).pop(true);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Course "$title" created successfully!'),

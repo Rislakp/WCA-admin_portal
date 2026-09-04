@@ -9,9 +9,14 @@ import '../course_content_screen.dart';
 class AddLessonDialog extends StatefulWidget {
   final bool isEdit;
   final String? courseId;
+  final String? initialModuleId;
   final String? initialModuleTitle;
+  final String? initialLessonId;
   final String? initialLessonTitle;
   final String? initialCategory;
+  final String? initialStatus;
+  final String? initialDurationOrPages;
+  final String? initialMediaUrl;
   final String? initialMeetingUrl;
   final String? initialScheduleTime;
   final List<LessonAttachmentItem>? initialAttachments;
@@ -21,9 +26,14 @@ class AddLessonDialog extends StatefulWidget {
     super.key,
     this.isEdit = false,
     this.courseId,
+    this.initialModuleId,
     this.initialModuleTitle,
+    this.initialLessonId,
     this.initialLessonTitle,
     this.initialCategory,
+    this.initialStatus,
+    this.initialDurationOrPages,
+    this.initialMediaUrl,
     this.initialMeetingUrl,
     this.initialScheduleTime,
     this.initialAttachments,
@@ -53,8 +63,6 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
   final _typeController = TextEditingController(text: 'Recorded Video Part 1');
   
   String? _selectedModuleId;
-  final LessonType _selectedType = LessonType.liveClass;
-  
   String _selectedCategory = 'Recorded Video';
   final _scheduleTimeController = TextEditingController(text: 'Today, 10:00 AM - 11:30 AM');
   final _platformController = TextEditingController(text: 'Zoom Video Conference');
@@ -87,14 +95,6 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
   ];
 
   final List<LessonAttachmentItem> _attachments = [];
-  final List<String> _attachmentCategories = [
-    'Video Part 1',
-    'Video Part 2',
-    'Video Part 3',
-    'Lecture Notes PDF',
-    'Reference Material',
-    'Assignment PDF',
-  ];
   
   bool _isPlayingVideo = false;
   int _activeVideoPartIndex = 0;
@@ -103,6 +103,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialModuleId != null && widget.initialModuleId!.isNotEmpty) {
+      _selectedModuleId = widget.initialModuleId;
+    }
     if (widget.initialModuleTitle != null && widget.initialModuleTitle!.isNotEmpty) {
       _moduleController.text = widget.initialModuleTitle!;
     }
@@ -1101,66 +1104,148 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                               ),
                             );
                           } else {
-                            final typedModuleName = _moduleController.text.trim();
-                            // Find matching module by title or id, or fallback cleanly
-                            final matchedModule = modulesList.firstWhere(
-                              (m) => m.title.trim().toLowerCase() == typedModuleName.toLowerCase() || m.id == typedModuleName,
-                              orElse: () => modulesList.isNotEmpty ? modulesList.first : ModuleContent(id: typedModuleName, title: typedModuleName, lessons: []),
-                            );
-                            final targetModuleId = matchedModule.id.isNotEmpty ? matchedModule.id : typedModuleName;
+                            // Resolve target module's database ObjectId (_id)
+                            String targetModuleId = widget.initialModuleId ?? '';
+                            if (targetModuleId.isEmpty && _selectedModuleId != null && _selectedModuleId!.isNotEmpty) {
+                              targetModuleId = _selectedModuleId!;
+                            }
+                            if (targetModuleId.isEmpty && modulesList.isNotEmpty) {
+                              final typedModuleName = _moduleController.text.trim().toLowerCase();
+                              final matchedModule = modulesList.firstWhere(
+                                (m) => m.id == typedModuleName || m.title.trim().toLowerCase() == typedModuleName || m.title.toLowerCase().contains(typedModuleName),
+                                orElse: () => modulesList.first,
+                              );
+                              targetModuleId = matchedModule.id;
+                            }
+
+                            final targetCourseId = widget.courseId ?? provider?.courseId;
 
                             final lessonTitle = _titleController.text.trim();
-                            // Exact string expected by backend: "Live Class" | "Recorded Video" | "PDF Notes" | "Assignment"
                             final lessonType = _selectedCategory;
-                            final fileOrLink = _selectedCategory == 'Live Class'
-                                ? _meetingUrlController.text.trim()
-                                : (_attachments.isNotEmpty ? _attachments.first.name : lessonTitle);
 
-                            if (widget.courseId != null && widget.courseId!.isNotEmpty && targetModuleId.isNotEmpty) {
+                            String durationOrPages = '45 mins';
+                            if (_selectedCategory == 'Live Class') {
+                              durationOrPages = _scheduleTimeController.text.trim().isNotEmpty
+                                  ? _scheduleTimeController.text.trim()
+                                  : '1 hour';
+                            } else if (_selectedCategory == 'Recorded Video') {
+                              durationOrPages = '${_attachments.isNotEmpty ? _attachments.length : 1} Parts';
+                            } else if (_selectedCategory == 'PDF Notes') {
+                              durationOrPages = '${_attachments.isNotEmpty ? _attachments.length * 5 : 15} pages';
+                            }
+
+                            String mediaUrlOrPath = '';
+                            if (_selectedCategory == 'Live Class') {
+                              mediaUrlOrPath = _meetingUrlController.text.trim().isNotEmpty
+                                  ? _meetingUrlController.text.trim()
+                                  : 'https://zoom.us/j/123456789';
+                            } else if (_attachments.isNotEmpty) {
+                              mediaUrlOrPath = _attachments.first.name;
+                            } else {
+                              mediaUrlOrPath = 'https://example.com/video.mp4';
+                            }
+
+                            final videoPartsList = _attachments
+                                .where((a) => a.category.startsWith('Video Part'))
+                                .map((a) => {'title': a.name, 'subtitle': a.category, 'url': a.name})
+                                .toList();
+                            final attachmentsList = _attachments
+                                .where((a) => !a.category.startsWith('Video Part'))
+                                .map((a) => {'name': a.name, 'size': 'Attachment File', 'url': a.name})
+                                .toList();
+
+                            if (widget.isEdit && targetCourseId != null && targetCourseId.isNotEmpty && targetModuleId.isNotEmpty && widget.initialLessonId != null && widget.initialLessonId!.isNotEmpty) {
+                              try {
+                                final apiService = CourseApiService();
+                                await apiService.updateLesson(
+                                  courseId: targetCourseId,
+                                  moduleId: targetModuleId,
+                                  lessonId: widget.initialLessonId!,
+                                  lessonTitle: lessonTitle,
+                                  lessonType: lessonType,
+                                  durationOrPages: durationOrPages,
+                                  status: widget.initialStatus ?? 'Published',
+                                  mediaUrlOrPath: mediaUrlOrPath,
+                                  videoParts: videoPartsList,
+                                );
+
+                                if (provider != null) {
+                                  await provider.fetchLessonsForModule(targetModuleId);
+                                }
+                              } catch (e) {
+                                debugPrint("API updateLesson exception: $e");
+                              }
+                            } else if (!widget.isEdit && targetCourseId != null && targetCourseId.isNotEmpty && targetModuleId.isNotEmpty) {
                               try {
                                 final apiService = CourseApiService();
                                 await apiService.addLesson(
-                                  courseId: widget.courseId!,
+                                  courseId: targetCourseId,
                                   moduleId: targetModuleId,
                                   lessonTitle: lessonTitle,
                                   lessonType: lessonType,
-                                  fileOrLink: fileOrLink,
+                                  durationOrPages: durationOrPages,
+                                  status: 'Published',
+                                  mediaUrlOrPath: mediaUrlOrPath,
+                                  videoParts: videoPartsList,
+                                  fileOrLink: mediaUrlOrPath,
                                 );
+
+                                // Immediately GET re-fetch live lessons for target module
+                                if (provider != null) {
+                                  await provider.fetchLessonsForModule(targetModuleId);
+                                }
                               } catch (e) {
                                 debugPrint("API addLesson exception: $e");
                               }
+                            } else if (provider != null && targetModuleId.isNotEmpty) {
+                              if (widget.isEdit && widget.initialLessonId != null) {
+                                provider.renameLesson(targetModuleId, widget.initialLessonId!, lessonTitle);
+                              } else {
+                                final newLesson = LessonItem(
+                                  id: "l-${DateTime.now().millisecondsSinceEpoch}",
+                                  title: lessonTitle,
+                                  type: _selectedCategory == 'Live Class'
+                                      ? LessonType.liveClass
+                                      : (_selectedCategory == 'PDF Notes'
+                                          ? LessonType.document
+                                          : (_selectedCategory == 'Assignment'
+                                              ? LessonType.assignment
+                                              : LessonType.video)),
+                                  durationText: _selectedCategory == 'Live Class'
+                                      ? 'Live Class • ${_scheduleTimeController.text.trim()}'
+                                      : (_selectedCategory == 'PDF Notes'
+                                          ? '${_attachments.length} PDF File(s)'
+                                          : 'Recorded Video • ${_attachments.length} Parts'),
+                                  status: 'Published',
+                                  isLocked: false,
+                                  videoParts: videoPartsList,
+                                  attachments: attachmentsList,
+                                  mediaUrlOrPath: mediaUrlOrPath,
+                                  fileOrLink: mediaUrlOrPath,
+                                  rawType: lessonType,
+                                  durationOrPages: durationOrPages,
+                                );
+                                provider.addLesson(targetModuleId, newLesson);
+                              }
                             }
 
-                            final newLesson = LessonItem(
-                              id: "l-${DateTime.now().millisecondsSinceEpoch}",
-                              title: lessonTitle,
-                              type: _selectedCategory == 'Live Class'
-                                  ? LessonType.liveClass
-                                  : (_selectedCategory == 'PDF Notes'
-                                      ? LessonType.document
-                                      : (_selectedCategory == 'Assignment'
-                                          ? LessonType.assignment
-                                          : LessonType.video)),
-                              durationText: _selectedCategory == 'Live Class'
-                                  ? 'Live Class • ${_scheduleTimeController.text.trim()}'
-                                  : (_selectedCategory == 'PDF Notes'
-                                      ? '${_attachments.length} PDF File(s)'
-                                      : 'Recorded Video • ${_attachments.length} Parts'),
-                              status: 'Published',
-                              isLocked: false,
-                            );
-
-                            if (provider != null && targetModuleId.isNotEmpty) {
-                              provider.addLesson(targetModuleId, newLesson);
-                              provider.refreshModules();
-                            }
+                            widget.onUpdate?.call({
+                              'title': lessonTitle,
+                              'category': _selectedCategory,
+                              'type': lessonType,
+                              'durationOrPages': durationOrPages,
+                              'mediaUrlOrPath': mediaUrlOrPath,
+                              'videoParts': videoPartsList,
+                            });
 
                             if (context.mounted) {
                               Navigator.pop(context, true);
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    "Lesson '$lessonTitle' added successfully!",
+                                    widget.isEdit
+                                        ? "Lesson '$lessonTitle' updated successfully!"
+                                        : "Lesson '$lessonTitle' added successfully!",
                                     style: GoogleFonts.inter(),
                                   ),
                                   backgroundColor: AppColors.primary,

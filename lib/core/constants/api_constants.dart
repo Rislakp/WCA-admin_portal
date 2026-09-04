@@ -1,15 +1,27 @@
 /// API Endpoint Constants for Homeopathy Application
 class ApiConstants {
   /// Toggle between Local Development server and Production server.
-  /// Set [isLocalDev] to `false` for Production (https://api.whitecoat.academy/api)
-  /// or `true` for local development (http://localhost:5000/api).
+  /// Set [isLocalDev] to `true` for local development (http://localhost:5000/api)
+  /// or `false` for Production (https://homeopathybackend-1.onrender.com/api).
   static bool isLocalDev = false;
 
   static const String localBaseUrl = 'http://localhost:5000/api';
   static const String prodBaseUrl = 'https://homeopathybackend-1.onrender.com/api';
 
-  /// Returns the active base URL depending on [isLocalDev].
-  static String get baseUrl => isLocalDev ? localBaseUrl : prodBaseUrl;
+  static String? _overrideBaseUrl;
+
+  /// Dynamic runtime override for custom or local backend server.
+  static void setBaseUrl(String? customUrl) {
+    _overrideBaseUrl = customUrl;
+  }
+
+  /// Reset to standard environment configuration.
+  static void resetBaseUrl() {
+    _overrideBaseUrl = null;
+  }
+
+  /// Returns the active base URL depending on [setBaseUrl] override or [isLocalDev] flag.
+  static String get baseUrl => _overrideBaseUrl ?? (isLocalDev ? localBaseUrl : prodBaseUrl);
 
   /// Auth Endpoints
   static String get login => '$baseUrl/auth/login';
@@ -23,6 +35,10 @@ class ApiConstants {
 
   /// Feature Endpoints
   static String get courses => '$baseUrl/courses';
+  static String modules(String courseId) => '$baseUrl/courses/${courseId.trim()}/modules';
+  static String moduleById(String courseId, String moduleId) => '$baseUrl/courses/${courseId.trim()}/modules/${moduleId.trim()}';
+  static String lessons(String courseId, String moduleId) => '$baseUrl/courses/${courseId.trim()}/modules/${moduleId.trim()}/lessons';
+  static String lessonById(String courseId, String moduleId, String lessonId) => '$baseUrl/courses/${courseId.trim()}/modules/${moduleId.trim()}/lessons/${lessonId.trim()}';
   static String get subscriptions => '$baseUrl/subscriptions';
   static String subscriptionById(String id) => '$baseUrl/subscriptions/$id';
   static String get extractMcqs => '$baseUrl/exams/extract-mcqs';

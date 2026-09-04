@@ -11,14 +11,39 @@ class ExamApiService {
     return await AuthService().getToken();
   }
 
-  // Extract MCQs from PDF, Image, or Spreadsheet files
+  // Extract MCQs from PDF, Image, or Spreadsheet files with automatic field key fallback
   Future<Map<String, dynamic>> extractMcqs(PlatformFile pickedFile) async {
+    final candidateKeys = ['document', 'file', 'questionFile'];
+    String? lastErrorMsg;
+
+    for (final fieldKey in candidateKeys) {
+      try {
+        return await _uploadWithKey(pickedFile, fieldKey);
+      } catch (e) {
+        lastErrorMsg = e.toString().replaceFirst('Exception: ', '');
+        if (lastErrorMsg.toLowerCase().contains('unexpected field')) {
+          debugPrint('[ExamApiService] Key "$fieldKey" received "Unexpected field". Retrying with next key candidate...');
+          continue;
+        }
+        rethrow;
+      }
+    }
+
+    throw Exception(lastErrorMsg ?? 'Extraction Failed');
+  }
+
+  Future<Map<String, dynamic>> _uploadWithKey(PlatformFile pickedFile, String fileFieldName) async {
     final url = Uri.parse(ApiConstants.extractMcqs);
     debugPrint('API URL (POST Multipart): $url');
 
-    final String fileName = pickedFile.name;
+    String fullFileName = pickedFile.name.trim();
     final String extension = (pickedFile.extension ??
-        (fileName.contains('.') ? fileName.split('.').last : 'pdf')).toLowerCase();
+        (fullFileName.contains('.') ? fullFileName.split('.').last : 'pdf')).toLowerCase();
+
+    if (!fullFileName.toLowerCase().endsWith('.$extension')) {
+      fullFileName = '$fullFileName.$extension';
+    }
+
     final bytes = pickedFile.bytes;
     final byteLength = bytes?.length ?? pickedFile.size;
 
@@ -46,42 +71,38 @@ class ExamApiService {
     final mediaType = getMediaType(extension);
 
     debugPrint('========== MULTIPART UPLOAD DETAILS ==========');
-    debugPrint('Selected File Name : $fileName');
+    debugPrint('Selected File Name : $fullFileName');
     debugPrint('Extension          : $extension');
     debugPrint('MIME Type          : ${mediaType.mimeType}');
     debugPrint('Byte Length        : $byteLength bytes');
+    debugPrint('Field Name         : $fileFieldName');
     debugPrint('Is Flutter Web     : $kIsWeb');
     debugPrint('=============================================');
 
     try {
       final request = http.MultipartRequest('POST', url);
 
+      // Attach headers
+      request.headers['Accept'] = 'application/json';
+
       final token = await _getToken();
       if (token != null && token.isNotEmpty) {
         request.headers['Authorization'] = 'Bearer $token';
-        debugPrint('[ExamApiService] Authorization header attached (token length: ${token.length})');
+        debugPrint('[ExamApiService] Authorization header attached');
       } else {
-        debugPrint('[ExamApiService] WARNING: No token found — Authorization header will be missing!');
+        debugPrint('[ExamApiService] WARNING: No token found!');
       }
 
+      // Attach file under current candidate field key
       if (kIsWeb || bytes != null) {
         if (bytes == null) {
           throw Exception('File bytes are not available for upload.');
         }
-        // Attach file bytes under 'file' and 'pdf' fields for backend compatibility
         request.files.add(
           http.MultipartFile.fromBytes(
-            'file',
+            fileFieldName,
             bytes,
-            filename: fileName,
-            contentType: mediaType,
-          ),
-        );
-        request.files.add(
-          http.MultipartFile.fromBytes(
-            'pdf',
-            bytes,
-            filename: fileName,
+            filename: fullFileName,
             contentType: mediaType,
           ),
         );
@@ -89,17 +110,9 @@ class ExamApiService {
         if (pickedFile.path != null) {
           request.files.add(
             await http.MultipartFile.fromPath(
-              'file',
+              fileFieldName,
               pickedFile.path!,
-              filename: fileName,
-              contentType: mediaType,
-            ),
-          );
-          request.files.add(
-            await http.MultipartFile.fromPath(
-              'pdf',
-              pickedFile.path!,
-              filename: fileName,
+              filename: fullFileName,
               contentType: mediaType,
             ),
           );
@@ -134,19 +147,22 @@ class ExamApiService {
         } else {
           final errorMessage = responseData['message'] ??
               responseData['error'] ??
+              responseData['details'] ??
               'Failed to extract MCQs from file';
-          throw Exception(errorMessage);
+          throw Exception(errorMessage.toString());
         }
       } else {
+        // Extract exact message / error from backend response
         final errorMessage = responseData['message'] ??
             responseData['error'] ??
+            responseData['details'] ??
             (response.body.isNotEmpty
                 ? response.body
-                : 'Server error (${streamedResponse.statusCode})');
-        throw Exception(errorMessage);
+                : 'Extraction Failed (${streamedResponse.statusCode})');
+        throw Exception(errorMessage.toString());
       }
     } catch (e) {
-      debugPrint('Error in extractMcqs: $e');
+      debugPrint('Error in _uploadWithKey ($fileFieldName): $e');
       rethrow;
     }
   }

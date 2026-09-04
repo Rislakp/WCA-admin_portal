@@ -24,6 +24,7 @@ class _AdminCourseManagementScreenState
   int _currentViewIndex = 0; // 0 = Catalog, 1 = Details, 2 = Update Class Content
   CourseModel? _selectedCourse;
   String _selectedLessonTitle = '1.1 Fundamentals of Organon of Medicine';
+  Map<String, dynamic>? _selectedLessonData;
 
   @override
   void initState() {
@@ -44,9 +45,10 @@ class _AdminCourseManagementScreenState
       return CourseDetailsScreen(
         course: _selectedCourse!,
         onBack: () => setState(() => _currentViewIndex = 0),
-        onEditLesson: (lessonTitle) {
+        onEditLesson: (lessonTitle, [lessonData]) {
           setState(() {
             _selectedLessonTitle = lessonTitle;
+            _selectedLessonData = lessonData;
             _currentViewIndex = 2;
           });
         },
@@ -55,13 +57,45 @@ class _AdminCourseManagementScreenState
 
     // View 2: Update Class Content Screen
     if (_currentViewIndex == 2) {
+      final lessonData = _selectedLessonData;
       return UpdateClassContentScreen(
         lessonTitle: _selectedLessonTitle,
-        initialInstructor: _selectedCourse?.instructor,
-        initialDuration: _selectedCourse?.duration,
-        onBack: () => setState(() => _currentViewIndex = 1),
-        onSaved: (newTitle) {
+        courseId: _selectedCourse?.id,
+        moduleId: lessonData?['moduleId']?.toString(),
+        lessonId: (lessonData?['id'] ?? lessonData?['_id'])?.toString(),
+        initialInstructor: lessonData?['instructor']?.toString() ?? _selectedCourse?.instructor,
+        initialDuration: (lessonData?['durationOrPages'] ?? lessonData?['duration'])?.toString() ?? _selectedCourse?.duration,
+        initialDescription: lessonData?['description']?.toString(),
+        initialMediaUrl: lessonData?['mediaUrlOrPath']?.toString(),
+        initialVisibility: lessonData?['visibility']?.toString(),
+        initialStatus: lessonData?['status']?.toString(),
+        initialScheduleDate: lessonData?['scheduleDate']?.toString(),
+        initialScheduleTime: lessonData?['scheduleTime']?.toString(),
+        onBack: () async {
+          final courseId = _selectedCourse?.id;
+          if (courseId != null && courseId.isNotEmpty) {
+            try {
+              final updatedCourse = await context.read<CourseProvider>().fetchCourseById(courseId);
+              if (updatedCourse != null) {
+                _selectedCourse = updatedCourse;
+              }
+            } catch (_) {}
+          }
+          if (mounted) {
+            setState(() => _currentViewIndex = 1);
+          }
+        },
+        onSaved: (newTitle) async {
           setState(() => _selectedLessonTitle = newTitle);
+          final courseId = _selectedCourse?.id;
+          if (courseId != null && courseId.isNotEmpty) {
+            try {
+              final updatedCourse = await context.read<CourseProvider>().fetchCourseById(courseId);
+              if (updatedCourse != null) {
+                _selectedCourse = updatedCourse;
+              }
+            } catch (_) {}
+          }
         },
       );
     }
@@ -1137,7 +1171,7 @@ class _AdminCourseManagementScreenState
   Widget _buildEmptyState(CourseProvider provider) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(40),
+      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
@@ -1146,23 +1180,24 @@ class _AdminCourseManagementScreenState
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(
-            Icons.menu_book_rounded,
-            size: 56,
-            color: AppColors.textMuted,
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.1),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.school_outlined,
+              size: 48,
+              color: AppColors.primary,
+            ),
           ),
           const SizedBox(height: 16),
           Text(
-            'No courses available',
+            'No courses found',
             style: AppTextStyles.headlineSmall.copyWith(
               color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Click "+ Add Course" above to create your first academy course offering.',
-            style: AppTextStyles.bodyMedium.copyWith(
-              color: AppColors.textMuted,
+              fontWeight: FontWeight.bold,
             ),
           ),
         ],
