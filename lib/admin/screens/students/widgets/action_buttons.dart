@@ -6,6 +6,7 @@ class ActionButtons extends StatelessWidget {
   final VoidCallback onDeletePressed;
   final VoidCallback? onApprovePressed;
   final VoidCallback? onRejectPressed;
+  final bool isApproving;
 
   const ActionButtons({
     super.key,
@@ -14,6 +15,7 @@ class ActionButtons extends StatelessWidget {
     required this.onDeletePressed,
     this.onApprovePressed,
     this.onRejectPressed,
+    this.isApproving = false,
   });
 
   @override
@@ -21,7 +23,20 @@ class ActionButtons extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (onApprovePressed != null) ...[
+        if (isApproving) ...[
+          Container(
+            padding: const EdgeInsets.all(7.0),
+            child: const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.2,
+                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+        ] else if (onApprovePressed != null) ...[
           _buildActionButton(
             context: context,
             icon: Icons.check_circle_outline_rounded,

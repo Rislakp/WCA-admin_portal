@@ -22,6 +22,8 @@ class StudentProvider extends ChangeNotifier {
 
   Timer? _debounceTimer;
 
+  final Set<String> _approvingStudentIds = {};
+
   // Getters
   List<StudentModel> get students => _students;
   bool get isLoading => _isLoading;
@@ -30,6 +32,9 @@ class StudentProvider extends ChangeNotifier {
   String get searchQuery => _searchQuery;
   String get selectedCourse => _selectedCourse;
   String get selectedStatus => _selectedStatus;
+
+  /// Checks whether a specific student is currently undergoing approval API request.
+  bool isStudentApproving(String id) => _approvingStudentIds.contains(id);
 
   StudentProvider() {
     fetchStudents();
@@ -164,10 +169,36 @@ class StudentProvider extends ChangeNotifier {
     }
   }
 
-  /// Approves a student and updates list view & backend API.
+  /// Approves a student account via backend API and updates state instantly.
   Future<void> approveStudent(StudentModel student) async {
-    final updated = student.copyWith(status: 'Approved');
-    await editStudent(updated);
+    final studentId = student.id;
+    if (studentId.isEmpty) return;
+
+    _approvingStudentIds.add(studentId);
+    notifyListeners();
+
+    try {
+      final updatedStudent = await _apiService.approveStudent(studentId);
+
+      final index = _students.indexWhere((s) => s.id == studentId);
+      if (index != -1) {
+        _students[index] = _students[index].copyWith(
+          isApproved: true,
+          accountStatus: 'Approved',
+          status: 'Approved',
+          name: updatedStudent.name.isNotEmpty ? updatedStudent.name : _students[index].name,
+          email: updatedStudent.email.isNotEmpty ? updatedStudent.email : _students[index].email,
+        );
+      } else {
+        await fetchStudents(showLoading: false);
+      }
+    } catch (e) {
+      debugPrint('Error approving student $studentId: $e');
+      rethrow;
+    } finally {
+      _approvingStudentIds.remove(studentId);
+      notifyListeners();
+    }
   }
 
   /// Rejects a student and updates list view & backend API.

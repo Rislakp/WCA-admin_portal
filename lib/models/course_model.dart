@@ -19,9 +19,16 @@ class CourseModel {
     if (b.startsWith('http://') || b.startsWith('https://') || b.startsWith('data:') || b.startsWith('blob:')) {
       return b;
     }
+    // If it's an icon name key (e.g. 'menu_book', 'school', 'auto_stories') without extension or slashes, return null
+    if (!b.contains('.') && !b.contains('/')) {
+      return null;
+    }
     final baseUrl = ApiConstants.baseUrl.replaceAll('/api', '');
     if (b.startsWith('/')) {
       return '$baseUrl$b';
+    }
+    if (b.startsWith('uploads/')) {
+      return '$baseUrl/$b';
     }
     return '$baseUrl/uploads/$b';
   }
@@ -66,7 +73,7 @@ class CourseModel {
       status: status ?? this.status,
       description: description ?? this.description,
       image: image ?? this.image,
-      courseBanner: courseBanner ?? this._courseBanner,
+      courseBanner: courseBanner ?? _courseBanner,
     );
   }
 
@@ -90,6 +97,19 @@ class CourseModel {
   }
 
   factory CourseModel.fromJson(Map<String, dynamic> json) {
+    final rawBanner = (json['courseBanner'] ??
+        json['banner'] ??
+        json['bannerUrl'] ??
+        json['course_banner'] ??
+        json['thumbnail'] ??
+        json['thumbnailUrl'] ??
+        json['imageUrl'] ??
+        json['image_url'] ??
+        json['courseImage'] ??
+        json['course_image'] ??
+        json['coverImage'] ??
+        json['cover_image']) as String?;
+
     return CourseModel(
       id: (json['courseId'] ?? json['id'] ?? json['_id'] ?? '') as String,
       title: (json['courseTitle'] ?? json['title'] ?? json['name'] ?? '') as String,
@@ -101,13 +121,7 @@ class CourseModel {
       status: (json['status'] ?? 'Published') as String,
       description: (json['description'] ?? '') as String,
       image: (json['image'] ?? 'menu_book') as String,
-      courseBanner: (json['courseBanner'] ??
-              json['banner'] ??
-              json['bannerUrl'] ??
-              json['course_banner'] ??
-              json['thumbnail'] ??
-              json['thumbnailUrl'] ??
-              json['imageUrl']) as String?,
+      courseBanner: rawBanner,
     );
   }
 }

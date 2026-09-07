@@ -1,7 +1,27 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:homeopathy/widgets/add_demo_video_dialog.dart';
+import 'package:homeopathy/widgets/edit_demo_video_dialog.dart';
+import 'package:homeopathy/services/course_api_service.dart';
 
 class DemoVideoCard extends StatefulWidget {
-  const DemoVideoCard({super.key});
+  final String? demoVideoId;
+  final String? title;
+  final String? duration;
+  final VoidCallback? onPreviewPressed;
+  final VoidCallback? onAddPressed;
+  final VoidCallback? onEditPressed;
+  final VoidCallback? onDeletePressed;
+
+  const DemoVideoCard({
+    super.key,
+    this.demoVideoId,
+    this.title,
+    this.duration,
+    this.onPreviewPressed,
+    this.onAddPressed,
+    this.onEditPressed,
+    this.onDeletePressed,
+  });
 
   @override
   State<DemoVideoCard> createState() => _DemoVideoCardState();
@@ -19,7 +39,7 @@ class _DemoVideoCardState extends State<DemoVideoCard> {
         border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
+            color: Colors.black.withValues(alpha: 0.02),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -29,9 +49,9 @@ class _DemoVideoCardState extends State<DemoVideoCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Demo Video Preview',
-            style: TextStyle(
+          Text(
+            widget.title ?? 'Demo Video Preview',
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
               color: Color(0xFF0F172A),
@@ -53,7 +73,7 @@ class _DemoVideoCardState extends State<DemoVideoCard> {
               children: [
                 Container(
                   decoration: BoxDecoration(
-                    color: Colors.teal.withOpacity(0.15),
+                    color: Colors.teal.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
@@ -63,10 +83,11 @@ class _DemoVideoCardState extends State<DemoVideoCard> {
                       setState(() {
                         _isPlaying = !_isPlaying;
                       });
+                      widget.onPreviewPressed?.call();
                     },
                     child: CircleAvatar(
                       radius: 28,
-                      backgroundColor: Colors.teal.withOpacity(0.9),
+                      backgroundColor: Colors.teal.withValues(alpha: 0.9),
                       child: Icon(
                         _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
                         size: 32,
@@ -100,7 +121,9 @@ class _DemoVideoCardState extends State<DemoVideoCard> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            _isPlaying ? '04:12 / 12:00' : '00:00 / 12:00',
+                            _isPlaying
+                                ? '04:12 / ${widget.duration ?? "12:00"}'
+                                : '00:00 / ${widget.duration ?? "12:00"}',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 12,
@@ -121,11 +144,14 @@ class _DemoVideoCardState extends State<DemoVideoCard> {
             ),
           ),
           const SizedBox(height: 16),
+
+          // 1. Preview Demo Video Button
           OutlinedButton.icon(
             onPressed: () {
               setState(() {
                 _isPlaying = !_isPlaying;
               });
+              widget.onPreviewPressed?.call();
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(_isPlaying ? 'Playing video preview...' : 'Paused video preview.'),
@@ -144,6 +170,134 @@ class _DemoVideoCardState extends State<DemoVideoCard> {
               ),
               textStyle: const TextStyle(fontWeight: FontWeight.bold),
             ),
+          ),
+          const SizedBox(height: 10),
+
+          // 2. Add Demo Video Button
+          ElevatedButton.icon(
+            onPressed: widget.onAddPressed ??
+                () {
+                  AddDemoVideoDialog.show(context);
+                },
+            icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+            label: const Text('Add Demo Video'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0F172A),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // 3. Horizontal Action Row: Edit & Delete Buttons
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: widget.onEditPressed ??
+                      () async {
+                        final vidId = widget.demoVideoId ?? 'demo-video-101';
+                        await EditDemoVideoDialog.show(
+                          context,
+                          demoVideoId: vidId,
+                          initialTitle: widget.title ?? 'Introduction to Materia Medica',
+                          initialDuration: widget.duration ?? '15:00',
+                        );
+                      },
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const Text('Edit'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF1E293B),
+                    side: const BorderSide(color: Color(0xFFCBD5E1)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: widget.onDeletePressed ??
+                      () async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (dialogContext) {
+                            return AlertDialog(
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                              title: const Text(
+                                'Delete Demo Video',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFFEF4444),
+                                ),
+                              ),
+                              content: const Text('Are you sure you want to delete this demo video?'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dialogContext, false),
+                                  child: const Text('Cancel'),
+                                ),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFFEF4444),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  ),
+                                  onPressed: () => Navigator.pop(dialogContext, true),
+                                  child: const Text('Delete', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                ),
+                              ],
+                            );
+                          },
+                        );
+
+                        if (confirmed != true) return;
+
+                        try {
+                          final vidId = widget.demoVideoId ?? 'demo-video-101';
+                          final success = await CourseApiService().deleteDemoVideo(demoVideoId: vidId);
+                          if (success && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Demo video deleted successfully!'),
+                                backgroundColor: Colors.redAccent,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Failed to delete demo video: ${e.toString().replaceAll('Exception: ', '')}'),
+                                backgroundColor: Colors.redAccent,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                  icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                  label: const Text('Delete'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.redAccent,
+                    side: const BorderSide(color: Colors.redAccent),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

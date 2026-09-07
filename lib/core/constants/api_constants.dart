@@ -46,10 +46,13 @@ class ApiConstants {
   static String get testQuestions => '$baseUrl/test-questions';
   static String get studentResults => '$baseUrl/student/results';
   static String get studentExams => '$baseUrl/student/exams';
+  static String get demoVideos => '$baseUrl/v1/demo-videos';
+  static String demoVideoById(String id) => '$baseUrl/v1/demo-videos/${id.trim()}';
 
   /// Student Endpoints
   static String get adminStudents => '$baseUrl/admin/students';
   static String get students => '$baseUrl/v1/students';
   static String studentById(String id) => '$baseUrl/v1/students/$id';
   static String adminStudentById(String id) => '$baseUrl/admin/students/$id';
+  static String adminStudentApprove(String id) => '$baseUrl/v1/admin/students/${id.trim()}/approve';
 }

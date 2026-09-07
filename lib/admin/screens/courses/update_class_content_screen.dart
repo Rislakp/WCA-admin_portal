@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
@@ -22,6 +24,9 @@ class UpdateClassContentScreen extends StatefulWidget {
   final String? courseId;
   final String? moduleId;
   final String? lessonId;
+  final dynamic lesson;
+  final String? initialCategory;
+  final String? initialLessonType;
   final String? initialInstructor;
   final String? initialDuration;
   final String? initialDescription;
@@ -39,6 +44,9 @@ class UpdateClassContentScreen extends StatefulWidget {
     this.courseId,
     this.moduleId,
     this.lessonId,
+    this.lesson,
+    this.initialCategory,
+    this.initialLessonType,
     this.initialInstructor,
     this.initialDuration,
     this.initialDescription,
@@ -65,20 +73,58 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
   late TextEditingController _descriptionController;
 
   late String _selectedVisibility;
+  String _selectedCategory = 'Recorded Video';
+  String? _selectedFileName;
+  final List<PlatformFile> _selectedFiles = [];
+
   DateTime _selectedDate = DateTime.now().add(const Duration(days: 2));
   TimeOfDay _selectedTime = const TimeOfDay(hour: 10, minute: 30);
   bool _isSaving = false;
 
   String? _videoPath;
   String? _notesPath;
-  String? _thumbnailPath;
-  List<String> _attachmentsList = [];
-  final List<String> _resourceItems = [];
 
   final List<String> _visibilities = [
     'Public',
     'Private',
   ];
+
+  final List<Map<String, dynamic>> _categoryCardOptions = [
+    {
+      'id': 'Live Class',
+      'title': 'Live Class',
+      'subtitle': 'Real-time session',
+      'icon': Icons.sensors_rounded,
+    },
+    {
+      'id': 'Recorded Video',
+      'title': 'Recorded Video',
+      'subtitle': 'Pre-recorded parts',
+      'icon': Icons.play_circle_fill_rounded,
+    },
+    {
+      'id': 'PDF Notes',
+      'title': 'PDF Notes',
+      'subtitle': 'Document & notes',
+      'icon': Icons.picture_as_pdf_rounded,
+    },
+    {
+      'id': 'Assignment',
+      'title': 'Assignment',
+      'subtitle': 'Homework & tasks',
+      'icon': Icons.assignment_turned_in_rounded,
+    },
+  ];
+
+  String _normalizeCategory(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return 'Recorded Video';
+    final str = raw.trim().toLowerCase();
+    if (str == 'live' || str.contains('live')) return 'Live Class';
+    if (str == 'document' || str == 'pdf' || str.contains('pdf') || str.contains('note') || str.contains('doc')) return 'PDF Notes';
+    if (str == 'assignment' || str.contains('assign')) return 'Assignment';
+    if (str == 'video' || str.contains('video') || str.contains('recorded')) return 'Recorded Video';
+    return 'Recorded Video';
+  }
 
   @override
   void initState() {
@@ -95,8 +141,22 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
       _selectedVisibility = 'Public';
     }
 
+    String? catSource = widget.initialCategory ?? widget.initialLessonType;
+    if (widget.lesson != null) {
+      if (widget.lesson is Map) {
+        catSource ??= widget.lesson['lessonType']?.toString() ?? widget.lesson['type']?.toString();
+      } else {
+        try {
+          catSource ??= (widget.lesson as dynamic).lessonType?.toString();
+        } catch (_) {}
+      }
+    }
+    _selectedCategory = _normalizeCategory(catSource);
+
+    final String rawDuration = widget.initialDuration ?? '45';
+    final String digitsOnlyDuration = rawDuration.replaceAll(RegExp(r'[^0-9]'), '');
     _durationController = TextEditingController(
-      text: widget.initialDuration ?? '45 mins',
+      text: digitsOnlyDuration.isNotEmpty ? digitsOnlyDuration : '45',
     );
 
     _descriptionController = TextEditingController(
@@ -119,6 +179,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
 
     if (widget.initialMediaUrl != null && widget.initialMediaUrl!.isNotEmpty) {
       _videoPath = widget.initialMediaUrl;
+      _selectedFileName = widget.initialMediaUrl;
     }
   }
 
@@ -197,106 +258,60 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
     }
   }
 
-  // File & Resource Picker Handlers
-  Future<void> _handleReplaceVideo() async {
+  Future<void> _handlePickResourceFile() async {
     try {
-      final result = await FilePicker.platform.pickFiles(type: FileType.video);
-      if (result != null && result.files.isNotEmpty) {
-        setState(() {
-          _videoPath = result.files.single.name;
-        });
-        _showSuccessSnackBar("Video selected: $_videoPath");
+      List<String>? allowedExts;
+      if (_selectedCategory == 'PDF Notes') {
+        allowedExts = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'txt'];
+      } else if (_selectedCategory == 'Recorded Video') {
+        allowedExts = ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'];
+      } else if (_selectedCategory == 'Assignment') {
+        allowedExts = ['pdf', 'doc', 'docx', 'zip', 'rar', 'txt'];
       }
-    } catch (e) {
-      debugPrint("Error picking video: $e");
-    }
-  }
 
-  Future<void> _handleUploadNotes() async {
-    try {
       final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['pdf', 'doc', 'docx', 'ppt', 'pptx'],
+        type: allowedExts != null ? FileType.custom : FileType.any,
+        allowedExtensions: allowedExts,
+        allowMultiple: true,
       );
+
       if (result != null && result.files.isNotEmpty) {
         setState(() {
-          _notesPath = result.files.single.name;
+          final existingNames = _selectedFiles.map((f) => f.name.toLowerCase()).toSet();
+          for (var file in result.files) {
+            if (!existingNames.contains(file.name.toLowerCase())) {
+              _selectedFiles.add(file);
+            }
+          }
+          if (_selectedFiles.isNotEmpty) {
+            _selectedFileName = _selectedFiles.first.name;
+            if (_selectedCategory == 'Recorded Video') {
+              _videoPath = _selectedFiles.first.name;
+            } else if (_selectedCategory == 'PDF Notes') {
+              _notesPath = _selectedFiles.first.name;
+            }
+          }
         });
-        _showSuccessSnackBar("Notes document selected: $_notesPath");
+        _showSuccessSnackBar("Selected ${result.files.length} file(s). Total attached: ${_selectedFiles.length}");
       }
     } catch (e) {
-      debugPrint("Error picking notes: $e");
+      debugPrint("Error picking file: $e");
     }
   }
 
-  Future<void> _handleUpdateThumbnail() async {
-    try {
-      final result = await FilePicker.platform.pickFiles(type: FileType.image);
-      if (result != null && result.files.isNotEmpty) {
-        setState(() {
-          _thumbnailPath = result.files.single.name;
-        });
-        _showSuccessSnackBar("Thumbnail image selected: $_thumbnailPath");
+  void _removeSelectedFile(int index) {
+    setState(() {
+      if (index >= 0 && index < _selectedFiles.length) {
+        _selectedFiles.removeAt(index);
       }
-    } catch (e) {
-      debugPrint("Error picking thumbnail: $e");
-    }
+      if (_selectedFiles.isNotEmpty) {
+        _selectedFileName = _selectedFiles.first.name;
+      } else {
+        _selectedFileName = null;
+      }
+    });
   }
 
-  Future<void> _handleReplaceAttachments() async {
-    try {
-      final result = await FilePicker.platform.pickFiles(allowMultiple: true);
-      if (result != null && result.files.isNotEmpty) {
-        setState(() {
-          _attachmentsList = result.files.map((f) => f.name).toList();
-        });
-        _showSuccessSnackBar("${result.files.length} attachment file(s) selected.");
-      }
-    } catch (e) {
-      debugPrint("Error picking attachments: $e");
-    }
-  }
-
-  void _handleAddResources() {
-    final resourceController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (dialogCtx) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          title: Text("Add Supplementary Resource",
-              style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
-          content: TextField(
-            controller: resourceController,
-            autofocus: true,
-            decoration: const InputDecoration(
-              hintText: "Enter resource link or name (e.g. Case_Taking_Guide.pdf)",
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogCtx),
-              child: const Text("Cancel"),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final val = resourceController.text.trim();
-                if (val.isNotEmpty) {
-                  setState(() {
-                    _resourceItems.add(val);
-                  });
-                  Navigator.pop(dialogCtx);
-                  _showSuccessSnackBar("Resource '$val' added successfully.");
-                }
-              },
-              child: const Text("Add Resource"),
-            ),
-          ],
-        );
-      },
-    );
-  }
 
   void _showSuccessSnackBar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -327,9 +342,29 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
         '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
     final timeStr = _selectedTime.format(context);
 
+    String apiLessonType;
+    switch (_selectedCategory) {
+      case 'Live Class':
+        apiLessonType = 'Live Class';
+        break;
+      case 'PDF Notes':
+        apiLessonType = 'PDF Notes';
+        break;
+      case 'Assignment':
+        apiLessonType = 'Assignment';
+        break;
+      case 'Recorded Video':
+      default:
+        apiLessonType = 'Recorded Video';
+        break;
+    }
+
+    final String chosenFile = _selectedFileName ?? _videoPath ?? _notesPath ?? widget.initialMediaUrl ?? '';
+
     // Payload construction per checklist item 2
     final Map<String, dynamic> body = {
       "lessonTitle": title,
+      "lessonType": apiLessonType,
       "instructor": instructor,
       "durationOrPages": durationOrPages,
       "description": description,
@@ -337,8 +372,14 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
       "status": status,
       "scheduleDate": dateStr,
       "scheduleTime": timeStr,
-      "mediaUrlOrPath": _videoPath ?? widget.initialMediaUrl ?? '',
+      "mediaUrlOrPath": chosenFile,
     };
+
+    debugPrint('================ UPDATE CLASS CONTENT PAYLOAD DEBUG ================');
+    debugPrint('Selected Category: $_selectedCategory');
+    debugPrint('Mapped lessonType: $apiLessonType');
+    debugPrint('JSON Body Payload: ${json.encode(body)}');
+    debugPrint('==================================================================');
 
     bool isApiSuccess = false;
     String? apiErrorMessage;
@@ -355,6 +396,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           moduleId: widget.moduleId!,
           lessonId: widget.lessonId!,
           lessonTitle: body['lessonTitle'],
+          lessonType: body['lessonType'],
           instructor: body['instructor'],
           durationOrPages: body['durationOrPages'],
           description: body['description'],
@@ -533,7 +575,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Section Header Label
+                          // 1. LESSON DETAILS & SETTINGS
                           Row(
                             children: const [
                               Icon(Icons.tune_rounded,
@@ -550,8 +592,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                               ),
                             ],
                           ),
-
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 12),
                           const Divider(
                               height: 1, color: _NeutralColors.slate200),
                           const SizedBox(height: 20),
@@ -603,9 +644,30 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                             ),
                           ],
 
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 24),
 
-                          // Full Width: Description
+                          // 2. LESSON DESCRIPTION BOX
+                          Row(
+                            children: const [
+                              Icon(Icons.description_outlined,
+                                  size: 18, color: _NeutralColors.darkSlate),
+                              SizedBox(width: 8),
+                              Text(
+                                'LESSON DESCRIPTION',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: _NeutralColors.slate500,
+                                  letterSpacing: 0.6,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          const Divider(
+                              height: 1, color: _NeutralColors.slate200),
+                          const SizedBox(height: 16),
+
                           Text(
                             'Description',
                             style: AppTextStyles.labelMedium.copyWith(
@@ -642,16 +704,19 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                             ),
                           ),
 
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 28),
 
-                          // Media Action Chips/Buttons Section
+                          // 3. LESSON CATEGORY & MATERIAL TYPE SELECTOR + FILE SOURCE CARD
+                          _buildMaterialTypeSelector(),
+                          const SizedBox(height: 20),
+
                           Row(
                             children: const [
                               Icon(Icons.folder_open_rounded,
                                   size: 18, color: _NeutralColors.darkSlate),
                               SizedBox(width: 8),
                               Text(
-                                'MEDIA & RESOURCE ACTIONS',
+                                'FILE SOURCE & RESOURCE UPLOADS',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
@@ -661,50 +726,17 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 12),
-
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 12,
-                            children: [
-                              _buildActionButton(
-                                _videoPath != null ? 'Video Selected' : 'Replace Video',
-                                Icons.ondemand_video_rounded,
-                                _handleReplaceVideo,
-                              ),
-                              _buildActionButton(
-                                _notesPath != null ? 'Notes Uploaded' : 'Upload New Notes',
-                                Icons.note_add_rounded,
-                                _handleUploadNotes,
-                              ),
-                              _buildActionButton(
-                                _thumbnailPath != null ? 'Thumbnail Updated' : 'Update Thumbnail',
-                                Icons.image_rounded,
-                                _handleUpdateThumbnail,
-                              ),
-                              _buildActionButton(
-                                _attachmentsList.isNotEmpty
-                                    ? '${_attachmentsList.length} Attachments'
-                                    : 'Replace Attachments',
-                                Icons.attachment_rounded,
-                                _handleReplaceAttachments,
-                              ),
-                              _buildActionButton(
-                                _resourceItems.isNotEmpty
-                                    ? '${_resourceItems.length} Resources'
-                                    : 'Add Resources',
-                                Icons.add_rounded,
-                                _handleAddResources,
-                              ),
-                            ],
-                          ),
+                          const SizedBox(height: 8),
+                          const Divider(
+                              height: 1, color: _NeutralColors.slate200),
+                          _buildDynamicResourceCard(),
 
                           const SizedBox(height: 28),
                           const Divider(
                               height: 1, color: _NeutralColors.slate200),
                           const SizedBox(height: 24),
 
-                          // Footer Primary Action Buttons
+                          // 4. ACTION BUTTONS (Save Draft, Publish Changes)
                           Row(
                             mainAxisAlignment: MainAxisAlignment.start,
                             children: [
@@ -989,6 +1021,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
         TextFormField(
           controller: _durationController,
           keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           decoration: InputDecoration(
             hintText: '45',
             prefixIcon: const Icon(
@@ -1016,10 +1049,10 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           ),
           validator: (v) {
             if (v == null || v.trim().isEmpty) {
-              return 'Required';
+              return 'Duration is required';
             }
-            if (int.tryParse(v.trim()) == null) {
-              return 'Invalid';
+            if (!RegExp(r'^\d+$').hasMatch(v.trim())) {
+              return 'Please enter numbers only';
             }
             return null;
           },
@@ -1084,16 +1117,340 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
     );
   }
 
-  Widget _buildActionButton(String label, IconData icon, VoidCallback onTap) {
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      icon: Icon(icon, size: 16),
-      label: Text(label),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: _NeutralColors.slate700,
-        side: const BorderSide(color: _NeutralColors.border),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+  Widget _buildMaterialTypeSelector() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: const [
+            Icon(Icons.category_rounded, size: 18, color: _NeutralColors.darkSlate),
+            SizedBox(width: 8),
+            Text(
+              'LESSON CATEGORY & MATERIAL TYPE',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: _NeutralColors.slate500,
+                letterSpacing: 0.6,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 220,
+            mainAxisExtent: 68,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+          ),
+          itemCount: _categoryCardOptions.length,
+          itemBuilder: (context, idx) {
+            final option = _categoryCardOptions[idx];
+            final String catId = option['id'];
+            final bool isSelected = _selectedCategory == catId;
+
+            return InkWell(
+              onTap: () {
+                setState(() {
+                  _selectedCategory = catId;
+                });
+              },
+              borderRadius: BorderRadius.circular(10),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? _NeutralColors.darkSlate.withValues(alpha: 0.08)
+                      : _NeutralColors.slate50,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isSelected ? _NeutralColors.darkSlate : _NeutralColors.slate200,
+                    width: isSelected ? 1.8 : 1.0,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: isSelected ? _NeutralColors.darkSlate : _NeutralColors.slate200,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(
+                        option['icon'] as IconData,
+                        size: 16,
+                        color: isSelected ? Colors.white : _NeutralColors.slate700,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            option['title'],
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: isSelected ? _NeutralColors.darkSlate : _NeutralColors.charcoal,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            option['subtitle'],
+                            style: GoogleFonts.inter(
+                              fontSize: 10.5,
+                              color: _NeutralColors.slate500,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                      size: 18,
+                      color: isSelected ? _NeutralColors.darkSlate : _NeutralColors.border,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDynamicResourceCard() {
+    final String fallbackFileName = _selectedFileName ??
+        _notesPath ??
+        _videoPath ??
+        widget.initialMediaUrl ??
+        'WEBSITE REQUIREMENTS .pdf';
+
+    IconData cardIcon;
+    String cardTitle;
+
+    switch (_selectedCategory) {
+      case 'PDF Notes':
+        cardIcon = Icons.picture_as_pdf_rounded;
+        cardTitle = 'PDF Notes & Reference Documents';
+        break;
+      case 'Assignment':
+        cardIcon = Icons.assignment_turned_in_rounded;
+        cardTitle = 'Assignment Worksheet & Materials';
+        break;
+      case 'Live Class':
+        cardIcon = Icons.sensors_rounded;
+        cardTitle = 'Live Class Stream Configuration';
+        break;
+      case 'Recorded Video':
+      default:
+        cardIcon = Icons.play_circle_fill_rounded;
+        cardTitle = 'Recorded Video File Source';
+        break;
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: 16, bottom: 20),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _NeutralColors.slate50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _NeutralColors.slate200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(cardIcon, size: 20, color: _NeutralColors.darkSlate),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        cardTitle,
+                        style: GoogleFonts.inter(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.bold,
+                          color: _NeutralColors.charcoal,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: _handlePickResourceFile,
+                icon: const Icon(Icons.file_upload_outlined, size: 16, color: _NeutralColors.darkSlate),
+                label: Text(
+                  _selectedFiles.isNotEmpty ? "Add / Replace Files" : "Choose Files",
+                  style: GoogleFonts.inter(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: _NeutralColors.darkSlate,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: _NeutralColors.darkSlate),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          if (_selectedFiles.isNotEmpty) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.green.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: Colors.green.shade400),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.check_circle_rounded, size: 16, color: Colors.green),
+                  const SizedBox(width: 6),
+                  Text(
+                    "${_selectedFiles.length} File(s) Selected (Ready to Upload & Publish)",
+                    style: GoogleFonts.inter(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.green.shade800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _selectedFiles.length,
+              separatorBuilder: (context, index) => const SizedBox(height: 8),
+              itemBuilder: (context, idx) {
+                final file = _selectedFiles[idx];
+                final String name = file.name;
+                final double sizeMb = file.size / (1024 * 1024);
+                final String sizeStr = sizeMb >= 0.1
+                    ? "${sizeMb.toStringAsFixed(2)} MB"
+                    : "${(file.size / 1024).toStringAsFixed(1)} KB";
+
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: _NeutralColors.slate200),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        name.endsWith('.pdf')
+                            ? Icons.picture_as_pdf_rounded
+                            : (name.endsWith('.mp4') || name.endsWith('.mov')
+                                ? Icons.video_library_rounded
+                                : Icons.insert_drive_file_rounded),
+                        size: 22,
+                        color: name.endsWith('.pdf')
+                            ? Colors.redAccent
+                            : (name.endsWith('.mp4') || name.endsWith('.mov')
+                                ? Colors.blueAccent
+                                : _NeutralColors.darkSlate),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: GoogleFonts.inter(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: _NeutralColors.charcoal,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              "Local File • $sizeStr",
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                color: _NeutralColors.slate500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => _removeSelectedFile(idx),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Colors.redAccent),
+                        tooltip: "Remove file",
+                        hoverColor: Colors.red.withValues(alpha: 0.1),
+                        splashRadius: 20,
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ] else ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _NeutralColors.slate200),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    fallbackFileName.endsWith('.pdf') ? Icons.picture_as_pdf_rounded : Icons.insert_drive_file_rounded,
+                    size: 22,
+                    color: fallbackFileName.endsWith('.pdf') ? Colors.redAccent : _NeutralColors.darkSlate,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          fallbackFileName,
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: _NeutralColors.charcoal,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          "Currently attached resource file",
+                          style: GoogleFonts.inter(fontSize: 11, color: _NeutralColors.slate500),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

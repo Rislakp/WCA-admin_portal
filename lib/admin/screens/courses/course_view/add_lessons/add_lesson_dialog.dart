@@ -13,7 +13,9 @@ class AddLessonDialog extends StatefulWidget {
   final String? initialModuleTitle;
   final String? initialLessonId;
   final String? initialLessonTitle;
+  final dynamic lesson;
   final String? initialCategory;
+  final String? initialLessonType;
   final String? initialStatus;
   final String? initialDurationOrPages;
   final String? initialMediaUrl;
@@ -30,7 +32,9 @@ class AddLessonDialog extends StatefulWidget {
     this.initialModuleTitle,
     this.initialLessonId,
     this.initialLessonTitle,
+    this.lesson,
     this.initialCategory,
+    this.initialLessonType,
     this.initialStatus,
     this.initialDurationOrPages,
     this.initialMediaUrl,
@@ -58,14 +62,14 @@ class LessonAttachmentItem {
 
 class _AddLessonDialogState extends State<AddLessonDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _moduleController = TextEditingController(text: 'Module 1 — Introduction to Homeopathy');
+  final _moduleController = TextEditingController();
   final _titleController = TextEditingController();
-  final _typeController = TextEditingController(text: 'Recorded Video Part 1');
+  final _typeController = TextEditingController();
   
   String? _selectedModuleId;
   String _selectedCategory = 'Recorded Video';
-  final _scheduleTimeController = TextEditingController(text: 'Today, 10:00 AM - 11:30 AM');
-  final _platformController = TextEditingController(text: 'Zoom Video Conference');
+  final _scheduleTimeController = TextEditingController();
+  final _platformController = TextEditingController();
 
   final List<Map<String, dynamic>> _categoryCardOptions = [
     {
@@ -98,7 +102,45 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
   
   bool _isPlayingVideo = false;
   int _activeVideoPartIndex = 0;
-  final _meetingUrlController = TextEditingController(text: 'https://us02web.zoom.us/j/987654321');
+  final _meetingUrlController = TextEditingController();
+
+  String? _selectedFileName;
+  bool _isNewFileSelected = false;
+
+  Future<void> _selectDateTime(BuildContext context) async {
+    final now = DateTime.now();
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: now,
+      firstDate: now.subtract(const Duration(days: 365)),
+      lastDate: now.add(const Duration(days: 365 * 2)),
+    );
+
+    if (pickedDate != null && mounted) {
+      final pickedTime = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay.now(),
+      );
+
+      if (pickedTime != null && mounted) {
+        final formattedTime = pickedTime.format(context);
+        final dateStr = "${pickedDate.day}/${pickedDate.month}/${pickedDate.year}";
+        setState(() {
+          _scheduleTimeController.text = "$dateStr, $formattedTime";
+        });
+      }
+    }
+  }
+
+  String _normalizeCategory(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return 'Recorded Video';
+    final str = raw.trim().toLowerCase();
+    if (str == 'live' || str.contains('live')) return 'Live Class';
+    if (str == 'document' || str == 'pdf' || str.contains('pdf') || str.contains('note') || str.contains('doc')) return 'PDF Notes';
+    if (str == 'assignment' || str.contains('assign')) return 'Assignment';
+    if (str == 'video' || str.contains('video') || str.contains('recorded')) return 'Recorded Video';
+    return 'Recorded Video';
+  }
 
   @override
   void initState() {
@@ -112,28 +154,36 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     if (widget.initialLessonTitle != null && widget.initialLessonTitle!.isNotEmpty) {
       _titleController.text = widget.initialLessonTitle!;
     }
-    if (widget.initialCategory != null && widget.initialCategory!.isNotEmpty) {
-      _selectedCategory = widget.initialCategory!;
+
+    String? categorySource = widget.initialCategory ?? widget.initialLessonType;
+    if (widget.lesson != null) {
+      if (widget.lesson is Map) {
+        categorySource ??= widget.lesson['lessonType']?.toString() ?? widget.lesson['type']?.toString();
+      } else {
+        try {
+          categorySource ??= (widget.lesson as dynamic).lessonType?.toString();
+        } catch (_) {}
+      }
     }
+    _selectedCategory = _normalizeCategory(categorySource);
+
     if (widget.initialMeetingUrl != null && widget.initialMeetingUrl!.isNotEmpty) {
       _meetingUrlController.text = widget.initialMeetingUrl!;
     }
     if (widget.initialScheduleTime != null && widget.initialScheduleTime!.isNotEmpty) {
       _scheduleTimeController.text = widget.initialScheduleTime!;
     }
+    if (widget.initialMediaUrl != null && widget.initialMediaUrl!.isNotEmpty) {
+      _selectedFileName = widget.initialMediaUrl!;
+    }
     if (widget.initialAttachments != null && widget.initialAttachments!.isNotEmpty) {
       _attachments.addAll(widget.initialAttachments!);
     } else if (widget.isEdit) {
       _attachments.addAll([
         LessonAttachmentItem(
-          name: 'Lecture_Video_Part1.mp4',
+          name: widget.initialMediaUrl ?? 'Lecture_Video_Part1.mp4',
           category: 'Video Part 1',
           sizeInBytes: 25 * 1024 * 1024,
-        ),
-        LessonAttachmentItem(
-          name: 'Homeopathy_Principles_Notes.pdf',
-          category: 'Lecture Notes PDF',
-          sizeInBytes: 2 * 1024 * 1024,
         ),
       ]);
     }
@@ -151,6 +201,60 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
   }
 
   bool _isPickingFile = false;
+
+  Future<void> _pickFileForResource() async {
+    if (_isPickingFile) return;
+    _isPickingFile = true;
+
+    try {
+      List<String>? allowedExts;
+      if (_selectedCategory == 'PDF Notes') {
+        allowedExts = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'txt'];
+      } else if (_selectedCategory == 'Recorded Video') {
+        allowedExts = ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'];
+      } else if (_selectedCategory == 'Assignment') {
+        allowedExts = ['pdf', 'doc', 'docx', 'zip', 'rar', 'txt'];
+      }
+
+      final result = await FilePicker.platform.pickFiles(
+        type: allowedExts != null ? FileType.custom : FileType.any,
+        allowedExtensions: allowedExts,
+      );
+
+      if (result != null && result.files.isNotEmpty) {
+        final picked = result.files.single;
+        setState(() {
+          _selectedFileName = picked.name;
+          _isNewFileSelected = true;
+
+          _attachments.removeWhere((a) => a.name == picked.name);
+          _attachments.insert(
+            0,
+            LessonAttachmentItem(
+              name: picked.name,
+              category: _selectedCategory == 'Recorded Video' ? 'Video Part 1' : 'Attachment Document',
+              sizeInBytes: picked.size,
+            ),
+          );
+        });
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text("Selected file '${picked.name}' ready to publish."),
+              backgroundColor: AppColors.primary,
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint("Error picking file: $e");
+    } finally {
+      _isPickingFile = false;
+    }
+  }
 
   Future<void> _pickMultipleFiles() async {
     if (_isPickingFile) return;
@@ -249,12 +353,70 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
   }
 
   Widget _buildInlineVideoPreviewPlayer(bool isDark, Color textColor, Color secColor) {
-    final videoParts = [
-      {'title': 'Part 1: Fundamentals of Organon & Case Taking.mp4', 'duration': '45:00', 'size': '245 MB'},
-      {'title': 'Part 2: Miasmatic Diagnosis & Potency Selection.mp4', 'duration': '35:00', 'size': '190 MB'},
-    ];
+    final List<Map<String, String>> videoParts = [];
+    final videoItems = _attachments.where((a) =>
+      a.category.startsWith('Video Part') ||
+      ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'].any((ext) => a.name.toLowerCase().endsWith(ext))
+    ).toList();
 
-    final activeVideo = videoParts[_activeVideoPartIndex < videoParts.length ? _activeVideoPartIndex : 0];
+    if (videoItems.isNotEmpty) {
+      for (int i = 0; i < videoItems.length; i++) {
+        final item = videoItems[i];
+        final double sizeMb = (item.sizeInBytes > 0) ? (item.sizeInBytes / (1024 * 1024)) : 24.5;
+        videoParts.add({
+          'title': item.name,
+          'duration': '45:00',
+          'size': '${sizeMb.toStringAsFixed(1)} MB',
+        });
+      }
+    } else if (_selectedFileName != null && _selectedFileName!.isNotEmpty) {
+      videoParts.add({
+        'title': _selectedFileName!,
+        'duration': '45:00',
+        'size': '25.0 MB',
+      });
+    } else if (widget.initialMediaUrl != null && widget.initialMediaUrl!.isNotEmpty) {
+      videoParts.add({
+        'title': widget.initialMediaUrl!,
+        'duration': '45:00',
+        'size': '25.0 MB',
+      });
+    }
+
+    if (videoParts.isEmpty) {
+      return GestureDetector(
+        onTap: _pickFileForResource,
+        child: Container(
+          margin: const EdgeInsets.only(top: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0F172A),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFF334155)),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.video_library_rounded, size: 44, color: AppColors.primary),
+              const SizedBox(height: 10),
+              Text(
+                "No Video File Selected Yet",
+                style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                "Click 'Choose Videos' above to select a video file for this lesson.",
+                style: GoogleFonts.inter(fontSize: 12, color: Colors.white70),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final safeIndex = _activeVideoPartIndex < videoParts.length ? _activeVideoPartIndex : 0;
+    final activeVideo = videoParts[safeIndex];
 
     return Container(
       margin: const EdgeInsets.only(top: 12),
@@ -305,6 +467,21 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                if (_isNewFileSelected) ...[
+                  Container(
+                    margin: const EdgeInsets.only(right: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.green.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: Colors.green.shade400, width: 0.8),
+                    ),
+                    child: Text(
+                      "New File",
+                      style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.green.shade300),
+                    ),
+                  ),
+                ],
                 IconButton(
                   icon: const Icon(Icons.fullscreen_rounded, size: 20, color: Colors.white70),
                   onPressed: () {},
@@ -590,6 +767,11 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                               child: Icon(Icons.lock_outline_rounded, size: 18, color: Color(0xFF94A3B8)),
                             ),
                             suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                            hintText: "Module 1 — Introduction to Homeopathy",
+                            hintStyle: GoogleFonts.inter(
+                              color: isDark ? const Color(0xFF64748B) : const Color(0xFF9CA3AF),
+                              fontSize: 15,
+                            ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
                               borderSide: BorderSide(
@@ -828,10 +1010,10 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                     ),
                                     const SizedBox(width: 8),
                                     OutlinedButton.icon(
-                                      onPressed: _pickMultipleFiles,
+                                      onPressed: _pickFileForResource,
                                       icon: const Icon(Icons.picture_as_pdf_rounded, size: 16, color: AppColors.primary),
                                       label: Text(
-                                        "Choose PDF Files",
+                                        _selectedFileName != null ? "Replace File" : "Choose Files",
                                         style: GoogleFonts.inter(
                                           fontSize: 12.5,
                                           fontWeight: FontWeight.bold,
@@ -846,9 +1028,33 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 12),
-
-                                if (_attachments.isEmpty)
+                                 const SizedBox(height: 12),
+                                 if (_isNewFileSelected && _selectedFileName != null)
+                                   Container(
+                                     margin: const EdgeInsets.only(bottom: 10),
+                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                     decoration: BoxDecoration(
+                                       color: Colors.green.withValues(alpha: 0.12),
+                                       borderRadius: BorderRadius.circular(6),
+                                       border: Border.all(color: Colors.green.shade400),
+                                     ),
+                                     child: Row(
+                                       mainAxisSize: MainAxisSize.min,
+                                       children: [
+                                         const Icon(Icons.check_circle_rounded, size: 16, color: Colors.green),
+                                         const SizedBox(width: 6),
+                                         Text(
+                                           "Newly Selected File: $_selectedFileName (Ready to Publish)",
+                                           style: GoogleFonts.inter(
+                                             fontSize: 11.5,
+                                             fontWeight: FontWeight.bold,
+                                             color: Colors.green.shade800,
+                                           ),
+                                         ),
+                                       ],
+                                     ),
+                                   ),
+                                 if (_attachments.isEmpty)
                                   GestureDetector(
                                     onTap: _pickMultipleFiles,
                                     child: Container(
@@ -972,6 +1178,10 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                   decoration: _getInputDecoration(fieldBg, border).copyWith(
                                     prefixIcon: const Icon(Icons.link_rounded, size: 18, color: AppColors.primary),
                                     hintText: "https://us02web.zoom.us/j/987654321",
+                                    hintStyle: GoogleFonts.inter(
+                                      color: isDark ? const Color(0xFF64748B) : const Color(0xFF9CA3AF),
+                                      fontSize: 14,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(height: 12),
@@ -984,9 +1194,21 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                   controller: _scheduleTimeController,
                                   style: GoogleFonts.inter(color: textColor, fontSize: 14),
                                   decoration: _getInputDecoration(fieldBg, border).copyWith(
-                                    prefixIcon: const Icon(Icons.calendar_today_rounded, size: 18, color: AppColors.primary),
-                                    hintText: "Today, 10:00 AM - 11:30 AM",
+                                    prefixIcon: IconButton(
+                                      icon: const Icon(Icons.calendar_today_rounded, size: 18, color: AppColors.primary),
+                                      onPressed: () => _selectDateTime(context),
+                                    ),
+                                    hintText: "Select date & time (e.g. Today, 10:00 AM - 11:30 AM)",
+                                    hintStyle: GoogleFonts.inter(
+                                      color: isDark ? const Color(0xFF64748B) : const Color(0xFF9CA3AF),
+                                      fontSize: 14,
+                                    ),
                                   ),
+                                  onTap: () {
+                                    if (_scheduleTimeController.text.isEmpty) {
+                                      _selectDateTime(context);
+                                    }
+                                  },
                                 ),
                               ],
                             ),
@@ -1121,7 +1343,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                             final targetCourseId = widget.courseId ?? provider?.courseId;
 
                             final lessonTitle = _titleController.text.trim();
-                            final lessonType = _selectedCategory;
+                            final lessonType = CourseApiService.normalizeLessonType(_selectedCategory);
 
                             String durationOrPages = '45 mins';
                             if (_selectedCategory == 'Live Class') {
@@ -1153,6 +1375,12 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                 .where((a) => !a.category.startsWith('Video Part'))
                                 .map((a) => {'name': a.name, 'size': 'Attachment File', 'url': a.name})
                                 .toList();
+
+                            debugPrint('================ ADD/UPDATE LESSON DIALOG DEBUG ================');
+                            debugPrint('Selected Category: $_selectedCategory');
+                            debugPrint('Normalized lessonType: $lessonType');
+                            debugPrint('Target Course ID: $targetCourseId | Module ID: $targetModuleId');
+                            debugPrint('=================================================================');
 
                             if (widget.isEdit && targetCourseId != null && targetCourseId.isNotEmpty && targetModuleId.isNotEmpty && widget.initialLessonId != null && widget.initialLessonId!.isNotEmpty) {
                               try {

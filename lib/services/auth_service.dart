@@ -459,6 +459,32 @@ class AuthService {
     }
   }
 
+  /// Retrieves the explicit Admin Bearer token from SharedPreferences or Hive.
+  Future<String?> getAdminToken() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final adminToken = prefs.getString(_adminTokenKey);
+      if (adminToken != null && adminToken.trim().isNotEmpty && adminToken != 'authenticated_session') {
+        return adminToken.trim();
+      }
+
+      final Box authBox = await _getAuthBox();
+      final String? token = authBox.get('token');
+      if (token != null && token.trim().isNotEmpty && token != 'authenticated_session') {
+        return token.trim();
+      }
+
+      final prefToken = prefs.getString(_authTokenKey);
+      if (prefToken != null && prefToken.trim().isNotEmpty && prefToken != 'authenticated_session') {
+        return prefToken.trim();
+      }
+      return null;
+    } catch (e) {
+      debugPrint('AuthService.getAdminToken error: $e');
+      return null;
+    }
+  }
+
   /// Retrieves the current authenticated user's role.
   Future<String?> getUserRole() async {
     try {
@@ -490,5 +516,12 @@ class AuthService {
   Future<void> saveToken(String token) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_authTokenKey, token);
+  }
+}
+
+/// AdminStorage helper for retrieving Admin Bearer tokens
+class AdminStorage {
+  static Future<String?> getAdminToken() async {
+    return await AuthService().getAdminToken();
   }
 }

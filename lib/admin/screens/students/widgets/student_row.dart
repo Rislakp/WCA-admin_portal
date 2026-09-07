@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../model/student_model.dart';
 import 'status_chip.dart';
 import 'action_buttons.dart';
@@ -26,6 +26,7 @@ class StudentRow {
     required VoidCallback onDelete,
     VoidCallback? onApprove,
     VoidCallback? onReject,
+    bool isApproving = false,
   }) {
     final avatarColor = getAvatarBgColor(student.name);
     return DataRow(
@@ -146,6 +147,7 @@ class StudentRow {
             onDeletePressed: onDelete,
             onApprovePressed: onApprove,
             onRejectPressed: onReject,
+            isApproving: isApproving,
           ),
         ),
       ],

@@ -1,5 +1,8 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/courses/course_view/add_lessons/add_lesson_dialog.dart';
+import 'package:homeopathy/widgets/add_demo_video_dialog.dart';
+import 'package:homeopathy/widgets/edit_demo_video_dialog.dart';
+import 'package:homeopathy/services/course_api_service.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
@@ -49,10 +52,14 @@ class CourseViewProvider extends ChangeNotifier {
   final String _duration = "42 hrs";
   final String _students = "1,240 Students";
   final String _price = "₹4,999";
-  final double _completionRate = 0.68;
   final String _status = "Published";
   final bool _isBestseller = true;
-  final String _demoVideoDuration = "03:24";
+  String _demoVideoId = "65d8a9f0e1b2c3d4e5f67890";
+  String _demoVideoTitle = "Introduction to Materia Medica";
+  String _demoVideoDuration = "15:00";
+  String _demoVideoDescription = "Foundational Overview Video";
+  String _demoVideoUrl = "https://vimeo.com/example";
+  bool _isDemoVideoDeleted = false;
   final String _lastUpdated = "Last updated 2 hours ago by Dr. Anjali Verma";
 
   // List of lessons (mock data)
@@ -130,11 +137,62 @@ class CourseViewProvider extends ChangeNotifier {
   String get duration => _duration;
   String get students => _students;
   String get price => _price;
-  double get completionRate => _completionRate;
   String get status => _status;
   bool get isBestseller => _isBestseller;
+  String get demoVideoId => _demoVideoId;
+  String get demoVideoTitle => _demoVideoTitle;
   String get demoVideoDuration => _demoVideoDuration;
+  String get demoVideoDescription => _demoVideoDescription;
+  String get demoVideoUrl => _demoVideoUrl;
+  bool get isDemoVideoDeleted => _isDemoVideoDeleted;
   String get lastUpdated => _lastUpdated;
+
+  void updateDemoVideoData({
+    String? title,
+    String? duration,
+    String? description,
+    String? videoUrl,
+  }) {
+    if (title != null && title.trim().isNotEmpty) {
+      _demoVideoTitle = title.trim();
+    }
+    if (duration != null && duration.trim().isNotEmpty) {
+      _demoVideoDuration = duration.trim();
+    }
+    if (description != null) {
+      _demoVideoDescription = description.trim();
+    }
+    if (videoUrl != null) {
+      _demoVideoUrl = videoUrl.trim();
+    }
+    _isDemoVideoDeleted = false;
+    notifyListeners();
+  }
+
+  void deleteDemoVideoData() {
+    _isDemoVideoDeleted = true;
+    _isPlayingDemo = false;
+    _demoVideoTitle = "Demo Video Deleted";
+    _demoVideoDuration = "00:00";
+    notifyListeners();
+  }
+
+  Future<void> fetchDemoVideos() async {
+    try {
+      final videos = await CourseApiService().getDemoVideos();
+      if (videos.isNotEmpty) {
+        final latest = videos.first;
+        _demoVideoId = (latest['id'] ?? latest['_id'] ?? _demoVideoId).toString();
+        _demoVideoTitle = (latest['title'] ?? _demoVideoTitle).toString();
+        _demoVideoDescription = (latest['description'] ?? _demoVideoDescription).toString();
+        _demoVideoUrl = (latest['videoUrl'] ?? _demoVideoUrl).toString();
+        _isDemoVideoDeleted = false;
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('Error in fetchDemoVideos: $e');
+    }
+  }
   List<VersionLog> get versionHistory => _versionHistory;
 
   List<Lesson> get lessons {
@@ -961,17 +1019,6 @@ class CourseViewScreen extends StatelessWidget {
           borderColor,
         ),
 
-        const SizedBox(height: 20),
-
-        // CARD 2: COURSE PROGRESS CARD
-        _buildProgressCard(
-          context,
-          provider,
-          cardBgColor,
-          primaryTextColor,
-          secondaryTextColor,
-          borderColor,
-        ),
 
         const SizedBox(height: 20),
 
@@ -1169,78 +1216,203 @@ class CourseViewScreen extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 10),
+          // Add Demo Video button
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () async {
+                final created = await AddDemoVideoDialog.show(context);
+                if (created == true) {
+                  await provider.fetchDemoVideos();
+                }
+              },
+              icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+              label: Text(
+                'Add Demo Video',
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0F172A),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          // Edit & Delete Action Buttons
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    if (provider.isDemoVideoDeleted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('No demo video available to edit. Add one first.'),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                      return;
+                    }
+
+                    final result = await EditDemoVideoDialog.show(
+                      context,
+                      demoVideoId: provider.demoVideoId,
+                      initialTitle: provider.demoVideoTitle,
+                      initialDuration: provider.demoVideoDuration,
+                      initialDescription: provider.demoVideoDescription,
+                      initialVideoUrl: provider.demoVideoUrl,
+                    );
+
+                    if (result == true || result is Map) {
+                      if (result is Map) {
+                        final mapData = result as Map;
+                        provider.updateDemoVideoData(
+                          title: mapData['title'] as String?,
+                          duration: mapData['duration'] as String?,
+                          description: mapData['description'] as String?,
+                          videoUrl: mapData['videoUrl'] as String?,
+                        );
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: Text(
+                    'Edit',
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: provider.isDarkMode
+                        ? Colors.white
+                        : const Color(0xFF1E293B),
+                    side: BorderSide(
+                      color: provider.isDarkMode
+                          ? Colors.white24
+                          : const Color(0xFFCBD5E1),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    if (provider.isDemoVideoDeleted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('No demo video available to delete.'),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                      return;
+                    }
+
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogContext) {
+                        return AlertDialog(
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          title: Text(
+                            'Delete Demo Video',
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.bold,
+                              color: const Color(0xFFEF4444),
+                            ),
+                          ),
+                          content: Text(
+                            'Are you sure you want to delete this demo video?',
+                            style: GoogleFonts.inter(fontSize: 14),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(dialogContext, false),
+                              child: Text('Cancel', style: GoogleFonts.inter()),
+                            ),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFEF4444),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                              onPressed: () => Navigator.pop(dialogContext, true),
+                              child: Text('Delete', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold)),
+                            ),
+                          ],
+                        );
+                      },
+                    );
+
+                    if (confirmed != true) return;
+
+                    try {
+                      final success = await CourseApiService().deleteDemoVideo(
+                        demoVideoId: provider.demoVideoId,
+                      );
+
+                      if (success) {
+                        provider.deleteDemoVideoData();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Demo video deleted successfully!',
+                                style: GoogleFonts.inter(),
+                              ),
+                              backgroundColor: Colors.redAccent,
+                              behavior: SnackBarBehavior.floating,
+                              duration: const Duration(seconds: 3),
+                            ),
+                          );
+                        }
+                      }
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Failed to delete demo video: ${e.toString().replaceAll('Exception: ', '')}',
+                              style: GoogleFonts.inter(),
+                            ),
+                            backgroundColor: Colors.redAccent,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                  label: Text(
+                    'Delete',
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.redAccent,
+                    side: const BorderSide(color: Colors.redAccent),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildProgressCard(
-    BuildContext context,
-    CourseViewProvider provider,
-    Color cardBgColor,
-    Color primaryTextColor,
-    Color secondaryTextColor,
-    Color borderColor,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: cardBgColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
-        boxShadow: provider.isDarkMode ? [] : AppColors.softShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            "Course Progress (avg.)",
-            style: GoogleFonts.inter(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: primaryTextColor,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "Completion rate",
-                style: GoogleFonts.inter(
-                  fontSize: 16,
-                  color: secondaryTextColor,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Text(
-                "${(provider.completionRate * 100).toInt()}%",
-                style: GoogleFonts.inter(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF10B981), // Matching progress color
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: provider.completionRate,
-              minHeight: 8,
-              backgroundColor: provider.isDarkMode
-                  ? const Color(0xFF334155)
-                  : const Color(0xFFE2E8F0),
-              valueColor: const AlwaysStoppedAnimation<Color>(
-                Color(0xFF10B981),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   Widget _buildVersionHistoryCard(
     BuildContext context,

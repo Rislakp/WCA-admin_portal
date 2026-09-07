@@ -273,6 +273,8 @@ class StudentModel {
   final String? dateOfBirth;
   final String? qualification;
   final String? profileImage;
+  final bool isApproved;
+  final String accountStatus;
   final EnrolledCourse enrolledCourse;
   final StudentSubscription subscriptionDetails;
   final StudentStats stats;
@@ -295,6 +297,8 @@ class StudentModel {
     this.dateOfBirth,
     this.qualification,
     this.profileImage,
+    this.isApproved = false,
+    this.accountStatus = 'Pending',
     EnrolledCourse? enrolledCourse,
     StudentSubscription? subscriptionDetails,
     StudentStats? stats,
@@ -314,7 +318,7 @@ class StudentModel {
         enrolledCourse = enrolledCourse ?? EnrolledCourse(title: course ?? ''),
         subscriptionDetails = subscriptionDetails ??
             StudentSubscription(
-              status: status ?? 'Active',
+              status: status ?? (isApproved ? 'Approved' : 'Pending'),
               type: subscription ?? 'VIP',
             ),
         stats = stats ?? const StudentStats(),
@@ -338,10 +342,11 @@ class StudentModel {
 
   /// Get subscription/account status (backward-compatible)
   String get status {
+    if (isApproved || accountStatus.toLowerCase() == 'approved') return 'Approved';
     if (subscriptionDetails.status.isNotEmpty) return subscriptionDetails.status;
     final explicit = _explicitStatus;
     if (explicit != null && explicit.isNotEmpty) return explicit;
-    return 'Active';
+    return accountStatus.isNotEmpty ? accountStatus : 'Active';
   }
 
   /// Get joined date (backward-compatible)
@@ -399,10 +404,20 @@ class StudentModel {
       parsedCourse = const EnrolledCourse();
     }
 
+    final bool parsedIsApproved = json['is_approved'] == true ||
+        json['isApproved'] == true ||
+        (json['account_status']?.toString().toLowerCase() == 'approved') ||
+        (json['accountStatus']?.toString().toLowerCase() == 'approved') ||
+        (json['status']?.toString().toLowerCase() == 'approved');
+
+    final String parsedAccountStatus = json['account_status']?.toString() ??
+        json['accountStatus']?.toString() ??
+        (parsedIsApproved ? 'Approved' : 'Pending');
+
     // Subscription parsing
     final String resolvedStatus = json['status']?.toString() ??
         (json['subscription'] is Map ? json['subscription']['status']?.toString() : null) ??
-        'Active';
+        parsedAccountStatus;
 
     StudentSubscription parsedSubscription;
     if (json['subscription'] != null) {
@@ -428,12 +443,6 @@ class StudentModel {
     final stats = StudentStats.fromJson(json['stats']);
 
     // Attended Exams / Test History parsing
-    // The backend may send this array under several different key names:
-    //   'testHistory'    – backend default
-    //   'test_history'   – snake_case variant
-    //   'attended_exams' – legacy
-    //   'attendedExams'  – camelCase legacy
-    //   'exams'          – short form
     List<ExamScore> exams = [];
     final examsData = json['testHistory'] ??
         json['test_history'] ??
@@ -467,6 +476,8 @@ class StudentModel {
       dateOfBirth: json['date_of_birth']?.toString() ?? json['dateOfBirth']?.toString(),
       qualification: json['qualification']?.toString(),
       profileImage: profileImage,
+      isApproved: parsedIsApproved,
+      accountStatus: parsedAccountStatus,
       enrolledCourse: parsedCourse,
       subscriptionDetails: parsedSubscription,
       stats: stats,
@@ -487,6 +498,9 @@ class StudentModel {
       'email': email,
       'phone': phone,
       'contact_number': phone,
+      'is_approved': isApproved,
+      'account_status': accountStatus,
+      'status': status,
       if (dateOfBirth != null) 'date_of_birth': dateOfBirth,
       if (qualification != null) 'qualification': qualification,
       if (profileImage != null) 'profile_image': profileImage,
@@ -508,6 +522,8 @@ class StudentModel {
     String? dateOfBirth,
     String? qualification,
     String? profileImage,
+    bool? isApproved,
+    String? accountStatus,
     EnrolledCourse? enrolledCourse,
     StudentSubscription? subscriptionDetails,
     StudentStats? stats,
@@ -519,6 +535,10 @@ class StudentModel {
     String? status,
     String? avatarText,
   }) {
+    final effectiveIsApproved = isApproved ?? this.isApproved;
+    final effectiveAccountStatus = accountStatus ?? (isApproved == true ? 'Approved' : this.accountStatus);
+    final effectiveStatus = status ?? (isApproved == true ? 'Approved' : this.status);
+
     return StudentModel(
       id: id ?? this.id,
       studentId: studentId ?? this.studentId,
@@ -528,10 +548,12 @@ class StudentModel {
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       qualification: qualification ?? this.qualification,
       profileImage: profileImage ?? this.profileImage,
+      isApproved: effectiveIsApproved,
+      accountStatus: effectiveAccountStatus,
       enrolledCourse: enrolledCourse ?? (course != null ? EnrolledCourse(title: course) : this.enrolledCourse),
       subscriptionDetails: subscriptionDetails ??
-          (subscription != null || status != null
-              ? this.subscriptionDetails.copyWith(type: subscription, status: status)
+          (subscription != null || status != null || isApproved != null
+              ? this.subscriptionDetails.copyWith(type: subscription, status: effectiveStatus)
               : this.subscriptionDetails),
       stats: stats ?? this.stats,
       attendedExams: attendedExams ?? this.attendedExams,
@@ -539,7 +561,7 @@ class StudentModel {
       updatedAt: updatedAt ?? this.updatedAt,
       course: course ?? (enrolledCourse != null ? enrolledCourse.title : this.course),
       subscription: subscription ?? (subscriptionDetails != null ? subscriptionDetails.type : this.subscription),
-      status: status ?? (subscriptionDetails != null ? subscriptionDetails.status : this.status),
+      status: effectiveStatus,
       avatarText: avatarText ?? _explicitAvatarText,
     );
   }

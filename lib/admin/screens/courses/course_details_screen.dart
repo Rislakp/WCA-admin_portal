@@ -4,6 +4,9 @@ import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/models/course_model.dart';
 import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
+import 'package:homeopathy/utils/video_player_modal.dart';
+import 'package:homeopathy/widgets/add_demo_video_dialog.dart';
+import 'package:homeopathy/widgets/edit_demo_video_dialog.dart';
 import 'course_view/add_lessons/add_lesson_dialog.dart';
 import 'course_view/widgets/unified_lesson_action_modal.dart';
 
@@ -34,6 +37,14 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 
   bool _isLoadingModules = false;
   List<Map<String, dynamic>> _modules = [];
+
+  // Demo Video state
+  Map<String, dynamic>? _demoVideo;
+  String? _demoVideoId;
+  String _demoVideoTitle = 'Course Overview & Syllabus Summary';
+  String _demoVideoDuration = '03:45';
+  bool _demoVideoDeleted = false;
+  bool _isDemoVideoDeleting = false;
 
   @override
   void initState() {
@@ -1216,11 +1227,20 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                     TextButton.icon(
                       onPressed: () {
                         final targetStr = urlStr.isNotEmpty ? urlStr : mediaUrlOrPath;
-                        DocumentViewerUtils.launchDocumentUrl(
-                          context,
-                          targetStr,
-                          title: titleStr,
-                        );
+                        if (!isVideoOrLive) {
+                          DocumentViewerUtils.downloadFile(
+                            context,
+                            targetStr,
+                            title: titleStr,
+                          );
+                        } else {
+                          final fullVideoUrl = DocumentViewerUtils.getFileUrl(targetStr);
+                          VideoPlayerModal.show(
+                            context,
+                            videoUrl: fullVideoUrl,
+                            title: titleStr,
+                          );
+                        }
                       },
                       icon: Icon(
                         isVideoOrLive ? Icons.play_arrow_rounded : Icons.download_rounded,
@@ -1323,8 +1343,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                         color: Colors.black.withValues(alpha: 0.75),
                         borderRadius: BorderRadius.circular(4),
                       ),
-                      child: const Text(
-                        '03:45',
+                      child: Text(
+                        _demoVideoDuration,
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 11,
@@ -1350,9 +1370,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    const Text(
-                      'Course Overview & Syllabus Summary',
-                      style: TextStyle(
+                    Text(
+                      _demoVideoDeleted ? 'Demo video has been deleted' : _demoVideoTitle,
+                      style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.textMuted,
                       ),
@@ -1380,6 +1400,62 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          AddDemoVideoDialog.show(
+                            context,
+                            courseId: widget.course.id,
+                          );
+                        },
+                        icon: const Icon(Icons.add_circle_outline_rounded, size: 16),
+                        label: const Text('Add Demo Video'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF0F172A),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _handleEditDemoVideo(context),
+                            icon: const Icon(Icons.edit_outlined, size: 16),
+                            label: const Text('Edit'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF1E293B),
+                              side: const BorderSide(color: Color(0xFFCBD5E1)),
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _handleDeleteDemoVideo(context),
+                            icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                            label: const Text('Delete'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.redAccent,
+                              side: const BorderSide(color: Colors.redAccent),
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -1387,70 +1463,6 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           ),
         ),
 
-        const SizedBox(height: 16),
-
-        // 2. COURSE PROGRESS (AVG.) CARD
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFF1F5F9)),
-            boxShadow: AppColors.softShadow,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Course Progress (avg.)',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryLight,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Text(
-                      '68%',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: const LinearProgressIndicator(
-                  value: 0.68,
-                  backgroundColor: Color(0xFFF1F5F9),
-                  color: AppColors.primary,
-                  minHeight: 8,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Overall Student Completion Rate',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
 
         const SizedBox(height: 16),
 
@@ -1585,6 +1597,155 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         ),
       ],
     );
+  }
+
+  // =============================================================================
+  // DEMO VIDEO ACTION HANDLERS (Edit & Delete API Integration)
+  // =============================================================================
+
+  void _handleEditDemoVideo(BuildContext context) {
+    if (_demoVideoDeleted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No demo video available to edit. Add one first.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final demoVideoId = _demoVideoId;
+    if (demoVideoId == null || demoVideoId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Demo video ID is missing. Please reload and try again.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    EditDemoVideoDialog.show(
+      context,
+      demoVideoId: demoVideoId,
+      courseId: widget.course.id,
+      initialTitle: _demoVideoTitle,
+      initialDuration: _demoVideoDuration,
+      onSuccess: () {
+        if (mounted) {
+          setState(() {});
+        }
+      },
+    );
+  }
+
+  Future<void> _handleDeleteDemoVideo(BuildContext context) async {
+    if (_demoVideoDeleted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No demo video available to delete.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (_isDemoVideoDeleting) return;
+
+    final demoVideoId = _demoVideoId;
+    if (demoVideoId == null || demoVideoId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Demo video ID is missing. Please reload and try again.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+
+    // Show confirmation dialog
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text(
+            'Delete Demo Video',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Color(0xFFEF4444),
+            ),
+          ),
+          content: Text(
+            'Are you sure you want to delete this demo video?',
+            style: AppTextStyles.bodyMedium,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Delete', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isDemoVideoDeleting = true);
+
+    try {
+      final success = await CourseApiService().deleteDemoVideo(
+        demoVideoId: demoVideoId,
+      );
+
+      if (success && mounted) {
+        setState(() {
+          _demoVideo = null;
+          _demoVideoId = null;
+          _demoVideoDeleted = true;
+          _demoVideoTitle = 'Course Overview & Syllabus Summary';
+          _demoVideoDuration = '03:45';
+          _isDemoVideoDeleting = false;
+        });
+
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('Demo video deleted successfully!'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error deleting demo video: $e');
+      if (mounted) {
+        setState(() => _isDemoVideoDeleting = false);
+
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Failed to delete demo video: ${e.toString().replaceAll('Exception: ', '')}',
+              style: const TextStyle(color: Colors.white),
+            ),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    }
   }
 
   // Unified Action Handler 1: Detailed View Modal
@@ -1792,7 +1953,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             ),
           ),
           content: Text(
-            'Are you sure you want to delete "${mod['title']}"? All associated lessons in this module will be permanently removed.',
+            'Are you sure you want to delete this module and all its lessons?',
             style: AppTextStyles.bodyMedium,
           ),
           actions: [
@@ -1825,9 +1986,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Module "${mod['title']}" deleted successfully.'),
-                      backgroundColor: const Color(0xFFEF4444),
+                    const SnackBar(
+                      content: Text('Module deleted successfully'),
+                      backgroundColor: Color(0xFF10B981),
                       behavior: SnackBarBehavior.floating,
                     ),
                   );

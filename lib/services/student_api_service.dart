@@ -16,12 +16,10 @@ class StudentApiService {
   static String get _adminStudentsUrl => ApiConstants.adminStudents;
 
   Future<Map<String, String>> _getHeaders() async {
-    final token = await AuthService().getToken();
+    final token = await AuthService().getAdminToken();
 
-    // Optional: If you want to bypass token requirement entirely for fetching students, 
-    // you can comment out the exception below.
     if (token == null || token.trim().isEmpty) {
-      debugPrint('StudentApiService: Proceeding without token or token missing.');
+      debugPrint('StudentApiService: Warning! Admin Bearer Token is missing.');
     }
 
     return {
@@ -274,6 +272,77 @@ class StudentApiService {
       debugPrint('StudentApiService.updateStudent error: $e');
     }
     return student;
+  }
+
+  /// Approves a student account matching the working rejection endpoint pattern.
+  Future<StudentModel> approveStudent(String studentId) async {
+    final cleanId = studentId.trim();
+    if (cleanId.isEmpty) {
+      throw Exception('Invalid student ID provided for approval.');
+    }
+
+    final headers = await _getHeaders();
+    final String? token = headers['Authorization']?.replaceAll('Bearer ', '');
+    debugPrint("Admin Token Check: $token");
+
+    // Primary route: Same endpoint used by working reject process (PUT /api/admin/students/:id)
+    final primaryUrl = Uri.parse(ApiConstants.adminStudentById(cleanId));
+    // Dedicated approval route fallback (PUT /api/v1/admin/students/:id/approve)
+    final approvalUrl = Uri.parse(ApiConstants.adminStudentApprove(cleanId));
+
+    debugPrint('API URL (PUT Approve Student): $primaryUrl');
+
+    try {
+      final body = json.encode({
+        'status': 'active',
+        'accountStatus': 'Approved',
+        'isApproved': true,
+        'is_approved': true,
+      });
+
+      // Try primary student update route (proven working for rejection)
+      var response = await http.put(primaryUrl, headers: headers, body: body);
+      debugPrint('STATUS (PUT Student Approved): ${response.statusCode}');
+
+      // Fallback to dedicated approval endpoint if 404 or 405
+      if (response.statusCode == 404 || response.statusCode == 405) {
+        debugPrint('Retrying with Dedicated Approval Route: $approvalUrl');
+        response = await http.put(approvalUrl, headers: headers, body: body);
+        debugPrint('STATUS (Dedicated Approve Student): ${response.statusCode}');
+      }
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final Map<String, dynamic> responseData = json.decode(response.body);
+        final dynamic studentJson = responseData['student'] ?? responseData['data']?['student'] ?? responseData['data'];
+        if (studentJson is Map<String, dynamic>) {
+          return StudentModel.fromJson(studentJson);
+        }
+      } else if (response.statusCode == 401) {
+        await _handleUnauthorized(response);
+      } else {
+        String errorMessage = 'Failed to approve student (Status: ${response.statusCode})';
+        try {
+          final Map<String, dynamic> errorData = json.decode(response.body);
+          errorMessage = errorData['message'] ?? errorData['error'] ?? errorMessage;
+        } catch (_) {}
+        throw Exception(errorMessage);
+      }
+    } on Exception {
+      rethrow;
+    } catch (e) {
+      debugPrint('StudentApiService.approveStudent error: $e');
+      throw Exception('Unable to reach server to approve student account.');
+    }
+
+    return StudentModel(
+      id: cleanId,
+      name: '',
+      email: '',
+      phone: '',
+      isApproved: true,
+      accountStatus: 'Approved',
+      status: 'Approved',
+    );
   }
 
   /// Exports student records as file bytes from GET /api/admin/students/export

@@ -1,7 +1,9 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:homeopathy/responsive/extensions.dart';
 import '../model/student_model.dart';
+import '../provider/student_provider.dart';
 import 'student_row.dart';
 import 'student_mobile_card.dart';
 
@@ -33,7 +35,7 @@ class StudentTable extends StatelessWidget {
       return _buildEmptyState();
     }
 
-    // Using existing project responsive extensions
+    final studentProvider = context.watch<StudentProvider>();
     final bool isMobile = context.isMobile;
 
     if (isMobile) {
@@ -43,11 +45,15 @@ class StudentTable extends StatelessWidget {
         itemCount: students.length,
         itemBuilder: (context, index) {
           final student = students[index];
+          final isApproving = studentProvider.isStudentApproving(student.id);
           return StudentMobileCard(
             student: student,
             onView: () => onView(student),
             onEdit: () => onEdit(student),
             onDelete: () => onDelete(student),
+            onApprove: onApprove != null ? () => onApprove!(student) : null,
+            onReject: onReject != null ? () => onReject!(student) : null,
+            isApproving: isApproving,
           );
         },
       );
@@ -94,15 +100,16 @@ class StudentTable extends StatelessWidget {
                 DataColumn(label: Text('Actions', style: _headerStyle)),
               ],
               rows: students.map((student) {
-                final isPending = student.status.toLowerCase() == 'pending';
+                final isApproving = studentProvider.isStudentApproving(student.id);
                 return StudentRow.buildDataRow(
                   context,
                   student,
                   onView: () => onView(student),
                   onEdit: () => onEdit(student),
                   onDelete: () => onDelete(student),
-                  onApprove: (isPending && onApprove != null) ? () => onApprove!(student) : (onApprove != null ? () => onApprove!(student) : null),
-                  onReject: (isPending && onReject != null) ? () => onReject!(student) : (onReject != null ? () => onReject!(student) : null),
+                  onApprove: onApprove != null ? () => onApprove!(student) : null,
+                  onReject: onReject != null ? () => onReject!(student) : null,
+                  isApproving: isApproving,
                 );
               }).toList(),
             ),

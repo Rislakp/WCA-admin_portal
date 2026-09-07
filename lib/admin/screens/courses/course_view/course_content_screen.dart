@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
+import 'package:homeopathy/utils/video_player_modal.dart';
 import 'add_lessons/add_lesson_dialog.dart';
 import 'widgets/unified_lesson_action_modal.dart';
 
@@ -484,12 +485,17 @@ class CourseContentProvider extends ChangeNotifier {
     final cid = courseId;
     if (cid != null && cid.isNotEmpty && moduleId.isNotEmpty && lessonId.isNotEmpty) {
       try {
+        final String? validLessonType = newType != null ? CourseApiService.normalizeLessonType(newType) : null;
+        debugPrint('================ UPDATE LESSON ASYNC DEBUG ================');
+        debugPrint('Raw newType: $newType -> Normalized lessonType: $validLessonType');
+        debugPrint('===========================================================');
+
         final res = await CourseApiService().updateLesson(
           courseId: cid,
           moduleId: moduleId,
           lessonId: lessonId,
           lessonTitle: newTitle,
-          lessonType: newType,
+          lessonType: validLessonType,
           status: newStatus,
           durationOrPages: durationOrPages,
           mediaUrlOrPath: mediaUrlOrPath,
@@ -554,6 +560,7 @@ class CourseContentProvider extends ChangeNotifier {
         return;
       } catch (e) {
         debugPrint('API deleteLesson failed: $e');
+        rethrow;
       }
     }
     deleteLesson(moduleId, lessonId);
@@ -1823,11 +1830,20 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                 isPdf: !isVideoOrLive,
                 onAction: () {
                   final target = itemUrl.isNotEmpty ? itemUrl : lesson.mediaUrlOrPath;
-                  DocumentViewerUtils.launchDocumentUrl(
-                    context,
-                    target,
-                    title: itemTitle,
-                  );
+                  if (!isVideoOrLive) {
+                    DocumentViewerUtils.downloadFile(
+                      context,
+                      target,
+                      title: itemTitle,
+                    );
+                  } else {
+                    final fullVideoUrl = DocumentViewerUtils.getFileUrl(target);
+                    VideoPlayerModal.show(
+                      context,
+                      videoUrl: fullVideoUrl,
+                      title: itemTitle,
+                    );
+                  }
                 },
               );
             },
@@ -1950,16 +1966,29 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       context: context,
       title: lesson.title,
       onConfirmDelete: () async {
-        await provider.deleteLessonAsync(module.id, lesson.id);
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text("Lesson '${lesson.title}' deleted successfully.", style: GoogleFonts.inter()),
-              backgroundColor: Colors.redAccent,
-              behavior: SnackBarBehavior.floating,
-              width: 320,
-            ),
-          );
+        try {
+          await provider.deleteLessonAsync(module.id, lesson.id);
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text("Lesson deleted successfully", style: GoogleFonts.inter()),
+                backgroundColor: const Color(0xFF10B981),
+                behavior: SnackBarBehavior.floating,
+                width: 320,
+              ),
+            );
+          }
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text("Failed to delete lesson: ${e.toString().replaceAll('Exception: ', '')}", style: GoogleFonts.inter()),
+                backgroundColor: Colors.redAccent,
+                behavior: SnackBarBehavior.floating,
+                width: 320,
+              ),
+            );
+          }
         }
       },
     );
@@ -2147,7 +2176,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 18, color: const Color(0xFFEF4444)),
           ),
           content: Text(
-            'Are you sure you want to delete "${module.title}"? All associated lessons in this module will be permanently removed.',
+            'Are you sure you want to delete this module and all its lessons?',
             style: GoogleFonts.inter(fontSize: 14),
           ),
           actions: [
@@ -2174,9 +2203,9 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                   onRefresh();
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Module "${module.title}" deleted successfully.'),
-                        backgroundColor: const Color(0xFFEF4444),
+                      const SnackBar(
+                        content: Text('Module deleted successfully'),
+                        backgroundColor: Color(0xFF10B981),
                         behavior: SnackBarBehavior.floating,
                       ),
                     );

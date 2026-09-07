@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/admin/screens/courses/course_view/add_lessons/add_lesson_dialog.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
+import 'package:homeopathy/utils/video_player_modal.dart';
 
 /// Unified action modal manager and widget builder for lesson rows.
 /// Handles View (item-by-item detailed metadata modal), Edit (pre-filled form modal with Update button),
@@ -338,18 +339,27 @@ class UnifiedLessonActionModal {
                                     ),
                                     OutlinedButton.icon(
                                       onPressed: () {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              "Playing ${video['title']}...",
-                                            ),
-                                            behavior: SnackBarBehavior.floating,
-                                            width: 320,
-                                          ),
-                                        );
-                                      },
+                                         final rawVideoUrl = video['url'] ?? video['path'] ?? video['mediaUrlOrPath'] ?? '';
+                                         final fullVideoUrl = DocumentViewerUtils.getFileUrl(rawVideoUrl);
+                                         if (fullVideoUrl.isNotEmpty) {
+                                           VideoPlayerModal.show(
+                                             context,
+                                             videoUrl: fullVideoUrl,
+                                             title: video['title'] ?? title,
+                                           );
+                                         } else {
+                                           ScaffoldMessenger.of(context).showSnackBar(
+                                             SnackBar(
+                                               content: Text(
+                                                 "No video URL available to stream '${video['title'] ?? title}'",
+                                                 style: GoogleFonts.inter(),
+                                               ),
+                                               backgroundColor: Colors.redAccent,
+                                               behavior: SnackBarBehavior.floating,
+                                             ),
+                                           );
+                                         }
+                                       },
                                       icon: const Icon(
                                         Icons.play_arrow_rounded,
                                         size: 16,
@@ -657,7 +667,7 @@ class UnifiedLessonActionModal {
             ],
           ),
           content: Text(
-            "Are you sure you want to delete '$title'? This action cannot be undone.",
+            "Are you sure you want to delete this lesson?",
             style: GoogleFonts.inter(color: secColor, fontSize: 14),
           ),
           actions: [

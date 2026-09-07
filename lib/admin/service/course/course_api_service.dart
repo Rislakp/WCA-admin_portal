@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/constants/api_constants.dart';
@@ -313,8 +314,8 @@ class CourseApiService {
           }
         }
         return rawList
-            .where((item) => item is Map)
-            .map((item) => Map<String, dynamic>.from(item as Map))
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
             .toList();
       }
       return [];
@@ -356,8 +357,8 @@ class CourseApiService {
         }
 
         return rawList
-            .where((item) => item is Map)
-            .map((item) => Map<String, dynamic>.from(item as Map))
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
             .toList();
       } else {
         return [];
@@ -420,6 +421,39 @@ class CourseApiService {
     }
   }
 
+  /// Whitelisted backend lesson types: Live Class, Recorded Video, PDF Notes, Assignment, video, pdf, link, document, audio
+  static const List<String> allowedLessonTypes = [
+    'Live Class',
+    'Recorded Video',
+    'PDF Notes',
+    'Assignment',
+    'video',
+    'pdf',
+    'link',
+    'document',
+    'audio',
+  ];
+
+  static String normalizeLessonType(String? type) {
+    if (type == null || type.trim().isEmpty) return 'Recorded Video';
+    final raw = type.trim();
+    final lower = raw.toLowerCase();
+
+    for (final allowed in allowedLessonTypes) {
+      if (allowed.toLowerCase() == lower) {
+        return allowed;
+      }
+    }
+
+    if (lower.contains('live')) return 'Live Class';
+    if (lower.contains('record') || lower.contains('video')) return 'Recorded Video';
+    if (lower.contains('note') || lower.contains('pdf') || lower.contains('doc')) return 'PDF Notes';
+    if (lower.contains('assign')) return 'Assignment';
+    if (lower.contains('audio') || lower.contains('sound')) return 'audio';
+
+    return 'Recorded Video';
+  }
+
   // PUT: Update lesson PUT /api/courses/:courseId/modules/:moduleId/lessons/:lessonId
   Future<Map<String, dynamic>> updateLesson({
     required String courseId,
@@ -438,7 +472,9 @@ class CourseApiService {
       final url = ApiConstants.lessonById(courseId.trim(), moduleId.trim(), lessonId.trim());
       final Map<String, dynamic> bodyData = {};
       if (lessonTitle != null) bodyData['lessonTitle'] = lessonTitle;
-      if (lessonType != null) bodyData['lessonType'] = lessonType;
+      if (lessonType != null) {
+        bodyData['lessonType'] = normalizeLessonType(lessonType);
+      }
       if (durationOrPages != null) bodyData['durationOrPages'] = durationOrPages;
       if (status != null) bodyData['status'] = status;
       if (mediaUrlOrPath != null) bodyData['mediaUrlOrPath'] = mediaUrlOrPath;
@@ -447,8 +483,12 @@ class CourseApiService {
 
       final body = json.encode(bodyData);
 
+      debugPrint('================= PUT LESSON PAYLOAD DEBUG =================');
       debugPrint('CourseAPI [PUT Lesson]: $url');
+      debugPrint('Raw lessonType passed: $lessonType');
+      debugPrint('Normalized lessonType in payload: ${bodyData['lessonType']}');
       debugPrint('CourseAPI [PUT Lesson] Body: $body');
+      debugPrint('===========================================================');
 
       final response = await http
           .put(
@@ -506,6 +546,109 @@ class CourseApiService {
       }
     } catch (e) {
       debugPrint('CourseAPI [DELETE Lesson] Exception: $e');
+      rethrow;
+    }
+  }
+
+  /// POST Create Demo Video POST /api/v1/demo-videos (Supports Multipart file upload)
+  Future<Map<String, dynamic>> createDemoVideo({
+    required String title,
+    String? description,
+    String? videoUrl,
+    String? duration,
+    String? courseId,
+    PlatformFile? videoFile,
+  }) async {
+    final url = Uri.parse(ApiConstants.demoVideos);
+    final headers = await _getAuthHeaders();
+
+    try {
+      if (videoFile != null) {
+        final request = http.MultipartRequest('POST', url);
+        headers.forEach((key, value) {
+          if (key.toLowerCase() != 'content-type') {
+            request.headers[key] = value;
+          }
+        });
+
+        request.fields['title'] = title.trim();
+        if (description != null && description.trim().isNotEmpty) {
+          request.fields['description'] = description.trim();
+        }
+        if (duration != null && duration.trim().isNotEmpty) {
+          request.fields['duration'] = duration.trim();
+        }
+        if (courseId != null && courseId.trim().isNotEmpty) {
+          request.fields['courseId'] = courseId.trim();
+        }
+
+        if (videoFile.bytes != null) {
+          request.files.add(
+            http.MultipartFile.fromBytes(
+              'video',
+              videoFile.bytes!,
+              filename: videoFile.name,
+            ),
+          );
+        } else if (videoFile.path != null && videoFile.path!.isNotEmpty) {
+          request.files.add(
+            await http.MultipartFile.fromPath(
+              'video',
+              videoFile.path!,
+              filename: videoFile.name,
+            ),
+          );
+        }
+
+        debugPrint('CourseAPI [POST Demo Video Multipart]: $url');
+        debugPrint('FIELDS: ${request.fields}');
+        debugPrint('FILES: ${request.files.map((f) => "${f.field}: ${f.filename}").toList()}');
+
+        final streamedResponse = await request.send();
+        final response = await http.Response.fromStream(streamedResponse);
+
+        debugPrint('CourseAPI [POST Demo Video Multipart] Status: ${response.statusCode}');
+
+        if (response.statusCode == 200 || response.statusCode == 201) {
+          final Map<String, dynamic> responseData = json.decode(response.body);
+          return responseData['data'] ?? responseData['demoVideo'] ?? responseData;
+        } else {
+          final Map<String, dynamic> responseData = json.decode(response.body);
+          final errorMessage = responseData['message'] ??
+              responseData['error'] ??
+              'Failed to create demo video (${response.statusCode})';
+          throw Exception(errorMessage);
+        }
+      } else {
+        final Map<String, dynamic> bodyData = {
+          'title': title.trim(),
+          'description': description?.trim() ?? '',
+          'videoUrl': videoUrl?.trim() ?? '',
+          if (duration != null && duration.trim().isNotEmpty) 'duration': duration.trim(),
+          if (courseId != null && courseId.trim().isNotEmpty) 'courseId': courseId.trim(),
+        };
+
+        debugPrint('CourseAPI [POST Demo Video JSON]: $url');
+
+        final response = await http
+            .post(url, headers: headers, body: json.encode(bodyData))
+            .timeout(_timeout);
+
+        debugPrint('CourseAPI [POST Demo Video JSON] Status: ${response.statusCode}');
+
+        if (response.statusCode == 200 || response.statusCode == 201) {
+          final Map<String, dynamic> responseData = json.decode(response.body);
+          return responseData['data'] ?? responseData['demoVideo'] ?? responseData;
+        } else {
+          final Map<String, dynamic> responseData = json.decode(response.body);
+          final errorMessage = responseData['message'] ??
+              responseData['error'] ??
+              'Failed to create demo video (${response.statusCode})';
+          throw Exception(errorMessage);
+        }
+      }
+    } catch (e) {
+      debugPrint('CourseAPI [POST Demo Video] Exception: $e');
       rethrow;
     }
   }

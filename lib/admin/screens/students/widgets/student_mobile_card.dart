@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../model/student_model.dart';
 import 'status_chip.dart';
 import 'action_buttons.dart';
@@ -10,6 +10,9 @@ class StudentMobileCard extends StatelessWidget {
   final VoidCallback onView;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback? onApprove;
+  final VoidCallback? onReject;
+  final bool isApproving;
 
   const StudentMobileCard({
     super.key,
@@ -17,6 +20,9 @@ class StudentMobileCard extends StatelessWidget {
     required this.onView,
     required this.onEdit,
     required this.onDelete,
+    this.onApprove,
+    this.onReject,
+    this.isApproving = false,
   });
 
   @override
@@ -130,6 +136,9 @@ class StudentMobileCard extends StatelessWidget {
                   onViewPressed: onView,
                   onEditPressed: onEdit,
                   onDeletePressed: onDelete,
+                  onApprovePressed: onApprove,
+                  onRejectPressed: onReject,
+                  isApproving: isApproving,
                 ),
               ],
             ),
