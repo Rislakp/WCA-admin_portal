@@ -336,7 +336,7 @@ class _FacultySearchFilterBarState extends State<FacultySearchFilterBar> {
       onPressed: widget.onAddFacultyPressed,
       icon: const Icon(Icons.add_rounded, size: 20),
       label: const Text(
-        '+ Add Faculty',
+        'Add Faculty',
         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
       ),
       style: ElevatedButton.styleFrom(

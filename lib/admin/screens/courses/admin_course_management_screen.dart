@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/models/course_model.dart';
@@ -21,7 +22,8 @@ class AdminCourseManagementScreen extends StatefulWidget {
 class _AdminCourseManagementScreenState
     extends State<AdminCourseManagementScreen> {
   bool _isGridView = true;
-  int _currentViewIndex = 0; // 0 = Catalog, 1 = Details, 2 = Update Class Content
+  int _currentViewIndex =
+      0; // 0 = Catalog, 1 = Details, 2 = Update Class Content
   CourseModel? _selectedCourse;
   String _selectedLessonTitle = '1.1 Fundamentals of Organon of Medicine';
   Map<String, dynamic>? _selectedLessonData;
@@ -60,11 +62,17 @@ class _AdminCourseManagementScreenState
       final lessonData = _selectedLessonData;
       return UpdateClassContentScreen(
         lessonTitle: _selectedLessonTitle,
+        lesson: lessonData, // pass full map so initState can prefill videoParts/pdfNotes/attachments
         courseId: _selectedCourse?.id,
         moduleId: lessonData?['moduleId']?.toString(),
         lessonId: (lessonData?['id'] ?? lessonData?['_id'])?.toString(),
-        initialInstructor: lessonData?['instructor']?.toString() ?? _selectedCourse?.instructor,
-        initialDuration: (lessonData?['durationOrPages'] ?? lessonData?['duration'])?.toString() ?? _selectedCourse?.duration,
+        initialInstructor:
+            lessonData?['instructor']?.toString() ??
+            _selectedCourse?.instructor,
+        initialDuration:
+            (lessonData?['durationOrPages'] ?? lessonData?['duration'])
+                ?.toString() ??
+            _selectedCourse?.duration,
         initialDescription: lessonData?['description']?.toString(),
         initialMediaUrl: lessonData?['mediaUrlOrPath']?.toString(),
         initialVisibility: lessonData?['visibility']?.toString(),
@@ -75,7 +83,9 @@ class _AdminCourseManagementScreenState
           final courseId = _selectedCourse?.id;
           if (courseId != null && courseId.isNotEmpty) {
             try {
-              final updatedCourse = await context.read<CourseProvider>().fetchCourseById(courseId);
+              final updatedCourse = await context
+                  .read<CourseProvider>()
+                  .fetchCourseById(courseId);
               if (updatedCourse != null) {
                 _selectedCourse = updatedCourse;
               }
@@ -90,7 +100,9 @@ class _AdminCourseManagementScreenState
           final courseId = _selectedCourse?.id;
           if (courseId != null && courseId.isNotEmpty) {
             try {
-              final updatedCourse = await context.read<CourseProvider>().fetchCourseById(courseId);
+              final updatedCourse = await context
+                  .read<CourseProvider>()
+                  .fetchCourseById(courseId);
               if (updatedCourse != null) {
                 _selectedCourse = updatedCourse;
               }
@@ -132,9 +144,7 @@ class _AdminCourseManagementScreenState
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            CircularProgressIndicator(
-                              color: AppColors.primary,
-                            ),
+                            CircularProgressIndicator(color: AppColors.primary),
                             SizedBox(height: 12),
                             Text(
                               'Loading course catalog...',
@@ -148,10 +158,10 @@ class _AdminCourseManagementScreenState
                       ),
                     )
                   : provider.courses.isEmpty
-                      ? _buildEmptyState(provider)
-                      : _isGridView
-                          ? _buildCourseGrid(context, provider)
-                          : _buildCourseTable(context, provider, isMobile),
+                  ? _buildEmptyState(provider)
+                  : _isGridView
+                  ? _buildCourseGrid(context, provider)
+                  : _buildCourseTable(context, provider, isMobile),
             ],
           ),
         ),
@@ -161,10 +171,13 @@ class _AdminCourseManagementScreenState
 
   Widget _buildStatsRow(List<CourseModel> courses) {
     final totalCourses = courses.length;
-    final totalStudents =
-        courses.fold<int>(0, (sum, item) => sum + item.students);
-    final publishedCount =
-        courses.where((c) => c.status.toLowerCase() == 'published').length;
+    final totalStudents = courses.fold<int>(
+      0,
+      (sum, item) => sum + item.students,
+    );
+    final publishedCount = courses
+        .where((c) => c.status.toLowerCase() == 'published')
+        .length;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -245,7 +258,12 @@ class _AdminCourseManagementScreenState
   }
 
   Widget _buildStatCard(
-      String title, String value, IconData icon, Color color, Color bg) {
+    String title,
+    String value,
+    IconData icon,
+    Color color,
+    Color bg,
+  ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
@@ -335,12 +353,17 @@ class _AdminCourseManagementScreenState
                         color: AppColors.textMuted,
                         fontSize: 13,
                       ),
-                      prefixIcon: const Icon(Icons.search_rounded,
-                          color: AppColors.textMuted, size: 20),
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        color: AppColors.textMuted,
+                        size: 20,
+                      ),
                       filled: true,
                       fillColor: AppColors.scaffoldBg,
                       contentPadding: const EdgeInsets.symmetric(
-                          vertical: 10, horizontal: 14),
+                        vertical: 10,
+                        horizontal: 14,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
                         borderSide: const BorderSide(color: AppColors.border),
@@ -352,40 +375,7 @@ class _AdminCourseManagementScreenState
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
 
-                // Category Filter Dropdown
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: AppColors.scaffoldBg,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: DropdownButton<String>(
-                    value: categories.contains(provider.selectedCategory)
-                        ? provider.selectedCategory
-                        : 'All Categories',
-                    underline: const SizedBox.shrink(),
-                    icon: const Icon(Icons.keyboard_arrow_down_rounded,
-                        color: AppColors.textMuted),
-                    items: categories.map((cat) {
-                      return DropdownMenuItem(
-                        value: cat,
-                        child: Text(
-                          cat,
-                          style: AppTextStyles.bodySmall.copyWith(
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null) provider.filterCategory(val);
-                    },
-                  ),
-                ),
                 const SizedBox(width: 8),
 
                 // View Toggle & Refresh Buttons
@@ -403,8 +393,10 @@ class _AdminCourseManagementScreenState
                 ),
                 IconButton(
                   onPressed: () => provider.fetchCourses(),
-                  icon: const Icon(Icons.refresh_rounded,
-                      color: AppColors.primary),
+                  icon: const Icon(
+                    Icons.refresh_rounded,
+                    color: AppColors.primary,
+                  ),
                   tooltip: 'Refresh Courses List',
                 ),
                 const SizedBox(width: 12),
@@ -415,10 +407,7 @@ class _AdminCourseManagementScreenState
                   icon: const Icon(Icons.add_rounded, size: 20),
                   label: const Text(
                     'Add Course',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                    ),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
@@ -458,12 +447,17 @@ class _AdminCourseManagementScreenState
                     color: AppColors.textMuted,
                     fontSize: 13,
                   ),
-                  prefixIcon: const Icon(Icons.search_rounded,
-                      color: AppColors.textMuted, size: 20),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    color: AppColors.textMuted,
+                    size: 20,
+                  ),
                   filled: true,
                   fillColor: AppColors.scaffoldBg,
                   contentPadding: const EdgeInsets.symmetric(
-                      vertical: 10, horizontal: 14),
+                    vertical: 10,
+                    horizontal: 14,
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                     borderSide: const BorderSide(color: AppColors.border),
@@ -491,8 +485,10 @@ class _AdminCourseManagementScreenState
                             ? provider.selectedCategory
                             : 'All Categories',
                         underline: const SizedBox.shrink(),
-                        icon: const Icon(Icons.keyboard_arrow_down_rounded,
-                            color: AppColors.textMuted),
+                        icon: const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: AppColors.textMuted,
+                        ),
                         items: categories.map((cat) {
                           return DropdownMenuItem(
                             value: cat,
@@ -526,8 +522,10 @@ class _AdminCourseManagementScreenState
                   ),
                   IconButton(
                     onPressed: () => provider.fetchCourses(),
-                    icon: const Icon(Icons.refresh_rounded,
-                        color: AppColors.primary),
+                    icon: const Icon(
+                      Icons.refresh_rounded,
+                      color: AppColors.primary,
+                    ),
                     tooltip: 'Refresh Courses',
                   ),
                 ],
@@ -540,10 +538,7 @@ class _AdminCourseManagementScreenState
                 icon: const Icon(Icons.add_rounded, size: 20),
                 label: const Text(
                   'Add Course',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
@@ -586,7 +581,7 @@ class _AdminCourseManagementScreenState
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: 16,
             mainAxisSpacing: 16,
-            mainAxisExtent: 320,
+            mainAxisExtent: 330,
           ),
           itemCount: courses.length,
           itemBuilder: (context, index) {
@@ -619,7 +614,7 @@ class _AdminCourseManagementScreenState
           Stack(
             children: [
               Container(
-                height: 110,
+                height: 150,
                 width: double.infinity,
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
@@ -629,37 +624,48 @@ class _AdminCourseManagementScreenState
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: course.courseBanner != null &&
-                        course.courseBanner!.trim().isNotEmpty
-                    ? Image.network(
-                        course.courseBanner!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Center(
-                          child: Icon(
-                            Icons.workspace_premium_rounded,
-                            size: 46,
-                            color: AppColors.textOnPrimary.withValues(alpha: 0.85),
-                          ),
-                        ),
-                      )
-                    : Center(
-                        child: Icon(
-                          Icons.workspace_premium_rounded,
-                          size: 46,
-                          color: AppColors.textOnPrimary.withValues(alpha: 0.85),
-                        ),
+                child: () {
+                  final String? rawBanner =
+                      course.bannerUrl ??
+                      course.thumbnail ??
+                      course.courseBanner;
+                  if (rawBanner == null || rawBanner.trim().isEmpty) {
+                    return Center(
+                      child: Icon(
+                        Icons.workspace_premium_rounded,
+                        size: 46,
+                        color: AppColors.textOnPrimary.withValues(alpha: 0.85),
                       ),
+                    );
+                  }
+                  final String bannerImage = resolveUrl(rawBanner);
+
+                  return Image.network(
+                    bannerImage,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => Center(
+                      child: Icon(
+                        Icons.workspace_premium_rounded,
+                        size: 46,
+                        color: AppColors.textOnPrimary.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  );
+                }(),
               ),
               // Status Badge (Top Left)
               Positioned(
                 top: 12,
                 left: 12,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
-                    color:
-                        isPublished ? AppColors.successBg : AppColors.warningBg,
+                    color: isPublished
+                        ? AppColors.successBg
+                        : AppColors.warningBg,
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
@@ -701,8 +707,10 @@ class _AdminCourseManagementScreenState
                 top: 12,
                 right: 12,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.surface,
                     borderRadius: BorderRadius.circular(20),
@@ -728,90 +736,70 @@ class _AdminCourseManagementScreenState
           ),
 
           // Content Area
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    course.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.titleSmall.copyWith(
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                      height: 1.25,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  course.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.titleSmall.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    height: 1.25,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.person_outline_rounded,
+                      size: 14,
+                      color: AppColors.textMuted,
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.person_outline_rounded,
-                        size: 14,
-                        color: AppColors.textMuted,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          course.instructor,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.caption.copyWith(
-                            color: AppColors.textMuted,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        course.instructor,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.caption.copyWith(
+                          color: AppColors.textMuted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.warningBg,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.schedule_rounded,
-                              size: 12,
-                              color: AppColors.warningText,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              course.duration,
-                              style: AppTextStyles.caption.copyWith(
-                                color: AppColors.warningText,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 11,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
                       ),
-                      const Spacer(),
-                      Row(
+                      decoration: BoxDecoration(
+                        color: AppColors.warningBg,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
                         children: [
                           const Icon(
-                            Icons.people_outline_rounded,
-                            size: 14,
-                            color: AppColors.textMuted,
+                            Icons.schedule_rounded,
+                            size: 12,
+                            color: AppColors.warningText,
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            '${course.students} Enrolled',
+                            course.duration,
                             style: AppTextStyles.caption.copyWith(
-                              color: AppColors.textMuted,
+                              color: AppColors.warningText,
                               fontWeight: FontWeight.w600,
                               fontSize: 11,
                             ),
@@ -820,68 +808,94 @@ class _AdminCourseManagementScreenState
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                  const Spacer(),
-                  const Divider(height: 1, color: AppColors.divider),
-                  const SizedBox(height: 8),
+                    ),
+                    const Spacer(),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.people_outline_rounded,
+                          size: 14,
+                          color: AppColors.textMuted,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${course.students} Enrolled',
+                          style: AppTextStyles.caption.copyWith(
+                            color: AppColors.textMuted,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 11,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Divider(height: 1, color: AppColors.divider),
+                const SizedBox(height: 6),
 
-                  // Action Buttons Row (View, Edit, Delete)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () =>
-                              _openViewCourseDialog(context, course.id, course),
-                          icon: const Icon(Icons.visibility_rounded, size: 14),
-                          label: const Text('View'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.accent,
-                            side: const BorderSide(color: AppColors.border),
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            textStyle: AppTextStyles.caption
-                                .copyWith(fontWeight: FontWeight.w700),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8)),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () =>
-                              _openEditCourseDialog(context, course),
-                          icon: const Icon(Icons.edit_rounded, size: 14),
-                          label: const Text('Edit'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.primary,
-                            side: const BorderSide(color: AppColors.primaryBorder),
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            textStyle: AppTextStyles.caption
-                                .copyWith(fontWeight: FontWeight.w700),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8)),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
+                // Action Buttons Row (View, Edit, Delete)
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
                         onPressed: () =>
-                            _openDeleteCourseDialog(context, course),
-                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                        color: AppColors.dangerText,
-                        tooltip: 'Delete Course',
-                        style: IconButton.styleFrom(
-                          backgroundColor: AppColors.dangerBg,
+                            _openViewCourseDialog(context, course.id, course),
+                        icon: const Icon(Icons.visibility_rounded, size: 14),
+                        label: const Text('View'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.accent,
+                          side: const BorderSide(color: AppColors.border),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          textStyle: AppTextStyles.caption.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8)),
-                          padding: const EdgeInsets.all(8),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
                       ),
-                    ],
-                  ),
-                ],
-              ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _openEditCourseDialog(context, course),
+                        icon: const Icon(Icons.edit_rounded, size: 14),
+                        label: const Text('Edit'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          side: const BorderSide(
+                            color: AppColors.primaryBorder,
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          textStyle: AppTextStyles.caption.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      onPressed: () => _openDeleteCourseDialog(context, course),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                      color: AppColors.dangerText,
+                      tooltip: 'Delete Course',
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.dangerBg,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        padding: const EdgeInsets.all(8),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ],
@@ -890,7 +904,10 @@ class _AdminCourseManagementScreenState
   }
 
   Widget _buildCourseTable(
-      BuildContext context, CourseProvider provider, bool isMobile) {
+    BuildContext context,
+    CourseProvider provider,
+    bool isMobile,
+  ) {
     final courses = provider.courses;
 
     return Container(
@@ -908,12 +925,12 @@ class _AdminCourseManagementScreenState
             scrollDirection: Axis.horizontal,
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                minWidth:
-                    isMobile ? 800 : MediaQuery.of(context).size.width - 340,
+                minWidth: isMobile
+                    ? 800
+                    : MediaQuery.of(context).size.width - 340,
               ),
               child: DataTable(
-                headingRowColor:
-                    WidgetStateProperty.all(AppColors.scaffoldBg),
+                headingRowColor: WidgetStateProperty.all(AppColors.scaffoldBg),
                 horizontalMargin: 20,
                 columnSpacing: 24,
                 dataRowMaxHeight: 72,
@@ -1047,13 +1064,15 @@ class _AdminCourseManagementScreenState
                       DataCell(
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.warningBg,
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
-                                color: AppColors.warning
-                                    .withValues(alpha: 0.3)),
+                              color: AppColors.warning.withValues(alpha: 0.3),
+                            ),
                           ),
                           child: Text(
                             course.duration,
@@ -1082,7 +1101,9 @@ class _AdminCourseManagementScreenState
                       DataCell(
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: isPublished
                                 ? AppColors.successBg
@@ -1130,7 +1151,10 @@ class _AdminCourseManagementScreenState
                               ),
                               tooltip: 'View Single Course Details',
                               onPressed: () => _openViewCourseDialog(
-                                  context, course.id, course),
+                                context,
+                                course.id,
+                                course,
+                              ),
                             ),
                             const SizedBox(width: 4),
                             IconButton(
@@ -1238,8 +1262,11 @@ class _AdminCourseManagementScreenState
     );
   }
 
-  void _openViewCourseDialog(BuildContext context, String courseId,
-      [CourseModel? initialCourse]) {
+  void _openViewCourseDialog(
+    BuildContext context,
+    String courseId, [
+    CourseModel? initialCourse,
+  ]) {
     if (initialCourse != null) {
       setState(() {
         _selectedCourse = initialCourse;

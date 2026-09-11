@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../../models/admin_data_models.dart';
 import '../../models/admin_menu_item.dart';
 import '../../theme/admin_colors.dart';
@@ -245,16 +245,6 @@ class AdminDashboardScreen extends StatelessWidget {
                       context,
                       'Schedule Live Class',
                       Icons.video_call_rounded,
-                    ),
-                    _buildQuickActionButton(
-                      context,
-                      'Publish Announcement',
-                      Icons.campaign_rounded,
-                    ),
-                    _buildQuickActionButton(
-                      context,
-                      'Generate Financial Report',
-                      Icons.assessment_rounded,
                     ),
                   ],
                 ),

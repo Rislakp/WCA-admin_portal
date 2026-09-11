@@ -10,7 +10,6 @@ class LiveClassModel {
   final TimeOfDay startTime;
   final TimeOfDay endTime;
   final String duration;
-  final int enrolledStudents;
   final String status; // 'Upcoming', 'Live', 'Completed', 'Cancelled'
   final DateTime createdAt;
 
@@ -24,7 +23,6 @@ class LiveClassModel {
     required this.startTime,
     required this.endTime,
     required this.duration,
-    required this.enrolledStudents,
     required this.status,
     required this.createdAt,
   });
@@ -39,7 +37,6 @@ class LiveClassModel {
     TimeOfDay? startTime,
     TimeOfDay? endTime,
     String? duration,
-    int? enrolledStudents,
     String? status,
     DateTime? createdAt,
   }) {
@@ -53,7 +50,6 @@ class LiveClassModel {
       startTime: startTime ?? this.startTime,
       endTime: endTime ?? this.endTime,
       duration: duration ?? this.duration,
-      enrolledStudents: enrolledStudents ?? this.enrolledStudents,
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
     );

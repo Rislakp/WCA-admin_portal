@@ -4,6 +4,7 @@ import 'package:homeopathy/admin/screens/faculty/faculty_screen.dart';
 import 'package:homeopathy/admin/screens/students/students_screen.dart';
 import 'package:homeopathy/admin/screens/subscriptions/subscriptions_screen.dart';
 import 'package:homeopathy/admin/screens/test_history/test_history_screen.dart';
+import 'package:homeopathy/admin/screens/live_records/live_records_screen.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:provider/provider.dart';
 import 'models/admin_menu_item.dart';
@@ -100,7 +101,9 @@ class AdminShellLayout extends StatelessWidget {
         return const StudentsScreen();
       case AdminMenuItem.courses:
         return const CourseManagementPage();
-        case AdminMenuItem.faculty:
+      case AdminMenuItem.liveRecords:
+        return const LiveRecordsScreen();
+      case AdminMenuItem.faculty:
         return const FacultyScreen();
       // // return const CoursesScreen();
       

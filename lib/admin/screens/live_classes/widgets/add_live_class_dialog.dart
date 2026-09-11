@@ -113,7 +113,7 @@ class _AddLiveClassDialogState extends State<AddLiveClassDialog> {
         startTime: _startTime!,
         endTime: _endTime!,
         duration: _durationController.text.trim(),
-        enrolledStudents: 0,
+      
         status: _selectedStatus,
         createdAt: DateTime.now(),
       );

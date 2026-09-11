@@ -24,6 +24,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
   late TextEditingController _titleController;
   late TextEditingController _instructorController;
   late TextEditingController _priceController;
+  late TextEditingController _durationController;
   late TextEditingController _descriptionController;
 
   String? _bannerFileName;
@@ -40,6 +41,9 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
     _priceController = TextEditingController(
       text: c != null && c.price > 0 ? c.price.toStringAsFixed(0) : '',
     );
+    _durationController = TextEditingController(
+      text: c != null && c.duration.isNotEmpty ? c.duration : '~6 Months',
+    );
     _descriptionController = TextEditingController(text: c?.description ?? '');
     _bannerFileName = c?.courseBanner;
   }
@@ -49,6 +53,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
     _titleController.dispose();
     _instructorController.dispose();
     _priceController.dispose();
+    _durationController.dispose();
     _descriptionController.dispose();
     super.dispose();
   }
@@ -60,6 +65,9 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
     final title = _titleController.text.trim();
     final instructor = _instructorController.text.trim();
     final price = double.tryParse(_priceController.text.trim()) ?? 0.0;
+    final duration = _durationController.text.trim().isNotEmpty
+        ? _durationController.text.trim()
+        : '~6 Months';
     final description = _descriptionController.text.trim();
 
     setState(() => _isSaving = true);
@@ -72,6 +80,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
           title: title,
           instructor: instructor,
           price: price,
+          duration: duration,
           description: description,
           courseBanner: _bannerFileName,
         );
@@ -94,7 +103,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
           title: title,
           instructor: instructor,
           price: price,
-          duration: '~10 Months',
+          duration: duration,
           students: 0,
           status: 'Published',
           description: description,
@@ -455,7 +464,56 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
 
                         const SizedBox(height: 18),
 
-                        // 4. Description
+                        // 4. Course Duration
+                        Text(
+                          'Course Duration',
+                          style: AppTextStyles.labelMedium.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        TextFormField(
+                          controller: _durationController,
+                          enabled: !_isSaving,
+                          decoration: InputDecoration(
+                            hintText: 'e.g. ~6 Months',
+                            hintStyle: AppTextStyles.bodyMedium.copyWith(
+                              color: AppColors.textMuted,
+                              fontSize: 13,
+                            ),
+                            prefixIcon: const Icon(
+                              Icons.schedule_rounded,
+                              size: 18,
+                              color: AppColors.textMuted,
+                            ),
+                            filled: true,
+                            fillColor: AppColors.scaffoldBg,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 12,
+                              horizontal: 14,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: AppColors.border),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: AppColors.border),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(
+                                color: AppColors.primary,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // 5. Description
                         Text(
                           'Description',
                           style: AppTextStyles.labelMedium.copyWith(

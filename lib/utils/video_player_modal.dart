@@ -1,6 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:video_player/video_player.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:universal_html/html.dart' as html;
+import 'package:video_player/video_player.dart';
+
+import 'document_viewer_utils.dart';
 
 class VideoPlayerModal extends StatefulWidget {
   final String videoUrl;
@@ -37,31 +42,87 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
   bool _hasError = false;
   String _errorMessage = '';
 
+  /// Single resolved + encoded URL used for all operations in this widget.
+  late final String _resolvedUrl;
+
   @override
   void initState() {
     super.initState();
+    // Resolve ONCE — handles bare filenames, relative paths, and absolute URLs.
+    _resolvedUrl = normalizeAndResolveUrl(widget.videoUrl);
     _initPlayer();
   }
 
   Future<void> _initPlayer() async {
-    try {
-      final uri = Uri.parse(widget.videoUrl);
-      _controller = VideoPlayerController.networkUrl(uri);
-      await _controller!.initialize();
+    if (_resolvedUrl.isEmpty) {
       if (mounted) {
         setState(() {
-          _isInitialized = true;
+          _hasError = true;
+          _errorMessage = 'No video URL available.';
         });
+      }
+      return;
+    }
+
+    try {
+      final uri = Uri.parse(_resolvedUrl);
+      _controller = VideoPlayerController.networkUrl(
+        uri,
+        httpHeaders: const {
+          // Helps avoid CORS pre-flight issues on web.
+          'Accept': 'video/mp4,video/*,*/*',
+        },
+      );
+      await _controller!.initialize();
+      if (mounted) {
+        setState(() => _isInitialized = true);
         _controller!.play();
       }
     } catch (e) {
-      debugPrint("VideoPlayer error: $e");
+      debugPrint('VideoPlayerModal init error: $e\nURL: $_resolvedUrl');
       if (mounted) {
         setState(() {
           _hasError = true;
           _errorMessage = e.toString();
         });
       }
+    }
+  }
+
+  // --- External open / download -------------------------------------------
+
+  Future<void> _openInBrowser() async {
+    if (_resolvedUrl.isEmpty) return;
+    if (kIsWeb) {
+      try {
+        html.window.open(_resolvedUrl, '_blank');
+        return;
+      } catch (_) {}
+    }
+    final uri = Uri.tryParse(_resolvedUrl);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  Future<void> _downloadVideo() async {
+    if (_resolvedUrl.isEmpty) return;
+    if (kIsWeb) {
+      try {
+        final fileName = _resolvedUrl.split('/').last.split('?').first;
+        final anchor = html.AnchorElement(href: _resolvedUrl)
+          ..target = '_blank'
+          ..download =
+              fileName.isNotEmpty ? fileName : '${widget.title}.mp4';
+        html.document.body?.children.add(anchor);
+        anchor.click();
+        anchor.remove();
+        return;
+      } catch (_) {}
+    }
+    final uri = Uri.tryParse(_resolvedUrl);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 
@@ -105,7 +166,15 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  // Always-visible open-in-browser escape hatch
                   IconButton(
+                    tooltip: 'Open in browser',
+                    icon: const Icon(Icons.open_in_new_rounded,
+                        color: Colors.white54, size: 20),
+                    onPressed: _openInBrowser,
+                  ),
+                  IconButton(
+                    tooltip: 'Close',
                     icon: const Icon(Icons.close_rounded, color: Colors.white70),
                     onPressed: () => Navigator.pop(context),
                   ),
@@ -114,93 +183,204 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
             ),
 
             // Video Player Body
-            Expanded(
-              child: Center(
-                child: _isInitialized && _controller != null
-                    ? AspectRatio(
-                        aspectRatio: _controller!.value.aspectRatio > 0
-                            ? _controller!.value.aspectRatio
-                            : 16 / 9,
-                        child: Stack(
-                          alignment: Alignment.bottomCenter,
-                          children: [
-                            VideoPlayer(_controller!),
-                            _buildControls(),
-                          ],
-                        ),
-                      )
-                    : _hasError
-                        ? Padding(
-                            padding: const EdgeInsets.all(24.0),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.error_outline_rounded,
-                                    color: Colors.redAccent, size: 48),
-                                const SizedBox(height: 12),
-                                Text(
-                                  "Unable to stream video playback",
-                                  style: GoogleFonts.inter(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  _errorMessage.isNotEmpty ? _errorMessage : widget.videoUrl,
-                                  style: GoogleFonts.inter(
-                                      color: Colors.white54, fontSize: 12),
-                                  textAlign: TextAlign.center,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
-                          )
-                        : Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const CircularProgressIndicator(
-                                  color: Colors.blueAccent),
-                              const SizedBox(height: 14),
-                              Text(
-                                "Loading video stream...",
-                                style: GoogleFonts.inter(
-                                    color: Colors.white70, fontSize: 13),
-                              ),
-                            ],
-                          ),
-              ),
-            ),
+            Expanded(child: _buildBody()),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildControls() {
-    final controller = _controller;
-    if (controller == null) return const SizedBox.shrink();
+  Widget _buildBody() {
+    if (_hasError) return _buildErrorState();
+    if (_isInitialized && _controller != null) return _buildPlayer();
+    return _buildLoadingState();
+  }
 
+  Widget _buildLoadingState() {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const CircularProgressIndicator(color: Colors.blueAccent),
+        const SizedBox(height: 14),
+        Text(
+          'Loading video stream...',
+          style: GoogleFonts.inter(color: Colors.white70, fontSize: 13),
+        ),
+        const SizedBox(height: 6),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Text(
+            _resolvedUrl,
+            style: GoogleFonts.inter(color: Colors.white30, fontSize: 10),
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildErrorState() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.redAccent.withValues(alpha: 0.1),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.videocam_off_rounded,
+                color: Colors.redAccent, size: 44),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Unable to stream video',
+            style: GoogleFonts.inter(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _friendlyError(_errorMessage),
+            style:
+                GoogleFonts.inter(color: const Color(0xFF94A3B8), fontSize: 12),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 6),
+          if (_resolvedUrl.isNotEmpty)
+            Text(
+              _resolvedUrl,
+              style: GoogleFonts.inter(color: Colors.white24, fontSize: 10),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          const SizedBox(height: 24),
+          const Divider(color: Color(0xFF334155)),
+          const SizedBox(height: 16),
+          Text(
+            'Open the video using an external player:',
+            style: GoogleFonts.inter(
+              color: const Color(0xFF64748B),
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            alignment: WrapAlignment.center,
+            children: [
+              ElevatedButton.icon(
+                onPressed: _openInBrowser,
+                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                label: Text(
+                  'Open in Browser',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.blueAccent,
+                  foregroundColor: Colors.white,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: _downloadVideo,
+                icon: const Icon(Icons.download_rounded, size: 16),
+                label: Text(
+                  'Download Video',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white70,
+                  side: const BorderSide(color: Color(0xFF475569)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () {
+                  setState(() {
+                    _hasError = false;
+                    _errorMessage = '';
+                    _isInitialized = false;
+                  });
+                  _initPlayer();
+                },
+                icon: const Icon(Icons.refresh_rounded,
+                    size: 16, color: Colors.white38),
+                label: Text(
+                  'Retry',
+                  style: GoogleFonts.inter(color: Colors.white38),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPlayer() {
+    final controller = _controller!;
+    return Column(
+      children: [
+        Expanded(
+          child: Center(
+            child: AspectRatio(
+              aspectRatio: controller.value.aspectRatio > 0
+                  ? controller.value.aspectRatio
+                  : 16 / 9,
+              child: Stack(
+                alignment: Alignment.bottomCenter,
+                children: [
+                  VideoPlayer(controller),
+                  _buildControls(controller),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildControls(VideoPlayerController controller) {
     return Container(
       color: Colors.black54,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Row(
         children: [
-          IconButton(
-            icon: Icon(
-              controller.value.isPlaying
-                  ? Icons.pause_rounded
-                  : Icons.play_arrow_rounded,
-              color: Colors.white,
+          // Play / Pause
+          ValueListenableBuilder(
+            valueListenable: controller,
+            builder: (_, VideoPlayerValue value, __) => IconButton(
+              icon: Icon(
+                value.isPlaying
+                    ? Icons.pause_rounded
+                    : Icons.play_arrow_rounded,
+                color: Colors.white,
+              ),
+              onPressed: () {
+                setState(() {
+                  value.isPlaying ? controller.pause() : controller.play();
+                });
+              },
             ),
-            onPressed: () {
-              setState(() {
-                controller.value.isPlaying
-                    ? controller.pause()
-                    : controller.play();
-              });
-            },
           ),
+          // Scrub bar
           Expanded(
             child: VideoProgressIndicator(
               controller,
@@ -213,24 +393,75 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
             ),
           ),
           const SizedBox(width: 10),
+          // Timestamp
           ValueListenableBuilder(
             valueListenable: controller,
-            builder: (context, VideoPlayerValue value, child) {
-              return Text(
-                "${_formatDuration(value.position)} / ${_formatDuration(value.duration)}",
-                style: GoogleFonts.inter(color: Colors.white, fontSize: 12),
-              );
-            },
+            builder: (_, VideoPlayerValue value, __) => Text(
+              '${_fmt(value.position)} / ${_fmt(value.duration)}',
+              style: GoogleFonts.inter(color: Colors.white, fontSize: 12),
+            ),
+          ),
+          const SizedBox(width: 4),
+          // Volume mute / unmute
+          ValueListenableBuilder(
+            valueListenable: controller,
+            builder: (_, VideoPlayerValue value, __) => IconButton(
+              icon: Icon(
+                value.volume > 0
+                    ? Icons.volume_up_rounded
+                    : Icons.volume_off_rounded,
+                color: Colors.white70,
+                size: 20,
+              ),
+              onPressed: () {
+                setState(() {
+                  controller.setVolume(value.volume > 0 ? 0 : 1.0);
+                });
+              },
+            ),
+          ),
+          // External open shortcut in controls bar
+          IconButton(
+            tooltip: 'Open in browser',
+            icon: const Icon(Icons.open_in_new_rounded,
+                color: Colors.white54, size: 18),
+            onPressed: _openInBrowser,
           ),
         ],
       ),
     );
   }
 
-  String _formatDuration(Duration duration) {
-    String twoDigits(int n) => n.toString().padLeft(2, '0');
-    final minutes = twoDigits(duration.inMinutes.remainder(60));
-    final seconds = twoDigits(duration.inSeconds.remainder(60));
-    return "$minutes:$seconds";
+  // --- Helpers -------------------------------------------------------------
+
+  String _fmt(Duration d) {
+    String pad(int n) => n.toString().padLeft(2, '0');
+    return '${pad(d.inMinutes.remainder(60))}:${pad(d.inSeconds.remainder(60))}';
+  }
+
+  /// Maps raw exception strings to short, human-readable messages.
+  String _friendlyError(String raw) {
+    if (raw.isEmpty) {
+      return 'The video format may not be supported by this browser.';
+    }
+    if (raw.contains('MEDIA_ERR_SRC_NOT_SUPPORTED') ||
+        raw.contains('src_not_supported')) {
+      return 'This video format is not supported for in-browser streaming.\n'
+          'Use "Open in Browser" to play it in an external player.';
+    }
+    if (raw.contains('404') || raw.contains('Not Found')) {
+      return 'Video file not found on the server (404). '
+          'The file may have been moved or deleted.';
+    }
+    if (raw.contains('403') || raw.contains('Forbidden')) {
+      return 'Access denied (403). '
+          'You may not have permission to view this video.';
+    }
+    if (raw.contains('NetworkException') ||
+        raw.contains('SocketException') ||
+        raw.contains('connection')) {
+      return 'Network error — check your internet connection and try again.';
+    }
+    return raw.split('\n').first.trim();
   }
 }

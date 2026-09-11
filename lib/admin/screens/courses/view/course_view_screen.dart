@@ -594,7 +594,7 @@ class CourseViewScreen extends StatelessWidget {
                       radius: 14,
                       backgroundColor: AppColors.primaryDark,
                       child: Text(
-                        "DR",
+                        "AD",
                         style: GoogleFonts.inter(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -608,7 +608,7 @@ class CourseViewScreen extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          "Dr. Renu Sharma",
+                          "ADMIN",
                           style: GoogleFonts.inter(
                             fontWeight: FontWeight.bold,
                             fontSize: 15,

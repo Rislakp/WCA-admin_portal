@@ -44,7 +44,6 @@ class _EditLiveClassDialogState extends State<EditLiveClassDialog> {
     _instructorController = TextEditingController(text: lc.instructor);
     _meetingLinkController = TextEditingController(text: lc.meetingLink);
     _durationController = TextEditingController(text: lc.duration);
-    _maxStudentsController = TextEditingController(text: lc.enrolledStudents.toString()); // mock max fallback
 
     _selectedDate = lc.date;
     _startTime = lc.startTime;

@@ -15,6 +15,21 @@ class FacultyProvider with ChangeNotifier {
   String _selectedStatus = 'All Status';
   String _searchQuery = '';
 
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) {
+      super.notifyListeners();
+    }
+  }
+
   FacultyProvider() {
     fetchFaculty();
   }

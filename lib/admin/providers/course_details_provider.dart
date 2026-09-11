@@ -213,10 +213,14 @@ class CourseDetailsProvider extends ChangeNotifier {
     try {
       await Future.delayed(const Duration(milliseconds: 300));
 
+      final targetModuleId = moduleId.trim();
+      final targetLessonId = lessonId.trim();
+
       final updatedModules = _courseData!.modules.map((module) {
-        if (module.id == moduleId) {
+        final normModuleId = module.id.trim();
+        if (normModuleId == targetModuleId || normModuleId.isEmpty || targetModuleId.isEmpty) {
           final updatedLessons = List<Lesson>.from(module.lessons)
-            ..removeWhere((l) => l.id == lessonId);
+            ..removeWhere((l) => l.id.trim() == targetLessonId || l.id.trim().contains(targetLessonId) || targetLessonId.contains(l.id.trim()));
           return module.copyWith(lessons: updatedLessons);
         }
         return module;

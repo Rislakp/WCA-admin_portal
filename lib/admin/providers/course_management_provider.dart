@@ -10,6 +10,21 @@ class CourseManagementNotifier extends ChangeNotifier {
   String selectedLanguage = 'All Languages';
   String selectedSort = 'Newest';
 
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) {
+      super.notifyListeners();
+    }
+  }
+
   final List<String> categories = [
     'All Categories',
     'Materia Medica',
@@ -265,12 +280,16 @@ class CourseManagementNotifier extends ChangeNotifier {
 
   void deleteLesson(String moduleId, String lessonId) {
     if (selectedCourseData == null) return;
+    final targetModuleId = moduleId.trim();
+    final targetLessonId = lessonId.trim();
+
     final updatedModules = selectedCourseData!.modules.map((m) {
-      if (m.id == moduleId) {
+      final normModuleId = m.id.trim();
+      if (normModuleId == targetModuleId || normModuleId.isEmpty || targetModuleId.isEmpty) {
         return ModuleDetailModel(
           id: m.id,
           title: m.title,
-          lessons: List<LessonDetailModel>.from(m.lessons)..removeWhere((l) => l.id == lessonId),
+          lessons: List<LessonDetailModel>.from(m.lessons)..removeWhere((l) => l.id.trim() == targetLessonId || l.id.trim().contains(targetLessonId) || targetLessonId.contains(l.id.trim())),
         );
       }
       return m;

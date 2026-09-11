@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:homeopathy/admin/screen/course/course_details_screen.dart';
@@ -8,53 +9,72 @@ import '../utils/app_colors.dart';
 import 'delete_course_dialog.dart';
 import 'edit_course_dialog.dart';
 
-
 class CourseCard extends StatelessWidget {
   final CourseModel course;
 
-  const CourseCard({
-    super.key,
-    required this.course,
-  });
+  const CourseCard({super.key, required this.course});
 
   IconData _getIconData(String key) {
     switch (key) {
-      case 'menu_book': return Icons.menu_book;
-      case 'auto_stories': return Icons.auto_stories;
-      case 'troubleshoot': return Icons.troubleshoot;
-      case 'history_edu': return Icons.history_edu;
-      case 'accessibility': return Icons.accessibility;
-      case 'favorite': return Icons.favorite;
-      case 'biotech': return Icons.biotech;
-      case 'groups': return Icons.groups;
-      case 'vaccines': return Icons.vaccines;
-      case 'local_hospital': return Icons.local_hospital;
-      case 'content_cut': return Icons.content_cut;
-      case 'gavel': return Icons.gavel;
-      default: return Icons.book;
+      case 'menu_book':
+        return Icons.menu_book;
+      case 'auto_stories':
+        return Icons.auto_stories;
+      case 'troubleshoot':
+        return Icons.troubleshoot;
+      case 'history_edu':
+        return Icons.history_edu;
+      case 'accessibility':
+        return Icons.accessibility;
+      case 'favorite':
+        return Icons.favorite;
+      case 'biotech':
+        return Icons.biotech;
+      case 'groups':
+        return Icons.groups;
+      case 'vaccines':
+        return Icons.vaccines;
+      case 'local_hospital':
+        return Icons.local_hospital;
+      case 'content_cut':
+        return Icons.content_cut;
+      case 'gavel':
+        return Icons.gavel;
+      default:
+        return Icons.book;
     }
   }
 
   Color _getStatusBg(String status) {
     switch (status.toLowerCase()) {
-      case 'published': return AppColors.publishedBg;
-      case 'draft': return AppColors.draftBg;
-      case 'archived': return AppColors.archivedBg;
-      default: return AppColors.draftBg;
+      case 'published':
+        return AppColors.publishedBg;
+      case 'draft':
+        return AppColors.draftBg;
+      case 'archived':
+        return AppColors.archivedBg;
+      default:
+        return AppColors.draftBg;
     }
   }
 
   Color _getStatusText(String status) {
     switch (status.toLowerCase()) {
-      case 'published': return AppColors.publishedText;
-      case 'draft': return AppColors.draftText;
-      case 'archived': return AppColors.archivedText;
-      default: return AppColors.draftText;
+      case 'published':
+        return AppColors.publishedText;
+      case 'draft':
+        return AppColors.draftText;
+      case 'archived':
+        return AppColors.archivedText;
+      default:
+        return AppColors.draftText;
     }
   }
 
   Widget _buildFallbackBanner(CourseModel course) {
-    final iconData = _getIconData(course.image.isNotEmpty ? course.image : course.category);
+    final iconData = _getIconData(
+      course.image.isNotEmpty ? course.image : course.category,
+    );
     return Stack(
       alignment: Alignment.center,
       children: [
@@ -63,32 +83,56 @@ class CourseCard extends StatelessWidget {
           bottom: -10,
           child: Opacity(
             opacity: 0.15,
-            child: Icon(
-              iconData,
-              size: 100,
-              color: Colors.white,
-            ),
+            child: Icon(iconData, size: 100, color: Colors.white),
           ),
         ),
-        Icon(
-          iconData,
-          size: 48,
-          color: Colors.white,
-        ),
+        Icon(iconData, size: 48, color: Colors.white),
       ],
+    );
+  }
+
+  Widget _buildBannerImage(CourseModel course) {
+    final String? rawBanner =
+        course.bannerUrl ?? course.thumbnail ?? course.courseBanner;
+    if (rawBanner == null || rawBanner.trim().isEmpty) {
+      return _buildFallbackBanner(course);
+    }
+
+    final String bannerImage = resolveUrl(rawBanner);
+
+    return Image.network(
+      bannerImage,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      errorBuilder: (context, error, stackTrace) =>
+          _buildFallbackBanner(course),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final currencyFormat = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
-    final courseBanner = course.courseBanner;
+    final currencyFormat = NumberFormat.currency(
+      locale: 'en_IN',
+      symbol: '₹',
+      decimalDigits: 0,
+    );
 
-    final displayTitle = course.title.trim().isNotEmpty ? course.title.trim() : 'demo course';
-    final displayInstructor = course.instructor.trim().isNotEmpty ? course.instructor.trim() : 'Dr. Hari';
-    final displayDuration = course.duration.trim().isNotEmpty ? course.duration.trim() : '~10 Months';
-    final displayPrice = course.price > 0 ? currencyFormat.format(course.price) : '₹8,999';
-    final displayStatus = course.status.trim().isNotEmpty ? course.status.trim() : 'Published';
+    final displayTitle = course.title.trim().isNotEmpty
+        ? course.title.trim()
+        : 'demo course';
+    final displayInstructor = course.instructor.trim().isNotEmpty
+        ? course.instructor.trim()
+        : 'Dr. Hari';
+    final displayDuration = course.duration.trim().isNotEmpty
+        ? course.duration.trim()
+        : '~10 Months';
+    final displayPrice = course.price > 0
+        ? currencyFormat.format(course.price)
+        : '₹8,999';
+    final displayStatus = course.status.trim().isNotEmpty
+        ? course.status.trim()
+        : 'Published';
 
     return Container(
       decoration: BoxDecoration(
@@ -127,13 +171,7 @@ class CourseCard extends StatelessWidget {
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: courseBanner != null && courseBanner.isNotEmpty
-                    ? Image.network(
-                        courseBanner,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => _buildFallbackBanner(course),
-                      )
-                    : _buildFallbackBanner(course),
+                child: _buildBannerImage(course),
               ),
 
               // Top Left Status Badge ("Published" / "Draft")
@@ -141,11 +179,18 @@ class CourseCard extends StatelessWidget {
                 top: 12,
                 left: 12,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: _getStatusBg(displayStatus),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _getStatusText(displayStatus).withValues(alpha: 0.25)),
+                    border: Border.all(
+                      color: _getStatusText(
+                        displayStatus,
+                      ).withValues(alpha: 0.25),
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -177,7 +222,10 @@ class CourseCard extends StatelessWidget {
                 top: 12,
                 right: 12,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
@@ -247,7 +295,11 @@ class CourseCard extends StatelessWidget {
                   // Duration
                   Row(
                     children: [
-                      const Icon(Icons.schedule_rounded, size: 14, color: AppColors.textLight),
+                      const Icon(
+                        Icons.schedule_rounded,
+                        size: 14,
+                        color: AppColors.textLight,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         displayDuration,
@@ -263,7 +315,11 @@ class CourseCard extends StatelessWidget {
                   // Enrolled Student Count Row
                   Row(
                     children: [
-                      const Icon(Icons.people_outline_rounded, size: 16, color: AppColors.textLight),
+                      const Icon(
+                        Icons.people_outline_rounded,
+                        size: 16,
+                        color: AppColors.textLight,
+                      ),
                       const SizedBox(width: 6),
                       Text(
                         '${course.students > 0 ? course.students : 1240} Enrolled Students',
@@ -286,7 +342,9 @@ class CourseCard extends StatelessWidget {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => CourseDetailsScreen(courseId: course.courseId),
+                                builder: (_) => CourseDetailsScreen(
+                                  courseId: course.courseId,
+                                ),
                               ),
                             );
                           },
@@ -296,8 +354,13 @@ class CourseCard extends StatelessWidget {
                             foregroundColor: const Color(0xFF1E293B),
                             side: const BorderSide(color: Color(0xFFCBD5E1)),
                             padding: const EdgeInsets.symmetric(vertical: 10),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            textStyle: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                       ),
@@ -306,7 +369,8 @@ class CourseCard extends StatelessWidget {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () {
-                            final courseProvider = context.read<CourseProvider>();
+                            final courseProvider = context
+                                .read<CourseProvider>();
                             showDialog(
                               context: context,
                               barrierDismissible: false,
@@ -322,8 +386,13 @@ class CourseCard extends StatelessWidget {
                             foregroundColor: AppColors.primary,
                             side: const BorderSide(color: AppColors.primary),
                             padding: const EdgeInsets.symmetric(vertical: 10),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            textStyle: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                       ),
@@ -340,12 +409,18 @@ class CourseCard extends StatelessWidget {
                             ),
                           );
                         },
-                        icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.redAccent),
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 18,
+                          color: Colors.redAccent,
+                        ),
                         tooltip: 'Delete Course',
                         style: IconButton.styleFrom(
                           backgroundColor: Colors.red.withValues(alpha: 0.1),
                           padding: const EdgeInsets.all(10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
                       ),
                     ],
@@ -358,6 +433,4 @@ class CourseCard extends StatelessWidget {
       ),
     );
   }
-
 }
-

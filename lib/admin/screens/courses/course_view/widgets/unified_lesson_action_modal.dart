@@ -23,8 +23,10 @@ class UnifiedLessonActionModal {
     required bool isLocked,
     String? moduleTitle,
     String? description,
+    String? meetingUrl,
     List<Map<String, String>>? videos,
     List<Map<String, String>>? pdfs,
+    List<Map<String, String>>? assignments,
     VoidCallback? onEditPressed,
     VoidCallback? onDeletePressed,
   }) {
@@ -33,25 +35,9 @@ class UnifiedLessonActionModal {
     final textColor = isDark ? Colors.white : AppColors.textPrimary;
     final secColor = isDark ? const Color(0xFF94A3B8) : AppColors.textSecondary;
 
-    final videoList =
-        videos ??
-        [
-          {
-            'title': 'Part 1 — Core Concepts & Fundamentals.mp4',
-            'size': '24.5 MB',
-          },
-          {
-            'title': 'Part 2 — Clinical Case Demonstrations.mp4',
-            'size': '18.2 MB',
-          },
-        ];
-
-    final pdfList =
-        pdfs ??
-        [
-          {'title': 'Lesson_Lecture_Notes_Summary.pdf', 'size': '1.8 MB'},
-          {'title': 'Clinical_Reference_Worksheet.pdf', 'size': '2.4 MB'},
-        ];
+    final videoList = videos ?? [];
+    final pdfList = pdfs ?? [];
+    final assignmentList = assignments ?? [];
 
     showDialog(
       context: context,
@@ -258,258 +244,486 @@ class UnifiedLessonActionModal {
                               ),
                             ],
                           ),
+                          if (description != null &&
+                              description.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              description,
+                              style: GoogleFonts.inter(
+                                fontSize: 12.5,
+                                color: secColor,
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 16),
 
-                          // 3. Videos List Section (Item by Item)
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.play_circle_fill_rounded,
-                                size: 16,
-                                color: AppColors.primary,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                "Videos List (${videoList.length})",
-                                style: GoogleFonts.inter(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                  color: textColor,
+                          // Live Class Meeting Link Banner
+                          if (meetingUrl != null && meetingUrl.isNotEmpty) ...[
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.purple.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: Colors.purple.withValues(alpha: 0.3),
                                 ),
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Column(
-                            children: videoList.map((video) {
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: 8),
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: isDark
-                                      ? const Color(0xFF0F172A)
-                                      : const Color(0xFFF8FAFC),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: isDark
-                                        ? const Color(0xFF334155)
-                                        : const Color(0xFFE2E8F0),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.sensors_rounded,
+                                    color: Colors.purple,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          "Live Class Stream / Meeting Link",
+                                          style: GoogleFonts.inter(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.purple.shade800,
+                                          ),
+                                        ),
+                                        Text(
+                                          meetingUrl,
+                                          style: GoogleFonts.inter(
+                                            fontSize: 11.5,
+                                            color: Colors.purple.shade900,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  ElevatedButton.icon(
+                                    onPressed: () {
+                                      DocumentViewerUtils.launchDocumentUrl(
+                                        context,
+                                        meetingUrl,
+                                        title: "Live Class Stream",
+                                      );
+                                    },
+                                    icon: const Icon(
+                                      Icons.open_in_new_rounded,
+                                      size: 14,
+                                    ),
+                                    label: const Text("Join Live"),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.purple,
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      minimumSize: Size.zero,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                          ],
+
+                          // 3. Videos List Section (Item by Item)
+                          if (videoList.isNotEmpty) ...[
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.play_circle_fill_rounded,
+                                  size: 16,
+                                  color: AppColors.primary,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  "Videos List (${videoList.length})",
+                                  style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                    color: textColor,
                                   ),
                                 ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(6),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.primary.withValues(
-                                          alpha: 0.1,
-                                        ),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: const Icon(
-                                        Icons.play_circle_fill_rounded,
-                                        size: 18,
-                                        color: AppColors.primary,
-                                      ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Column(
+                              children: videoList.map((video) {
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? const Color(0xFF0F172A)
+                                        : const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: isDark
+                                          ? const Color(0xFF334155)
+                                          : const Color(0xFFE2E8F0),
                                     ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            video['title'] ?? 'Lecture Video',
-                                            style: GoogleFonts.inter(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.bold,
-                                              color: textColor,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(6),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.primary.withValues(
+                                            alpha: 0.1,
                                           ),
-                                          Text(
-                                            "${video['size'] ?? '24.5 MB'} • MP4 Video",
-                                            style: GoogleFonts.inter(
-                                              fontSize: 11,
-                                              color: secColor,
-                                            ),
+                                          borderRadius: BorderRadius.circular(
+                                            6,
                                           ),
-                                        ],
-                                      ),
-                                    ),
-                                    OutlinedButton.icon(
-                                      onPressed: () {
-                                         final rawVideoUrl = video['url'] ?? video['path'] ?? video['mediaUrlOrPath'] ?? '';
-                                         final fullVideoUrl = DocumentViewerUtils.getFileUrl(rawVideoUrl);
-                                         if (fullVideoUrl.isNotEmpty) {
-                                           VideoPlayerModal.show(
-                                             context,
-                                             videoUrl: fullVideoUrl,
-                                             title: video['title'] ?? title,
-                                           );
-                                         } else {
-                                           ScaffoldMessenger.of(context).showSnackBar(
-                                             SnackBar(
-                                               content: Text(
-                                                 "No video URL available to stream '${video['title'] ?? title}'",
-                                                 style: GoogleFonts.inter(),
-                                               ),
-                                               backgroundColor: Colors.redAccent,
-                                               behavior: SnackBarBehavior.floating,
-                                             ),
-                                           );
-                                         }
-                                       },
-                                      icon: const Icon(
-                                        Icons.play_arrow_rounded,
-                                        size: 16,
-                                      ),
-                                      label: Text(
-                                        "Play",
-                                        style: GoogleFonts.inter(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
                                         ),
-                                      ),
-                                      style: OutlinedButton.styleFrom(
-                                        side: const BorderSide(
+                                        child: const Icon(
+                                          Icons.play_circle_fill_rounded,
+                                          size: 18,
                                           color: AppColors.primary,
                                         ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 4,
-                                        ),
-                                        minimumSize: Size.zero,
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                          const SizedBox(height: 14),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              video['title'] ?? 'Lecture Video',
+                                              style: GoogleFonts.inter(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.bold,
+                                                color: textColor,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            Text(
+                                              "${video['size'] ?? '24.5 MB'} • MP4 Video",
+                                              style: GoogleFonts.inter(
+                                                fontSize: 11,
+                                                color: secColor,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      OutlinedButton.icon(
+                                        onPressed: () {
+                                          final rawVideoUrl =
+                                              video['url'] ??
+                                              video['secure_url'] ??
+                                              video['secureUrl'] ??
+                                              video['videoUrl'] ??
+                                              video['fileUrl'] ??
+                                              video['path'] ??
+                                              video['mediaUrlOrPath'] ??
+                                              '';
+                                          final fullVideoUrl =
+                                              DocumentViewerUtils.getFileUrl(
+                                                rawVideoUrl,
+                                              );
+                                          if (fullVideoUrl.isNotEmpty) {
+                                            VideoPlayerModal.show(
+                                              context,
+                                              videoUrl: fullVideoUrl,
+                                              title: video['title'] ?? title,
+                                            );
+                                          } else {
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  "No video URL available to stream '${video['title'] ?? title}'",
+                                                  style: GoogleFonts.inter(),
+                                                ),
+                                                backgroundColor:
+                                                    Colors.redAccent,
+                                                behavior:
+                                                    SnackBarBehavior.floating,
+                                              ),
+                                            );
+                                          }
+                                        },
+                                        icon: const Icon(
+                                          Icons.play_arrow_rounded,
+                                          size: 16,
+                                        ),
+                                        label: Text(
+                                          "Play",
+                                          style: GoogleFonts.inter(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        style: OutlinedButton.styleFrom(
+                                          side: const BorderSide(
+                                            color: AppColors.primary,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 4,
+                                          ),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                            const SizedBox(height: 14),
+                          ],
 
-                          // 4. PDFs & Attachments List Section (Item by Item)
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.picture_as_pdf_rounded,
-                                size: 16,
-                                color: Colors.redAccent,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                "PDFs & Attachments (${pdfList.length})",
-                                style: GoogleFonts.inter(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                  color: textColor,
+                          // 4. PDFs & Attachments List Section
+                          if (pdfList.isNotEmpty) ...[
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.picture_as_pdf_rounded,
+                                  size: 16,
+                                  color: Colors.redAccent,
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Column(
-                            children: pdfList.map((pdf) {
-                              final pdfUrl = pdf['url'] ?? pdf['path'] ?? pdf['fileOrLink'];
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: 8),
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: isDark
-                                      ? const Color(0xFF0F172A)
-                                      : const Color(0xFFF8FAFC),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: isDark
-                                        ? const Color(0xFF334155)
-                                        : const Color(0xFFE2E8F0),
+                                const SizedBox(width: 6),
+                                Text(
+                                  "PDFs & Notes (${pdfList.length})",
+                                  style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                    color: textColor,
                                   ),
                                 ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(6),
-                                      decoration: BoxDecoration(
-                                        color: Colors.redAccent.withValues(
-                                          alpha: 0.1,
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Column(
+                              children: pdfList.map((pdf) {
+                                final pdfUrl =
+                                    pdf['url'] ??
+                                    pdf['secure_url'] ??
+                                    pdf['secureUrl'] ??
+                                    pdf['pdfUrl'] ??
+                                    pdf['fileUrl'] ??
+                                    pdf['path'] ??
+                                    pdf['fileOrLink'];
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? const Color(0xFF0F172A)
+                                        : const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: isDark
+                                          ? const Color(0xFF334155)
+                                          : const Color(0xFFE2E8F0),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(6),
+                                        decoration: BoxDecoration(
+                                          color: Colors.redAccent.withValues(
+                                            alpha: 0.1,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
                                         ),
-                                        borderRadius: BorderRadius.circular(6),
+                                        child: const Icon(
+                                          Icons.picture_as_pdf_rounded,
+                                          size: 18,
+                                          color: Colors.redAccent,
+                                        ),
                                       ),
-                                      child: const Icon(
-                                        Icons.picture_as_pdf_rounded,
-                                        size: 18,
-                                        color: Colors.redAccent,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            pdf['title'] ??
-                                                'Document Notes.pdf',
-                                            style: GoogleFonts.inter(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.bold,
-                                              color: textColor,
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              pdf['title'] ??
+                                                  'Document Notes.pdf',
+                                              style: GoogleFonts.inter(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.bold,
+                                                color: textColor,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
                                             ),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          Text(
-                                            "${pdf['size'] ?? '1.8 MB'} • PDF Document",
-                                            style: GoogleFonts.inter(
-                                              fontSize: 11,
-                                              color: secColor,
+                                            Text(
+                                              "${pdf['size'] ?? '1.8 MB'} • PDF Document",
+                                              style: GoogleFonts.inter(
+                                                fontSize: 11,
+                                                color: secColor,
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(
-                                        Icons.visibility_outlined,
-                                        size: 18,
-                                        color: Colors.blue,
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.visibility_outlined,
+                                          size: 18,
+                                          color: Colors.blue,
+                                        ),
+                                        tooltip: "View PDF",
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(),
+                                        onPressed: () {
+                                          DocumentViewerUtils.launchDocumentUrl(
+                                            context,
+                                            pdfUrl?.toString(),
+                                            title: pdf['title']?.toString(),
+                                          );
+                                        },
                                       ),
-                                      tooltip: "View PDF",
-                                      padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(),
-                                      onPressed: () {
-                                        DocumentViewerUtils.launchDocumentUrl(
-                                          context,
-                                          pdfUrl?.toString(),
-                                          title: pdf['title']?.toString(),
-                                        );
-                                      },
-                                    ),
-                                    const SizedBox(width: 8),
-                                    IconButton(
-                                      icon: const Icon(
-                                        Icons.download_rounded,
-                                        size: 18,
-                                        color: AppColors.primary,
+                                      const SizedBox(width: 8),
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.download_rounded,
+                                          size: 18,
+                                          color: AppColors.primary,
+                                        ),
+                                        tooltip: "Download PDF",
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(),
+                                        onPressed: () {
+                                          DocumentViewerUtils.downloadFile(
+                                            context,
+                                            pdfUrl?.toString(),
+                                            title: pdf['title']?.toString(),
+                                          );
+                                        },
                                       ),
-                                      tooltip: "Download PDF",
-                                      padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(),
-                                      onPressed: () {
-                                        DocumentViewerUtils.launchDocumentUrl(
-                                          context,
-                                          pdfUrl?.toString(),
-                                          title: pdf['title']?.toString(),
-                                        );
-                                      },
-                                    ),
-                                  ],
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                            const SizedBox(height: 14),
+                          ],
+
+                          // 5. Assignment Worksheets List Section
+                          if (assignmentList.isNotEmpty) ...[
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.assignment_turned_in_rounded,
+                                  size: 16,
+                                  color: Colors.orangeAccent,
                                 ),
-                              );
-                            }).toList(),
-                          ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  "Assignments & Tasks (${assignmentList.length})",
+                                  style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                    color: textColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Column(
+                              children: assignmentList.map((assign) {
+                                final assignUrl =
+                                    assign['url'] ??
+                                    assign['secure_url'] ??
+                                    assign['secureUrl'] ??
+                                    assign['fileUrl'] ??
+                                    assign['path'] ??
+                                    assign['fileOrLink'];
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? const Color(0xFF0F172A)
+                                        : const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: isDark
+                                          ? const Color(0xFF334155)
+                                          : const Color(0xFFE2E8F0),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(6),
+                                        decoration: BoxDecoration(
+                                          color: Colors.orange.withValues(
+                                            alpha: 0.1,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
+                                        ),
+                                        child: const Icon(
+                                          Icons.assignment_rounded,
+                                          size: 18,
+                                          color: Colors.orangeAccent,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              assign['title'] ??
+                                                  'Worksheet.pdf',
+                                              style: GoogleFonts.inter(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.bold,
+                                                color: textColor,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            Text(
+                                              "${assign['size'] ?? '2.0 MB'} • Assignment Document",
+                                              style: GoogleFonts.inter(
+                                                fontSize: 11,
+                                                color: secColor,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.download_rounded,
+                                          size: 18,
+                                          color: AppColors.primary,
+                                        ),
+                                        tooltip: "Download Worksheet",
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(),
+                                        onPressed: () {
+                                          DocumentViewerUtils.downloadFile(
+                                            context,
+                                            assignUrl?.toString(),
+                                            title: assign['title']?.toString(),
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -598,6 +812,10 @@ class UnifiedLessonActionModal {
     String? durationOrPages,
     String? mediaUrl,
     String? moduleTitle,
+    String? meetingUrl,
+    String? description,
+    List<LessonAttachmentItem>? initialAttachments,
+    dynamic lesson,
     required Function(
       String updatedTitle,
       String updatedType,
@@ -618,6 +836,16 @@ class UnifiedLessonActionModal {
         initialStatus: currentStatus,
         initialDurationOrPages: durationOrPages,
         initialMediaUrl: mediaUrl,
+        initialMeetingUrl: meetingUrl,
+        initialAttachments: initialAttachments,
+        lesson:
+            lesson ??
+            ((description?.isNotEmpty == true || meetingUrl?.isNotEmpty == true)
+                ? {
+                    'description': description ?? '',
+                    'meetingUrl': meetingUrl ?? '',
+                  }
+                : null),
         onUpdate: (data) {
           onSave(
             data['title']?.toString() ?? currentTitle,

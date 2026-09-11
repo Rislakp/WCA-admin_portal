@@ -6,6 +6,7 @@ class ExamSummaryModel {
   final double marksPerQuestion;
   final int durationMinutes;
   final int totalQuestions;
+  final int studentsAttended;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final int? v;
@@ -16,6 +17,7 @@ class ExamSummaryModel {
     required this.marksPerQuestion,
     required this.durationMinutes,
     required this.totalQuestions,
+    this.studentsAttended = 0,
     this.createdAt,
     this.updatedAt,
     this.v,
@@ -29,6 +31,7 @@ class ExamSummaryModel {
       marksPerQuestion: (json['marksPerQuestion'] as num?)?.toDouble() ?? 0.0,
       durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 0,
       totalQuestions: (json['totalQuestions'] as num?)?.toInt() ?? 0,
+      studentsAttended: (json['studentsAttended'] as num?)?.toInt() ?? 0,
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString())
           : null,
@@ -47,6 +50,7 @@ class ExamSummaryModel {
       'marksPerQuestion': marksPerQuestion,
       'durationMinutes': durationMinutes,
       'totalQuestions': totalQuestions,
+      'studentsAttended': studentsAttended,
       if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
       if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
       if (v != null) '__v': v,
@@ -55,6 +59,6 @@ class ExamSummaryModel {
 
   @override
   String toString() {
-    return 'ExamSummaryModel(id: $id, title: $title, marksPerQuestion: $marksPerQuestion, durationMinutes: $durationMinutes, totalQuestions: $totalQuestions, createdAt: $createdAt, updatedAt: $updatedAt, v: $v)';
+    return 'ExamSummaryModel(id: $id, title: $title, marksPerQuestion: $marksPerQuestion, durationMinutes: $durationMinutes, totalQuestions: $totalQuestions, studentsAttended: $studentsAttended, createdAt: $createdAt, updatedAt: $updatedAt, v: $v)';
   }
 }

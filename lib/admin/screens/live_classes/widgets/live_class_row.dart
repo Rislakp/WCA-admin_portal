@@ -275,13 +275,7 @@ class _LiveClassRowState extends State<LiveClassRow> {
                                     color: Color(0xFF9CA3AF),
                                   ),
                                   const SizedBox(width: 4),
-                                  Text(
-                                    '${lc.enrolledStudents}',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 14,
-                                      color: const Color(0xFF4B5563),
-                                    ),
-                                  ),
+                                  
                                 ],
                               ),
                             ],

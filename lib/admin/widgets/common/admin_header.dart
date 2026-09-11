@@ -1,4 +1,5 @@
-﻿import 'package:homeopathy/admin/theme/admin_colors.dart';
+import 'package:homeopathy/admin/theme/admin_colors.dart';
+import '../../screens/notifications/notification_screen.dart';
 import 'package:flutter/material.dart';
 
 class AdminHeader extends StatelessWidget {
@@ -114,25 +115,21 @@ class AdminHeader extends StatelessWidget {
             IconButton(
               onPressed: () {},
               tooltip: 'Toggle Theme',
-              icon: const Icon(Icons.dark_mode_outlined, color: AppColors.textSecondary, size: 20),
+              icon: const Icon(Icons.dark_mode_outlined, color: AppColors.primary, size: 20),
             ),
           ],
 
           // Notifications
           IconButton(
-            onPressed: () {},
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const NotificationScreen()),
+              );
+            },
             tooltip: 'Notifications',
             icon: const Icon(Icons.notifications_none_rounded, color: AppColors.textSecondary, size: 20),
           ),
-
-          if (!isMobile) ...[
-            // Messages
-            IconButton(
-              onPressed: () {},
-              tooltip: 'Messages',
-              icon: const Icon(Icons.chat_bubble_outline_rounded, color: AppColors.textSecondary, size: 20),
-            ),
-          ],
 
           const SizedBox(width: 8),
 

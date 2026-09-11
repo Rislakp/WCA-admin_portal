@@ -55,9 +55,15 @@ class StudentProvider extends ChangeNotifier {
     }
 
     try {
-      final courseParam = _selectedCourse == 'All Courses' ? null : _selectedCourse;
-      final statusParam = _selectedStatus == 'All Status' ? null : _selectedStatus;
-      final searchParam = _searchQuery.trim().isEmpty ? null : _searchQuery.trim();
+      final courseParam = _selectedCourse == 'All Courses'
+          ? null
+          : _selectedCourse;
+      final statusParam = _selectedStatus == 'All Status'
+          ? null
+          : _selectedStatus;
+      final searchParam = _searchQuery.trim().isEmpty
+          ? null
+          : _searchQuery.trim();
 
       final result = await _apiService.fetchStudents(
         page: 1,
@@ -87,6 +93,7 @@ class StudentProvider extends ChangeNotifier {
     required String dateOfBirth,
     required String contactNumber,
     required String qualification,
+    required String course,
   }) async {
     try {
       _isLoading = true;
@@ -101,6 +108,7 @@ class StudentProvider extends ChangeNotifier {
         dateOfBirth: dateOfBirth,
         contactNumber: contactNumber,
         qualification: qualification,
+        course: course,
       );
 
       // Refresh the student list so the new record immediately shows up in the admin table
@@ -186,8 +194,12 @@ class StudentProvider extends ChangeNotifier {
           isApproved: true,
           accountStatus: 'Approved',
           status: 'Approved',
-          name: updatedStudent.name.isNotEmpty ? updatedStudent.name : _students[index].name,
-          email: updatedStudent.email.isNotEmpty ? updatedStudent.email : _students[index].email,
+          name: updatedStudent.name.isNotEmpty
+              ? updatedStudent.name
+              : _students[index].name,
+          email: updatedStudent.email.isNotEmpty
+              ? updatedStudent.email
+              : _students[index].email,
         );
       } else {
         await fetchStudents(showLoading: false);
@@ -252,7 +264,8 @@ class StudentProvider extends ChangeNotifier {
       }
 
       final now = DateTime.now();
-      final dateStr = "${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}_${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}";
+      final dateStr =
+          "${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}_${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}";
       final fileName = "students_export_$dateStr.csv";
 
       // Download file to user's device via universal_html
@@ -269,7 +282,11 @@ class StudentProvider extends ChangeNotifier {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.file_download_done_rounded, color: Colors.white, size: 20),
+                const Icon(
+                  Icons.file_download_done_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -281,7 +298,9 @@ class StudentProvider extends ChangeNotifier {
             ),
             backgroundColor: AppColors.primary, // Maroon theme (#5F0515)
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
             duration: const Duration(seconds: 4),
           ),
         );
@@ -305,7 +324,9 @@ class StudentProvider extends ChangeNotifier {
 
   String _generateCsvContent(List<StudentModel> list) {
     final buffer = StringBuffer();
-    buffer.writeln('ID,Full Name,Email,Phone,Course,Subscription Plan,Status,Joined Date');
+    buffer.writeln(
+      'ID,Full Name,Email,Phone,Course,Subscription Plan,Status,Joined Date',
+    );
 
     for (final student in list) {
       final id = _escapeCsv(student.id);
@@ -315,7 +336,9 @@ class StudentProvider extends ChangeNotifier {
       final course = _escapeCsv(student.course);
       final sub = _escapeCsv(student.subscription);
       final status = _escapeCsv(student.status);
-      final joined = _escapeCsv(student.joinedDate.toIso8601String().split('T').first);
+      final joined = _escapeCsv(
+        student.joinedDate.toIso8601String().split('T').first,
+      );
 
       buffer.writeln('$id,$name,$email,$phone,$course,$sub,$status,$joined');
     }

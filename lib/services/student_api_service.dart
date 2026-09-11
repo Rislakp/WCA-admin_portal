@@ -7,7 +7,9 @@ import '../admin/screens/students/model/student_model.dart';
 
 class UnauthorizedException implements Exception {
   final String message;
-  const UnauthorizedException([this.message = 'Session expired. Please log in again.']);
+  const UnauthorizedException([
+    this.message = 'Session expired. Please log in again.',
+  ]);
   @override
   String toString() => message;
 }
@@ -25,7 +27,8 @@ class StudentApiService {
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
-      if (token != null && token.trim().isNotEmpty) 'Authorization': 'Bearer $token',
+      if (token != null && token.trim().isNotEmpty)
+        'Authorization': 'Bearer $token',
     };
   }
 
@@ -93,16 +96,21 @@ class StudentApiService {
         }
 
         return studentList
-            .map((jsonItem) => StudentModel.fromJson(jsonItem as Map<String, dynamic>))
+            .map(
+              (jsonItem) =>
+                  StudentModel.fromJson(jsonItem as Map<String, dynamic>),
+            )
             .toList();
       } else if (response.statusCode == 401) {
         await _handleUnauthorized(response);
         return [];
       } else {
-        String errorMessage = 'Failed to load students (Status: ${response.statusCode})';
+        String errorMessage =
+            'Failed to load students (Status: ${response.statusCode})';
         try {
           final Map<String, dynamic> errorData = json.decode(response.body);
-          errorMessage = errorData['message'] ?? errorData['error'] ?? errorMessage;
+          errorMessage =
+              errorData['message'] ?? errorData['error'] ?? errorMessage;
         } catch (_) {}
         throw Exception(errorMessage);
       }
@@ -120,6 +128,7 @@ class StudentApiService {
     required String dateOfBirth,
     required String contactNumber,
     required String qualification,
+    required String course,
   }) async {
     final url = Uri.parse(ApiConstants.register);
 
@@ -130,6 +139,7 @@ class StudentApiService {
       'dateOfBirth': dateOfBirth.trim(),
       'contactNumber': contactNumber.trim(),
       'qualification': qualification.trim(),
+      'course': course.trim(),
     });
 
     debugPrint('API URL (POST Register Student): $url');
@@ -168,7 +178,8 @@ class StudentApiService {
         }
 
         return StudentModel(
-          id: responseData['studentId']?.toString() ??
+          id:
+              responseData['studentId']?.toString() ??
               responseData['data']?['studentId']?.toString() ??
               DateTime.now().millisecondsSinceEpoch.toString(),
           name: name.trim(),
@@ -197,7 +208,9 @@ class StudentApiService {
       rethrow;
     } catch (e) {
       debugPrint('StudentApiService.registerStudent error: $e');
-      throw Exception('Unable to reach the server. Please check your internet connection.');
+      throw Exception(
+        'Unable to reach the server. Please check your internet connection.',
+      );
     }
   }
 
@@ -223,10 +236,12 @@ class StudentApiService {
         await _handleUnauthorized(response);
         return false;
       } else {
-        String errorMessage = 'Failed to delete student (Status: ${response.statusCode})';
+        String errorMessage =
+            'Failed to delete student (Status: ${response.statusCode})';
         try {
           final Map<String, dynamic> errorData = json.decode(response.body);
-          errorMessage = errorData['message'] ?? errorData['error'] ?? errorMessage;
+          errorMessage =
+              errorData['message'] ?? errorData['error'] ?? errorMessage;
         } catch (_) {}
         throw Exception(errorMessage);
       }
@@ -234,7 +249,9 @@ class StudentApiService {
       rethrow;
     } catch (e) {
       debugPrint('StudentApiService.deleteStudent error: $e');
-      throw Exception('Unable to connect to server. Please check your network connection.');
+      throw Exception(
+        'Unable to connect to server. Please check your network connection.',
+      );
     }
   }
 
@@ -254,7 +271,8 @@ class StudentApiService {
         'course': student.course,
         'subscription': student.subscription,
         'status': student.status,
-        if (student.qualification != null) 'qualification': student.qualification,
+        if (student.qualification != null)
+          'qualification': student.qualification,
         if (student.dateOfBirth != null) 'dateOfBirth': student.dateOfBirth,
       });
 
@@ -263,7 +281,8 @@ class StudentApiService {
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final Map<String, dynamic> responseData = json.decode(response.body);
-        final dynamic studentJson = responseData['student'] ?? responseData['data'];
+        final dynamic studentJson =
+            responseData['student'] ?? responseData['data'];
         if (studentJson is Map<String, dynamic>) {
           return StudentModel.fromJson(studentJson);
         }
@@ -308,22 +327,29 @@ class StudentApiService {
       if (response.statusCode == 404 || response.statusCode == 405) {
         debugPrint('Retrying with Dedicated Approval Route: $approvalUrl');
         response = await http.put(approvalUrl, headers: headers, body: body);
-        debugPrint('STATUS (Dedicated Approve Student): ${response.statusCode}');
+        debugPrint(
+          'STATUS (Dedicated Approve Student): ${response.statusCode}',
+        );
       }
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final Map<String, dynamic> responseData = json.decode(response.body);
-        final dynamic studentJson = responseData['student'] ?? responseData['data']?['student'] ?? responseData['data'];
+        final dynamic studentJson =
+            responseData['student'] ??
+            responseData['data']?['student'] ??
+            responseData['data'];
         if (studentJson is Map<String, dynamic>) {
           return StudentModel.fromJson(studentJson);
         }
       } else if (response.statusCode == 401) {
         await _handleUnauthorized(response);
       } else {
-        String errorMessage = 'Failed to approve student (Status: ${response.statusCode})';
+        String errorMessage =
+            'Failed to approve student (Status: ${response.statusCode})';
         try {
           final Map<String, dynamic> errorData = json.decode(response.body);
-          errorMessage = errorData['message'] ?? errorData['error'] ?? errorMessage;
+          errorMessage =
+              errorData['message'] ?? errorData['error'] ?? errorMessage;
         } catch (_) {}
         throw Exception(errorMessage);
       }
@@ -355,10 +381,16 @@ class StudentApiService {
     if (search != null && search.trim().isNotEmpty) {
       queryParams['search'] = search.trim();
     }
-    if (course != null && course.trim().isNotEmpty && course != 'All' && course != 'All Courses') {
+    if (course != null &&
+        course.trim().isNotEmpty &&
+        course != 'All' &&
+        course != 'All Courses') {
       queryParams['course'] = course.trim();
     }
-    if (status != null && status.trim().isNotEmpty && status != 'All' && status != 'All Status') {
+    if (status != null &&
+        status.trim().isNotEmpty &&
+        status != 'All' &&
+        status != 'All Status') {
       queryParams['status'] = status.trim();
     }
 

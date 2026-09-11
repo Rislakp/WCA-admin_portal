@@ -39,6 +39,12 @@ class ApiConstants {
   static String moduleById(String courseId, String moduleId) => '$baseUrl/courses/${courseId.trim()}/modules/${moduleId.trim()}';
   static String lessons(String courseId, String moduleId) => '$baseUrl/courses/${courseId.trim()}/modules/${moduleId.trim()}/lessons';
   static String lessonById(String courseId, String moduleId, String lessonId) => '$baseUrl/courses/${courseId.trim()}/modules/${moduleId.trim()}/lessons/${lessonId.trim()}';
+  
+  /// Live Recordings
+  static String get liveRecords => '$baseUrl/live-records';
+  static String recordings(String courseId, String moduleId, String lessonId) => '$baseUrl/courses/${courseId.trim()}/modules/${moduleId.trim()}/lessons/${lessonId.trim()}/recordings';
+  static String recordingById(String id) => '$baseUrl/recordings/${id.trim()}';
+
   static String get subscriptions => '$baseUrl/subscriptions';
   static String subscriptionById(String id) => '$baseUrl/subscriptions/$id';
   static String get extractMcqs => '$baseUrl/exams/extract-mcqs';

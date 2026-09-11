@@ -1,4 +1,4 @@
-import '../core/constants/api_constants.dart';
+import '../utils/document_viewer_utils.dart';
 
 class CourseModel {
   final String id;
@@ -13,24 +13,28 @@ class CourseModel {
   final String image; // Icon or illustration code/identifier
   final String? _courseBanner;
 
+  String? get bannerUrl => courseBanner;
+  String? get thumbnail => courseBanner;
+
   String? get courseBanner {
-    final b = _courseBanner?.trim();
+    // Prefer _courseBanner; fall back to image only when it looks like a file path/URL.
+    final raw = _courseBanner?.trim().isNotEmpty == true
+        ? _courseBanner
+        : (image.contains('.') || image.contains('/') ? image : null);
+    final b = raw?.trim();
     if (b == null || b.isEmpty) return null;
-    if (b.startsWith('http://') || b.startsWith('https://') || b.startsWith('data:') || b.startsWith('blob:')) {
+    // Pure icon-name keys (no extension, no slash) are not images.
+    if (!b.contains('.') && !b.contains('/')) return null;
+    // Already absolute — return as-is.
+    if (b.startsWith('http://') ||
+        b.startsWith('https://') ||
+        b.startsWith('data:') ||
+        b.startsWith('blob:')) {
       return b;
     }
-    // If it's an icon name key (e.g. 'menu_book', 'school', 'auto_stories') without extension or slashes, return null
-    if (!b.contains('.') && !b.contains('/')) {
-      return null;
-    }
-    final baseUrl = ApiConstants.baseUrl.replaceAll('/api', '');
-    if (b.startsWith('/')) {
-      return '$baseUrl$b';
-    }
-    if (b.startsWith('uploads/')) {
-      return '$baseUrl/$b';
-    }
-    return '$baseUrl/uploads/$b';
+    // Delegate all relative-path resolution to the canonical utility so there
+    // is a single source of truth across the entire app.
+    return DocumentViewerUtils.resolveUrl(b);
   }
 
   String get courseId => id;
@@ -41,12 +45,13 @@ class CourseModel {
     required this.instructor,
     this.category = '',
     required this.price,
-    this.duration = '~10 Months',
+    this.duration = '',
     required this.students,
     required this.status,
     required this.description,
     required this.image,
     String? courseBanner,
+    // ignore: prefer_initializing_formals
   }) : _courseBanner = courseBanner;
 
   CourseModel copyWith({
@@ -97,30 +102,41 @@ class CourseModel {
   }
 
   factory CourseModel.fromJson(Map<String, dynamic> json) {
-    final rawBanner = (json['courseBanner'] ??
-        json['banner'] ??
-        json['bannerUrl'] ??
-        json['course_banner'] ??
-        json['thumbnail'] ??
-        json['thumbnailUrl'] ??
-        json['imageUrl'] ??
-        json['image_url'] ??
-        json['courseImage'] ??
-        json['course_image'] ??
-        json['coverImage'] ??
-        json['cover_image']) as String?;
+    // Safely extract banner URL — handle non-String values from backend gracefully.
+    String? rawBanner;
+    for (final key in const [
+      'courseBanner',
+      'banner',
+      'bannerUrl',
+      'course_banner',
+      'thumbnail',
+      'thumbnailUrl',
+      'imageUrl',
+      'image_url',
+      'courseImage',
+      'course_image',
+      'coverImage',
+      'cover_image',
+      'image',  // last resort: some backends return URL in the image field
+    ]) {
+      final v = json[key];
+      if (v is String && v.trim().isNotEmpty) {
+        rawBanner = v.trim();
+        break;
+      }
+    }
 
     return CourseModel(
       id: (json['courseId'] ?? json['id'] ?? json['_id'] ?? '') as String,
       title: (json['courseTitle'] ?? json['title'] ?? json['name'] ?? '') as String,
-      instructor: (json['instructor'] ?? 'Dr. Renu Sharma') as String,
-      category: (json['category'] ?? 'PG Entrance') as String,
+      instructor: (json['instructor'] ?? '') as String,
+      category: (json['category'] ?? '') as String,
       price: (json['price'] as num?)?.toDouble() ?? 0.0,
-      duration: (json['duration'] ?? '~10 Months') as String,
+      duration: (json['duration'] ?? '') as String,
       students: (json['students'] as num?)?.toInt() ?? 0,
-      status: (json['status'] ?? 'Published') as String,
+      status: (json['status'] ?? '') as String,
       description: (json['description'] ?? '') as String,
-      image: (json['image'] ?? 'menu_book') as String,
+      image: (json['image'] ?? '') as String,
       courseBanner: rawBanner,
     );
   }

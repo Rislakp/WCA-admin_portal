@@ -360,26 +360,118 @@ class CourseApiService {
     String? mediaUrlOrPath,
     List<dynamic> videoParts = const [],
     String? fileOrLink,
+    String? meetingUrl,
+    bool? hasVideo,
+    bool? hasPdfNotes,
+    bool? hasAssignment,
+    List<dynamic>? pdfNotes,
+    List<dynamic>? assignmentFiles,
+    List<dynamic>? attachments,
+    String? description,
   }) async {
     final url = Uri.parse(ApiConstants.lessons(courseId.trim(), moduleId.trim()));
     final headers = await _getAuthHeaders();
+
+    final List<Map<String, String>> formattedVideoParts = videoParts.map<Map<String, String>>((item) {
+      if (item is Map) {
+        final url = item['url']?.toString() ?? item['name']?.toString() ?? item['title']?.toString() ?? '';
+        final title = item['title']?.toString() ?? item['name']?.toString() ?? (url.isNotEmpty ? url : 'Video Part');
+        return {
+          'url': url.isNotEmpty ? url : title,
+          'title': title.isNotEmpty ? title : url,
+        };
+      } else {
+        final str = item.toString();
+        return {
+          'url': str,
+          'title': str,
+        };
+      }
+    }).toList();
+
+    final List<Map<String, String>> formattedAttachments = (attachments ?? []).map<Map<String, String>>((item) {
+      if (item is Map) {
+        final url = item['url']?.toString() ?? item['name']?.toString() ?? item['title']?.toString() ?? '';
+        final title = item['title']?.toString() ?? item['name']?.toString() ?? (url.isNotEmpty ? url : 'Attachment');
+        return {'url': url.isNotEmpty ? url : title, 'title': title.isNotEmpty ? title : url};
+      } else {
+        final str = item.toString();
+        return {'url': str, 'title': str};
+      }
+    }).toList();
+
+    final List<Map<String, String>> formattedPdfNotes = (pdfNotes ?? []).map<Map<String, String>>((item) {
+      if (item is Map) {
+        final url = item['url']?.toString() ?? item['name']?.toString() ?? item['title']?.toString() ?? '';
+        final title = item['title']?.toString() ?? item['name']?.toString() ?? (url.isNotEmpty ? url : 'PDF Note');
+        return {'url': url.isNotEmpty ? url : title, 'title': title.isNotEmpty ? title : url};
+      } else {
+        final str = item.toString();
+        return {'url': str, 'title': str};
+      }
+    }).toList();
+
+    final List<Map<String, String>> formattedAssignmentFiles = (assignmentFiles ?? []).map<Map<String, String>>((item) {
+      if (item is Map) {
+        final url = item['url']?.toString() ?? item['name']?.toString() ?? item['title']?.toString() ?? '';
+        final title = item['title']?.toString() ?? item['name']?.toString() ?? (url.isNotEmpty ? url : 'Assignment');
+        return {'url': url.isNotEmpty ? url : title, 'title': title.isNotEmpty ? title : url};
+      } else {
+        final str = item.toString();
+        return {'url': str, 'title': str};
+      }
+    }).toList();
+
     final Map<String, dynamic> bodyData = {
-      'lessonTitle': lessonTitle,
-      'lessonType': lessonType, // "Live Class" | "Recorded Video" | "PDF Notes" | "Assignment"
-      'durationOrPages': durationOrPages,
+      'lessonTitle': lessonTitle.trim(),
+      'lessonType': normalizeLessonType(lessonType),
+      'durationOrPages': durationOrPages.trim(),
       'status': status,
       'mediaUrlOrPath': mediaUrlOrPath ?? fileOrLink ?? '',
-      'videoParts': videoParts,
+      'videoParts': formattedVideoParts,
       if (fileOrLink != null && fileOrLink.isNotEmpty) 'fileOrLink': fileOrLink,
+      if (meetingUrl != null) 'meetingUrl': meetingUrl,
+      if (hasVideo != null) 'hasVideo': hasVideo,
+      if (hasPdfNotes != null) 'hasPdfNotes': hasPdfNotes,
+      if (hasAssignment != null) 'hasAssignment': hasAssignment,
+      if (pdfNotes != null) 'pdfNotes': formattedPdfNotes,
+      if (assignmentFiles != null) 'assignmentFiles': formattedAssignmentFiles,
+      if (attachments != null) 'attachments': formattedAttachments,
+      if (description != null) 'description': description.trim(),
     };
-    final body = json.encode(bodyData);
 
     debugPrint('API URL (POST Lesson): $url');
     debugPrint('HEADERS (POST Lesson): $headers');
-    debugPrint('BODY (POST Lesson): $body');
+    debugPrint('BODY (POST Lesson): ${json.encode(bodyData)}');
 
     try {
-      final response = await http.post(url, headers: headers, body: body);
+      final hasLocalFiles =
+          _hasLocalFile(videoParts) ||
+          _hasLocalFile(pdfNotes) ||
+          _hasLocalFile(assignmentFiles) ||
+          _hasLocalFile(attachments);
+
+      final http.Response response;
+      if (hasLocalFiles) {
+        final request = http.MultipartRequest('POST', url);
+        request.headers.addAll(Map<String, String>.from(headers)..remove('Content-Type'));
+        request.fields.addAll({
+          for (final entry in bodyData.entries)
+            entry.key: entry.value is String
+                ? entry.value.toString()
+                : json.encode(entry.value),
+        });
+
+        await _addLocalFiles(request, 'video', videoParts);
+        await _addLocalFiles(request, 'pdfNotes', pdfNotes);
+        await _addLocalFiles(request, 'attachments', attachments);
+
+        final streamedResponse = await request.send();
+        response = await http.Response.fromStream(streamedResponse);
+      } else {
+        response = await http.post(url, headers: headers, body: json.encode(bodyData));
+      }
+
       debugPrint('STATUS (POST Lesson): ${response.statusCode}');
       debugPrint('RESPONSE (POST Lesson): ${response.body}');
 
@@ -397,17 +489,55 @@ class CourseApiService {
     }
   }
 
-  /// Whitelisted backend lesson types: Live Class, Recorded Video, PDF Notes, Assignment, video, pdf, link, document, audio
+  bool _hasLocalFile(List<dynamic>? items) {
+    return items?.any((item) {
+          if (item is! Map) return false;
+          final path = item['localPath'] ?? item['path'];
+          final bytes = item['bytes'];
+          return (path is String && path.trim().isNotEmpty) || bytes != null;
+        }) ??
+        false;
+  }
+
+  Future<void> _addLocalFiles(
+    http.MultipartRequest request,
+    String fieldName,
+    List<dynamic>? items,
+  ) async {
+    if (items == null) return;
+
+    for (final item in items) {
+      if (item is! Map) continue;
+      final path = (item['localPath'] ?? item['path'])?.toString().trim();
+      final bytes = item['bytes'];
+      final filename = item['name']?.toString() ?? item['title']?.toString();
+
+      if (bytes != null) {
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            fieldName,
+            bytes as List<int>,
+            filename: filename ?? 'file',
+          ),
+        );
+      } else if (!kIsWeb && path != null && path.isNotEmpty) {
+        request.files.add(
+          await http.MultipartFile.fromPath(
+            fieldName,
+            path,
+            filename: filename,
+          ),
+        );
+      }
+    }
+  }
+
+  /// Whitelisted backend lesson types: Live Class, Recorded Video, PDF Notes, Assignment
   static const List<String> allowedLessonTypes = [
     'Live Class',
     'Recorded Video',
     'PDF Notes',
     'Assignment',
-    'video',
-    'pdf',
-    'link',
-    'document',
-    'audio',
   ];
 
   static String normalizeLessonType(String? type) {
@@ -421,11 +551,10 @@ class CourseApiService {
       }
     }
 
-    if (lower.contains('live')) return 'Live Class';
-    if (lower.contains('record') || lower.contains('video')) return 'Recorded Video';
-    if (lower.contains('note') || lower.contains('pdf') || lower.contains('doc')) return 'PDF Notes';
-    if (lower.contains('assign')) return 'Assignment';
-    if (lower.contains('audio') || lower.contains('sound')) return 'audio';
+    if (lower.contains('live') || lower.contains('stream') || lower.contains('zoom')) return 'Live Class';
+    if (lower.contains('note') || lower.contains('pdf') || lower.contains('doc') || lower.contains('sheet')) return 'PDF Notes';
+    if (lower.contains('assign') || lower.contains('task') || lower.contains('homework') || lower.contains('quiz')) return 'Assignment';
+    if (lower.contains('record') || lower.contains('video') || lower.contains('mp4')) return 'Recorded Video';
 
     return 'Recorded Video';
   }
@@ -447,24 +576,94 @@ class CourseApiService {
     String? scheduleDate,
     String? scheduleTime,
     String? visibility,
+    String? meetingUrl,
+    bool? hasVideo,
+    bool? hasPdfNotes,
+    bool? hasAssignment,
+    List<dynamic>? pdfNotes,
+    List<dynamic>? assignmentFiles,
+    List<dynamic>? attachments,
   }) async {
     final url = Uri.parse(ApiConstants.lessonById(courseId.trim(), moduleId.trim(), lessonId.trim()));
     final headers = await _getAuthHeaders();
     final Map<String, dynamic> bodyData = {};
-    if (lessonTitle != null) bodyData['lessonTitle'] = lessonTitle;
+
+    if (lessonTitle != null) bodyData['lessonTitle'] = lessonTitle.trim();
     if (lessonType != null) {
       bodyData['lessonType'] = normalizeLessonType(lessonType);
     }
-    if (durationOrPages != null) bodyData['durationOrPages'] = durationOrPages;
+    if (durationOrPages != null) bodyData['durationOrPages'] = durationOrPages.trim();
+    if (description != null) bodyData['description'] = description.trim();
     if (status != null) bodyData['status'] = status;
     if (mediaUrlOrPath != null) bodyData['mediaUrlOrPath'] = mediaUrlOrPath;
-    if (videoParts != null) bodyData['videoParts'] = videoParts;
+
+    if (videoParts != null) {
+      bodyData['videoParts'] = videoParts.map<Map<String, String>>((item) {
+        if (item is Map) {
+          final url = item['url']?.toString() ?? item['name']?.toString() ?? item['title']?.toString() ?? '';
+          final title = item['title']?.toString() ?? item['name']?.toString() ?? (url.isNotEmpty ? url : 'Video Part');
+          return {
+            'url': url.isNotEmpty ? url : title,
+            'title': title.isNotEmpty ? title : url,
+          };
+        } else {
+          final str = item.toString();
+          return {
+            'url': str,
+            'title': str,
+          };
+        }
+      }).toList();
+    }
+
+    if (attachments != null) {
+      bodyData['attachments'] = attachments.map<Map<String, String>>((item) {
+        if (item is Map) {
+          final url = item['url']?.toString() ?? item['name']?.toString() ?? item['title']?.toString() ?? '';
+          final title = item['title']?.toString() ?? item['name']?.toString() ?? (url.isNotEmpty ? url : 'Attachment');
+          return {'url': url.isNotEmpty ? url : title, 'title': title.isNotEmpty ? title : url};
+        } else {
+          final str = item.toString();
+          return {'url': str, 'title': str};
+        }
+      }).toList();
+    }
+
+    if (pdfNotes != null) {
+      bodyData['pdfNotes'] = pdfNotes.map<Map<String, String>>((item) {
+        if (item is Map) {
+          final url = item['url']?.toString() ?? item['name']?.toString() ?? item['title']?.toString() ?? '';
+          final title = item['title']?.toString() ?? item['name']?.toString() ?? (url.isNotEmpty ? url : 'PDF Note');
+          return {'url': url.isNotEmpty ? url : title, 'title': title.isNotEmpty ? title : url};
+        } else {
+          final str = item.toString();
+          return {'url': str, 'title': str};
+        }
+      }).toList();
+    }
+
+    if (assignmentFiles != null) {
+      bodyData['assignmentFiles'] = assignmentFiles.map<Map<String, String>>((item) {
+        if (item is Map) {
+          final url = item['url']?.toString() ?? item['name']?.toString() ?? item['title']?.toString() ?? '';
+          final title = item['title']?.toString() ?? item['name']?.toString() ?? (url.isNotEmpty ? url : 'Assignment');
+          return {'url': url.isNotEmpty ? url : title, 'title': title.isNotEmpty ? title : url};
+        } else {
+          final str = item.toString();
+          return {'url': str, 'title': str};
+        }
+      }).toList();
+    }
+
     if (isLocked != null) bodyData['isLocked'] = isLocked;
     if (instructor != null) bodyData['instructor'] = instructor;
-    if (description != null) bodyData['description'] = description;
     if (scheduleDate != null) bodyData['scheduleDate'] = scheduleDate;
     if (scheduleTime != null) bodyData['scheduleTime'] = scheduleTime;
     if (visibility != null) bodyData['visibility'] = visibility;
+    if (meetingUrl != null) bodyData['meetingUrl'] = meetingUrl;
+    if (hasVideo != null) bodyData['hasVideo'] = hasVideo;
+    if (hasPdfNotes != null) bodyData['hasPdfNotes'] = hasPdfNotes;
+    if (hasAssignment != null) bodyData['hasAssignment'] = hasAssignment;
 
     final body = json.encode(bodyData);
 

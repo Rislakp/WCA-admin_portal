@@ -110,7 +110,7 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                 const SizedBox(height: 12),
                 _infoRow(Icons.hourglass_empty_rounded, 'Duration', lc.duration),
                 const SizedBox(height: 12),
-                _infoRow(Icons.people_outline_rounded, 'Enrolled Students', '${lc.enrolledStudents} students'),
+               
                 
                 const Divider(height: 32),
 

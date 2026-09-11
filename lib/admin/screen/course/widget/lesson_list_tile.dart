@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:homeopathy/services/course_api_service.dart';
 import '../../../models/course_management_model.dart';
 import '../../../providers/course_management_provider.dart';
 import 'package:homeopathy/admin/screens/courses/course_view/widgets/unified_lesson_action_modal.dart';
@@ -63,6 +64,7 @@ class LessonListTile extends StatelessWidget {
     final provider = context.read<CourseManagementNotifier>();
 
     return Container(
+      key: ValueKey(lesson.id),
       margin: const EdgeInsets.symmetric(vertical: 4),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -162,15 +164,37 @@ class LessonListTile extends StatelessWidget {
                   UnifiedLessonActionModal.showDeleteConfirmation(
                     context: context,
                     title: lesson.title,
-                    onConfirmDelete: () {
-                      provider.deleteLesson(moduleId, lesson.id);
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Lesson deleted successfully.'),
-                            behavior: SnackBarBehavior.floating,
-                          ),
-                        );
+                    onConfirmDelete: () async {
+                      try {
+                        final courseId = provider.selectedCourseData?.id ?? '';
+                        bool success = true;
+                        if (courseId.isNotEmpty) {
+                          success = await CourseApiService().deleteLesson(
+                            courseId: courseId,
+                            moduleId: moduleId,
+                            lessonId: lesson.id,
+                          );
+                        }
+                        if (success) {
+                          provider.deleteLesson(moduleId, lesson.id);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Lesson deleted successfully.'),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Failed to delete lesson: $e'),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
                       }
                     },
                   );
@@ -197,15 +221,37 @@ class LessonListTile extends StatelessWidget {
               UnifiedLessonActionModal.showDeleteConfirmation(
                 context: context,
                 title: lesson.title,
-                onConfirmDelete: () {
-                  provider.deleteLesson(moduleId, lesson.id);
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Lesson deleted successfully.'),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
+                onConfirmDelete: () async {
+                  try {
+                    final courseId = provider.selectedCourseData?.id ?? '';
+                    bool success = true;
+                    if (courseId.isNotEmpty) {
+                      success = await CourseApiService().deleteLesson(
+                        courseId: courseId,
+                        moduleId: moduleId,
+                        lessonId: lesson.id,
+                      );
+                    }
+                    if (success) {
+                      provider.deleteLesson(moduleId, lesson.id);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Lesson deleted successfully.'),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      }
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Failed to delete lesson: $e'),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
                   }
                 },
               );

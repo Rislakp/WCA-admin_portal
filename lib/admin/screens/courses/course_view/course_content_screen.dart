@@ -5,12 +5,31 @@ import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
+import '../widgets/pdf_preview_screen.dart';
 import 'add_lessons/add_lesson_dialog.dart';
 import 'widgets/unified_lesson_action_modal.dart';
 
-// =============================================================================
 // MODELS
-// =============================================================================
+
+String _resolvedMediaUrl(Map<dynamic, dynamic> item) {
+  return (item['url'] ??
+          item['secure_url'] ??
+          item['secureUrl'] ??
+          item['fileUrl'] ??
+          item['videoUrl'] ??
+          item['pdfUrl'] ??
+          item['path'] ??
+          item['fileOrLink'] ??
+          '')
+      .toString();
+}
+
+Map<String, dynamic> _normalizeMediaItem(Map<dynamic, dynamic> item) {
+  final normalized = Map<String, dynamic>.from(item);
+  final url = _resolvedMediaUrl(item);
+  if (url.isNotEmpty) normalized['url'] = url;
+  return normalized;
+}
 
 enum LessonType { video, document, liveClass, quiz, assignment }
 
@@ -23,10 +42,19 @@ class LessonItem {
   final bool isLocked;
   final List<Map<String, dynamic>> videoParts;
   final List<Map<String, dynamic>> attachments;
+  final List<Map<String, dynamic>> pdfFiles;
+  final List<Map<String, dynamic>> assignmentFiles;
+  final String meetingUrl;
   final String mediaUrlOrPath;
   final String fileOrLink;
   final String rawType;
   final String durationOrPages;
+  final String description;
+  final bool hasVideo;
+  final bool hasPdfNotes;
+  final bool hasAssignment;
+
+  bool get hasMeetingUrl => meetingUrl.trim().isNotEmpty;
 
   LessonItem({
     required this.id,
@@ -37,10 +65,17 @@ class LessonItem {
     this.isLocked = false,
     this.videoParts = const [],
     this.attachments = const [],
+    this.pdfFiles = const [],
+    this.assignmentFiles = const [],
+    this.meetingUrl = '',
     this.mediaUrlOrPath = '',
     this.fileOrLink = '',
     this.rawType = '',
     this.durationOrPages = '',
+    this.description = '',
+    this.hasVideo = false,
+    this.hasPdfNotes = false,
+    this.hasAssignment = false,
   });
 
   LessonItem copyWith({
@@ -52,10 +87,17 @@ class LessonItem {
     bool? isLocked,
     List<Map<String, dynamic>>? videoParts,
     List<Map<String, dynamic>>? attachments,
+    List<Map<String, dynamic>>? pdfFiles,
+    List<Map<String, dynamic>>? assignmentFiles,
+    String? meetingUrl,
     String? mediaUrlOrPath,
     String? fileOrLink,
     String? rawType,
     String? durationOrPages,
+    String? description,
+    bool? hasVideo,
+    bool? hasPdfNotes,
+    bool? hasAssignment,
   }) {
     return LessonItem(
       id: id ?? this.id,
@@ -66,10 +108,17 @@ class LessonItem {
       isLocked: isLocked ?? this.isLocked,
       videoParts: videoParts ?? this.videoParts,
       attachments: attachments ?? this.attachments,
+      pdfFiles: pdfFiles ?? this.pdfFiles,
+      assignmentFiles: assignmentFiles ?? this.assignmentFiles,
+      meetingUrl: meetingUrl ?? this.meetingUrl,
       mediaUrlOrPath: mediaUrlOrPath ?? this.mediaUrlOrPath,
       fileOrLink: fileOrLink ?? this.fileOrLink,
       rawType: rawType ?? this.rawType,
       durationOrPages: durationOrPages ?? this.durationOrPages,
+      description: description ?? this.description,
+      hasVideo: hasVideo ?? this.hasVideo,
+      hasPdfNotes: hasPdfNotes ?? this.hasPdfNotes,
+      hasAssignment: hasAssignment ?? this.hasAssignment,
     );
   }
 }
@@ -121,6 +170,7 @@ class CourseContentProvider extends ChangeNotifier {
   String? courseId;
   bool _isLoading = false;
   String? _errorMessage;
+  bool _disposed = false;
 
   // Getters
   List<ModuleContent> get modules => _modules;
@@ -130,15 +180,41 @@ class CourseContentProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) {
+      super.notifyListeners();
+    }
+  }
+
   static LessonItem _parseLessonItemFromMap(Map<String, dynamic> map) {
     final id = (map['_id'] ?? map['id'] ?? map['lessonId'] ?? '').toString();
-    final title = (map['lessonTitle'] ?? map['title'] ?? map['name'] ?? 'Untitled Lesson').toString();
-    final rawType = (map['lessonType'] ?? map['type'] ?? 'Recorded Video').toString();
-    final durationOrPages = (map['durationOrPages'] ?? map['duration'] ?? map['pages'] ?? '').toString();
+    final title =
+        (map['lessonTitle'] ?? map['title'] ?? map['name'] ?? 'Untitled Lesson')
+            .toString();
+    final rawType = (map['lessonType'] ?? map['type'] ?? 'Recorded Video')
+        .toString();
+    final durationOrPages =
+        (map['durationOrPages'] ?? map['duration'] ?? map['pages'] ?? '')
+            .toString();
     final status = (map['status'] ?? 'Published').toString();
     final isLocked = map['isLocked'] == true;
-    final mediaUrlOrPath = (map['mediaUrlOrPath'] ?? map['mediaUrl'] ?? '').toString();
+    final mediaUrlOrPath = (map['mediaUrlOrPath'] ?? map['mediaUrl'] ?? '')
+        .toString();
     final fileOrLink = (map['fileOrLink'] ?? '').toString();
+    final meetingUrl =
+        (map['meetingUrl'] ?? map['liveLink'] ?? map['meetingLink'] ?? '')
+            .toString();
+    final description = (map['description'] ?? '').toString();
+    final hasVideo = map['hasVideo'] == true;
+    final hasPdfNotes = map['hasPdfNotes'] == true;
+    final hasAssignment = map['hasAssignment'] == true;
 
     String durationText = rawType;
     if (durationOrPages.isNotEmpty) {
@@ -152,43 +228,112 @@ class CourseContentProvider extends ChangeNotifier {
     if (map['videoParts'] is List && (map['videoParts'] as List).isNotEmpty) {
       for (var vp in map['videoParts']) {
         if (vp is Map) {
-          parsedVideoParts.add(Map<String, dynamic>.from(vp));
+          parsedVideoParts.add(_normalizeMediaItem(vp));
         } else if (vp is String && vp.isNotEmpty) {
-          parsedVideoParts.add({'title': vp, 'subtitle': 'Video Part', 'url': mediaUrlOrPath});
+          parsedVideoParts.add({
+            'title': vp,
+            'subtitle': 'Video Part',
+            'url': mediaUrlOrPath,
+          });
         }
       }
     }
 
-    // Synthesize default video part if list is empty for video/live class
-    if (parsedVideoParts.isEmpty && (parsedType == LessonType.video || parsedType == LessonType.liveClass)) {
-      final defaultUrl = mediaUrlOrPath.isNotEmpty ? mediaUrlOrPath : (fileOrLink.isNotEmpty ? fileOrLink : '');
+    // Synthesize default video part only if this lesson was uploaded as a pure video with no multi-resource flags
+    final isMultiResource =
+        hasVideo || hasPdfNotes || hasAssignment || meetingUrl.isNotEmpty;
+    if (parsedVideoParts.isEmpty &&
+        !isMultiResource &&
+        (parsedType == LessonType.video ||
+            parsedType == LessonType.liveClass)) {
+      final defaultUrl = mediaUrlOrPath.isNotEmpty
+          ? mediaUrlOrPath
+          : (fileOrLink.isNotEmpty ? fileOrLink : '');
       parsedVideoParts.add({
         'title': 'Part 1 — $title',
-        'subtitle': durationOrPages.isNotEmpty ? durationOrPages : 'HD Video Content',
+        'subtitle': durationOrPages.isNotEmpty
+            ? durationOrPages
+            : 'HD Video Content',
         'url': defaultUrl,
       });
     }
 
-    // Parse attachments array
+    // Parse attachments array (generic)
     final List<Map<String, dynamic>> parsedAttachments = [];
     if (map['attachments'] is List && (map['attachments'] as List).isNotEmpty) {
       for (var att in map['attachments']) {
         if (att is Map) {
-          parsedAttachments.add(Map<String, dynamic>.from(att));
+          parsedAttachments.add(_normalizeMediaItem(att));
         } else if (att is String && att.isNotEmpty) {
-          parsedAttachments.add({'name': att, 'size': 'Document File', 'url': att});
+          parsedAttachments.add({
+            'name': att,
+            'size': 'Document File',
+            'url': att,
+          });
         }
       }
     }
 
-    // Synthesize default attachment if list is empty for document/assignment
-    if (parsedAttachments.isEmpty && (parsedType == LessonType.document || parsedType == LessonType.assignment || parsedType == LessonType.quiz)) {
+    // Parse dedicated pdfFiles array
+    final List<Map<String, dynamic>> parsedPdfFiles = [];
+    dynamic rawPdfKey = map['pdfFiles'];
+    if (rawPdfKey == null || (rawPdfKey is List && rawPdfKey.isEmpty)) {
+      rawPdfKey = map['pdfNotes'];
+    }
+    if (rawPdfKey == null || (rawPdfKey is List && rawPdfKey.isEmpty)) {
+      rawPdfKey = map['pdfAttachments'];
+    }
+
+    if (rawPdfKey is List && rawPdfKey.isNotEmpty) {
+      for (var pdf in rawPdfKey) {
+        if (pdf is Map) {
+          parsedPdfFiles.add(_normalizeMediaItem(pdf));
+        } else if (pdf is String && pdf.isNotEmpty) {
+          parsedPdfFiles.add({'name': pdf, 'size': 'PDF Notes', 'url': pdf});
+        }
+      }
+    }
+
+    // Parse dedicated assignmentFiles array
+    final List<Map<String, dynamic>> parsedAssignmentFiles = [];
+    dynamic rawAssKey = map['assignmentFiles'];
+    if (rawAssKey == null || (rawAssKey is List && rawAssKey.isEmpty)) {
+      rawAssKey = map['assignments'];
+    }
+    if (rawAssKey == null || (rawAssKey is List && rawAssKey.isEmpty)) {
+      rawAssKey = map['taskFiles'];
+    }
+
+    if (rawAssKey is List && rawAssKey.isNotEmpty) {
+      for (var asgn in rawAssKey) {
+        if (asgn is Map) {
+          parsedAssignmentFiles.add(_normalizeMediaItem(asgn));
+        } else if (asgn is String && asgn.isNotEmpty) {
+          parsedAssignmentFiles.add({
+            'name': asgn,
+            'size': 'Assignment',
+            'url': asgn,
+          });
+        }
+      }
+    }
+
+    // Synthesize default attachment only for pure (non-multi-resource) document/assignment/quiz lessons
+    if (parsedAttachments.isEmpty &&
+        parsedPdfFiles.isEmpty &&
+        parsedAssignmentFiles.isEmpty &&
+        !isMultiResource &&
+        (parsedType == LessonType.document ||
+            parsedType == LessonType.assignment ||
+            parsedType == LessonType.quiz)) {
       final fileName = fileOrLink.isNotEmpty
           ? fileOrLink
           : (mediaUrlOrPath.isNotEmpty ? mediaUrlOrPath : '${title}_Notes.pdf');
       parsedAttachments.add({
         'name': fileName,
-        'size': durationOrPages.isNotEmpty ? durationOrPages : '1.8 MB • PDF Document',
+        'size': durationOrPages.isNotEmpty
+            ? durationOrPages
+            : '1.8 MB • PDF Document',
         'url': mediaUrlOrPath.isNotEmpty ? mediaUrlOrPath : fileOrLink,
       });
     }
@@ -202,10 +347,17 @@ class CourseContentProvider extends ChangeNotifier {
       isLocked: isLocked,
       videoParts: parsedVideoParts,
       attachments: parsedAttachments,
+      pdfFiles: parsedPdfFiles,
+      assignmentFiles: parsedAssignmentFiles,
+      meetingUrl: meetingUrl,
       mediaUrlOrPath: mediaUrlOrPath,
       fileOrLink: fileOrLink,
       rawType: rawType,
       durationOrPages: durationOrPages,
+      description: description,
+      hasVideo: hasVideo,
+      hasPdfNotes: hasPdfNotes,
+      hasAssignment: hasAssignment,
     );
   }
 
@@ -221,7 +373,7 @@ class CourseContentProvider extends ChangeNotifier {
         _modules.clear();
         for (var item in apiModules) {
           List<dynamic> rawLessonList = [];
-          
+
           try {
             final liveLessons = await CourseApiService().getLessons(
               courseId: cid,
@@ -242,17 +394,21 @@ class CourseContentProvider extends ChangeNotifier {
             if (l is LessonItem) {
               parsedLessons.add(l);
             } else if (l is Map) {
-              parsedLessons.add(_parseLessonItemFromMap(Map<String, dynamic>.from(l)));
+              parsedLessons.add(
+                _parseLessonItemFromMap(Map<String, dynamic>.from(l)),
+              );
             }
           }
 
-          _modules.add(ModuleContent(
-            id: item.id,
-            title: item.title,
-            duration: item.duration,
-            description: item.description,
-            lessons: parsedLessons,
-          ));
+          _modules.add(
+            ModuleContent(
+              id: item.id,
+              title: item.title,
+              duration: item.duration,
+              description: item.description,
+              lessons: parsedLessons,
+            ),
+          );
         }
       } catch (e) {
         debugPrint('Error fetching modules: $e');
@@ -281,7 +437,9 @@ class CourseContentProvider extends ChangeNotifier {
       final List<LessonItem> parsedLessons = [];
       for (dynamic l in rawLessons) {
         if (l is Map) {
-          parsedLessons.add(_parseLessonItemFromMap(Map<String, dynamic>.from(l)));
+          parsedLessons.add(
+            _parseLessonItemFromMap(Map<String, dynamic>.from(l)),
+          );
         } else if (l is LessonItem) {
           parsedLessons.add(l);
         }
@@ -306,6 +464,9 @@ class CourseContentProvider extends ChangeNotifier {
   Future<void> refreshModules() async {
     await fetchModules(courseId);
   }
+
+  static LessonType parseLessonType(String? typeStr) =>
+      _parseLessonType(typeStr);
 
   static LessonType _parseLessonType(String? typeStr) {
     final lower = (typeStr ?? '').toLowerCase();
@@ -337,11 +498,13 @@ class CourseContentProvider extends ChangeNotifier {
   }
 
   void addModuleLocal(String moduleName) {
-    _modules.add(ModuleContent(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      title: moduleName,
-      lessons: [],
-    ));
+    _modules.add(
+      ModuleContent(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        title: moduleName,
+        lessons: [],
+      ),
+    );
     notifyListeners();
   }
 
@@ -361,19 +524,26 @@ class CourseContentProvider extends ChangeNotifier {
   // Filtered modules based on search query
   List<ModuleContent> get filteredModules {
     if (_searchQuery.isEmpty) return _modules;
-    
+
     List<ModuleContent> filteredList = [];
     for (var module in _modules) {
       final matchingLessons = module.lessons
-          .where((l) => l.title.toLowerCase().contains(_searchQuery.toLowerCase()))
+          .where(
+            (l) => l.title.toLowerCase().contains(_searchQuery.toLowerCase()),
+          )
           .toList();
-      
-      if (matchingLessons.isNotEmpty || module.title.toLowerCase().contains(_searchQuery.toLowerCase())) {
-        filteredList.add(ModuleContent(
-          id: module.id,
-          title: module.title,
-          lessons: matchingLessons.isNotEmpty ? matchingLessons : module.lessons,
-        ));
+
+      if (matchingLessons.isNotEmpty ||
+          module.title.toLowerCase().contains(_searchQuery.toLowerCase())) {
+        filteredList.add(
+          ModuleContent(
+            id: module.id,
+            title: module.title,
+            lessons: matchingLessons.isNotEmpty
+                ? matchingLessons
+                : module.lessons,
+          ),
+        );
       }
     }
     return filteredList;
@@ -394,15 +564,19 @@ class CourseContentProvider extends ChangeNotifier {
     final modIndex = _modules.indexWhere((m) => m.id == moduleId);
     if (modIndex != -1) {
       _modules[modIndex].lessons.add(lesson);
-      
+
       // Auto-append dynamic timeline log
-      _timeline.insert(0, TimelineItem(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        action: "Added lesson '${lesson.title}' to ${ _modules[modIndex].title.split(' — ')[0]}",
-        author: "Super Admin",
-        timeAgo: "Just now",
-      ));
-      
+      _timeline.insert(
+        0,
+        TimelineItem(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          action:
+              "Added lesson '${lesson.title}' to ${_modules[modIndex].title.split(' — ')[0]}",
+          author: "Super Admin",
+          timeAgo: "Just now",
+        ),
+      );
+
       notifyListeners();
     }
   }
@@ -410,19 +584,25 @@ class CourseContentProvider extends ChangeNotifier {
   void deleteLesson(String moduleId, String lessonId) {
     final modIndex = _modules.indexWhere((m) => m.id == moduleId);
     if (modIndex != -1) {
-      final lessonIndex = _modules[modIndex].lessons.indexWhere((l) => l.id == lessonId);
+      final lessonIndex = _modules[modIndex].lessons.indexWhere(
+        (l) => l.id == lessonId,
+      );
       if (lessonIndex != -1) {
         final removedLessonName = _modules[modIndex].lessons[lessonIndex].title;
         _modules[modIndex].lessons.removeAt(lessonIndex);
-        
+
         // Log delete in version history
-        _timeline.insert(0, TimelineItem(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-          action: "Deleted lesson '$removedLessonName' from ${_modules[modIndex].title.split(' — ')[0]}",
-          author: "Super Admin",
-          timeAgo: "Just now",
-        ));
-        
+        _timeline.insert(
+          0,
+          TimelineItem(
+            id: DateTime.now().millisecondsSinceEpoch.toString(),
+            action:
+                "Deleted lesson '$removedLessonName' from ${_modules[modIndex].title.split(' — ')[0]}",
+            author: "Super Admin",
+            timeAgo: "Just now",
+          ),
+        );
+
         notifyListeners();
       }
     }
@@ -431,20 +611,28 @@ class CourseContentProvider extends ChangeNotifier {
   void toggleLock(String moduleId, String lessonId) {
     final modIndex = _modules.indexWhere((m) => m.id == moduleId);
     if (modIndex != -1) {
-      final lessonIndex = _modules[modIndex].lessons.indexWhere((l) => l.id == lessonId);
+      final lessonIndex = _modules[modIndex].lessons.indexWhere(
+        (l) => l.id == lessonId,
+      );
       if (lessonIndex != -1) {
         final lesson = _modules[modIndex].lessons[lessonIndex];
         final newLockedState = !lesson.isLocked;
-        
-        _modules[modIndex].lessons[lessonIndex] = lesson.copyWith(isLocked: newLockedState);
-        
+
+        _modules[modIndex].lessons[lessonIndex] = lesson.copyWith(
+          isLocked: newLockedState,
+        );
+
         // Log locked status update in history
-        _timeline.insert(0, TimelineItem(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-          action: "${newLockedState ? 'Locked' : 'Unlocked'} lesson '${lesson.title}'",
-          author: "Super Admin",
-          timeAgo: "Just now",
-        ));
+        _timeline.insert(
+          0,
+          TimelineItem(
+            id: DateTime.now().millisecondsSinceEpoch.toString(),
+            action:
+                "${newLockedState ? 'Locked' : 'Unlocked'} lesson '${lesson.title}'",
+            author: "Super Admin",
+            timeAgo: "Just now",
+          ),
+        );
 
         notifyListeners();
       }
@@ -454,18 +642,25 @@ class CourseContentProvider extends ChangeNotifier {
   void renameLesson(String moduleId, String lessonId, String newTitle) {
     final modIndex = _modules.indexWhere((m) => m.id == moduleId);
     if (modIndex != -1) {
-      final lessonIndex = _modules[modIndex].lessons.indexWhere((l) => l.id == lessonId);
+      final lessonIndex = _modules[modIndex].lessons.indexWhere(
+        (l) => l.id == lessonId,
+      );
       if (lessonIndex != -1) {
         final lesson = _modules[modIndex].lessons[lessonIndex];
-        _modules[modIndex].lessons[lessonIndex] = lesson.copyWith(title: newTitle);
-        
+        _modules[modIndex].lessons[lessonIndex] = lesson.copyWith(
+          title: newTitle,
+        );
+
         // Log rename update in version history
-        _timeline.insert(0, TimelineItem(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-          action: "Renamed lesson to '$newTitle'",
-          author: "Super Admin",
-          timeAgo: "Just now",
-        ));
+        _timeline.insert(
+          0,
+          TimelineItem(
+            id: DateTime.now().millisecondsSinceEpoch.toString(),
+            action: "Renamed lesson to '$newTitle'",
+            author: "Super Admin",
+            timeAgo: "Just now",
+          ),
+        );
 
         notifyListeners();
       }
@@ -483,12 +678,23 @@ class CourseContentProvider extends ChangeNotifier {
     List<dynamic>? videoParts,
   }) async {
     final cid = courseId;
-    if (cid != null && cid.isNotEmpty && moduleId.isNotEmpty && lessonId.isNotEmpty) {
+    if (cid != null &&
+        cid.isNotEmpty &&
+        moduleId.isNotEmpty &&
+        lessonId.isNotEmpty) {
       try {
-        final String? validLessonType = newType != null ? CourseApiService.normalizeLessonType(newType) : null;
-        debugPrint('================ UPDATE LESSON ASYNC DEBUG ================');
-        debugPrint('Raw newType: $newType -> Normalized lessonType: $validLessonType');
-        debugPrint('===========================================================');
+        final String? validLessonType = newType != null
+            ? CourseApiService.normalizeLessonType(newType)
+            : null;
+        debugPrint(
+          '================ UPDATE LESSON ASYNC DEBUG ================',
+        );
+        debugPrint(
+          'Raw newType: $newType -> Normalized lessonType: $validLessonType',
+        );
+        debugPrint(
+          '===========================================================',
+        );
 
         final res = await CourseApiService().updateLesson(
           courseId: cid,
@@ -504,14 +710,26 @@ class CourseContentProvider extends ChangeNotifier {
 
         final modIndex = _modules.indexWhere((m) => m.id == moduleId);
         if (modIndex != -1) {
-          final lessonIndex = _modules[modIndex].lessons.indexWhere((l) => l.id == lessonId);
+          final lessonIndex = _modules[modIndex].lessons.indexWhere(
+            (l) => l.id == lessonId,
+          );
           if (lessonIndex != -1) {
             final old = _modules[modIndex].lessons[lessonIndex];
-            final freshTitle = res['lessonTitle'] ?? res['title'] ?? newTitle ?? old.title;
-            final freshTypeStr = res['lessonType'] ?? res['type'] ?? newType ?? old.rawType;
+            final freshTitle =
+                res['lessonTitle'] ?? res['title'] ?? newTitle ?? old.title;
+            final freshTypeStr =
+                res['lessonType'] ?? res['type'] ?? newType ?? old.rawType;
             final freshStatus = res['status'] ?? newStatus ?? old.status;
-            final freshDuration = res['durationOrPages'] ?? res['duration'] ?? durationOrPages ?? old.durationOrPages;
-            final freshMedia = res['mediaUrlOrPath'] ?? res['fileOrLink'] ?? mediaUrlOrPath ?? old.mediaUrlOrPath;
+            final freshDuration =
+                res['durationOrPages'] ??
+                res['duration'] ??
+                durationOrPages ??
+                old.durationOrPages;
+            final freshMedia =
+                res['mediaUrlOrPath'] ??
+                res['fileOrLink'] ??
+                mediaUrlOrPath ??
+                old.mediaUrlOrPath;
 
             _modules[modIndex].lessons[lessonIndex] = old.copyWith(
               title: freshTitle,
@@ -519,7 +737,9 @@ class CourseContentProvider extends ChangeNotifier {
               type: _parseLessonType(freshTypeStr),
               rawType: freshTypeStr,
               durationOrPages: freshDuration,
-              durationText: freshDuration.isNotEmpty ? '$freshTypeStr • $freshDuration' : freshTypeStr,
+              durationText: freshDuration.isNotEmpty
+                  ? '$freshTypeStr • $freshDuration'
+                  : freshTypeStr,
               mediaUrlOrPath: freshMedia,
             );
             notifyListeners();
@@ -534,7 +754,9 @@ class CourseContentProvider extends ChangeNotifier {
 
     final modIndex = _modules.indexWhere((m) => m.id == moduleId);
     if (modIndex != -1) {
-      final lessonIndex = _modules[modIndex].lessons.indexWhere((l) => l.id == lessonId);
+      final lessonIndex = _modules[modIndex].lessons.indexWhere(
+        (l) => l.id == lessonId,
+      );
       if (lessonIndex != -1) {
         final old = _modules[modIndex].lessons[lessonIndex];
         _modules[modIndex].lessons[lessonIndex] = old.copyWith(
@@ -551,6 +773,10 @@ class CourseContentProvider extends ChangeNotifier {
     final cid = courseId;
     if (cid != null && cid.isNotEmpty) {
       try {
+        deleteLesson(
+          moduleId,
+          lessonId,
+        ); // Optimistically remove from state instantly
         await CourseApiService().deleteLesson(
           courseId: cid,
           moduleId: moduleId,
@@ -614,29 +840,29 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       child: Consumer<CourseContentProvider>(
         builder: (context, provider, child) {
           final isDark = provider.isDarkMode;
-          
-          final scaffoldBgColor = isDark 
-              ? const Color(0xFF0F172A) 
+
+          final scaffoldBgColor = isDark
+              ? const Color(0xFF0F172A)
               : AppColors.background;
-          
-          final cardBgColor = isDark 
-              ? const Color(0xFF1E293B) 
+
+          final cardBgColor = isDark
+              ? const Color(0xFF1E293B)
               : AppColors.surface;
-          
-          final primaryTextColor = isDark 
-              ? Colors.white 
+
+          final primaryTextColor = isDark
+              ? Colors.white
               : AppColors.textPrimary;
-          
-          final secondaryTextColor = isDark 
-              ? const Color(0xFF94A3B8) 
+
+          final secondaryTextColor = isDark
+              ? const Color(0xFF94A3B8)
               : AppColors.textSecondary;
-          
-          final borderColor = isDark 
-              ? const Color(0xFF334155) 
+
+          final borderColor = isDark
+              ? const Color(0xFF334155)
               : AppColors.border;
 
-          final dividerColor = isDark 
-              ? const Color(0xFF334155) 
+          final dividerColor = isDark
+              ? const Color(0xFF334155)
               : AppColors.divider;
 
           return Scaffold(
@@ -645,8 +871,15 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               child: Column(
                 children: [
                   // Top Navigation Bar
-                  _buildTopBar(context, provider, cardBgColor, primaryTextColor, secondaryTextColor, borderColor),
-                  
+                  _buildTopBar(
+                    context,
+                    provider,
+                    cardBgColor,
+                    primaryTextColor,
+                    secondaryTextColor,
+                    borderColor,
+                  ),
+
                   // Main Body
                   Expanded(
                     child: RefreshIndicator(
@@ -657,7 +890,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             final isWide = constraints.maxWidth >= 1024;
-                            
+
                             if (isWide) {
                               return Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -762,7 +995,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             tooltip: 'Back',
           ),
           const SizedBox(width: 8),
-          
+
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -799,18 +1032,33 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                 style: GoogleFonts.inter(color: primaryTextColor, fontSize: 15),
                 decoration: InputDecoration(
                   hintText: "Search content...",
-                  hintStyle: GoogleFonts.inter(color: secondaryTextColor, fontSize: 15),
-                  prefixIcon: Icon(Icons.search, size: 18, color: secondaryTextColor),
+                  hintStyle: GoogleFonts.inter(
+                    color: secondaryTextColor,
+                    fontSize: 15,
+                  ),
+                  prefixIcon: Icon(
+                    Icons.search,
+                    size: 18,
+                    color: secondaryTextColor,
+                  ),
                   filled: true,
-                  fillColor: provider.isDarkMode ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
+                  fillColor: provider.isDarkMode
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF8FAFC),
+                  contentPadding: const EdgeInsets.symmetric(
+                    vertical: 0,
+                    horizontal: 16,
+                  ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(color: borderColor),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+                    borderSide: const BorderSide(
+                      color: AppColors.primary,
+                      width: 1.5,
+                    ),
                   ),
                 ),
               ),
@@ -821,7 +1069,9 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
           IconButton(
             onPressed: provider.toggleDarkMode,
             icon: Icon(
-              provider.isDarkMode ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+              provider.isDarkMode
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
               color: primaryTextColor,
             ),
             tooltip: 'Toggle Theme',
@@ -831,7 +1081,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             onPressed: () async {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text("Syncing curriculum items from live server...", style: GoogleFonts.inter()),
+                  content: Text(
+                    "Syncing curriculum items from live server...",
+                    style: GoogleFonts.inter(),
+                  ),
                   behavior: SnackBarBehavior.floating,
                   width: 320,
                 ),
@@ -858,13 +1111,21 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                     backgroundColor: AppColors.primaryDark,
                     child: Text(
                       "DR",
-                      style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                      style: GoogleFonts.inter(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Text(
                     "Dr. Renu Sharma",
-                    style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15, color: primaryTextColor),
+                    style: GoogleFonts.inter(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: primaryTextColor,
+                    ),
                   ),
                 ],
               ),
@@ -924,11 +1185,23 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             ElevatedButton.icon(
               onPressed: () => _showAddModuleDialog(context, provider),
               icon: const Icon(Icons.add, size: 18, color: Colors.white),
-              label: Text("+ Add Module", style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white)),
+              label: Text(
+                "+ Add Module",
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                  color: Colors.white,
+                ),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 12,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
           ],
@@ -942,18 +1215,33 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             style: GoogleFonts.inter(color: primaryTextColor, fontSize: 15),
             decoration: InputDecoration(
               hintText: "Search content...",
-              hintStyle: GoogleFonts.inter(color: secondaryTextColor, fontSize: 15),
-              prefixIcon: Icon(Icons.search, size: 18, color: secondaryTextColor),
+              hintStyle: GoogleFonts.inter(
+                color: secondaryTextColor,
+                fontSize: 15,
+              ),
+              prefixIcon: Icon(
+                Icons.search,
+                size: 18,
+                color: secondaryTextColor,
+              ),
               filled: true,
-              fillColor: provider.isDarkMode ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-              contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
+              fillColor: provider.isDarkMode
+                  ? const Color(0xFF1E293B)
+                  : const Color(0xFFF8FAFC),
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 0,
+                horizontal: 16,
+              ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
                 borderSide: BorderSide(color: borderColor),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+                borderSide: const BorderSide(
+                  color: AppColors.primary,
+                  width: 1.5,
+                ),
               ),
             ),
           ),
@@ -987,12 +1275,18 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.error_outline_rounded, color: Color(0xFFEF4444)),
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: Color(0xFFEF4444),
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         "Error loading modules: ${provider.errorMessage}",
-                        style: GoogleFonts.inter(color: const Color(0xFF991B1B), fontWeight: FontWeight.w600),
+                        style: GoogleFonts.inter(
+                          color: const Color(0xFF991B1B),
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -1003,7 +1297,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                   child: ElevatedButton.icon(
                     onPressed: () => provider.refreshModules(),
                     icon: const Icon(Icons.refresh, size: 16),
-                    label: Text("Retry", style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+                    label: Text(
+                      "Retry",
+                      style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFEF4444),
                       foregroundColor: Colors.white,
@@ -1093,9 +1390,14 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                         });
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 14,
+                        ),
                         decoration: BoxDecoration(
-                          color: provider.isDarkMode ? const Color(0xFF2E3B4E) : const Color(0xFFF8FAFC),
+                          color: provider.isDarkMode
+                              ? const Color(0xFF2E3B4E)
+                              : const Color(0xFFF8FAFC),
                           border: isModuleExpanded
                               ? Border(bottom: BorderSide(color: borderColor))
                               : null,
@@ -1115,7 +1417,8 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Wrap(
-                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
                                     spacing: 8,
                                     runSpacing: 4,
                                     children: [
@@ -1128,10 +1431,17 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                                         ),
                                       ),
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
                                         decoration: BoxDecoration(
-                                          color: AppColors.primary.withValues(alpha: 0.1),
-                                          borderRadius: BorderRadius.circular(20),
+                                          color: AppColors.primary.withValues(
+                                            alpha: 0.1,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
                                         ),
                                         child: Text(
                                           "${module.lessons.length} lessons",
@@ -1144,10 +1454,17 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                                       ),
                                       if (module.duration.isNotEmpty)
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 4,
+                                          ),
                                           decoration: BoxDecoration(
-                                            color: Colors.amber.withValues(alpha: 0.15),
-                                            borderRadius: BorderRadius.circular(20),
+                                            color: Colors.amber.withValues(
+                                              alpha: 0.15,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              20,
+                                            ),
                                           ),
                                           child: Text(
                                             module.duration,
@@ -1169,21 +1486,29 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                                       onPressed: () async {
                                         final success = await showDialog<bool>(
                                           context: context,
-                                          builder: (dialogCtx) => ChangeNotifierProvider.value(
-                                            value: provider,
-                                            child: AddLessonDialog(
-                                              courseId: provider.courseId,
-                                              initialModuleId: module.id,
-                                              initialModuleTitle: module.title,
-                                            ),
-                                          ),
+                                          builder: (dialogCtx) =>
+                                              ChangeNotifierProvider.value(
+                                                value: provider,
+                                                child: AddLessonDialog(
+                                                  courseId: provider.courseId,
+                                                  initialModuleId: module.id,
+                                                  initialModuleTitle:
+                                                      module.title,
+                                                ),
+                                              ),
                                         );
                                         if (success == true) {
-                                          await provider.fetchLessonsForModule(module.id);
+                                          await provider.fetchLessonsForModule(
+                                            module.id,
+                                          );
                                           if (mounted) setState(() {});
                                         }
                                       },
-                                      icon: const Icon(Icons.add_rounded, size: 16, color: AppColors.primary),
+                                      icon: const Icon(
+                                        Icons.add_rounded,
+                                        size: 16,
+                                        color: AppColors.primary,
+                                      ),
                                       label: Text(
                                         'Add Lesson',
                                         style: GoogleFonts.inter(
@@ -1193,21 +1518,47 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                                         ),
                                       ),
                                       style: TextButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                        backgroundColor: AppColors.primary.withValues(alpha: 0.08),
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 6,
+                                        ),
+                                        backgroundColor: AppColors.primary
+                                            .withValues(alpha: 0.08),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 4),
                                     IconButton(
-                                      icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF4B5563)),
+                                      icon: const Icon(
+                                        Icons.edit_outlined,
+                                        size: 18,
+                                        color: Color(0xFF4B5563),
+                                      ),
                                       tooltip: 'Edit Module Title',
-                                      onPressed: () => _showEditModuleDialog(context, provider.courseId ?? '', module, () => provider.refreshModules()),
+                                      onPressed: () => _showEditModuleDialog(
+                                        context,
+                                        provider.courseId ?? '',
+                                        module,
+                                        () => provider.refreshModules(),
+                                      ),
                                     ),
                                     IconButton(
-                                      icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFEF4444)),
+                                      icon: const Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 18,
+                                        color: Color(0xFFEF4444),
+                                      ),
                                       tooltip: 'Delete Module',
-                                      onPressed: () => _showDeleteModuleDialog(context, provider.courseId ?? '', module, () => provider.refreshModules()),
+                                      onPressed: () => _showDeleteModuleDialog(
+                                        context,
+                                        provider.courseId ?? '',
+                                        module,
+                                        () => provider.refreshModules(),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -1235,7 +1586,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                     if (isModuleExpanded) ...[
                       if (module.lessons.isEmpty)
                         Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 24,
+                            horizontal: 16,
+                          ),
                           child: Center(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -1243,7 +1597,9 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                                 Icon(
                                   Icons.auto_stories_outlined,
                                   size: 32,
-                                  color: secondaryTextColor.withValues(alpha: 0.6),
+                                  color: secondaryTextColor.withValues(
+                                    alpha: 0.6,
+                                  ),
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
@@ -1259,7 +1615,9 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                                   "Click 'Add Lesson' above to add content to this module.",
                                   style: GoogleFonts.inter(
                                     fontSize: 12,
-                                    color: secondaryTextColor.withValues(alpha: 0.8),
+                                    color: secondaryTextColor.withValues(
+                                      alpha: 0.8,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -1273,10 +1631,12 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
                             itemCount: module.lessons.length,
-                            separatorBuilder: (context, index) => const SizedBox(height: 8),
+                            separatorBuilder: (context, index) =>
+                                const SizedBox(height: 8),
                             itemBuilder: (context, lessonIdx) {
                               final lesson = module.lessons[lessonIdx];
-                              final isLessonExpanded = _expandedLessons.contains(lesson.id);
+                              final isLessonExpanded = _expandedLessons
+                                  .contains(lesson.id);
 
                               return Container(
                                 decoration: BoxDecoration(
@@ -1305,63 +1665,113 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                                       },
                                       borderRadius: BorderRadius.circular(10),
                                       child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 10,
+                                        ),
                                         child: LayoutBuilder(
                                           builder: (context, constraints) {
-                                            final isNarrow = constraints.maxWidth < 620;
+                                            final isNarrow =
+                                                constraints.maxWidth < 620;
 
                                             if (isNarrow) {
                                               return Column(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
                                                 children: [
                                                   Row(
                                                     children: [
-                                                      _buildLessonTypeBadge(lesson.type, provider.isDarkMode),
-                                                      const SizedBox(width: 10),
                                                       Expanded(
                                                         child: Text(
                                                           lesson.title,
                                                           style: GoogleFonts.inter(
                                                             fontSize: 14,
-                                                            fontWeight: FontWeight.w600,
-                                                            color: primaryTextColor,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            color:
+                                                                primaryTextColor,
                                                           ),
                                                           maxLines: 1,
-                                                          overflow: TextOverflow.ellipsis,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
                                                         ),
                                                       ),
                                                       Icon(
                                                         isLessonExpanded
-                                                            ? Icons.keyboard_arrow_up_rounded
-                                                            : Icons.keyboard_arrow_down_rounded,
+                                                            ? Icons
+                                                                  .keyboard_arrow_up_rounded
+                                                            : Icons
+                                                                  .keyboard_arrow_down_rounded,
                                                         size: 20,
-                                                        color: secondaryTextColor,
+                                                        color:
+                                                            secondaryTextColor,
                                                       ),
                                                     ],
                                                   ),
                                                   const SizedBox(height: 8),
                                                   Row(
-                                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .spaceBetween,
                                                     children: [
                                                       Row(
                                                         children: [
-                                                          Icon(Icons.timer_outlined, size: 13, color: secondaryTextColor),
-                                                          const SizedBox(width: 4),
+                                                          Icon(
+                                                            Icons
+                                                                .timer_outlined,
+                                                            size: 13,
+                                                            color:
+                                                                secondaryTextColor,
+                                                          ),
+                                                          const SizedBox(
+                                                            width: 4,
+                                                          ),
                                                           Text(
                                                             lesson.durationText,
-                                                            style: GoogleFonts.inter(fontSize: 12, color: secondaryTextColor),
+                                                            style: GoogleFonts.inter(
+                                                              fontSize: 12,
+                                                              color:
+                                                                  secondaryTextColor,
+                                                            ),
                                                           ),
-                                                          const SizedBox(width: 10),
-                                                          _buildStatusBadge(lesson.status),
+                                                          const SizedBox(
+                                                            width: 10,
+                                                          ),
+                                                          _buildStatusBadge(
+                                                            lesson.status,
+                                                          ),
                                                         ],
                                                       ),
                                                       UnifiedLessonActionModal.buildActionButtons(
                                                         context: context,
-                                                        isLocked: lesson.isLocked,
-                                                        onToggleLock: () => provider.toggleLock(module.id, lesson.id),
-                                                        onView: () => _handleViewLesson(context, provider, module, lesson),
-                                                        onEdit: () => _handleEditLesson(context, provider, module, lesson),
-                                                        onDelete: () => _handleDeleteLesson(context, provider, module, lesson),
+                                                        isLocked:
+                                                            lesson.isLocked,
+                                                        onToggleLock: () =>
+                                                            provider.toggleLock(
+                                                              module.id,
+                                                              lesson.id,
+                                                            ),
+                                                        onView: () =>
+                                                            _handleViewLesson(
+                                                              context,
+                                                              provider,
+                                                              module,
+                                                              lesson,
+                                                            ),
+                                                        onEdit: () =>
+                                                            _handleEditLesson(
+                                                              context,
+                                                              provider,
+                                                              module,
+                                                              lesson,
+                                                            ),
+                                                        onDelete: () =>
+                                                            _handleDeleteLesson(
+                                                              context,
+                                                              provider,
+                                                              module,
+                                                              lesson,
+                                                            ),
                                                       ),
                                                     ],
                                                   ),
@@ -1371,42 +1781,52 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
 
                                             return Row(
                                               children: [
-                                                _buildLessonTypeBadge(lesson.type, provider.isDarkMode),
-                                                const SizedBox(width: 12),
                                                 Expanded(
                                                   child: Text(
                                                     lesson.title,
                                                     style: GoogleFonts.inter(
                                                       fontSize: 14,
-                                                      fontWeight: FontWeight.w600,
+                                                      fontWeight:
+                                                          FontWeight.w600,
                                                       color: primaryTextColor,
                                                     ),
                                                     maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
                                                   ),
                                                 ),
                                                 const SizedBox(width: 12),
                                                 Row(
-                                                  mainAxisSize: MainAxisSize.min,
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
                                                   children: [
-                                                    Icon(Icons.timer_outlined, size: 13, color: secondaryTextColor),
+                                                    Icon(
+                                                      Icons.timer_outlined,
+                                                      size: 13,
+                                                      color: secondaryTextColor,
+                                                    ),
                                                     const SizedBox(width: 4),
                                                     Text(
                                                       lesson.durationText,
                                                       style: GoogleFonts.inter(
                                                         fontSize: 12,
-                                                        color: secondaryTextColor,
+                                                        color:
+                                                            secondaryTextColor,
                                                       ),
                                                     ),
                                                   ],
                                                 ),
                                                 const SizedBox(width: 12),
-                                                _buildStatusBadge(lesson.status),
+                                                _buildStatusBadge(
+                                                  lesson.status,
+                                                ),
                                                 const SizedBox(width: 10),
                                                 Icon(
                                                   isLessonExpanded
-                                                      ? Icons.keyboard_arrow_up_rounded
-                                                      : Icons.keyboard_arrow_down_rounded,
+                                                      ? Icons
+                                                            .keyboard_arrow_up_rounded
+                                                      : Icons
+                                                            .keyboard_arrow_down_rounded,
                                                   size: 20,
                                                   color: secondaryTextColor,
                                                 ),
@@ -1414,10 +1834,32 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                                                 UnifiedLessonActionModal.buildActionButtons(
                                                   context: context,
                                                   isLocked: lesson.isLocked,
-                                                  onToggleLock: () => provider.toggleLock(module.id, lesson.id),
-                                                  onView: () => _handleViewLesson(context, provider, module, lesson),
-                                                  onEdit: () => _handleEditLesson(context, provider, module, lesson),
-                                                  onDelete: () => _handleDeleteLesson(context, provider, module, lesson),
+                                                  onToggleLock: () =>
+                                                      provider.toggleLock(
+                                                        module.id,
+                                                        lesson.id,
+                                                      ),
+                                                  onView: () =>
+                                                      _handleViewLesson(
+                                                        context,
+                                                        provider,
+                                                        module,
+                                                        lesson,
+                                                      ),
+                                                  onEdit: () =>
+                                                      _handleEditLesson(
+                                                        context,
+                                                        provider,
+                                                        module,
+                                                        lesson,
+                                                      ),
+                                                  onDelete: () =>
+                                                      _handleDeleteLesson(
+                                                        context,
+                                                        provider,
+                                                        module,
+                                                        lesson,
+                                                      ),
                                                 ),
                                               ],
                                             );
@@ -1489,17 +1931,16 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                "Last updated 2 hours ago by Dr. Anjali Verma",
+                "Last Modified: Recently",
                 style: GoogleFonts.inter(
-                  fontSize: 14,
+                  fontSize: 13,
                   color: secondaryTextColor,
-                  fontStyle: FontStyle.italic,
                 ),
               ),
               const SizedBox(height: 16),
               Divider(color: dividerColor),
               const SizedBox(height: 16),
-              
+
               // Timeline List Builder
               ListView.builder(
                 shrinkWrap: true,
@@ -1508,7 +1949,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                 itemBuilder: (context, index) {
                   final item = provider.timeline[index];
                   final isLast = index == provider.timeline.length - 1;
-                  
+
                   return IntrinsicHeight(
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1526,15 +1967,12 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                             ),
                             if (!isLast)
                               Expanded(
-                                child: Container(
-                                  width: 2,
-                                  color: dividerColor,
-                                ),
+                                child: Container(width: 2, color: dividerColor),
                               ),
                           ],
                         ),
                         const SizedBox(width: 16),
-                        
+
                         // Timeline Content Details
                         Expanded(
                           child: Padding(
@@ -1594,47 +2032,79 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              
+
               // Edit Course Outlined Button
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text("Routing to Course Editor...", style: GoogleFonts.inter())),
+                      SnackBar(
+                        content: Text(
+                          "Routing to Course Editor...",
+                          style: GoogleFonts.inter(),
+                        ),
+                      ),
                     );
                   },
                   icon: Icon(Icons.edit, size: 16, color: primaryTextColor),
-                  label: Text("Edit Course", style: GoogleFonts.inter(color: primaryTextColor, fontWeight: FontWeight.bold, fontSize: 15)),
+                  label: Text(
+                    "Edit Course",
+                    style: GoogleFonts.inter(
+                      color: primaryTextColor,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
+                  ),
                   style: OutlinedButton.styleFrom(
                     side: BorderSide(color: borderColor),
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
               const SizedBox(height: 12),
-              
+
               // Manage Videos Outlined Button
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text("Opening Video Library Manager...", style: GoogleFonts.inter())),
+                      SnackBar(
+                        content: Text(
+                          "Opening Video Library Manager...",
+                          style: GoogleFonts.inter(),
+                        ),
+                      ),
                     );
                   },
-                  icon: Icon(Icons.video_library_rounded, size: 16, color: primaryTextColor),
-                  label: Text("Manage Videos", style: GoogleFonts.inter(color: primaryTextColor, fontWeight: FontWeight.bold, fontSize: 15)),
+                  icon: Icon(
+                    Icons.video_library_rounded,
+                    size: 16,
+                    color: primaryTextColor,
+                  ),
+                  label: Text(
+                    "Manage Videos",
+                    style: GoogleFonts.inter(
+                      color: primaryTextColor,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
+                  ),
                   style: OutlinedButton.styleFrom(
                     side: BorderSide(color: borderColor),
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
               const SizedBox(height: 12),
-              
+
               // Delete Course Solid Light Red Button
               SizedBox(
                 width: double.infinity,
@@ -1642,7 +2112,11 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                   onPressed: () {
                     _showDeleteCourseDialog(context);
                   },
-                  icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFB91C1C)),
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    size: 16,
+                    color: Color(0xFFB91C1C),
+                  ),
                   label: Text(
                     "Delete Course",
                     style: GoogleFonts.inter(
@@ -1656,7 +2130,9 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                     foregroundColor: const Color(0xFFB91C1C),
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
@@ -1667,68 +2143,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     );
   }
 
-  Widget _buildLessonTypeBadge(LessonType type, bool isDark) {
-    Color bg;
-    Color fg;
-    IconData icon;
-    String label;
 
-    switch (type) {
-      case LessonType.video:
-        bg = isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.4) : const Color(0xFFEFF6FF);
-        fg = const Color(0xFF2563EB);
-        icon = Icons.play_circle_fill_rounded;
-        label = "Recorded Video";
-        break;
-      case LessonType.liveClass:
-        bg = isDark ? const Color(0xFF881337).withValues(alpha: 0.4) : const Color(0xFFFEF2F2);
-        fg = const Color(0xFFDC2626);
-        icon = Icons.sensors_rounded;
-        label = "Live Class";
-        break;
-      case LessonType.document:
-        bg = isDark ? const Color(0xFF78350F).withValues(alpha: 0.4) : const Color(0xFFFEF3C7);
-        fg = const Color(0xFFD97706);
-        icon = Icons.picture_as_pdf_rounded;
-        label = "PDF Notes";
-        break;
-      case LessonType.assignment:
-        bg = isDark ? const Color(0xFF581C87).withValues(alpha: 0.4) : const Color(0xFFF3E8FF);
-        fg = const Color(0xFF7C3AED);
-        icon = Icons.assignment_turned_in_rounded;
-        label = "Assignment";
-        break;
-      case LessonType.quiz:
-        bg = isDark ? const Color(0xFF064E3B).withValues(alpha: 0.4) : const Color(0xFFECFDF5);
-        fg = const Color(0xFF059669);
-        icon = Icons.quiz_rounded;
-        label = "Quiz";
-        break;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: fg),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: GoogleFonts.inter(
-              color: fg,
-              fontWeight: FontWeight.bold,
-              fontSize: 11,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   Widget _buildLessonSubSection(
     BuildContext context,
@@ -1739,14 +2154,267 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     Color borderColor,
   ) {
     final subBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFFFFFFF);
-    final isVideoOrLive = lesson.type == LessonType.video || lesson.type == LessonType.liveClass;
 
-    final subItems = isVideoOrLive ? lesson.videoParts : lesson.attachments;
-    final headerTitle = isVideoOrLive
-        ? "Recorded Class Parts (${subItems.length})"
-        : "Document Notes & Attachments (${subItems.length})";
+    // Collect all resource sections that have content
+    final List<Widget> sections = [];
 
-    if (subItems.isEmpty) {
+    // ── 1. Live Meeting / Stream Link ─────────────────────────────────────────
+    if (lesson.meetingUrl.trim().isNotEmpty) {
+      sections.add(
+        _buildResourceSectionHeader(
+          icon: Icons.videocam_rounded,
+          iconColor: const Color(0xFF6366F1),
+          label: 'Live Class Link',
+          primaryTextColor: primaryTextColor,
+        ),
+      );
+      sections.add(const SizedBox(height: 6));
+      sections.add(
+        _buildSubPartRow(
+          context,
+          title: 'Join Meeting Link',
+          subtitle: lesson.meetingUrl,
+          isDark: isDark,
+          primaryTextColor: primaryTextColor,
+          secondaryTextColor: secondaryTextColor,
+          borderColor: borderColor,
+          isPdf: false,
+          isLink: true,
+          onAction: () => DocumentViewerUtils.downloadFile(
+            context,
+            lesson.meetingUrl,
+            title: 'Meeting Link',
+          ),
+        ),
+      );
+    }
+
+    // ── 2. Recorded Video Parts ───────────────────────────────────────────────
+    if (lesson.videoParts.isNotEmpty) {
+      if (sections.isNotEmpty) sections.add(const SizedBox(height: 14));
+      sections.add(
+        _buildResourceSectionHeader(
+          icon: Icons.play_circle_fill_rounded,
+          iconColor: AppColors.primary,
+          label: 'Recorded Video Parts (${lesson.videoParts.length})',
+          primaryTextColor: primaryTextColor,
+        ),
+      );
+      sections.add(const SizedBox(height: 6));
+      for (var idx = 0; idx < lesson.videoParts.length; idx++) {
+        final vp = lesson.videoParts[idx];
+        final vpTitle = (vp['title'] ?? vp['name'] ?? 'Part ${idx + 1}')
+            .toString();
+        final vpSubtitle =
+            (vp['subtitle'] ?? vp['duration'] ?? vp['category'] ?? '')
+                .toString();
+        final vpUrl = (vp['url'] ?? vp['path'] ?? vp['mediaUrlOrPath'] ?? '')
+            .toString();
+        if (idx > 0) sections.add(const SizedBox(height: 6));
+        sections.add(
+          _buildSubPartRow(
+            context,
+            title: vpTitle,
+            subtitle: vpSubtitle.isNotEmpty ? vpSubtitle : 'HD Video Content',
+            isDark: isDark,
+            primaryTextColor: primaryTextColor,
+            secondaryTextColor: secondaryTextColor,
+            borderColor: borderColor,
+            isPdf: false,
+            onAction: () {
+              final target = vpUrl.isNotEmpty ? vpUrl : lesson.mediaUrlOrPath;
+              final fullVideoUrl = DocumentViewerUtils.getFileUrl(target);
+              VideoPlayerModal.show(
+                context,
+                videoUrl: fullVideoUrl,
+                title: vpTitle,
+              );
+            },
+          ),
+        );
+      }
+    }
+
+    // ── 3. PDF Notes ──────────────────────────────────────────────────────────
+    final allPdfs = [
+      ...lesson.pdfFiles,
+      ...lesson.attachments.where((a) {
+        final cat = (a['category'] ?? '').toString().toLowerCase();
+        return cat.contains('pdf') || cat.contains('note');
+      }),
+    ];
+    if (allPdfs.isNotEmpty) {
+      if (sections.isNotEmpty) sections.add(const SizedBox(height: 14));
+      sections.add(
+        _buildResourceSectionHeader(
+          icon: Icons.picture_as_pdf_rounded,
+          iconColor: Colors.redAccent,
+          label: 'PDF Notes (${allPdfs.length})',
+          primaryTextColor: primaryTextColor,
+        ),
+      );
+      sections.add(const SizedBox(height: 6));
+      for (var idx = 0; idx < allPdfs.length; idx++) {
+        final pdf = allPdfs[idx];
+        final pdfTitle = (pdf['name'] ?? pdf['title'] ?? 'Notes ${idx + 1}')
+            .toString();
+        final pdfSubtitle = (pdf['size'] ?? pdf['subtitle'] ?? 'PDF Document')
+            .toString();
+        final pdfUrl = (pdf['url'] ?? pdf['path'] ?? '').toString();
+        if (idx > 0) sections.add(const SizedBox(height: 6));
+        sections.add(
+          _buildSubPartRow(
+            context,
+            title: pdfTitle,
+            subtitle: pdfSubtitle,
+            isDark: isDark,
+            primaryTextColor: primaryTextColor,
+            secondaryTextColor: secondaryTextColor,
+            borderColor: borderColor,
+            isPdf: true,
+            onPreview: () {
+              final target = pdfUrl.isNotEmpty ? pdfUrl : lesson.mediaUrlOrPath;
+              PDFPreviewScreen.show(
+                context,
+                pdfUrl: target,
+                title: pdfTitle,
+              );
+            },
+            onAction: () {
+              final target = pdfUrl.isNotEmpty ? pdfUrl : lesson.mediaUrlOrPath;
+              DocumentViewerUtils.downloadFile(
+                context,
+                target,
+                title: pdfTitle,
+              );
+            },
+          ),
+        );
+      }
+    }
+
+    // ── 4. Assignment Files ───────────────────────────────────────────────────
+    final allAssignments = [
+      ...lesson.assignmentFiles,
+      ...lesson.attachments.where((a) {
+        final cat = (a['category'] ?? '').toString().toLowerCase();
+        return cat.contains('assignment') ||
+            cat.contains('task') ||
+            cat.contains('worksheet');
+      }),
+    ];
+    if (allAssignments.isNotEmpty) {
+      if (sections.isNotEmpty) sections.add(const SizedBox(height: 14));
+      sections.add(
+        _buildResourceSectionHeader(
+          icon: Icons.assignment_rounded,
+          iconColor: const Color(0xFFF59E0B),
+          label: 'Assignment Files (${allAssignments.length})',
+          primaryTextColor: primaryTextColor,
+        ),
+      );
+      sections.add(const SizedBox(height: 6));
+      for (var idx = 0; idx < allAssignments.length; idx++) {
+        final asgn = allAssignments[idx];
+        final asgnTitle =
+            (asgn['name'] ?? asgn['title'] ?? 'Assignment ${idx + 1}')
+                .toString();
+        final asgnSubtitle =
+            (asgn['size'] ?? asgn['subtitle'] ?? 'Assignment Worksheet')
+                .toString();
+        final asgnUrl = (asgn['url'] ?? asgn['path'] ?? '').toString();
+        if (idx > 0) sections.add(const SizedBox(height: 6));
+        sections.add(
+          _buildSubPartRow(
+            context,
+            title: asgnTitle,
+            subtitle: asgnSubtitle,
+            isDark: isDark,
+            primaryTextColor: primaryTextColor,
+            secondaryTextColor: secondaryTextColor,
+            borderColor: borderColor,
+            isPdf: true,
+            isAssignment: true,
+            onAction: () {
+              final target = asgnUrl.isNotEmpty
+                  ? asgnUrl
+                  : lesson.mediaUrlOrPath;
+              DocumentViewerUtils.downloadFile(
+                context,
+                target,
+                title: asgnTitle,
+              );
+            },
+          ),
+        );
+      }
+    }
+
+    // ── Generic attachments (not categorised above) ───────────────────────────
+    final uncategorised = lesson.attachments.where((a) {
+      final cat = (a['category'] ?? '').toString().toLowerCase();
+      return !cat.contains('pdf') &&
+          !cat.contains('note') &&
+          !cat.contains('assignment') &&
+          !cat.contains('task') &&
+          !cat.contains('worksheet');
+    }).toList();
+    if (uncategorised.isNotEmpty) {
+      if (sections.isNotEmpty) sections.add(const SizedBox(height: 14));
+      sections.add(
+        _buildResourceSectionHeader(
+          icon: Icons.attach_file_rounded,
+          iconColor: secondaryTextColor,
+          label: 'Attachments (${uncategorised.length})',
+          primaryTextColor: primaryTextColor,
+        ),
+      );
+      sections.add(const SizedBox(height: 6));
+      for (var idx = 0; idx < uncategorised.length; idx++) {
+        final att = uncategorised[idx];
+        final attTitle =
+            (att['name'] ?? att['title'] ?? 'Attachment ${idx + 1}').toString();
+        final attSubtitle =
+            (att['size'] ?? att['subtitle'] ?? 'File Attachment').toString();
+        final attUrl = (att['url'] ?? att['path'] ?? '').toString();
+        final isPdfAtt = attTitle.toLowerCase().endsWith('.pdf') ||
+            attUrl.toLowerCase().endsWith('.pdf');
+        if (idx > 0) sections.add(const SizedBox(height: 6));
+        sections.add(
+          _buildSubPartRow(
+            context,
+            title: attTitle,
+            subtitle: attSubtitle,
+            isDark: isDark,
+            primaryTextColor: primaryTextColor,
+            secondaryTextColor: secondaryTextColor,
+            borderColor: borderColor,
+            isPdf: isPdfAtt,
+            onPreview: isPdfAtt
+                ? () {
+                    final target = attUrl.isNotEmpty ? attUrl : lesson.mediaUrlOrPath;
+                    PDFPreviewScreen.show(
+                      context,
+                      pdfUrl: target,
+                      title: attTitle,
+                    );
+                  }
+                : null,
+            onAction: () {
+              final target = attUrl.isNotEmpty ? attUrl : lesson.mediaUrlOrPath;
+              DocumentViewerUtils.downloadFile(
+                context,
+                target,
+                title: attTitle,
+              );
+            },
+          ),
+        );
+      }
+    }
+
+    // Empty state
+    if (sections.isEmpty) {
       return Container(
         margin: const EdgeInsets.only(left: 20, right: 12, top: 4, bottom: 12),
         padding: const EdgeInsets.all(12),
@@ -1758,13 +2426,13 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
         child: Row(
           children: [
             Icon(
-              isVideoOrLive ? Icons.video_library_rounded : Icons.picture_as_pdf_rounded,
+              Icons.folder_open_rounded,
               size: 16,
               color: secondaryTextColor,
             ),
             const SizedBox(width: 8),
             Text(
-              isVideoOrLive ? "No video parts uploaded yet" : "No notes or attachments uploaded yet",
+              'No resources uploaded yet',
               style: GoogleFonts.inter(
                 fontSize: 12,
                 color: secondaryTextColor,
@@ -1786,70 +2454,31 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                isVideoOrLive ? Icons.video_library_rounded : Icons.picture_as_pdf_rounded,
-                size: 16,
-                color: isVideoOrLive ? AppColors.primary : Colors.redAccent,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                headerTitle,
-                style: GoogleFonts.inter(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                  color: primaryTextColor,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: subItems.length,
-            separatorBuilder: (context, idx) => const SizedBox(height: 6),
-            itemBuilder: (context, idx) {
-              final item = subItems[idx];
-              final itemTitle = (item['title'] ?? item['name'] ?? 'Part ${idx + 1}').toString();
-              final itemSubtitle = (item['subtitle'] ?? item['duration'] ?? item['category'] ?? item['size'] ?? '').toString();
-              final itemUrl = (item['url'] ?? item['path'] ?? item['mediaUrlOrPath'] ?? '').toString();
-
-              return _buildSubPartRow(
-                context,
-                title: itemTitle,
-                subtitle: itemSubtitle.isNotEmpty
-                    ? itemSubtitle
-                    : (isVideoOrLive ? 'HD Video Content' : 'PDF Document Attachment'),
-                isDark: isDark,
-                primaryTextColor: primaryTextColor,
-                secondaryTextColor: secondaryTextColor,
-                borderColor: borderColor,
-                isPdf: !isVideoOrLive,
-                onAction: () {
-                  final target = itemUrl.isNotEmpty ? itemUrl : lesson.mediaUrlOrPath;
-                  if (!isVideoOrLive) {
-                    DocumentViewerUtils.downloadFile(
-                      context,
-                      target,
-                      title: itemTitle,
-                    );
-                  } else {
-                    final fullVideoUrl = DocumentViewerUtils.getFileUrl(target);
-                    VideoPlayerModal.show(
-                      context,
-                      videoUrl: fullVideoUrl,
-                      title: itemTitle,
-                    );
-                  }
-                },
-              );
-            },
-          ),
-        ],
+        children: sections,
       ),
+    );
+  }
+
+  /// Small section header row used inside the multi-resource sub-section.
+  Widget _buildResourceSectionHeader({
+    required IconData icon,
+    required Color iconColor,
+    required String label,
+    required Color primaryTextColor,
+  }) {
+    return Row(
+      children: [
+        Icon(icon, size: 15, color: iconColor),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontWeight: FontWeight.bold,
+            fontSize: 12,
+            color: primaryTextColor,
+          ),
+        ),
+      ],
     );
   }
 
@@ -1862,8 +2491,35 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     required Color secondaryTextColor,
     required Color borderColor,
     required VoidCallback onAction,
+    VoidCallback? onPreview,
     bool isPdf = false,
+    bool isLink = false,
+    bool isAssignment = false,
   }) {
+    final IconData rowIcon = isLink
+        ? Icons.link_rounded
+        : isAssignment
+        ? Icons.assignment_rounded
+        : isPdf
+        ? Icons.picture_as_pdf_rounded
+        : Icons.play_circle_fill_rounded;
+    final Color rowColor = isLink
+        ? const Color(0xFF6366F1)
+        : isAssignment
+        ? const Color(0xFFF59E0B)
+        : isPdf
+        ? Colors.redAccent
+        : AppColors.primary;
+    final String actionLabel = isLink
+        ? 'Open'
+        : isPdf || isAssignment
+        ? 'Download'
+        : 'Play';
+    final IconData actionIcon = isLink
+        ? Icons.open_in_new_rounded
+        : isPdf || isAssignment
+        ? Icons.download_rounded
+        : Icons.play_arrow_rounded;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
@@ -1873,11 +2529,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       ),
       child: Row(
         children: [
-          Icon(
-            isPdf ? Icons.picture_as_pdf_rounded : Icons.play_circle_fill_rounded,
-            size: 18,
-            color: isPdf ? Colors.redAccent : AppColors.primary,
-          ),
+          Icon(rowIcon, size: 18, color: rowColor),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -1895,27 +2547,51 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                 ),
                 Text(
                   subtitle,
-                  style: GoogleFonts.inter(fontSize: 11, color: secondaryTextColor),
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    color: secondaryTextColor,
+                  ),
                 ),
               ],
             ),
           ),
+          if (onPreview != null) ...[
+            OutlinedButton.icon(
+              onPressed: onPreview,
+              icon: const Icon(Icons.visibility_outlined, size: 14),
+              label: Text(
+                'Preview',
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                side: const BorderSide(color: Color(0xFFF59E0B)),
+                foregroundColor: const Color(0xFFF59E0B),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
           OutlinedButton.icon(
             onPressed: onAction,
-            icon: Icon(
-              isPdf ? Icons.download_rounded : Icons.play_arrow_rounded,
-              size: 14,
-            ),
+            icon: Icon(actionIcon, size: 14),
             label: Text(
-              isPdf ? "Download" : "Play",
-              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
+              actionLabel,
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              side: BorderSide(color: isPdf ? Colors.redAccent : AppColors.primary),
-              foregroundColor: isPdf ? Colors.redAccent : AppColors.primary,
+              side: BorderSide(color: rowColor),
+              foregroundColor: rowColor,
             ),
           ),
         ],
@@ -1923,7 +2599,12 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     );
   }
 
-  void _handleViewLesson(BuildContext context, CourseContentProvider provider, ModuleContent module, LessonItem lesson) {
+  void _handleViewLesson(
+    BuildContext context,
+    CourseContentProvider provider,
+    ModuleContent module,
+    LessonItem lesson,
+  ) {
     UnifiedLessonActionModal.showViewModal(
       context: context,
       title: lesson.title,
@@ -1933,11 +2614,52 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       isLocked: lesson.isLocked,
       moduleTitle: module.title,
       onEditPressed: () => _handleEditLesson(context, provider, module, lesson),
-      onDeletePressed: () => _handleDeleteLesson(context, provider, module, lesson),
+      onDeletePressed: () =>
+          _handleDeleteLesson(context, provider, module, lesson),
     );
   }
 
-  void _handleEditLesson(BuildContext context, CourseContentProvider provider, ModuleContent module, LessonItem lesson) {
+  void _handleEditLesson(
+    BuildContext context,
+    CourseContentProvider provider,
+    ModuleContent module,
+    LessonItem lesson,
+  ) {
+    // Build existing attachment items for prefilling the edit dialog
+    final List<LessonAttachmentItem> existingAttachments = [];
+
+    for (var vp in lesson.videoParts) {
+      final name = (vp['title'] ?? vp['name'] ?? vp['url'] ?? 'Video')
+          .toString();
+      existingAttachments.add(
+        LessonAttachmentItem(
+          name: name,
+          category:
+              'Video Part ${existingAttachments.where((a) => a.category.contains('Video')).length + 1}',
+          sizeInBytes: 0,
+        ),
+      );
+    }
+    for (var pdf in lesson.pdfFiles) {
+      final name = (pdf['name'] ?? pdf['title'] ?? pdf['url'] ?? 'PDF Notes')
+          .toString();
+      existingAttachments.add(
+        LessonAttachmentItem(name: name, category: 'PDF Notes', sizeInBytes: 0),
+      );
+    }
+    for (var asgn in lesson.assignmentFiles) {
+      final name =
+          (asgn['name'] ?? asgn['title'] ?? asgn['url'] ?? 'Assignment')
+              .toString();
+      existingAttachments.add(
+        LessonAttachmentItem(
+          name: name,
+          category: 'Assignment',
+          sizeInBytes: 0,
+        ),
+      );
+    }
+
     UnifiedLessonActionModal.showEditModal(
       context: context,
       courseId: provider.courseId,
@@ -1949,6 +2671,12 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       durationOrPages: lesson.durationOrPages,
       mediaUrl: lesson.mediaUrlOrPath,
       moduleTitle: module.title,
+      meetingUrl: lesson.meetingUrl.isNotEmpty ? lesson.meetingUrl : null,
+      description: lesson.description.isNotEmpty ? lesson.description : null,
+      initialAttachments: existingAttachments.isNotEmpty
+          ? existingAttachments
+          : null,
+      lesson: lesson,
       onSave: (newTitle, newType, newStatus) {
         provider.updateLessonAsync(
           moduleId: module.id,
@@ -1961,7 +2689,12 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     );
   }
 
-  void _handleDeleteLesson(BuildContext context, CourseContentProvider provider, ModuleContent module, LessonItem lesson) {
+  void _handleDeleteLesson(
+    BuildContext context,
+    CourseContentProvider provider,
+    ModuleContent module,
+    LessonItem lesson,
+  ) {
     UnifiedLessonActionModal.showDeleteConfirmation(
       context: context,
       title: lesson.title,
@@ -1971,7 +2704,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text("Lesson deleted successfully", style: GoogleFonts.inter()),
+                content: Text(
+                  "Lesson deleted successfully",
+                  style: GoogleFonts.inter(),
+                ),
                 backgroundColor: const Color(0xFF10B981),
                 behavior: SnackBarBehavior.floating,
                 width: 320,
@@ -1982,7 +2718,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text("Failed to delete lesson: ${e.toString().replaceAll('Exception: ', '')}", style: GoogleFonts.inter()),
+                content: Text(
+                  "Failed to delete lesson: ${e.toString().replaceAll('Exception: ', '')}",
+                  style: GoogleFonts.inter(),
+                ),
                 backgroundColor: Colors.redAccent,
                 behavior: SnackBarBehavior.floating,
                 width: 320,
@@ -2013,7 +2752,6 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     }
   }
 
-
   Widget _buildStatusBadge(String status) {
     final isPublished = status.toLowerCase() == "published";
     final bg = isPublished ? const Color(0xFFD1FAE5) : const Color(0xFFFEF3C7);
@@ -2031,10 +2769,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
           Container(
             height: 6,
             width: 6,
-            decoration: BoxDecoration(
-              color: fg,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
           Text(
@@ -2070,13 +2805,18 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text("Course deletion simulation performed successfully!"),
+                    content: Text(
+                      "Course deletion simulation performed successfully!",
+                    ),
                     backgroundColor: Colors.red,
                   ),
                 );
               },
               style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-              child: const Text("Confirm Delete", style: TextStyle(color: Colors.white)),
+              child: const Text(
+                "Confirm Delete",
+                style: TextStyle(color: Colors.white),
+              ),
             ),
           ],
         );
@@ -2095,8 +2835,13 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text('Edit Module Name', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 18)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Text(
+            'Edit Module Name',
+            style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 18),
+          ),
           content: TextField(
             controller: textController,
             autofocus: true,
@@ -2109,12 +2854,17 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: Text('Cancel', style: GoogleFonts.inter(color: Colors.grey)),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.inter(color: Colors.grey),
+              ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
               onPressed: () async {
                 final newName = textController.text.trim();
@@ -2134,7 +2884,9 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Module updated successfully to "$newName"'),
+                        content: Text(
+                          'Module updated successfully to "$newName"',
+                        ),
                         backgroundColor: AppColors.primary,
                         behavior: SnackBarBehavior.floating,
                       ),
@@ -2152,7 +2904,13 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                   }
                 }
               },
-              child: Text('Save Changes', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Colors.white)),
+              child: Text(
+                'Save Changes',
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ],
         );
@@ -2170,10 +2928,16 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: Text(
             'Delete Module',
-            style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 18, color: const Color(0xFFEF4444)),
+            style: GoogleFonts.inter(
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+              color: const Color(0xFFEF4444),
+            ),
           ),
           content: Text(
             'Are you sure you want to delete this module and all its lessons?',
@@ -2182,18 +2946,27 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: Text('Cancel', style: GoogleFonts.inter(color: Colors.grey)),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.inter(color: Colors.grey),
+              ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFEF4444),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
               onPressed: () async {
                 Navigator.pop(dialogContext);
 
                 try {
                   if (courseId.isNotEmpty) {
+                    Provider.of<CourseContentProvider>(
+                      context,
+                      listen: false,
+                    ).deleteModuleItem(module.id);
                     await CourseApiService().deleteModule(
                       courseId: courseId,
                       moduleId: module.id,
@@ -2222,7 +2995,13 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                   }
                 }
               },
-              child: Text('Delete', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Colors.white)),
+              child: Text(
+                'Delete',
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ],
         );
@@ -2230,7 +3009,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     );
   }
 
-  void _showAddModuleDialog(BuildContext context, CourseContentProvider provider) {
+  void _showAddModuleDialog(
+    BuildContext context,
+    CourseContentProvider provider,
+  ) {
     final nameController = TextEditingController();
     bool isLoading = false;
 
@@ -2240,10 +3022,15 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               title: Text(
                 '+ Add New Module',
-                style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 18),
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
               ),
               content: TextField(
                 controller: nameController,
@@ -2257,13 +3044,20 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               ),
               actions: [
                 TextButton(
-                  onPressed: isLoading ? null : () => Navigator.pop(dialogContext),
-                  child: Text('Cancel', style: GoogleFonts.inter(color: Colors.grey)),
+                  onPressed: isLoading
+                      ? null
+                      : () => Navigator.pop(dialogContext),
+                  child: Text(
+                    'Cancel',
+                    style: GoogleFonts.inter(color: Colors.grey),
+                  ),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                   onPressed: isLoading
                       ? null
@@ -2273,10 +3067,12 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
 
                           setDialogState(() => isLoading = true);
 
-                          final targetCourseId = provider.courseId ?? widget.courseId;
+                          final targetCourseId =
+                              provider.courseId ?? widget.courseId;
 
                           try {
-                            if (targetCourseId != null && targetCourseId.isNotEmpty) {
+                            if (targetCourseId != null &&
+                                targetCourseId.isNotEmpty) {
                               await CourseApiService().addModule(
                                 courseId: targetCourseId,
                                 moduleName: moduleName,
@@ -2292,7 +3088,9 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('Module "$moduleName" created successfully!'),
+                                  content: Text(
+                                    'Module "$moduleName" created successfully!',
+                                  ),
                                   backgroundColor: AppColors.primary,
                                   behavior: SnackBarBehavior.floating,
                                 ),
@@ -2315,9 +3113,18 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                       ? const SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
-                      : Text('Create Module', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Colors.white)),
+                      : Text(
+                          'Create Module',
+                          style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
                 ),
               ],
             );
@@ -2327,4 +3134,3 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     );
   }
 }
-

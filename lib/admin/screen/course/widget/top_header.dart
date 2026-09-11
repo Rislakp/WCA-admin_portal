@@ -1,4 +1,6 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:homeopathy/admin/screens/notifications/notification_screen.dart';
+
 
 class CourseDetailsHeader extends StatelessWidget {
   final String courseTitle;
@@ -102,17 +104,17 @@ class CourseDetailsHeader extends StatelessWidget {
           IconButton(
             onPressed: () {},
             tooltip: 'Toggle Theme',
-            icon: const Icon(Icons.dark_mode_outlined, color: Color(0xFF64748B), size: 20),
+            icon: const Icon(Icons.dark_mode_outlined, color: Colors.teal, size: 20),
           ),
           IconButton(
-            onPressed: () {},
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const NotificationScreen()),
+              );
+            },
             tooltip: 'Notifications',
             icon: const Icon(Icons.notifications_none_rounded, color: Color(0xFF64748B), size: 20),
-          ),
-          IconButton(
-            onPressed: () {},
-            tooltip: 'Messages',
-            icon: const Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF64748B), size: 20),
           ),
           const SizedBox(width: 16),
           Container(

@@ -15,6 +15,7 @@ enum AdminMenuItem {
   //teachers(AdminMenuSection.overview, 'Teachers', Icons.school_rounded),
   students(AdminMenuSection.overview, ' Students', Icons.people,),
   courses(AdminMenuSection.overview, 'Courses', Icons.menu_book_rounded),
+  liveRecords(AdminMenuSection.overview, 'Live Records', Icons.video_library_rounded),
   faculty(AdminMenuSection.overview, 'Faculty', Icons.person_rounded),
   //categories(AdminMenuSection.overview, 'Categories', Icons.category_rounded),
   //videos(AdminMenuSection.overview, 'Videos', Icons.play_circle_fill_rounded),

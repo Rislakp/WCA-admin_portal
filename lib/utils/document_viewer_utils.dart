@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -10,8 +11,24 @@ import '../core/constants/api_constants.dart';
 class DocumentViewerUtils {
   /// Prepend backend base URL and uploads route for relative paths
   static String getFileUrl(String path) {
-    final String p = path.trim();
+    return resolveUrl(path);
+  }
+
+  /// Converts a backend-relative media path into an absolute URL.
+  ///
+  /// Handles these cases robustly:
+  ///  - Already-absolute URLs (http/https/blob/data) — returned as-is.
+  ///  - Accidental markdown link syntax `[text](url)` — inner URL is extracted.
+  ///  - Relative paths with or without a leading slash or `uploads/` prefix.
+  static String resolveUrl(String path) {
+    String p = path.trim();
     if (p.isEmpty) return '';
+
+    // Strip accidental markdown link wrapper: [label](url) → url
+    final mdMatch = RegExp(r'^\[.*?\]\((.+?)\)$').firstMatch(p);
+    if (mdMatch != null) {
+      p = mdMatch.group(1)!.trim();
+    }
 
     if (p.startsWith('http://') ||
         p.startsWith('https://') ||
@@ -20,20 +37,37 @@ class DocumentViewerUtils {
       return p;
     }
 
-    String cleanPath = p;
-    if (cleanPath.startsWith('/')) {
-      cleanPath = cleanPath.substring(1);
-    }
-    if (cleanPath.startsWith('uploads/')) {
-      cleanPath = cleanPath.substring(8);
-    }
+    String origin = 'https://homeopathybackend-1.onrender.com';
+    try {
+      final baseUri = Uri.parse(ApiConstants.baseUrl);
+      if (baseUri.scheme.isNotEmpty && baseUri.authority.isNotEmpty) {
+        origin = '${baseUri.scheme}://${baseUri.authority}';
+      }
+    } catch (_) {}
 
-    final String base = ApiConstants.baseUrl;
-    final String uploadsBaseUrl = base.endsWith('/api')
-        ? '${base.substring(0, base.length - 4)}/uploads'
-        : 'https://homeopathybackend-1.onrender.com/uploads';
+    final relativePath = p.startsWith('/')
+        ? p
+        : p.startsWith('uploads/')
+        ? '/$p'
+        : '/uploads/$p';
+    return '$origin$relativePath';
+  }
 
-    return '$uploadsBaseUrl/$cleanPath';
+  /// Resolves a raw path to an absolute URL **and** percent-encodes it
+  /// exactly once, even if the input already contains percent-encoded
+  /// characters (avoids the double-encoding bug).
+  static String normalizeAndResolveUrl(String path) {
+    final resolved = resolveUrl(path);
+    if (resolved.isEmpty) return '';
+    // Decode fully first (idempotent if nothing was encoded), then encode.
+    // This guarantees a single clean encoding regardless of input state.
+    try {
+      final decoded = Uri.decodeFull(resolved);
+      return Uri.encodeFull(decoded);
+    } catch (_) {
+      // If decoding fails (malformed), fall back to raw encodeFull.
+      return Uri.encodeFull(resolved);
+    }
   }
 
   /// Returns a formatted, fully-qualified URL for an attachment string.
@@ -41,8 +75,9 @@ class DocumentViewerUtils {
     return getFileUrl(rawUrl ?? '');
   }
 
-  /// Downloads a file directly using Dio and path_provider or opens browser download trigger.
-  /// Saves file directly to device storage directory and notifies user.
+  /// Downloads a file with real-time progress feedback.
+  /// - Web: triggers a browser anchor download immediately.
+  /// - Native: uses Dio with onReceiveProgress to update a persistent SnackBar.
   static Future<void> downloadFile(
     BuildContext context,
     String? rawUrl, {
@@ -63,13 +98,14 @@ class DocumentViewerUtils {
     final String fileUrl = getFileUrl(urlStr);
     final String encodedUrl = Uri.encodeFull(fileUrl);
 
-    final String resolvedFileName = (fileName != null && fileName.trim().isNotEmpty)
+    final String resolvedFileName =
+        (fileName != null && fileName.trim().isNotEmpty)
         ? fileName.trim()
         : (title != null && title.trim().isNotEmpty)
-            ? '${title.trim().replaceAll(RegExp(r'[^\w\.-]'), '_')}.pdf'
-            : urlStr.split('/').last.split('?').first;
+        ? '${title.trim().replaceAll(RegExp(r'[^\w\.-]'), '_')}.pdf'
+        : urlStr.split('/').last.split('?').first;
 
-    // Web Platform Downloading
+    // ── WEB ──────────────────────────────────────────────────────────────────
     if (kIsWeb) {
       try {
         final anchor = html.AnchorElement(href: encodedUrl)
@@ -82,13 +118,29 @@ class DocumentViewerUtils {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(
-                "Downloading '$resolvedFileName'...",
-                style: GoogleFonts.inter(),
+              content: Row(
+                children: [
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      "Downloading '$resolvedFileName'...",
+                      style: GoogleFonts.inter(),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
               backgroundColor: const Color(0xFF1E293B),
               behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 2),
+              duration: const Duration(seconds: 3),
             ),
           );
         }
@@ -98,24 +150,137 @@ class DocumentViewerUtils {
       }
     }
 
-    // Native Mobile / Desktop Downloading using Dio & path_provider
+    // ── NATIVE (Mobile / Desktop) ────────────────────────────────────────────
     try {
-      final dir = await getApplicationDocumentsDirectory();
-      final savePath = '${dir.path}/$resolvedFileName';
+      // Resolve the best save directory
+      Directory? saveDir;
+      try {
+        saveDir = await getDownloadsDirectory();
+      } catch (_) {}
+      saveDir ??= await getApplicationDocumentsDirectory();
+
+      final savePath = '${saveDir.path}/$resolvedFileName';
+
+      // Progress notifier — updated on each chunk received
+      final progressNotifier = ValueNotifier<double>(0.0);
+
+      if (!context.mounted) return;
+      // Show a persistent progress SnackBar
+      final messengerState = ScaffoldMessenger.of(context);
+      messengerState.showSnackBar(
+        SnackBar(
+          duration: const Duration(minutes: 5), // dismissed manually
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFF1E293B),
+          content: ValueListenableBuilder<double>(
+            valueListenable: progressNotifier,
+            builder: (_, progress, _) {
+              final pct = (progress * 100).toStringAsFixed(0);
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.download_rounded,
+                        color: Colors.white70,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Downloading $resolvedFileName...',
+                          style: GoogleFonts.inter(
+                            color: Colors.white,
+                            fontSize: 13,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Text(
+                        '$pct%',
+                        style: GoogleFonts.inter(
+                          color: Colors.white70,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: progress > 0 ? progress : null,
+                      backgroundColor: Colors.white24,
+                      valueColor: const AlwaysStoppedAnimation<Color>(
+                        Color(0xFF10B981),
+                      ),
+                      minHeight: 4,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
 
       final dio = Dio();
-      await dio.download(encodedUrl, savePath);
+      await dio.download(
+        encodedUrl,
+        savePath,
+        onReceiveProgress: (received, total) {
+          if (total > 0) {
+            progressNotifier.value = received / total;
+          }
+        },
+      );
+
+      messengerState.hideCurrentSnackBar();
+      progressNotifier.dispose();
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'Downloaded successfully to: $savePath',
-              style: GoogleFonts.inter(),
+            content: Row(
+              children: [
+                const Icon(
+                  Icons.check_circle_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        "'$resolvedFileName' downloaded!",
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        savePath,
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: Colors.white70,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             backgroundColor: const Color(0xFF10B981),
             behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 3),
+            duration: const Duration(seconds: 4),
           ),
         );
       }
@@ -124,7 +289,7 @@ class DocumentViewerUtils {
       debugPrint('Dio Download error: $e');
     }
 
-    // Fallback: Launch external application mode or browser download
+    // ── FALLBACK: open in external browser ───────────────────────────────────
     final Uri? uri = Uri.tryParse(encodedUrl);
     if (uri != null && await canLaunchUrl(uri)) {
       try {
@@ -133,7 +298,7 @@ class DocumentViewerUtils {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                "Initiated download for '$resolvedFileName'.",
+                "Opened '$resolvedFileName' in browser.",
                 style: GoogleFonts.inter(),
               ),
               backgroundColor: const Color(0xFF1E293B),
@@ -149,26 +314,50 @@ class DocumentViewerUtils {
     }
 
     if (context.mounted) {
-      _showErrorSnackBar(context, "Could not open or download file: $encodedUrl");
+      _showErrorSnackBar(context, "Could not download file: $encodedUrl");
     }
   }
 
-  /// Opens a document, video, or attachment URL in an external browser or viewer.
+  /// Opens a document URL in an external browser or viewer (view-only, no force-download).
   static Future<void> launchDocumentUrl(
     BuildContext context,
     String? rawUrl, {
     String? title,
   }) async {
-    return downloadFile(context, rawUrl, title: title);
+    final String urlStr = (rawUrl ?? '').trim();
+    if (urlStr.isEmpty) {
+      _showErrorSnackBar(context, "No URL available to open.");
+      return;
+    }
+    final String fileUrl = getFileUrl(urlStr);
+
+    if (kIsWeb) {
+      try {
+        html.window.open(fileUrl, '_blank');
+        return;
+      } catch (e) {
+        debugPrint('Web document preview error: $e');
+      }
+    }
+
+    final Uri? uri = Uri.tryParse(Uri.encodeFull(fileUrl));
+    if (uri != null) {
+      try {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        return;
+      } catch (e) {
+        debugPrint("launchUrl document error: $e");
+      }
+    }
+    if (context.mounted) {
+      _showErrorSnackBar(context, "Could not open: $fileUrl");
+    }
   }
 
   static void _showErrorSnackBar(BuildContext context, String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          message,
-          style: GoogleFonts.inter(),
-        ),
+        content: Text(message, style: GoogleFonts.inter()),
         backgroundColor: Colors.redAccent,
         behavior: SnackBarBehavior.floating,
         width: 380,
@@ -177,6 +366,40 @@ class DocumentViewerUtils {
   }
 }
 
-/// Standalone helper function for constructing backend URLs
+/// ─── Top-level convenience aliases ──────────────────────────────────────────
+/// These let you call the utilities with a simple function call anywhere in
+/// the app without spelling out `DocumentViewerUtils.` each time.
+
+/// Constructs a fully-qualified backend URL from any raw path.
 String getFileUrl(String path) => DocumentViewerUtils.getFileUrl(path);
 
+/// Resolves + strips markdown wrappers. Returns an absolute URL or ''.
+String resolveUrl(String url) => DocumentViewerUtils.resolveUrl(url);
+
+/// Resolves AND percent-encodes exactly once (no double-encoding).
+String normalizeAndResolveUrl(String url) =>
+    DocumentViewerUtils.normalizeAndResolveUrl(url);
+
+/// Opens a document for **preview** (view-only, no force-download).
+/// On web: opens in a new browser tab via [html.window.open].
+/// On native: opens via [url_launcher] in an external app / browser.
+Future<void> openDocumentUrl(
+  BuildContext context,
+  String? rawUrl, {
+  String? title,
+}) =>
+    DocumentViewerUtils.launchDocumentUrl(context, rawUrl, title: title);
+
+/// Downloads a document with progress feedback.
+Future<void> downloadDocument(
+  BuildContext context,
+  String? rawUrl, {
+  String? fileName,
+  String? title,
+}) =>
+    DocumentViewerUtils.downloadFile(
+      context,
+      rawUrl,
+      fileName: fileName,
+      title: title,
+    );
