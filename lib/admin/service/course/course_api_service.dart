@@ -234,6 +234,13 @@ class CourseApiService {
     }
   }
 
+  // Toggle course status between 'Published' and 'Draft'
+  Future<CourseModel> togglePublishStatus(CourseModel course) async {
+    final nextStatus = course.status.toLowerCase() == 'published' ? 'Draft' : 'Published';
+    final updated = course.copyWith(status: nextStatus);
+    return await updateCourse(updated);
+  }
+
   // DELETE: Delete a course via DELETE /api/courses/:id
   Future<bool> deleteCourse(String courseId) async {
     try {
@@ -380,22 +387,21 @@ class CourseApiService {
       final List<Map<String, String>> formattedVideoParts = videoParts
           .map<Map<String, String>>((item) {
             if (item is Map) {
-              final url =
-                  item['url']?.toString() ??
-                  item['name']?.toString() ??
-                  item['title']?.toString() ??
-                  '';
-              final title =
-                  item['title']?.toString() ??
-                  item['name']?.toString() ??
-                  (url.isNotEmpty ? url : 'Video Part');
+              final secureUrl = (item['secure_url'] ?? item['secureUrl'] ?? item['url'] ?? item['path'] ?? '').toString();
+              final url = secureUrl.isNotEmpty ? secureUrl : (item['url'] ?? item['path'] ?? item['name'] ?? item['title'] ?? '').toString();
+              final title = (item['title'] ?? item['name'] ?? (url.isNotEmpty ? url : 'Video Part')).toString();
+              final publicId = (item['public_id'] ?? item['publicId'] ?? '').toString();
+              final resourceType = (item['resource_type'] ?? item['resourceType'] ?? 'video').toString();
               return {
-                'url': url.isNotEmpty ? url : title,
-                'title': title.isNotEmpty ? title : url,
+                'url': url,
+                'title': title,
+                'public_id': publicId,
+                'secure_url': secureUrl.isNotEmpty ? secureUrl : url,
+                'resource_type': resourceType,
               };
             } else {
               final str = item.toString();
-              return {'url': str, 'title': str};
+              return {'url': str, 'title': str, 'public_id': '', 'secure_url': str, 'resource_type': 'video'};
             }
           })
           .toList();
@@ -403,22 +409,21 @@ class CourseApiService {
       final List<Map<String, String>> formattedAttachments = (attachments ?? [])
           .map<Map<String, String>>((item) {
             if (item is Map) {
-              final url =
-                  item['url']?.toString() ??
-                  item['name']?.toString() ??
-                  item['title']?.toString() ??
-                  '';
-              final title =
-                  item['title']?.toString() ??
-                  item['name']?.toString() ??
-                  (url.isNotEmpty ? url : 'Attachment');
+              final secureUrl = (item['secure_url'] ?? item['secureUrl'] ?? item['url'] ?? item['path'] ?? '').toString();
+              final url = secureUrl.isNotEmpty ? secureUrl : (item['url'] ?? item['path'] ?? item['name'] ?? item['title'] ?? '').toString();
+              final title = (item['title'] ?? item['name'] ?? (url.isNotEmpty ? url : 'Attachment')).toString();
+              final publicId = (item['public_id'] ?? item['publicId'] ?? '').toString();
+              final resourceType = (item['resource_type'] ?? item['resourceType'] ?? 'raw').toString();
               return {
-                'url': url.isNotEmpty ? url : title,
-                'title': title.isNotEmpty ? title : url,
+                'url': url,
+                'title': title,
+                'public_id': publicId,
+                'secure_url': secureUrl.isNotEmpty ? secureUrl : url,
+                'resource_type': resourceType,
               };
             } else {
               final str = item.toString();
-              return {'url': str, 'title': str};
+              return {'url': str, 'title': str, 'public_id': '', 'secure_url': str, 'resource_type': 'raw'};
             }
           })
           .toList();
@@ -426,22 +431,21 @@ class CourseApiService {
       final List<Map<String, String>> formattedPdfNotes = (pdfNotes ?? [])
           .map<Map<String, String>>((item) {
             if (item is Map) {
-              final url =
-                  item['url']?.toString() ??
-                  item['name']?.toString() ??
-                  item['title']?.toString() ??
-                  '';
-              final title =
-                  item['title']?.toString() ??
-                  item['name']?.toString() ??
-                  (url.isNotEmpty ? url : 'PDF Note');
+              final secureUrl = (item['secure_url'] ?? item['secureUrl'] ?? item['url'] ?? item['path'] ?? '').toString();
+              final url = secureUrl.isNotEmpty ? secureUrl : (item['url'] ?? item['path'] ?? item['name'] ?? item['title'] ?? '').toString();
+              final title = (item['title'] ?? item['name'] ?? (url.isNotEmpty ? url : 'PDF Note')).toString();
+              final publicId = (item['public_id'] ?? item['publicId'] ?? '').toString();
+              final resourceType = (item['resource_type'] ?? item['resourceType'] ?? 'raw').toString();
               return {
-                'url': url.isNotEmpty ? url : title,
-                'title': title.isNotEmpty ? title : url,
+                'url': url,
+                'title': title,
+                'public_id': publicId,
+                'secure_url': secureUrl.isNotEmpty ? secureUrl : url,
+                'resource_type': resourceType,
               };
             } else {
               final str = item.toString();
-              return {'url': str, 'title': str};
+              return {'url': str, 'title': str, 'public_id': '', 'secure_url': str, 'resource_type': 'raw'};
             }
           })
           .toList();
@@ -449,22 +453,21 @@ class CourseApiService {
       final List<Map<String, String>> formattedAssignmentFiles =
           (assignmentFiles ?? []).map<Map<String, String>>((item) {
             if (item is Map) {
-              final url =
-                  item['url']?.toString() ??
-                  item['name']?.toString() ??
-                  item['title']?.toString() ??
-                  '';
-              final title =
-                  item['title']?.toString() ??
-                  item['name']?.toString() ??
-                  (url.isNotEmpty ? url : 'Assignment');
+              final secureUrl = (item['secure_url'] ?? item['secureUrl'] ?? item['url'] ?? item['path'] ?? '').toString();
+              final url = secureUrl.isNotEmpty ? secureUrl : (item['url'] ?? item['path'] ?? item['name'] ?? item['title'] ?? '').toString();
+              final title = (item['title'] ?? item['name'] ?? (url.isNotEmpty ? url : 'Assignment')).toString();
+              final publicId = (item['public_id'] ?? item['publicId'] ?? '').toString();
+              final resourceType = (item['resource_type'] ?? item['resourceType'] ?? 'raw').toString();
               return {
-                'url': url.isNotEmpty ? url : title,
-                'title': title.isNotEmpty ? title : url,
+                'url': url,
+                'title': title,
+                'public_id': publicId,
+                'secure_url': secureUrl.isNotEmpty ? secureUrl : url,
+                'resource_type': resourceType,
               };
             } else {
               final str = item.toString();
-              return {'url': str, 'title': str};
+              return {'url': str, 'title': str, 'public_id': '', 'secure_url': str, 'resource_type': 'raw'};
             }
           }).toList();
 
@@ -666,22 +669,21 @@ class CourseApiService {
       if (videoParts != null) {
         bodyData['videoParts'] = videoParts.map<Map<String, String>>((item) {
           if (item is Map) {
-            final url =
-                item['url']?.toString() ??
-                item['name']?.toString() ??
-                item['title']?.toString() ??
-                '';
-            final title =
-                item['title']?.toString() ??
-                item['name']?.toString() ??
-                (url.isNotEmpty ? url : 'Video Part');
+            final secureUrl = (item['secure_url'] ?? item['secureUrl'] ?? item['url'] ?? item['path'] ?? '').toString();
+            final url = secureUrl.isNotEmpty ? secureUrl : (item['url'] ?? item['path'] ?? item['name'] ?? item['title'] ?? '').toString();
+            final title = (item['title'] ?? item['name'] ?? (url.isNotEmpty ? url : 'Video Part')).toString();
+            final publicId = (item['public_id'] ?? item['publicId'] ?? '').toString();
+            final resourceType = (item['resource_type'] ?? item['resourceType'] ?? 'video').toString();
             return {
-              'url': url.isNotEmpty ? url : title,
-              'title': title.isNotEmpty ? title : url,
+              'url': url,
+              'title': title,
+              'public_id': publicId,
+              'secure_url': secureUrl.isNotEmpty ? secureUrl : url,
+              'resource_type': resourceType,
             };
           } else {
             final str = item.toString();
-            return {'url': str, 'title': str};
+            return {'url': str, 'title': str, 'public_id': '', 'secure_url': str, 'resource_type': 'video'};
           }
         }).toList();
       }
@@ -689,22 +691,21 @@ class CourseApiService {
       if (attachments != null) {
         bodyData['attachments'] = attachments.map<Map<String, String>>((item) {
           if (item is Map) {
-            final url =
-                item['url']?.toString() ??
-                item['name']?.toString() ??
-                item['title']?.toString() ??
-                '';
-            final title =
-                item['title']?.toString() ??
-                item['name']?.toString() ??
-                (url.isNotEmpty ? url : 'Attachment');
+            final secureUrl = (item['secure_url'] ?? item['secureUrl'] ?? item['url'] ?? item['path'] ?? '').toString();
+            final url = secureUrl.isNotEmpty ? secureUrl : (item['url'] ?? item['path'] ?? item['name'] ?? item['title'] ?? '').toString();
+            final title = (item['title'] ?? item['name'] ?? (url.isNotEmpty ? url : 'Attachment')).toString();
+            final publicId = (item['public_id'] ?? item['publicId'] ?? '').toString();
+            final resourceType = (item['resource_type'] ?? item['resourceType'] ?? 'raw').toString();
             return {
-              'url': url.isNotEmpty ? url : title,
-              'title': title.isNotEmpty ? title : url,
+              'url': url,
+              'title': title,
+              'public_id': publicId,
+              'secure_url': secureUrl.isNotEmpty ? secureUrl : url,
+              'resource_type': resourceType,
             };
           } else {
             final str = item.toString();
-            return {'url': str, 'title': str};
+            return {'url': str, 'title': str, 'public_id': '', 'secure_url': str, 'resource_type': 'raw'};
           }
         }).toList();
       }
@@ -712,22 +713,21 @@ class CourseApiService {
       if (pdfNotes != null) {
         bodyData['pdfNotes'] = pdfNotes.map<Map<String, String>>((item) {
           if (item is Map) {
-            final url =
-                item['url']?.toString() ??
-                item['name']?.toString() ??
-                item['title']?.toString() ??
-                '';
-            final title =
-                item['title']?.toString() ??
-                item['name']?.toString() ??
-                (url.isNotEmpty ? url : 'PDF Note');
+            final secureUrl = (item['secure_url'] ?? item['secureUrl'] ?? item['url'] ?? item['path'] ?? '').toString();
+            final url = secureUrl.isNotEmpty ? secureUrl : (item['url'] ?? item['path'] ?? item['name'] ?? item['title'] ?? '').toString();
+            final title = (item['title'] ?? item['name'] ?? (url.isNotEmpty ? url : 'PDF Note')).toString();
+            final publicId = (item['public_id'] ?? item['publicId'] ?? '').toString();
+            final resourceType = (item['resource_type'] ?? item['resourceType'] ?? 'raw').toString();
             return {
-              'url': url.isNotEmpty ? url : title,
-              'title': title.isNotEmpty ? title : url,
+              'url': url,
+              'title': title,
+              'public_id': publicId,
+              'secure_url': secureUrl.isNotEmpty ? secureUrl : url,
+              'resource_type': resourceType,
             };
           } else {
             final str = item.toString();
-            return {'url': str, 'title': str};
+            return {'url': str, 'title': str, 'public_id': '', 'secure_url': str, 'resource_type': 'raw'};
           }
         }).toList();
       }
@@ -737,22 +737,21 @@ class CourseApiService {
           item,
         ) {
           if (item is Map) {
-            final url =
-                item['url']?.toString() ??
-                item['name']?.toString() ??
-                item['title']?.toString() ??
-                '';
-            final title =
-                item['title']?.toString() ??
-                item['name']?.toString() ??
-                (url.isNotEmpty ? url : 'Assignment');
+            final secureUrl = (item['secure_url'] ?? item['secureUrl'] ?? item['url'] ?? item['path'] ?? '').toString();
+            final url = secureUrl.isNotEmpty ? secureUrl : (item['url'] ?? item['path'] ?? item['name'] ?? item['title'] ?? '').toString();
+            final title = (item['title'] ?? item['name'] ?? (url.isNotEmpty ? url : 'Assignment')).toString();
+            final publicId = (item['public_id'] ?? item['publicId'] ?? '').toString();
+            final resourceType = (item['resource_type'] ?? item['resourceType'] ?? 'raw').toString();
             return {
-              'url': url.isNotEmpty ? url : title,
-              'title': title.isNotEmpty ? title : url,
+              'url': url,
+              'title': title,
+              'public_id': publicId,
+              'secure_url': secureUrl.isNotEmpty ? secureUrl : url,
+              'resource_type': resourceType,
             };
           } else {
             final str = item.toString();
-            return {'url': str, 'title': str};
+            return {'url': str, 'title': str, 'public_id': '', 'secure_url': str, 'resource_type': 'raw'};
           }
         }).toList();
       }

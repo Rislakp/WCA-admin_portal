@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../../models/admin_data_models.dart';
 import '../../theme/admin_colors.dart';
 
@@ -16,11 +16,25 @@ class AdminDataTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = isDark ? theme.colorScheme.surface : AppColors.surface;
+    final headerBg = isDark ? theme.scaffoldBackgroundColor : AppColors.background;
+    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF334155)) : AppColors.border;
+    final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : AppColors.textPrimary;
+    final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : AppColors.textSecondary;
+    final badgeBg = isDark ? const Color(0xFF334155) : AppColors.background;
+
+    final headerStyle = TextStyle(
+      fontWeight: FontWeight.bold,
+      color: primaryTextColor,
+    );
+
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: cardBg,
         borderRadius: BorderRadius.circular(AppColors.cardRadius),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: borderColor),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppColors.cardRadius),
@@ -31,72 +45,51 @@ class AdminDataTable extends StatelessWidget {
               minWidth: (MediaQuery.of(context).size.width - 340).clamp(750.0, double.infinity),
             ),
             child: DataTable(
-              headingRowColor: WidgetStateProperty.all(AppColors.background),
+              headingRowColor: WidgetStateProperty.all(headerBg),
               horizontalMargin: 20,
               columnSpacing: 28,
               dataRowMaxHeight: 64,
-              columns: const [
+              columns: [
                 DataColumn(
                   label: Text(
                     'ID',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
+                    style: headerStyle,
                   ),
                 ),
                 DataColumn(
                   label: Text(
                     'RECORD / TITLE',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
+                    style: headerStyle,
                   ),
                 ),
                 DataColumn(
                   label: Text(
                     'CATEGORY',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
+                    style: headerStyle,
                   ),
                 ),
                 DataColumn(
                   label: Text(
                     'DATE',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
+                    style: headerStyle,
                   ),
                 ),
                 DataColumn(
                   label: Text(
                     'STATUS',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
+                    style: headerStyle,
                   ),
                 ),
                 DataColumn(
                   label: Text(
                     'VALUE / META',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
+                    style: headerStyle,
                   ),
                 ),
                 DataColumn(
                   label: Text(
                     'ACTIONS',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
+                    style: headerStyle,
                   ),
                 ),
               ],
@@ -106,9 +99,10 @@ class AdminDataTable extends StatelessWidget {
                     DataCell(
                       Text(
                         row.id,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 15,
+                          color: primaryTextColor,
                         ),
                       ),
                     ),
@@ -119,17 +113,17 @@ class AdminDataTable extends StatelessWidget {
                         children: [
                           Text(
                             row.title,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w600,
                               fontSize: 15,
-                              color: AppColors.textPrimary,
+                              color: primaryTextColor,
                             ),
                           ),
                           Text(
                             row.subtitle,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
-                              color: AppColors.textMuted,
+                              color: secondaryTextColor,
                             ),
                           ),
                         ],
@@ -142,14 +136,14 @@ class AdminDataTable extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.background,
+                          color: badgeBg,
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           row.category,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
-                            color: AppColors.textSecondary,
+                            color: secondaryTextColor,
                           ),
                         ),
                       ),
@@ -157,9 +151,9 @@ class AdminDataTable extends StatelessWidget {
                     DataCell(
                       Text(
                         row.date,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
-                          color: AppColors.textSecondary,
+                          color: secondaryTextColor,
                         ),
                       ),
                     ),
@@ -186,9 +180,10 @@ class AdminDataTable extends StatelessWidget {
                     DataCell(
                       Text(
                         row.amountOrMeta,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 15,
+                          color: primaryTextColor,
                         ),
                       ),
                     ),
@@ -197,10 +192,10 @@ class AdminDataTable extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.visibility_rounded,
                               size: 18,
-                              color: AppColors.textSecondary,
+                              color: secondaryTextColor,
                             ),
                             onPressed: () => onView(row),
                             tooltip: 'View Details',

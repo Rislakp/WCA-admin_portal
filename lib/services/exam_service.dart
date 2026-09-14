@@ -19,8 +19,16 @@ class ExamService {
   ///
   /// Throws an [Exception] if the HTTP status code is not 200,
   /// if the response JSON indicates `"success": false`, or if a network error occurs.
-  Future<List<ExamSummaryModel>> getGrandMockExams() async {
-    final Uri url = Uri.parse(_grandMockBaseUrl);
+  Future<List<ExamSummaryModel>> getGrandMockExams({String? testType}) async {
+    Uri url = Uri.parse(_grandMockBaseUrl);
+    if (testType != null && testType.isNotEmpty && testType != 'All Tests' && testType != 'All') {
+      final queryParam = (testType == 'Course Test' || testType == 'course_test')
+          ? 'course_test'
+          : (testType == 'Grand Mock Test' || testType == 'grand_mock')
+              ? 'grand_mock'
+              : testType;
+      url = url.replace(queryParameters: {'testType': queryParam});
+    }
     final Map<String, String> headers = {
       'Content-Type': 'application/json',
     };

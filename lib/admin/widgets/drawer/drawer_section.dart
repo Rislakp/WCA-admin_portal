@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../../models/admin_menu_item.dart';
 import '../../theme/admin_colors.dart';
 
@@ -18,10 +18,15 @@ class DrawerSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dividerColor = isDark
+        ? (Theme.of(context).dividerTheme.color ?? const Color(0xFF334155))
+        : AppColors.border;
+
     if (isCollapsed) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
-        child: Divider(height: 1, color: AppColors.border),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Divider(height: 1, color: dividerColor),
       );
     }
 

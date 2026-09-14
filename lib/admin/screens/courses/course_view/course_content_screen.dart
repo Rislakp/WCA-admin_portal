@@ -2276,7 +2276,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               final target = pdfUrl.isNotEmpty ? pdfUrl : lesson.mediaUrlOrPath;
               PDFPreviewScreen.show(
                 context,
-                pdfUrl: target,
+                pdfUrl: getSafeFileUrl(target),
                 title: pdfTitle,
               );
             },
@@ -2284,7 +2284,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               final target = pdfUrl.isNotEmpty ? pdfUrl : lesson.mediaUrlOrPath;
               DocumentViewerUtils.downloadFile(
                 context,
-                target,
+                getSafeFileUrl(target),
                 title: pdfTitle,
               );
             },
@@ -2395,7 +2395,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                     final target = attUrl.isNotEmpty ? attUrl : lesson.mediaUrlOrPath;
                     PDFPreviewScreen.show(
                       context,
-                      pdfUrl: target,
+                      pdfUrl: getSafeFileUrl(target),
                       title: attTitle,
                     );
                   }
@@ -2404,7 +2404,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               final target = attUrl.isNotEmpty ? attUrl : lesson.mediaUrlOrPath;
               DocumentViewerUtils.downloadFile(
                 context,
-                target,
+                getSafeFileUrl(target),
                 title: attTitle,
               );
             },

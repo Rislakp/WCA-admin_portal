@@ -170,6 +170,7 @@ class ExamApiService {
   // Save Grand Mock Exam
   Future<Map<String, dynamic>> saveGrandMock({
     required String title,
+    String testType = 'grand_mock',
     required double marksPerQuestion,
     double negativeMarks = 0.0,
     required int durationMinutes,
@@ -185,9 +186,13 @@ class ExamApiService {
     };
 
     final double normalizedNegativeMark = negativeMarks.abs();
+    final String normalizedTestType = (testType == 'Course Test' || testType == 'course_test')
+        ? 'course_test'
+        : 'grand_mock';
 
     final body = json.encode({
       'title': title,
+      'testType': normalizedTestType,
       'marksPerQuestion': marksPerQuestion,
       'negativeMark': normalizedNegativeMark,
       'negativeMarks': normalizedNegativeMark,

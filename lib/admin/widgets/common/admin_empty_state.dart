@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../../theme/admin_colors.dart';
 
 class AdminEmptyState extends StatelessWidget {
@@ -15,20 +15,28 @@ class AdminEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = isDark ? (theme.cardTheme.color ?? theme.colorScheme.surface) : AppColors.surface;
+    final iconBg = isDark ? theme.scaffoldBackgroundColor : AppColors.background;
+    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E)) : AppColors.border;
+    final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : AppColors.textPrimary;
+    final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : AppColors.textSecondary;
+
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: cardBg,
         borderRadius: BorderRadius.circular(AppColors.cardRadius),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
             padding: const EdgeInsets.all(20),
-            decoration: const BoxDecoration(
-              color: AppColors.background,
+            decoration: BoxDecoration(
+              color: iconBg,
               shape: BoxShape.circle,
             ),
             child: const Icon(
@@ -42,7 +50,7 @@ class AdminEmptyState extends StatelessWidget {
             title,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: primaryTextColor,
                   fontSize: 20,
                 ),
           ),
@@ -53,7 +61,7 @@ class AdminEmptyState extends StatelessWidget {
               message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: secondaryTextColor,
                   ),
             ),
           ),

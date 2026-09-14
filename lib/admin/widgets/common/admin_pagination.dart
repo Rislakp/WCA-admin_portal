@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../../theme/admin_colors.dart';
 
 class AdminPagination extends StatelessWidget {
@@ -21,6 +21,15 @@ class AdminPagination extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = isDark ? (theme.cardTheme.color ?? theme.colorScheme.surface) : AppColors.surface;
+    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E)) : AppColors.border;
+    final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : AppColors.textSecondary;
+    final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : AppColors.textPrimary;
+    final badgeBg = isDark ? const Color(0xFF1E3A5F) : AppColors.primaryLight;
+    final badgeTextColor = isDark ? const Color(0xFF90CAF9) : AppColors.primaryDark;
+
     final startRow = totalRows == 0 ? 0 : (currentPage - 1) * rowsPerPage + 1;
     final endRow = (currentPage * rowsPerPage).clamp(0, totalRows);
     final isMobile = MediaQuery.of(context).size.width < 600;
@@ -28,19 +37,19 @@ class AdminPagination extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: cardBg,
         borderRadius: BorderRadius.circular(AppColors.cardRadius),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: borderColor),
       ),
       child: isMobile
           ? Column(
               children: [
                 Text(
                   'Showing $startRow-$endRow of $totalRows entries',
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
+                  style: TextStyle(color: secondaryTextColor, fontSize: 14),
                 ),
                 const SizedBox(height: 10),
-                _buildPageButtons(),
+                _buildPageButtons(badgeBg, badgeTextColor),
               ],
             )
           : Row(
@@ -48,17 +57,18 @@ class AdminPagination extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Text(
+                    Text(
                       'Rows per page: ',
-                      style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+                      style: TextStyle(color: secondaryTextColor, fontSize: 14),
                     ),
                     DropdownButtonHideUnderline(
                       child: DropdownButton<int>(
                         value: rowsPerPage,
+                        dropdownColor: isDark ? theme.scaffoldBackgroundColor : Colors.white,
                         items: [5, 8, 10, 20, 50].map((int value) {
                           return DropdownMenuItem<int>(
                             value: value,
-                            child: Text('$value', style: const TextStyle(fontSize: 14)),
+                            child: Text('$value', style: TextStyle(fontSize: 14, color: primaryTextColor)),
                           );
                         }).toList(),
                         onChanged: (val) {
@@ -69,17 +79,17 @@ class AdminPagination extends StatelessWidget {
                     const SizedBox(width: 16),
                     Text(
                       'Showing $startRow to $endRow of $totalRows entries',
-                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
+                      style: TextStyle(color: secondaryTextColor, fontSize: 14),
                     ),
                   ],
                 ),
-                _buildPageButtons(),
+                _buildPageButtons(badgeBg, badgeTextColor),
               ],
             ),
     );
   }
 
-  Widget _buildPageButtons() {
+  Widget _buildPageButtons(Color badgeBg, Color badgeTextColor) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -90,13 +100,13 @@ class AdminPagination extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: AppColors.primaryLight,
+            color: badgeBg,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Text(
             'Page $currentPage of $totalPages',
-            style: const TextStyle(
-              color: AppColors.primaryDark,
+            style: TextStyle(
+              color: badgeTextColor,
               fontWeight: FontWeight.bold,
               fontSize: 14,
             ),

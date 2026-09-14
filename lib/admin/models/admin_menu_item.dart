@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 enum AdminMenuSection {
-  overview('OVERVIEW');
+  overview('OVERVIEW'),
+  unani('UNANI');
 
   final String title;
   const AdminMenuSection(this.title);
@@ -27,7 +28,13 @@ enum AdminMenuItem {
  // questionBank(AdminMenuSection.overview, 'Question Bank', Icons.quiz_rounded),
   grandmocktest(AdminMenuSection.overview, 'Exams', Icons.fact_check_rounded),
   testHistory(AdminMenuSection.overview, 'Test History', Icons.history_rounded),
-  subscriptions(AdminMenuSection.overview, 'Subscription Plans', Icons.card_membership_rounded);
+  subscriptions(AdminMenuSection.overview, 'Subscription Plans', Icons.card_membership_rounded),
+
+  // UNANI
+  unaniCourses(AdminMenuSection.unani, 'Courses', Icons.book_outlined),
+  unaniLiveRecords(AdminMenuSection.unani, 'Live Records', Icons.video_library_outlined),
+  unaniExams(AdminMenuSection.unani, 'Exams', Icons.assignment_outlined),
+  unaniTestHistory(AdminMenuSection.unani, 'Test History', Icons.history);
   // certificates(AdminMenuSection.overview, 'Certificates', Icons.workspace_premium_rounded),
   // admissions(AdminMenuSection.overview, 'Admissions', Icons.how_to_reg_rounded),
   // attendance(AdminMenuSection.overview, 'Attendance', Icons.rule_rounded),

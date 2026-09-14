@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../../models/admin_data_models.dart';
 import '../../theme/admin_colors.dart';
 
@@ -13,13 +13,37 @@ class AdminStatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    final cardBg = isDark
+        ? (theme.cardTheme.color ?? theme.colorScheme.surface)
+        : AppColors.cardBackground;
+    final cardBorder = isDark
+        ? (theme.dividerTheme.color ?? const Color(0xFF334155))
+        : AppColors.border;
+
+    final titleColor = isDark
+        ? (theme.textTheme.bodyMedium?.color ?? const Color(0xFF94A3B8))
+        : AppColors.textSecondary;
+    final valueColor = isDark
+        ? (theme.textTheme.titleLarge?.color ?? const Color(0xFFF8FAFC))
+        : AppColors.textPrimary;
+
+    final badgeBg = item.isPositive
+        ? (isDark ? const Color(0xFF064E3B).withValues(alpha: 0.4) : AppColors.successBg)
+        : (isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.4) : AppColors.dangerBg);
+    final badgeColor = item.isPositive
+        ? (isDark ? const Color(0xFF34D399) : AppColors.success)
+        : (isDark ? const Color(0xFFF87171) : AppColors.danger);
+
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: cardBg,
         borderRadius: BorderRadius.circular(AppColors.cardRadius),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.softShadow,
+        border: Border.all(color: cardBorder),
+        boxShadow: isDark ? const [] : AppColors.softShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -30,7 +54,7 @@ class AdminStatCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: item.color.withValues(alpha: 0.12),
+                  color: item.color.withValues(alpha: isDark ? 0.2 : 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
@@ -42,7 +66,7 @@ class AdminStatCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: item.isPositive ? AppColors.successBg : AppColors.dangerBg,
+                  color: badgeBg,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
@@ -51,7 +75,7 @@ class AdminStatCard extends StatelessWidget {
                     Icon(
                       item.isPositive ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
                       size: 12,
-                      color: item.isPositive ? AppColors.success : AppColors.danger,
+                      color: badgeColor,
                     ),
                     const SizedBox(width: 2),
                     Text(
@@ -59,7 +83,7 @@ class AdminStatCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: item.isPositive ? AppColors.success : AppColors.danger,
+                        color: badgeColor,
                       ),
                     ),
                   ],
@@ -70,8 +94,8 @@ class AdminStatCard extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             item.title,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
+            style: theme.textTheme.bodyMedium?.copyWith(
+                  color: titleColor,
                   fontSize: 15,
                   fontWeight: FontWeight.w500,
                 ),
@@ -79,10 +103,10 @@ class AdminStatCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             item.value,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.bold,
                   fontSize: 26,
-                  color: AppColors.textPrimary,
+                  color: valueColor,
                 ),
           ),
         ],

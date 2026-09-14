@@ -126,10 +126,14 @@ class GrandMockProvider extends ChangeNotifier {
   int currentStep = 0;
 
   String title = '';
+  String testType = 'grand_mock';
   double marksPerQuestion = 1.0;
   double negativeMarks = 0.0;
   int durationMinutes = 60;
   int numberOfQuestions = 10;
+
+  String get testTypeDisplayName =>
+      testType == 'course_test' ? 'Course Test' : 'Grand Mock Test';
 
   PlatformFile? selectedPdf;
   String? lastExtractionError;
@@ -172,6 +176,15 @@ class GrandMockProvider extends ChangeNotifier {
 
   void setTitle(String value) {
     title = value;
+    notifyListeners();
+  }
+
+  void setTestType(String value) {
+    if (value == 'course_test' || value == 'Course Test') {
+      testType = 'course_test';
+    } else {
+      testType = 'grand_mock';
+    }
     notifyListeners();
   }
 
@@ -343,6 +356,7 @@ class GrandMockProvider extends ChangeNotifier {
 
       await _apiService.saveGrandMock(
         title: title.trim(),
+        testType: testType,
         marksPerQuestion: marksPerQuestion,
         negativeMarks: normalizedNegativeMark,
         durationMinutes: durationMinutes,
@@ -366,6 +380,7 @@ class GrandMockProvider extends ChangeNotifier {
     currentStep = 0;
 
     title = '';
+    testType = 'grand_mock';
     marksPerQuestion = 1.0;
     negativeMarks = 0.0;
     durationMinutes = 60;

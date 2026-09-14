@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/services/course_api_service.dart';
+import 'package:homeopathy/services/cloudinary_upload_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 
 /// Neutral color constants for charcoal / dark slate professional styling
@@ -81,6 +82,36 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
   final List<PlatformFile> _videoFiles = [];
   final List<PlatformFile> _pdfFiles = [];
   final List<PlatformFile> _assignmentFiles = [];
+
+  final Map<String, CloudinaryAsset> _uploadedAssets = {};
+  final Set<String> _uploadingFileNames = {};
+
+  Future<void> _uploadPickedFile(
+    PlatformFile file,
+    String folder,
+    String resourceType,
+  ) async {
+    setState(() {
+      _uploadingFileNames.add(file.name);
+    });
+    try {
+      final asset = await CloudinaryUploadService.uploadFile(
+        file: file,
+        folder: folder,
+        resourceTypeOverride: resourceType,
+      );
+      _uploadedAssets[file.name] = asset;
+      debugPrint("Uploaded ${file.name} to Cloudinary: ${asset.secureUrl}");
+    } catch (e) {
+      debugPrint("Error uploading ${file.name} to Cloudinary: $e");
+    } finally {
+      if (mounted) {
+        setState(() {
+          _uploadingFileNames.remove(file.name);
+        });
+      }
+    }
+  }
 
   // Existing server-side files (prefilled from lesson data)
   List<Map<String, dynamic>> _existingVideoParts = [];
@@ -317,6 +348,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           for (var file in result.files) {
             if (!existingNames.contains(file.name.toLowerCase())) {
               _videoFiles.add(file);
+              _uploadPickedFile(file, 'homeopathy/lessons/videos', 'video');
             }
           }
         });
@@ -341,6 +373,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           for (var file in result.files) {
             if (!existingNames.contains(file.name.toLowerCase())) {
               _pdfFiles.add(file);
+              _uploadPickedFile(file, 'homeopathy/lessons/notes', 'raw');
             }
           }
         });
@@ -365,6 +398,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           for (var file in result.files) {
             if (!existingNames.contains(file.name.toLowerCase())) {
               _assignmentFiles.add(file);
+              _uploadPickedFile(file, 'homeopathy/lessons/assignments', 'raw');
             }
           }
         });
@@ -405,29 +439,110 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
     final timeStr = _selectedTime.format(context);
     final meetingUrl = _meetingUrlController.text.trim();
 
-    // Merge existing server items with newly picked files
-    final List<Map<String, String>> videoParts = [
-      ..._existingVideoParts.map((vp) => {'url': vp['url']?.toString() ?? '', 'title': vp['title']?.toString() ?? ''}),
-      ..._videoFiles.map((f) => {'url': f.name, 'title': f.name}),
-    ];
-    // Legacy single-path fallback (only if nothing else is available)
-    if (videoParts.isEmpty && _existingVideoPath != null && _existingVideoPath!.isNotEmpty) {
-      videoParts.add({'url': _existingVideoPath!, 'title': _existingVideoPath!});
+    if (_uploadingFileNames.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Files are still uploading to Cloudinary, please wait a moment..."),
+          backgroundColor: Colors.orange,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
     }
 
-    final List<String> pdfNotesList = [
-      ..._existingPdfNotes.map((p) => p['url']?.toString() ?? p['title']?.toString() ?? '').where((s) => s.isNotEmpty),
-      ..._pdfFiles.map((f) => f.name),
+    // Merge existing server items with newly picked files with full Cloudinary references
+    final List<Map<String, dynamic>> videoParts = [
+      ..._existingVideoParts.map((vp) {
+        final url = (vp['secure_url'] ?? vp['secureUrl'] ?? vp['url'] ?? '').toString();
+        final parsed = CloudinaryUploadService.parseCloudinaryUrl(url);
+        return <String, dynamic>{
+          'url': url,
+          'title': (vp['title'] ?? vp['name'] ?? url).toString(),
+          'public_id': (vp['public_id'] ?? vp['publicId'] ?? parsed?['public_id'] ?? '').toString(),
+          'secure_url': url,
+          'resource_type': (vp['resource_type'] ?? vp['resourceType'] ?? parsed?['resource_type'] ?? 'video').toString(),
+        };
+      }),
+      ..._videoFiles.map((f) {
+        final asset = _uploadedAssets[f.name];
+        return <String, dynamic>{
+          'url': asset?.secureUrl ?? f.name,
+          'title': f.name,
+          if (asset?.publicId != null && asset!.publicId.isNotEmpty) 'public_id': asset.publicId,
+          if (asset?.secureUrl != null && asset!.secureUrl.isNotEmpty) 'secure_url': asset.secureUrl,
+          'resource_type': asset?.resourceType ?? 'video',
+        };
+      }),
+    ];
+    if (videoParts.isEmpty && _existingVideoPath != null && _existingVideoPath!.isNotEmpty) {
+      final parsed = CloudinaryUploadService.parseCloudinaryUrl(_existingVideoPath!);
+      videoParts.add(<String, dynamic>{
+        'url': _existingVideoPath!,
+        'title': _existingVideoPath!,
+        if (parsed?['public_id'] != null) 'public_id': parsed!['public_id']!,
+        'secure_url': parsed?['secure_url'] ?? _existingVideoPath!,
+        'resource_type': parsed?['resource_type'] ?? 'video',
+      });
+    }
+
+    final List<Map<String, dynamic>> pdfNotesList = [
+      ..._existingPdfNotes.map((p) {
+        final url = (p['secure_url'] ?? p['secureUrl'] ?? p['url'] ?? '').toString();
+        final parsed = CloudinaryUploadService.parseCloudinaryUrl(url);
+        return <String, dynamic>{
+          'url': url,
+          'title': (p['title'] ?? p['name'] ?? url).toString(),
+          'public_id': (p['public_id'] ?? p['publicId'] ?? parsed?['public_id'] ?? '').toString(),
+          'secure_url': url,
+          'resource_type': (p['resource_type'] ?? p['resourceType'] ?? parsed?['resource_type'] ?? 'raw').toString(),
+        };
+      }),
+      ..._pdfFiles.map((f) {
+        final asset = _uploadedAssets[f.name];
+        return <String, dynamic>{
+          'url': asset?.secureUrl ?? f.name,
+          'title': f.name,
+          if (asset?.publicId != null && asset!.publicId.isNotEmpty) 'public_id': asset.publicId,
+          if (asset?.secureUrl != null && asset!.secureUrl.isNotEmpty) 'secure_url': asset.secureUrl,
+          'resource_type': asset?.resourceType ?? 'raw',
+        };
+      }),
     ];
     if (pdfNotesList.isEmpty && _existingNotesPath != null && _existingNotesPath!.isNotEmpty) {
-      pdfNotesList.add(_existingNotesPath!);
+      final parsed = CloudinaryUploadService.parseCloudinaryUrl(_existingNotesPath!);
+      pdfNotesList.add(<String, dynamic>{
+        'url': _existingNotesPath!,
+        'title': _existingNotesPath!,
+        if (parsed?['public_id'] != null) 'public_id': parsed!['public_id']!,
+        'secure_url': parsed?['secure_url'] ?? _existingNotesPath!,
+        'resource_type': parsed?['resource_type'] ?? 'raw',
+      });
     }
 
-    final List<String> assignmentList = [
-      ..._existingAttachments.map((a) => a['url']?.toString() ?? a['title']?.toString() ?? '').where((s) => s.isNotEmpty),
-      ..._assignmentFiles.map((f) => f.name),
+    final List<Map<String, dynamic>> assignmentList = [
+      ..._existingAttachments.map((a) {
+        final url = (a['secure_url'] ?? a['secureUrl'] ?? a['url'] ?? '').toString();
+        final parsed = CloudinaryUploadService.parseCloudinaryUrl(url);
+        return <String, dynamic>{
+          'url': url,
+          'title': (a['title'] ?? a['name'] ?? url).toString(),
+          'public_id': (a['public_id'] ?? a['publicId'] ?? parsed?['public_id'] ?? '').toString(),
+          'secure_url': url,
+          'resource_type': (a['resource_type'] ?? a['resourceType'] ?? parsed?['resource_type'] ?? 'raw').toString(),
+        };
+      }),
+      ..._assignmentFiles.map((f) {
+        final asset = _uploadedAssets[f.name];
+        return <String, dynamic>{
+          'url': asset?.secureUrl ?? f.name,
+          'title': f.name,
+          if (asset?.publicId != null && asset!.publicId.isNotEmpty) 'public_id': asset.publicId,
+          if (asset?.secureUrl != null && asset!.secureUrl.isNotEmpty) 'secure_url': asset.secureUrl,
+          'resource_type': asset?.resourceType ?? 'raw',
+        };
+      }),
     ];
-    final List<String> allAttachments = [...pdfNotesList, ...assignmentList];
+    final List<Map<String, dynamic>> allAttachments = [...pdfNotesList, ...assignmentList];
 
     final bool hasVideo = videoParts.isNotEmpty;
     final bool hasPdfNotes = pdfNotesList.isNotEmpty;
@@ -446,8 +561,8 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
     final String normalizedLessonType = CourseApiService.normalizeLessonType(primaryCategory);
 
     final String primaryMedia = videoParts.isNotEmpty
-        ? videoParts.first['url'] ?? ''
-        : (pdfNotesList.isNotEmpty ? pdfNotesList.first : meetingUrl);
+        ? (videoParts.first['secure_url'] ?? videoParts.first['url'] ?? '')
+        : (pdfNotesList.isNotEmpty ? (pdfNotesList.first['secure_url'] ?? pdfNotesList.first['url'] ?? '') : meetingUrl);
 
     final Map<String, dynamic> body = {
       "lessonTitle": title,

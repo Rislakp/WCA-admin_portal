@@ -21,23 +21,12 @@ class GrandMockPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: background,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: false,
-        title: const Text(
-          'Grand Mock Test Builder',
-          style: TextStyle(
-            color: darkText,
-            fontWeight: FontWeight.w700,
-            fontSize: 22,
-          ),
-        ),
-      ),
       body: Consumer<GrandMockProvider>(
         builder: (context, provider, child) {
           return Column(
             children: [
+              _buildTopHeader(context, provider),
+              const Divider(height: 1, color: borderColor),
               _stepIndicator(provider.currentStep, provider),
               const Divider(height: 1, color: borderColor),
               Expanded(child: _buildStep(context, provider)),
@@ -62,6 +51,141 @@ class GrandMockPage extends StatelessWidget {
       default:
         return const SizedBox();
     }
+  }
+
+  // ============================================================
+  // TOP HEADER & TEST TYPE SELECTOR
+  // ============================================================
+  Widget _buildTopHeader(BuildContext context, GrandMockProvider provider) {
+    return Container(
+      width: double.infinity,
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Radio buttons right above "Grand Mock Test Builder" header
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildRadioOption(
+                label: 'Grand Mock Test',
+                value: 'grand_mock',
+                groupValue: provider.testType,
+                onChanged: (val) {
+                  if (val != null) provider.setTestType(val);
+                },
+              ),
+              const SizedBox(width: 28),
+              _buildRadioOption(
+                label: 'Course Test',
+                value: 'course_test',
+                groupValue: provider.testType,
+                onChanged: (val) {
+                  if (val != null) provider.setTestType(val);
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          // Builder Header (dynamically updates based on active radio selection)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                provider.testType == 'course_test'
+                    ? 'Course Test Builder'
+                    : 'Grand Mock Test Builder',
+                style: const TextStyle(
+                  color: darkText,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 28,
+                  letterSpacing: -0.4,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: provider.testType == 'course_test'
+                      ? const Color(0xFFEFF6FF)
+                      : lightBlue,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: provider.testType == 'course_test'
+                        ? const Color(0xFF3B82F6).withValues(alpha: 0.3)
+                        : primaryBlue.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Text(
+                  provider.testTypeDisplayName,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: provider.testType == 'course_test'
+                        ? const Color(0xFF1D4ED8)
+                        : primaryBlue,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRadioOption({
+    required String label,
+    required String value,
+    required String groupValue,
+    required ValueChanged<String?> onChanged,
+  }) {
+    final bool isSelected = value == groupValue;
+    return InkWell(
+      onTap: () => onChanged(value),
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isSelected ? primaryBlue : const Color(0xFF9CA3AF),
+                  width: 2,
+                ),
+              ),
+              child: isSelected
+                  ? Center(
+                      child: Container(
+                        width: 9,
+                        height: 9,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: primaryBlue,
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? darkText : secondaryText,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                fontSize: 15,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   // ============================================================
@@ -505,13 +629,42 @@ class GrandMockPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 10),
-              const Text(
-                'Grand Mock Test Details',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                  color: darkText,
-                ),
+              Row(
+                children: [
+                  const Text(
+                    'Test Details',
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      color: darkText,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: provider.testType == 'course_test'
+                            ? const Color(0xFFEFF6FF)
+                            : lightBlue,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: provider.testType == 'course_test'
+                              ? const Color(0xFF3B82F6).withValues(alpha: 0.3)
+                              : primaryBlue.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Text(
+                        provider.testTypeDisplayName,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: provider.testType == 'course_test'
+                              ? const Color(0xFF1D4ED8)
+                              : primaryBlue,
+                        ),
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 6),
               const Text(
@@ -751,17 +904,48 @@ class GrandMockPage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          provider.title.trim().isEmpty
-                              ? 'Grand Mock MCQ Preview'
-                              : provider.title,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            color: darkText,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                provider.title.trim().isEmpty
+                                    ? '${provider.testTypeDisplayName} MCQ Preview'
+                                    : provider.title,
+                                style: const TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                  color: darkText,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: provider.testType == 'course_test'
+                                    ? const Color(0xFFEFF6FF)
+                                    : lightBlue,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: provider.testType == 'course_test'
+                                      ? const Color(0xFF3B82F6).withValues(alpha: 0.3)
+                                      : primaryBlue.withValues(alpha: 0.2),
+                                ),
+                              ),
+                              child: Text(
+                                provider.testTypeDisplayName,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: provider.testType == 'course_test'
+                                      ? const Color(0xFF1D4ED8)
+                                      : primaryBlue,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 4),
                         Wrap(
@@ -913,7 +1097,7 @@ class GrandMockPage extends StatelessWidget {
                           ],
                         )
                       : _primaryButton(
-                          text: 'Publish Grand Mock Exam',
+                          text: 'Publish ${provider.testTypeDisplayName}',
                           icon: Icons.check_circle_outline,
                           onPressed: () async {
                             if (provider.title.trim().isEmpty) {
@@ -943,9 +1127,9 @@ class GrandMockPage extends StatelessWidget {
                               await provider.publishMockExam();
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
+                                  SnackBar(
                                     content: Text(
-                                      'Grand Mock Exam published successfully!',
+                                      '${provider.testTypeDisplayName} published successfully!',
                                     ),
                                     backgroundColor: successGreen,
                                   ),

@@ -196,31 +196,38 @@ class StudentBody extends StatelessWidget {
   }
 
   Widget _buildMainContent(BuildContext context, StudentProvider provider) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = isDark ? (theme.cardTheme.color ?? theme.colorScheme.surface) : Colors.white;
+    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E)) : const Color(0xFFE5E7EB);
+    final textMutedColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280);
+    final textHeadColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF111827);
+
     if (provider.isLoading && provider.students.isEmpty) {
       return Center(
         child: Container(
           padding: const EdgeInsets.all(32),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: cardBg,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE5E7EB)),
+            border: Border.all(color: borderColor),
           ),
-          child: const Column(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(
+              const SizedBox(
                 width: 36,
                 height: 36,
                 child: CircularProgressIndicator(
                   strokeWidth: 3,
-                    valueColor: AlwaysStoppedAnimation(AppColors.adminBlue),
+                  valueColor: AlwaysStoppedAnimation(AppColors.adminBlue),
                 ),
               ),
-              SizedBox(height: 16),
+              const SizedBox(height: 16),
               Text(
                 'Fetching students list...',
                 style: TextStyle(
-                  color: Color(0xFF6B7280),
+                  color: textMutedColor,
                   fontSize: 16,
                   fontWeight: FontWeight.w500,
                 ),
@@ -237,17 +244,17 @@ class StudentBody extends StatelessWidget {
           padding: const EdgeInsets.all(32),
           constraints: const BoxConstraints(maxWidth: 450),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: cardBg,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.3)),
+            border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFFEF2F2),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.2) : const Color(0xFFFEF2F2),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
@@ -257,21 +264,21 @@ class StudentBody extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Failed to Load Students',
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF111827),
+                  color: textHeadColor,
                 ),
               ),
               const SizedBox(height: 8),
               Text(
                 provider.errorMessage!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
-                  color: Color(0xFF6B7280),
+                  color: textMutedColor,
                 ),
               ),
               const SizedBox(height: 20),

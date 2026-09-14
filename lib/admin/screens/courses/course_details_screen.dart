@@ -49,11 +49,14 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   String _demoVideoThumbnail = '';
   bool _demoVideoDeleted = false;
   bool _isDemoVideoDeleting = false;
+  late String _currentStatus;
+  bool _isTogglingPublish = false;
 
   @override
   void initState() {
     super.initState();
     _fetchModules();
+    _currentStatus = widget.course.status.isNotEmpty ? widget.course.status : 'Published';
     _fetchDemoVideo();
   }
 
@@ -278,6 +281,60 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     widget.onEditLesson(lessonTitle, lessonData);
   }
 
+  Future<void> _handleTogglePublishStatus() async {
+    if (_isTogglingPublish) return;
+    setState(() => _isTogglingPublish = true);
+    try {
+      final updated = await CourseApiService().togglePublishStatus(
+        widget.course.copyWith(status: _currentStatus),
+      );
+      if (mounted) {
+        setState(() {
+          _currentStatus = updated.status;
+          _isTogglingPublish = false;
+        });
+
+        final isLive = _currentStatus.toLowerCase() == 'published';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                Icon(
+                  isLive ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+                  color: Colors.white,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    isLive
+                        ? 'Course published! It is now accessible to students on the Student Portal.'
+                        : 'Course moved to Draft. It is now hidden from the Student Portal.',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: isLive ? Colors.green.shade700 : AppColors.primaryDark,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint("Error toggling publish status: $e");
+      if (mounted) {
+        setState(() => _isTogglingPublish = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Failed to update status: $e"),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final double width = MediaQuery.of(context).size.width;
@@ -415,6 +472,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -422,16 +480,84 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: (_currentStatus.toLowerCase() == 'published')
+                                  ? Colors.green.shade600
+                                  : Colors.amber.shade700,
                               borderRadius: BorderRadius.circular(20),
                             ),
-                            child: Text(
-                              course.status.toUpperCase(),
-                              style: const TextStyle(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 11,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  (_currentStatus.toLowerCase() == 'published')
+                                      ? Icons.check_circle_rounded
+                                      : Icons.edit_note_rounded,
+                                  size: 13,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  _currentStatus.toUpperCase(),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.3),
                               ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  (_currentStatus.toLowerCase() == 'published')
+                                      ? "Student Portal: Live"
+                                      : "Student Portal: Hidden",
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                _isTogglingPublish
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                            Colors.white,
+                                          ),
+                                        ),
+                                      )
+                                    : Switch(
+                                        value: _currentStatus.toLowerCase() ==
+                                            'published',
+                                        activeThumbColor: Colors.white,
+                                        activeTrackColor: Colors.green.shade400,
+                                        inactiveThumbColor: Colors.white,
+                                        inactiveTrackColor: Colors.white38,
+                                        materialTapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                        onChanged: (val) =>
+                                            _handleTogglePublishStatus(),
+                                      ),
+                              ],
                             ),
                           ),
                         ],
@@ -1882,9 +2008,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                           final rawTarget = urlStr.isNotEmpty
                               ? urlStr
                               : mediaUrlOrPath;
-                          final fullPdfUrl = DocumentViewerUtils.getFileUrl(
-                            rawTarget,
-                          );
+                          final fullPdfUrl = getSafeFileUrl(rawTarget);
                           if (fullPdfUrl.trim().isEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
@@ -2055,9 +2179,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                           final rawTarget = urlStr.isNotEmpty
                               ? urlStr
                               : mediaUrlOrPath;
-                          final resolvedUrl = DocumentViewerUtils.getFileUrl(
-                            rawTarget,
-                          );
+                          final resolvedUrl = getSafeFileUrl(rawTarget);
                           final isPdf =
                               resolvedUrl.toLowerCase().endsWith('.pdf') ||
                               titleStr.toLowerCase().endsWith('.pdf');

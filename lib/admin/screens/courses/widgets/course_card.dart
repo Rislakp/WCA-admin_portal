@@ -174,45 +174,87 @@ class CourseCard extends StatelessWidget {
                 child: _buildBannerImage(course),
               ),
 
-              // Top Left Status Badge ("Published" / "Draft")
+              // Top Left Status Badge ("Published" / "Draft") with 1-click toggle
               Positioned(
                 top: 12,
                 left: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _getStatusBg(displayStatus),
+                child: Tooltip(
+                  message: 'Click to toggle Publish/Draft',
+                  child: InkWell(
+                    onTap: () async {
+                      try {
+                        final updated = await context.read<CourseProvider>().toggleCourseStatus(course);
+                        final isLive = updated.status.toLowerCase() == 'published';
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                isLive
+                                    ? 'Course "${course.title}" is now Published (visible on Student Portal)!'
+                                    : 'Course "${course.title}" moved to Draft (hidden from students).',
+                              ),
+                              backgroundColor: isLive ? Colors.green.shade700 : const Color(0xFF1E293B),
+                              behavior: SnackBarBehavior.floating,
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Failed to update status: $e'),
+                              backgroundColor: Colors.redAccent,
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      }
+                    },
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: _getStatusText(
-                        displayStatus,
-                      ).withValues(alpha: 0.25),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _getStatusBg(displayStatus),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: _getStatusText(
+                            displayStatus,
+                          ).withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: _getStatusText(displayStatus),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            displayStatus,
+                            style: TextStyle(
+                              color: _getStatusText(displayStatus),
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.sync_rounded,
+                            size: 11,
+                            color: _getStatusText(displayStatus),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _getStatusText(displayStatus),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        displayStatus,
-                        style: TextStyle(
-                          color: _getStatusText(displayStatus),
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
                   ),
                 ),
               ),

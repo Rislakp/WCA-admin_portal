@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../../models/admin_menu_item.dart';
 import '../../theme/admin_colors.dart';
 
@@ -28,17 +28,25 @@ class _DrawerItemTileState extends State<DrawerItemTile> {
     final isSelected = widget.isSelected;
     final isCollapsed = widget.isCollapsed;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     final tileColor = isSelected
-        ? AppColors.primary
-        : (_isHovered ? AppColors.primaryLight : Colors.transparent);
+        ? (isDark ? const Color(0xFFE11D48) : AppColors.primary)
+        : (_isHovered
+            ? (isDark ? const Color(0xFF334155) : AppColors.primaryLight)
+            : Colors.transparent);
 
     final iconColor = isSelected
         ? Colors.white
-        : (_isHovered ? AppColors.primary : AppColors.textSecondary);
+        : (_isHovered
+            ? (isDark ? Colors.white : AppColors.primary)
+            : (isDark ? const Color(0xFF94A3B8) : AppColors.textSecondary));
 
     final textColor = isSelected
         ? Colors.white
-        : (_isHovered ? AppColors.primary : AppColors.textPrimary);
+        : (_isHovered
+            ? (isDark ? Colors.white : AppColors.primary)
+            : (isDark ? const Color(0xFFE2E8F0) : AppColors.textPrimary));
 
     Widget content = InkWell(
       onTap: widget.onTap,

@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 
 import 'providers/admin_data_provider.dart';
 import 'providers/drawer_provider.dart';
+import 'providers/theme_provider.dart';
 import 'theme/admin_theme.dart';
 
 class WhiteCoatAdminPortal extends StatelessWidget {
@@ -22,6 +23,7 @@ class WhiteCoatAdminPortal extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => DrawerProvider()),
         ChangeNotifierProvider(create: (_) => AdminDataProvider()),
         ChangeNotifierProvider(create: (_) => CourseManagementNotifier()),
@@ -32,26 +34,30 @@ class WhiteCoatAdminPortal extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => GrandMockProvider()),
         ChangeNotifierProvider(create: (_) => TestHistoryProvider()),
       ],
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        title: 'White Coat Academy - Admin Portal',
-        theme: AdminTheme.lightTheme,
-        // REMOVE the 'home:' property completely
-        initialRoute: '/', // Explicitly set the starting point
-        routes: {
-          // Define the root route here instead
-          '/': (context) => const RoleGuard(
+      child: Consumer<ThemeProvider>(
+        builder: (context, themeProvider, _) {
+          return MaterialApp(
+            debugShowCheckedModeBanner: false,
+            title: 'White Coat Academy - Admin Portal',
+            theme: AdminTheme.lightTheme,
+            darkTheme: AdminTheme.darkTheme,
+            themeMode: themeProvider.themeMode,
+            initialRoute: '/',
+            routes: {
+              '/': (context) => const RoleGuard(
                 requiredRole: 'admin',
                 fallback: AdminLoginScreen(),
                 child: AdminShellLayout(),
               ),
-          '/login': (context) => const AdminLoginScreen(),
-          '/admin/login': (context) => const AdminLoginScreen(),
-          '/admin/dashboard': (context) => const RoleGuard(
+              '/login': (context) => const AdminLoginScreen(),
+              '/admin/login': (context) => const AdminLoginScreen(),
+              '/admin/dashboard': (context) => const RoleGuard(
                 requiredRole: 'admin',
                 fallback: AdminLoginScreen(),
                 child: AdminShellLayout(),
               ),
+            },
+          );
         },
       ),
     );

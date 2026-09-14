@@ -653,52 +653,96 @@ class _AdminCourseManagementScreenState
                   );
                 }(),
               ),
-              // Status Badge (Top Left)
+              // Status Badge (Top Left) with 1-click toggle
               Positioned(
                 top: 12,
                 left: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isPublished
-                        ? AppColors.successBg
-                        : AppColors.warningBg,
+                child: Tooltip(
+                  message: 'Click to toggle Publish / Draft status',
+                  child: InkWell(
+                    onTap: () async {
+                      try {
+                        final updated = await context.read<CourseProvider>().toggleCourseStatus(course);
+                        final isLive = updated.status.toLowerCase() == 'published';
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                isLive
+                                    ? 'Course "${course.title}" is now Published (visible on Student Portal)!'
+                                    : 'Course "${course.title}" moved to Draft (hidden from students).',
+                              ),
+                              backgroundColor: isLive ? Colors.green.shade700 : AppColors.primaryDark,
+                              behavior: SnackBarBehavior.floating,
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Failed to update status: $e'),
+                              backgroundColor: Colors.redAccent,
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      }
+                    },
                     borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.1),
-                        blurRadius: 4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
                       ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: isPublished
-                              ? AppColors.success
-                              : AppColors.warning,
-                          shape: BoxShape.circle,
-                        ),
+                      decoration: BoxDecoration(
+                        color: isPublished
+                            ? AppColors.successBg
+                            : AppColors.warningBg,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.1),
+                            blurRadius: 4,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        course.status,
-                        style: AppTextStyles.caption.copyWith(
-                          color: isPublished
-                              ? AppColors.successText
-                              : AppColors.warningText,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 11,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: isPublished
+                                  ? AppColors.success
+                                  : AppColors.warning,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            course.status,
+                            style: AppTextStyles.caption.copyWith(
+                              color: isPublished
+                                  ? AppColors.successText
+                                  : AppColors.warningText,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 11,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.sync_rounded,
+                            size: 11,
+                            color: isPublished
+                                ? AppColors.successText
+                                : AppColors.warningText,
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -1097,44 +1141,88 @@ class _AdminCourseManagementScreenState
                         ),
                       ),
 
-                      // Status
+                      // Status (Interactive 1-Click Toggle)
                       DataCell(
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isPublished
-                                ? AppColors.successBg
-                                : AppColors.warningBg,
+                        Tooltip(
+                          message: 'Click to toggle Publish/Draft',
+                          child: InkWell(
+                            onTap: () async {
+                              try {
+                                final updated = await context.read<CourseProvider>().toggleCourseStatus(course);
+                                final isLive = updated.status.toLowerCase() == 'published';
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        isLive
+                                            ? 'Course "${course.title}" is now Published (visible on Student Portal)!'
+                                            : 'Course "${course.title}" moved to Draft (hidden from students).',
+                                      ),
+                                      backgroundColor: isLive ? Colors.green.shade700 : AppColors.primaryDark,
+                                      behavior: SnackBarBehavior.floating,
+                                      duration: const Duration(seconds: 2),
+                                    ),
+                                  );
+                                }
+                              } catch (e) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to update status: $e'),
+                                      backgroundColor: Colors.redAccent,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
+                              }
+                            },
                             borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: isPublished
-                                      ? AppColors.success
-                                      : AppColors.warning,
-                                  shape: BoxShape.circle,
-                                ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
                               ),
-                              const SizedBox(width: 6),
-                              Text(
-                                course.status,
-                                style: AppTextStyles.caption.copyWith(
-                                  color: isPublished
-                                      ? AppColors.successText
-                                      : AppColors.warningText,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12,
-                                ),
+                              decoration: BoxDecoration(
+                                color: isPublished
+                                    ? AppColors.successBg
+                                    : AppColors.warningBg,
+                                borderRadius: BorderRadius.circular(20),
                               ),
-                            ],
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: isPublished
+                                          ? AppColors.success
+                                          : AppColors.warning,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    course.status,
+                                    style: AppTextStyles.caption.copyWith(
+                                      color: isPublished
+                                          ? AppColors.successText
+                                          : AppColors.warningText,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.sync_rounded,
+                                    size: 11,
+                                    color: isPublished
+                                        ? AppColors.successText
+                                        : AppColors.warningText,
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ),

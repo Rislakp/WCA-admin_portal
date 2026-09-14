@@ -29,13 +29,20 @@ class StudentRow {
     bool isApproving = false,
   }) {
     final avatarColor = getAvatarBgColor(student.name);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF111827);
+    final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF4B5563);
+    final badgeBg = isDark ? const Color(0xFF334155) : const Color(0xFFF3F4F6);
+    final badgeTextColor = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF374151);
+
     return DataRow(
       cells: [
         // Profile Avatar
         DataCell(
           CircleAvatar(
             radius: 18,
-            backgroundColor: avatarColor.withOpacity(0.12),
+            backgroundColor: avatarColor.withValues(alpha: 0.12),
             child: Text(
               student.avatarText,
               style: TextStyle(
@@ -50,9 +57,9 @@ class StudentRow {
         DataCell(
           Text(
             student.name,
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w600,
-              color: Color(0xFF111827),
+              color: primaryTextColor,
               fontSize: 16,
             ),
           ),
@@ -61,8 +68,8 @@ class StudentRow {
         DataCell(
           Text(
             student.email,
-            style: const TextStyle(
-              color: Color(0xFF4B5563),
+            style: TextStyle(
+              color: secondaryTextColor,
               fontSize: 16,
             ),
           ),
@@ -71,8 +78,8 @@ class StudentRow {
         DataCell(
           Text(
             student.phone,
-            style: const TextStyle(
-              color: Color(0xFF4B5563),
+            style: TextStyle(
+              color: secondaryTextColor,
               fontSize: 16,
             ),
           ),
@@ -81,8 +88,8 @@ class StudentRow {
         DataCell(
           Text(
             student.course,
-            style: const TextStyle(
-              color: Color(0xFF111827),
+            style: TextStyle(
+              color: primaryTextColor,
               fontWeight: FontWeight.w500,
               fontSize: 16,
             ),
@@ -111,7 +118,7 @@ class StudentRow {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(6),
               ),
-              backgroundColor: const Color(0xFF3B82F6).withOpacity(0.04),
+              backgroundColor: const Color(0xFF3B82F6).withValues(alpha: 0.04),
               minimumSize: const Size(64, 30),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
@@ -122,13 +129,13 @@ class StudentRow {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xFFF3F4F6),
+              color: badgeBg,
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
               student.subscription,
-              style: const TextStyle(
-                color: Color(0xFF374151),
+              style: TextStyle(
+                color: badgeTextColor,
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),

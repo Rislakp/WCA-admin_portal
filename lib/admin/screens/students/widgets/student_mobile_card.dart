@@ -27,15 +27,23 @@ class StudentMobileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = isDark ? (theme.cardTheme.color ?? theme.colorScheme.surface) : Colors.white;
+    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E)) : const Color(0xFFE5E7EB);
+    final dividerColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E)) : const Color(0xFFF3F4F6);
+    final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF111827);
+    final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280);
     final avatarColor = StudentRow.getAvatarBgColor(student.name);
+
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Color(0xFFE5E7EB)),
+        side: BorderSide(color: borderColor),
       ),
-      color: Colors.white,
+      color: cardBg,
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -62,17 +70,17 @@ class StudentMobileCard extends StatelessWidget {
                     children: [
                       Text(
                         student.name,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF111827),
+                          color: primaryTextColor,
                           fontSize: 17,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         student.email,
-                        style: const TextStyle(
-                          color: Color(0xFF6B7280),
+                        style: TextStyle(
+                          color: secondaryTextColor,
                           fontSize: 14,
                         ),
                       ),
@@ -82,19 +90,19 @@ class StudentMobileCard extends StatelessWidget {
                 StatusChip(status: student.status),
               ],
             ),
-            const Divider(height: 24, color: Color(0xFFF3F4F6)),
-            _buildInfoRow('Phone', student.phone),
+            Divider(height: 24, color: dividerColor),
+            _buildInfoRow(context, 'Phone', student.phone),
             const SizedBox(height: 8),
-            _buildInfoRow('Course', student.course, isHighlight: true),
+            _buildInfoRow(context, 'Course', student.course, isHighlight: true),
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Score',
                   style: TextStyle(
                     fontSize: 15,
-                    color: Color(0xFF6B7280),
+                    color: secondaryTextColor,
                   ),
                 ),
                 OutlinedButton.icon(
@@ -119,17 +127,17 @@ class StudentMobileCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            _buildInfoRow('Subscription', student.subscription, isBadge: true),
-            const Divider(height: 24, color: Color(0xFFF3F4F6)),
+            _buildInfoRow(context, 'Subscription', student.subscription, isBadge: true),
+            Divider(height: 24, color: dividerColor),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Actions',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF9CA3AF),
+                    color: secondaryTextColor,
                   ),
                 ),
                 ActionButtons(
@@ -148,19 +156,26 @@ class StudentMobileCard extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoRow(String label, String value, {bool isHighlight = false, bool isBadge = false}) {
+  Widget _buildInfoRow(BuildContext context, String label, String value, {bool isHighlight = false, bool isBadge = false}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF111827);
+    final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF4B5563);
+    final labelColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280);
+    final badgeBg = isDark ? const Color(0xFF334155) : const Color(0xFFF3F4F6);
+    final badgeTextColor = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF374151);
+
     Widget valueWidget;
     if (isBadge) {
       valueWidget = Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: const Color(0xFFF3F4F6),
+          color: badgeBg,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
           value,
-          style: const TextStyle(
-            color: Color(0xFF374151),
+          style: TextStyle(
+            color: badgeTextColor,
             fontSize: 14,
             fontWeight: FontWeight.w500,
           ),
@@ -170,7 +185,7 @@ class StudentMobileCard extends StatelessWidget {
       valueWidget = Text(
         value,
         style: TextStyle(
-          color: isHighlight ? const Color(0xFF111827) : const Color(0xFF4B5563),
+          color: isHighlight ? primaryTextColor : secondaryTextColor,
           fontWeight: isHighlight ? FontWeight.w600 : FontWeight.normal,
           fontSize: 15,
         ),
@@ -182,9 +197,9 @@ class StudentMobileCard extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
-            color: Color(0xFF6B7280),
+            color: labelColor,
           ),
         ),
         valueWidget,

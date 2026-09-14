@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:homeopathy/admin/screens/auth/login/screen/admin_login_screen.dart';
 import 'package:homeopathy/admin/screens/auth/provider/auth_provider.dart';
@@ -21,15 +21,23 @@ class AppDrawerFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final footerBg = isDark ? theme.colorScheme.surface : AppColors.surface;
+    final footerBorder = isDark ? (theme.dividerTheme.color ?? const Color(0xFF334155)) : AppColors.border;
+    final btnBg = isDark ? theme.scaffoldBackgroundColor : AppColors.background;
+
+    final btnTextColor = isDark ? const Color(0xFFF8FAFC) : AppColors.textPrimary;
+
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: isCollapsed ? 8 : 12,
         vertical: 12,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
+      decoration: BoxDecoration(
+        color: footerBg,
         border: Border(
-          top: BorderSide(color: AppColors.border, width: 1),
+          top: BorderSide(color: footerBorder, width: 1),
         ),
       ),
       child: Column(
@@ -46,38 +54,38 @@ class AppDrawerFooter extends StatelessWidget {
                   height: 40,
                   padding: EdgeInsets.symmetric(horizontal: isCollapsed ? 0 : 12),
                   decoration: BoxDecoration(
-                    color: AppColors.background,
+                    color: btnBg,
                     borderRadius: BorderRadius.circular(AppColors.borderRadius),
-                    border: Border.all(color: AppColors.border, width: 1),
+                    border: Border.all(color: footerBorder, width: 1),
                   ),
                   child: isCollapsed
-                      ? const Center(
+                      ? Center(
                           child: Icon(
                             Icons.chevron_right_rounded,
-                            color: AppColors.textPrimary,
+                            color: btnTextColor,
                             size: 20,
                           ),
                         )
-                      : const SingleChildScrollView(
+                      : SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
-                          physics: NeverScrollableScrollPhysics(),
+                          physics: const NeverScrollableScrollPhysics(),
                           child: SizedBox(
                             width: 232,
                             child: Row(
                               children: [
                                 Icon(
                                   Icons.chevron_left_rounded,
-                                  color: AppColors.textPrimary,
+                                  color: btnTextColor,
                                   size: 20,
                                 ),
-                                SizedBox(width: 8),
+                                const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     'Collapse Sidebar',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: AppColors.textPrimary,
+                                      color: btnTextColor,
                                       fontWeight: FontWeight.w600,
                                       fontSize: 14,
                                     ),

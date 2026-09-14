@@ -1,6 +1,8 @@
-import 'package:homeopathy/admin/theme/admin_colors.dart';
-import '../../screens/notifications/notification_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:homeopathy/admin/theme/admin_colors.dart';
+import '../../providers/theme_provider.dart';
+import '../../screens/notifications/notification_screen.dart';
 
 class AdminHeader extends StatelessWidget {
   final String title;
@@ -26,21 +28,30 @@ class AdminHeader extends StatelessWidget {
     final bool showSearch = width >= 1100;
     final bool showProfileDetails = width >= 840;
 
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final headerBg = isDark ? theme.colorScheme.surface : AppColors.surface;
+    final headerBorder = isDark ? theme.dividerTheme.color ?? const Color(0xFF334155) : AppColors.border;
+    final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : AppColors.textPrimary;
+    final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : AppColors.textSecondary;
+    final searchBg = isDark ? theme.scaffoldBackgroundColor : AppColors.scaffoldBg;
+    final searchHintColor = isDark ? const Color(0xFF64748B) : AppColors.textLight;
+
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: isMobile ? 14 : 24,
         vertical: isMobile ? 12 : 16,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(bottom: BorderSide(color: AppColors.border)),
+      decoration: BoxDecoration(
+        color: headerBg,
+        border: Border(bottom: BorderSide(color: headerBorder)),
       ),
       child: Row(
         children: [
           if (showMenuButton) ...[
             IconButton(
               onPressed: onMenuPressed,
-              icon: const Icon(Icons.menu_rounded),
+              icon: Icon(Icons.menu_rounded, color: primaryTextColor),
               tooltip: 'Open Navigation',
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
@@ -56,9 +67,9 @@ class AdminHeader extends StatelessWidget {
                 Text(
                   title,
                   style: TextStyle(
-                    fontSize: isCompact ? 18 : (isMobile ? 20 : 24),
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+                    fontSize: isCompact ? 20 : (isMobile ? 24 : 28),
+                    fontWeight: FontWeight.bold,
+                    color: primaryTextColor,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -67,8 +78,8 @@ class AdminHeader extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: secondaryTextColor,
                       fontSize: 14,
                     ),
                     maxLines: 1,
@@ -85,24 +96,25 @@ class AdminHeader extends StatelessWidget {
               width: 240,
               height: 40,
               child: TextField(
+                style: TextStyle(color: primaryTextColor, fontSize: 14),
                 decoration: InputDecoration(
                   hintText: "Search...",
-                  hintStyle: const TextStyle(color: AppColors.textLight, fontSize: 15),
-                  prefixIcon: const Icon(Icons.search, color: AppColors.textLight, size: 18),
+                  hintStyle: TextStyle(color: searchHintColor, fontSize: 15),
+                  prefixIcon: Icon(Icons.search, color: searchHintColor, size: 18),
                   filled: true,
-                  fillColor: AppColors.scaffoldBg,
+                  fillColor: searchBg,
                   contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: AppColors.border),
+                    borderSide: BorderSide(color: headerBorder),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: AppColors.border),
+                    borderSide: BorderSide(color: headerBorder),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+                    borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
                   ),
                 ),
               ),
@@ -112,10 +124,36 @@ class AdminHeader extends StatelessWidget {
           if (!isCompact) ...[
             const SizedBox(width: 8),
             // Theme toggle
-            IconButton(
-              onPressed: () {},
-              tooltip: 'Toggle Theme',
-              icon: const Icon(Icons.dark_mode_outlined, color: AppColors.primary, size: 20),
+            Consumer<ThemeProvider>(
+              builder: (context, themeProvider, _) {
+                final isDark = themeProvider.isDarkMode;
+                return IconButton(
+                  onPressed: () => themeProvider.toggleTheme(),
+                  tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                  icon: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 250),
+                    transitionBuilder: (child, animation) => RotationTransition(
+                      turns: child.key == const ValueKey('sun')
+                          ? Tween<double>(begin: 0.75, end: 1.0).animate(animation)
+                          : Tween<double>(begin: 0.25, end: 0.0).animate(animation),
+                      child: FadeTransition(opacity: animation, child: child),
+                    ),
+                    child: isDark
+                        ? const Icon(
+                            Icons.wb_sunny_rounded,
+                            key: ValueKey('sun'),
+                            color: Color(0xFFF59E0B),
+                            size: 20,
+                          )
+                        : const Icon(
+                            Icons.dark_mode_outlined,
+                            key: ValueKey('moon'),
+                            color: AppColors.primary,
+                            size: 20,
+                          ),
+                  ),
+                );
+              },
             ),
           ],
 
@@ -128,7 +166,7 @@ class AdminHeader extends StatelessWidget {
               );
             },
             tooltip: 'Notifications',
-            icon: const Icon(Icons.notifications_none_rounded, color: AppColors.textSecondary, size: 20),
+            icon: Icon(Icons.notifications_none_rounded, color: secondaryTextColor, size: 20),
           ),
 
           const SizedBox(width: 8),
@@ -140,9 +178,9 @@ class AdminHeader extends StatelessWidget {
               vertical: showProfileDetails ? 8 : 6,
             ),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: isDark ? theme.scaffoldBackgroundColor : AppColors.surface,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: headerBorder),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -164,29 +202,29 @@ class AdminHeader extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
-                    children: const [
+                    children: [
                       Text(
                         "ADMIN",
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 15,
-                          color: AppColors.textPrimary,
+                          color: primaryTextColor,
                         ),
                       ),
-                      SizedBox(height: 1),
+                      const SizedBox(height: 1),
                       Text(
                         "Super Admin",
                         style: TextStyle(
-                          color: AppColors.textSecondary,
+                          color: secondaryTextColor,
                           fontSize: 13,
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(width: 8),
-                  const Icon(
+                  Icon(
                     Icons.keyboard_arrow_down,
-                    color: AppColors.textSecondary,
+                    color: secondaryTextColor,
                     size: 18,
                   ),
                 ],

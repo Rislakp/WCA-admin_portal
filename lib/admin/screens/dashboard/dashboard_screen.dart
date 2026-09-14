@@ -162,13 +162,21 @@ class AdminDashboardScreen extends StatelessWidget {
           LayoutBuilder(
             builder: (context, constraints) {
               final bool isWide = constraints.maxWidth >= 1000;
+              final theme = Theme.of(context);
+              final isDark = theme.brightness == Brightness.dark;
+              final cardBg = isDark
+                  ? (theme.cardTheme.color ?? theme.colorScheme.surface)
+                  : AppColors.surface;
+              final cardBorder = isDark
+                  ? (theme.dividerTheme.color ?? const Color(0xFF334155))
+                  : AppColors.border;
 
               final activitiesCard = Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: cardBg,
                   borderRadius: BorderRadius.circular(AppColors.cardRadius),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: cardBorder),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -178,7 +186,7 @@ class AdminDashboardScreen extends StatelessWidget {
                       children: [
                         Text(
                           'Recent Platform Activities',
-                          style: Theme.of(context).textTheme.titleMedium
+                          style: theme.textTheme.titleMedium
                               ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         TextButton(
@@ -189,6 +197,7 @@ class AdminDashboardScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     _buildActivityTile(
+                      context,
                       'New student registration',
                       'Dr. Aris Thorne joined Materia Medica 101',
                       '5 mins ago',
@@ -196,6 +205,7 @@ class AdminDashboardScreen extends StatelessWidget {
                       AppColors.primary,
                     ),
                     _buildActivityTile(
+                      context,
                       'Webinar live session',
                       'Live case study session started by Prof. Smith',
                       '24 mins ago',
@@ -203,6 +213,7 @@ class AdminDashboardScreen extends StatelessWidget {
                       AppColors.info,
                     ),
                     _buildActivityTile(
+                      context,
                       'Payment received',
                       'Course fee \$450 processed for Homeopathy Fundamentals',
                       '1 hour ago',
@@ -210,6 +221,7 @@ class AdminDashboardScreen extends StatelessWidget {
                       AppColors.warning,
                     ),
                     _buildActivityTile(
+                      context,
                       'Exam published',
                       'Final Pathology Mock Exam published by Admin',
                       '3 hours ago',
@@ -223,16 +235,16 @@ class AdminDashboardScreen extends StatelessWidget {
               final quickActionsCard = Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: cardBg,
                   borderRadius: BorderRadius.circular(AppColors.cardRadius),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: cardBorder),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Quick Administrative Actions',
-                      style: Theme.of(context).textTheme.titleMedium
+                      style: theme.textTheme.titleMedium
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 16),
@@ -277,12 +289,19 @@ class AdminDashboardScreen extends StatelessWidget {
   }
 
   Widget _buildActivityTile(
+    BuildContext context,
     String title,
     String desc,
     String time,
     IconData icon,
     Color color,
   ) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : AppColors.textPrimary;
+    final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : AppColors.textSecondary;
+    final mutedTextColor = isDark ? const Color(0xFF64748B) : AppColors.textMuted;
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -290,7 +309,7 @@ class AdminDashboardScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.12),
+              color: color.withValues(alpha: isDark ? 0.2 : 0.12),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, color: color, size: 20),
@@ -302,17 +321,17 @@ class AdminDashboardScreen extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
-                    color: AppColors.textPrimary,
+                    color: primaryTextColor,
                   ),
                 ),
                 Text(
                   desc,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
-                    color: AppColors.textSecondary,
+                    color: secondaryTextColor,
                   ),
                 ),
               ],
@@ -320,7 +339,7 @@ class AdminDashboardScreen extends StatelessWidget {
           ),
           Text(
             time,
-            style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+            style: TextStyle(fontSize: 13, color: mutedTextColor),
           ),
         ],
       ),
@@ -332,6 +351,11 @@ class AdminDashboardScreen extends StatelessWidget {
     String label,
     IconData icon,
   ) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : AppColors.textPrimary;
+    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF334155)) : AppColors.border;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: OutlinedButton.icon(
@@ -340,20 +364,20 @@ class AdminDashboardScreen extends StatelessWidget {
             context,
           ).showSnackBar(SnackBar(content: Text('Action: $label triggered.')));
         },
-        icon: Icon(icon, size: 18, color: AppColors.primary),
+        icon: Icon(icon, size: 18, color: isDark ? const Color(0xFFFB7185) : AppColors.primary),
         label: Align(
           alignment: Alignment.centerLeft,
           child: Text(
             label,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: primaryTextColor,
               fontSize: 15,
             ),
           ),
         ),
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(double.infinity, 44),
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: borderColor),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
           ),

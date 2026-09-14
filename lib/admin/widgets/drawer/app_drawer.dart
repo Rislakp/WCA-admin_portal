@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/widgets/drawer/drawer_footer.dart';
 import 'package:homeopathy/admin/widgets/responsive/responsive_layout.dart';
 import 'package:provider/provider.dart';
@@ -25,13 +25,18 @@ class AppDrawer extends StatelessWidget {
     final width = isMobile ? double.infinity : (isCollapsed ? 80.0 : 280.0);
     final contentWidth = isMobile ? null : (isCollapsed ? 80.0 : 280.0);
 
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final drawerBg = isDark ? theme.colorScheme.surface : AppColors.drawerBackground;
+    final drawerBorder = isDark ? (theme.dividerTheme.color ?? const Color(0xFF334155)) : AppColors.border;
+
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       curve: Curves.fastOutSlowIn,
       width: width,
-      decoration: const BoxDecoration(
-        color: AppColors.drawerBackground,
-        border: Border(right: BorderSide(color: AppColors.border, width: 1)),
+      decoration: BoxDecoration(
+        color: drawerBg,
+        border: Border(right: BorderSide(color: drawerBorder, width: 1)),
       ),
       child: ClipRect(
         child: OverflowBox(
@@ -58,6 +63,10 @@ class AppDrawer extends StatelessWidget {
                   height: 38,
                   child: TextField(
                     onChanged: (val) => drawerProvider.setDrawerSearchQuery(val),
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: isDark ? const Color(0xFFF8FAFC) : AppColors.textPrimary,
+                    ),
                     decoration: InputDecoration(
                       hintText: 'Filter menu...',
                       hintStyle: const TextStyle(
@@ -73,7 +82,7 @@ class AppDrawer extends StatelessWidget {
                         vertical: 0,
                         horizontal: 10,
                       ),
-                      fillColor: AppColors.background,
+                      fillColor: isDark ? theme.scaffoldBackgroundColor : AppColors.background,
                     ),
                   ),
                 ),
@@ -120,7 +129,10 @@ class AppDrawer extends StatelessWidget {
       final sectionItems = AdminMenuItem.values
           .where((item) => item.section == section)
           .where(
-            (item) => query.isEmpty || item.label.toLowerCase().contains(query),
+            (item) =>
+                query.isEmpty ||
+                item.label.toLowerCase().contains(query) ||
+                section.title.toLowerCase().contains(query),
           )
           .toList();
 

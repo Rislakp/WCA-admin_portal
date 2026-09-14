@@ -32,7 +32,7 @@ class StudentTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (students.isEmpty) {
-      return _buildEmptyState();
+      return _buildEmptyState(context);
     }
 
     final studentProvider = context.watch<StudentProvider>();
@@ -58,15 +58,27 @@ class StudentTable extends StatelessWidget {
         },
       );
     } else {
+      final theme = Theme.of(context);
+      final isDark = theme.brightness == Brightness.dark;
+      final cardBg = isDark ? theme.colorScheme.surface : Colors.white;
+      final headerBg = isDark ? theme.scaffoldBackgroundColor : const Color(0xFFF9FAFB);
+      final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF334155)) : const Color(0xFFE5E7EB);
+      final headerTextColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF4B5563);
+      final headerStyle = TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.bold,
+        color: headerTextColor,
+      );
+
       return Container(
         width: double.infinity,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: cardBg,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
+          border: Border.all(color: borderColor, width: 1),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.02),
+              color: Colors.black.withValues(alpha: 0.02),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -77,7 +89,7 @@ class StudentTable extends StatelessWidget {
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: DataTable(
-              headingRowColor: WidgetStateProperty.all(const Color(0xFFF9FAFB)),
+              headingRowColor: WidgetStateProperty.all(headerBg),
               dataRowMinHeight: 60,
               dataRowMaxHeight: 64,
               headingRowHeight: 52,
@@ -88,16 +100,16 @@ class StudentTable extends StatelessWidget {
                 desktop: 24,
               ),
               dividerThickness: 1,
-              columns: const [
-                DataColumn(label: Text('Profile', style: _headerStyle)),
-                DataColumn(label: Text('Name', style: _headerStyle)),
-                DataColumn(label: Text('Email', style: _headerStyle)),
-                DataColumn(label: Text('Phone', style: _headerStyle)),
-                DataColumn(label: Text('Course', style: _headerStyle)),
-                DataColumn(label: Text('Score', style: _headerStyle)),
-                DataColumn(label: Text('Subscription', style: _headerStyle)),
-                DataColumn(label: Text('Status', style: _headerStyle)),
-                DataColumn(label: Text('Actions', style: _headerStyle)),
+              columns: [
+                DataColumn(label: Text('Profile', style: headerStyle)),
+                DataColumn(label: Text('Name', style: headerStyle)),
+                DataColumn(label: Text('Email', style: headerStyle)),
+                DataColumn(label: Text('Phone', style: headerStyle)),
+                DataColumn(label: Text('Course', style: headerStyle)),
+                DataColumn(label: Text('Score', style: headerStyle)),
+                DataColumn(label: Text('Subscription', style: headerStyle)),
+                DataColumn(label: Text('Status', style: headerStyle)),
+                DataColumn(label: Text('Actions', style: headerStyle)),
               ],
               rows: students.map((student) {
                 final isApproving = studentProvider.isStudentApproving(student.id);
@@ -119,20 +131,19 @@ class StudentTable extends StatelessWidget {
     }
   }
 
-  static const TextStyle _headerStyle = TextStyle(
-    fontSize: 15,
-    fontWeight: FontWeight.bold,
-    color: Color(0xFF4B5563),
-  );
+  Widget _buildEmptyState(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = isDark ? theme.colorScheme.surface : Colors.white;
+    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF334155)) : const Color(0xFFE5E7EB);
 
-  Widget _buildEmptyState() {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cardBg,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
+        border: Border.all(color: borderColor, width: 1),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,

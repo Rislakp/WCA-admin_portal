@@ -9,9 +9,15 @@ import 'package:path_provider/path_provider.dart';
 import '../core/constants/api_constants.dart';
 
 class DocumentViewerUtils {
-  /// Prepend backend base URL and uploads route for relative paths
+  /// Safely resolves and URI-encodes the file URL so spaces and special characters
+  /// are formatted as %20 for network requests.
+  static String getSafeFileUrl(String url) {
+    return normalizeAndResolveUrl(url);
+  }
+
+  /// Prepend backend base URL and uploads route for relative paths, safely encoded
   static String getFileUrl(String path) {
-    return resolveUrl(path);
+    return getSafeFileUrl(path);
   }
 
   /// Converts a backend-relative media path into an absolute URL.
@@ -30,6 +36,16 @@ class DocumentViewerUtils {
       p = mdMatch.group(1)!.trim();
     }
 
+    // If URL points to localhost or 127.0.0.1, extract path and route to backend
+    if (p.contains('localhost') || p.contains('127.0.0.1')) {
+      try {
+        final uri = Uri.parse(p.startsWith('http') ? p : 'http://$p');
+        p = uri.path;
+      } catch (_) {
+        p = p.replaceFirst(RegExp(r'^(https?://)?[^/]+'), '');
+      }
+    }
+
     if (p.startsWith('http://') ||
         p.startsWith('https://') ||
         p.startsWith('data:') ||
@@ -40,7 +56,10 @@ class DocumentViewerUtils {
     String origin = 'https://homeopathybackend-1.onrender.com';
     try {
       final baseUri = Uri.parse(ApiConstants.baseUrl);
-      if (baseUri.scheme.isNotEmpty && baseUri.authority.isNotEmpty) {
+      if (baseUri.scheme.isNotEmpty &&
+          baseUri.authority.isNotEmpty &&
+          !baseUri.authority.contains('localhost') &&
+          !baseUri.authority.contains('127.0.0.1')) {
         origin = '${baseUri.scheme}://${baseUri.authority}';
       }
     } catch (_) {}
@@ -379,6 +398,9 @@ String resolveUrl(String url) => DocumentViewerUtils.resolveUrl(url);
 /// Resolves AND percent-encodes exactly once (no double-encoding).
 String normalizeAndResolveUrl(String url) =>
     DocumentViewerUtils.normalizeAndResolveUrl(url);
+
+/// Safely resolves and fully URI-encodes any file path / URL.
+String getSafeFileUrl(String url) => DocumentViewerUtils.getSafeFileUrl(url);
 
 /// Opens a document for **preview** (view-only, no force-download).
 /// On web: opens in a new browser tab via [html.window.open].

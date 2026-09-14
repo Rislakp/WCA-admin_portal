@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../../theme/admin_colors.dart';
 
 class AppDrawerHeader extends StatelessWidget {
@@ -11,15 +11,22 @@ class AppDrawerHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final headerBg = isDark ? theme.colorScheme.surface : AppColors.surface;
+    final headerBorder = isDark ? (theme.dividerTheme.color ?? const Color(0xFF334155)) : AppColors.border;
+    final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : AppColors.textPrimary;
+    final badgeBg = isDark ? const Color(0xFF334155) : AppColors.accentLight;
+
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: isCollapsed ? 12 : 20,
         vertical: 20,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
+      decoration: BoxDecoration(
+        color: headerBg,
         border: Border(
-          bottom: BorderSide(color: AppColors.border, width: 1),
+          bottom: BorderSide(color: headerBorder, width: 1),
         ),
       ),
       child: isCollapsed
@@ -62,7 +69,7 @@ class AppDrawerHeader extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w800,
-                                  color: AppColors.textPrimary,
+                                  color: primaryTextColor,
                                   height: 1.1,
                                 ),
                           ),
@@ -72,7 +79,7 @@ class AppDrawerHeader extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.primary,
+                                  color: isDark ? const Color(0xFFFB7185) : AppColors.primary,
                                   fontSize: 14,
                                   letterSpacing: 1.2,
                                   height: 1.1,
@@ -82,7 +89,7 @@ class AppDrawerHeader extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: AppColors.accentLight,
+                              color: badgeBg,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: const Text(

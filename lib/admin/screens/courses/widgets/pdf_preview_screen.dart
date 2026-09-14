@@ -9,11 +9,11 @@ class PDFPreviewScreen extends StatefulWidget {
   final String pdfUrl;
   final String title;
 
-  const PDFPreviewScreen({
+  PDFPreviewScreen({
     super.key,
-    required this.pdfUrl,
+    required String pdfUrl,
     required this.title,
-  });
+  }) : pdfUrl = getSafeFileUrl(pdfUrl);
 
   /// Helper to push this screen
   static void show(
@@ -24,8 +24,8 @@ class PDFPreviewScreen extends StatefulWidget {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => PDFPreviewScreen(
-          // Pass the raw URL — resolution + encoding happens once in build()
-          pdfUrl: pdfUrl,
+          // Safely resolve and URI-encode URL (spaces become %20, etc.)
+          pdfUrl: getSafeFileUrl(pdfUrl),
           title: title,
         ),
       ),
@@ -99,7 +99,7 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
             icon: const Icon(Icons.open_in_new_rounded, color: AppColors.textMuted),
             onPressed: () => openDocumentUrl(
               context,
-              widget.pdfUrl,
+              getSafeFileUrl(widget.pdfUrl),
               title: widget.title,
             ),
             tooltip: 'Open in Browser / External App',
@@ -108,7 +108,7 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
             icon: const Icon(Icons.download_rounded, color: AppColors.textMuted),
             onPressed: () => downloadDocument(
               context,
-              widget.pdfUrl,
+              getSafeFileUrl(widget.pdfUrl),
               title: widget.title,
             ),
             tooltip: 'Download PDF',
@@ -118,8 +118,8 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
       body: _isLoadingToken
           ? const Center(child: CircularProgressIndicator())
           : SfPdfViewer.network(
-              // normalizeAndResolveUrl resolves + percent-encodes exactly once.
-              normalizeAndResolveUrl(widget.pdfUrl),
+              // getSafeFileUrl resolves + percent-encodes exactly once.
+              getSafeFileUrl(widget.pdfUrl),
               headers: _authToken == null || _authToken!.isEmpty
                   ? null
                   : {'Authorization': 'Bearer $_authToken'},

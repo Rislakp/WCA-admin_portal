@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/models/course_model.dart';
+import 'package:homeopathy/services/cloudinary_upload_service.dart';
 import 'package:provider/provider.dart';
 import '../provider/course_provider.dart';
 
@@ -28,7 +29,9 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
   late TextEditingController _descriptionController;
 
   String? _bannerFileName;
+  String _status = 'Published';
   bool _isSaving = false;
+  bool _isUploadingBanner = false;
 
   bool get isEditing => widget.course != null;
 
@@ -46,6 +49,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
     );
     _descriptionController = TextEditingController(text: c?.description ?? '');
     _bannerFileName = c?.courseBanner;
+    _status = c != null && c.status.isNotEmpty ? c.status : 'Published';
   }
 
   @override
@@ -82,6 +86,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
           price: price,
           duration: duration,
           description: description,
+          status: _status,
           courseBanner: _bannerFileName,
         );
 
@@ -105,7 +110,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
           price: price,
           duration: duration,
           students: 0,
-          status: 'Published',
+          status: _status,
           description: description,
           category: '',
           image: 'menu_book',
@@ -144,14 +149,46 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.image,
         allowMultiple: false,
+        withData: true,
       );
       if (result != null && result.files.isNotEmpty) {
+        final file = result.files.single;
         setState(() {
-          _bannerFileName = result.files.single.name;
+          _isUploadingBanner = true;
+          _bannerFileName = file.name;
         });
+        try {
+          final asset = await CloudinaryUploadService.uploadFile(
+            file: file,
+            folder: 'homeopathy/courses/banners',
+            resourceTypeOverride: 'image',
+          );
+          if (mounted) {
+            setState(() {
+              _bannerFileName = asset.secureUrl;
+              _isUploadingBanner = false;
+            });
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text("Banner uploaded to Cloudinary: ${asset.publicId}"),
+                backgroundColor: AppColors.primary,
+                behavior: SnackBarBehavior.floating,
+                duration: const Duration(seconds: 2),
+              ),
+            );
+          }
+        } catch (uploadErr) {
+          debugPrint("Banner upload error: $uploadErr");
+          if (mounted) {
+            setState(() => _isUploadingBanner = false);
+          }
+        }
       }
     } catch (e) {
       debugPrint('Error picking banner image: $e');
+      if (mounted) {
+        setState(() => _isUploadingBanner = false);
+      }
     }
   }
 
@@ -259,13 +296,19 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
-                                    children: const [
-                                      Icon(Icons.image_rounded,
-                                          size: 16, color: AppColors.primary),
-                                      SizedBox(width: 6),
+                                    children: [
+                                      _isUploadingBanner
+                                          ? const SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(strokeWidth: 2),
+                                            )
+                                          : const Icon(Icons.cloud_upload_rounded,
+                                              size: 16, color: AppColors.primary),
+                                      const SizedBox(width: 6),
                                       Text(
-                                        'Choose Banner Image',
-                                        style: TextStyle(
+                                        _isUploadingBanner ? 'Uploading...' : 'Choose & Upload Banner',
+                                        style: const TextStyle(
                                           color: AppColors.primary,
                                           fontWeight: FontWeight.bold,
                                           fontSize: 12,
@@ -290,6 +333,106 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                                 ),
                               ],
                             ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // Status Selector: Published vs Draft
+                        Text(
+                          'Student Portal Visibility',
+                          style: AppTextStyles.labelMedium.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: AppColors.scaffoldBg,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () => setState(() => _status = 'Published'),
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: _status.toLowerCase() == 'published'
+                                          ? Colors.green.shade600
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.check_circle_rounded,
+                                          size: 16,
+                                          color: _status.toLowerCase() == 'published'
+                                              ? Colors.white
+                                              : AppColors.textMuted,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'Published (Live)',
+                                          style: TextStyle(
+                                            color: _status.toLowerCase() == 'published'
+                                                ? Colors.white
+                                                : AppColors.textSecondary,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () => setState(() => _status = 'Draft'),
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: _status.toLowerCase() != 'published'
+                                          ? Colors.amber.shade700
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.edit_note_rounded,
+                                          size: 16,
+                                          color: _status.toLowerCase() != 'published'
+                                              ? Colors.white
+                                              : AppColors.textMuted,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'Draft (Hidden)',
+                                          style: TextStyle(
+                                            color: _status.toLowerCase() != 'published'
+                                                ? Colors.white
+                                                : AppColors.textSecondary,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
 

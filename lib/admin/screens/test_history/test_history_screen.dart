@@ -16,6 +16,17 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
   List<ExamSummaryModel>? _exams;
   bool _isLoading = true;
   String? _errorMessage;
+  String _selectedFilter = 'All Tests'; // 'All Tests', 'Grand Mock Test', 'Course Test'
+
+  List<ExamSummaryModel> get _filteredExams {
+    final list = _exams ?? [];
+    if (_selectedFilter == 'All Tests') return list;
+    final isLookingForCourse = _selectedFilter == 'Course Test';
+    return list.where((e) {
+      final isCourse = e.testType == 'course_test' || e.testType == 'Course Test';
+      return isLookingForCourse ? isCourse : !isCourse;
+    }).toList();
+  }
 
   @override
   void initState() {
@@ -80,6 +91,13 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
         backgroundColor: colorScheme.surface,
         elevation: 0,
         scrolledUnderElevation: 0,
+        title: Text(
+          'Test History',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: colorScheme.onSurface,
+          ),
+        ),
         actions: [
           IconButton(
             icon: Icon(Icons.refresh_rounded, color: colorScheme.primary),
@@ -153,71 +171,207 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
       );
     }
 
-    final List<ExamSummaryModel> exams = _exams ?? [];
+    final List<ExamSummaryModel> allExams = _exams ?? [];
+    final List<ExamSummaryModel> filtered = _filteredExams;
 
-    // -------------------------------------------------------------
-    // 3. Empty State
-    // -------------------------------------------------------------
-    if (exams.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.assignment_outlined,
-                size: 56,
-                color: colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'No tests found',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: colorScheme.onSurface,
-                  fontWeight: FontWeight.w600,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'There are no Grand Mock exams created yet.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              IconButton.filledTonal(
-                onPressed: _loadExams,
-                icon: const Icon(Icons.refresh_rounded),
-                tooltip: 'Retry',
-                style: IconButton.styleFrom(
-                  foregroundColor: colorScheme.primary,
-                  backgroundColor: colorScheme.primaryContainer,
-                ),
-              ),
-            ],
-          ),
+    return Column(
+      children: [
+        _buildFilterTabs(theme, colorScheme),
+        const Divider(height: 1),
+        Expanded(
+          child: allExams.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.assignment_outlined,
+                          size: 56,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'No tests found',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: colorScheme.onSurface,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'There are no exams created yet.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        IconButton.filledTonal(
+                          onPressed: _loadExams,
+                          icon: const Icon(Icons.refresh_rounded),
+                          tooltip: 'Retry',
+                          style: IconButton.styleFrom(
+                            foregroundColor: colorScheme.primary,
+                            backgroundColor: colorScheme.primaryContainer,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : filtered.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.filter_list_off_rounded,
+                              size: 56,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'No $_selectedFilter found',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: colorScheme.onSurface,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'No exams match the selected filter.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 16),
+                            ActionChip(
+                              label: const Text('Show All Tests'),
+                              onPressed: () {
+                                setState(() {
+                                  _selectedFilter = 'All Tests';
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _loadExams,
+                      color: colorScheme.primary,
+                      backgroundColor: colorScheme.surface,
+                      child: ListView.separated(
+                        padding: const EdgeInsets.all(20),
+                        itemCount: filtered.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: 16),
+                        itemBuilder: (context, index) {
+                          final exam = filtered[index];
+                          return _buildExamCard(context, exam);
+                        },
+                      ),
+                    ),
         ),
-      );
-    }
+      ],
+    );
+  }
 
-    // -------------------------------------------------------------
-    // 4. Success State: List of Exam Cards
-    // -------------------------------------------------------------
-    return RefreshIndicator(
-      onRefresh: _loadExams,
-      color: colorScheme.primary,
-      backgroundColor: colorScheme.surface,
-      child: ListView.separated(
-        padding: const EdgeInsets.all(20),
-        itemCount: exams.length,
-        separatorBuilder: (context, index) => const SizedBox(height: 16),
-        itemBuilder: (context, index) {
-          final exam = exams[index];
-          return _buildExamCard(context, exam);
-        },
+  /// Builds top filter tabs for test types
+  Widget _buildFilterTabs(ThemeData theme, ColorScheme colorScheme) {
+    final allCount = _exams?.length ?? 0;
+    final grandMockCount =
+        _exams?.where((e) => e.testType != 'Course Test' && e.testType != 'course_test').length ?? 0;
+    final courseTestCount =
+        _exams?.where((e) => e.testType == 'Course Test' || e.testType == 'course_test').length ?? 0;
+
+    final filters = [
+      {'label': 'All Tests', 'count': allCount},
+      {'label': 'Grand Mock Test', 'count': grandMockCount},
+      {'label': 'Course Test', 'count': courseTestCount},
+    ];
+
+    return Container(
+      width: double.infinity,
+      color: colorScheme.surface,
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: filters.map((f) {
+            final label = f['label'] as String;
+            final count = f['count'] as int;
+            final isSelected = _selectedFilter == label;
+
+            return Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: FilterChip(
+                selected: isSelected,
+                showCheckmark: false,
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontWeight:
+                            isSelected ? FontWeight.w700 : FontWeight.w500,
+                        color: isSelected
+                            ? colorScheme.onPrimary
+                            : colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? colorScheme.primaryContainer.withValues(alpha: 0.3)
+                            : colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '$count',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: isSelected
+                              ? colorScheme.onPrimary
+                              : colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                selectedColor: colorScheme.primary,
+                backgroundColor: colorScheme.surfaceContainerLow,
+                side: BorderSide(
+                  color: isSelected
+                      ? colorScheme.primary
+                      : colorScheme.outlineVariant,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                onSelected: (selected) {
+                  if (selected) {
+                    setState(() {
+                      _selectedFilter = label;
+                    });
+                  }
+                },
+              ),
+            );
+          }).toList(),
+        ),
       ),
     );
   }
@@ -339,12 +493,59 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
             ),
             const SizedBox(height: 14),
 
-            // Bottom Row: Total Questions Rounded Chip & Metadata
+            // Bottom Row: Test Type & Total Questions Rounded Chips & Metadata
             Wrap(
               spacing: 8,
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                () {
+                  final isCourseTest = exam.testType == 'course_test' || exam.testType == 'Course Test';
+                  final displayType = isCourseTest ? 'Course Test' : 'Grand Mock Test';
+
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isCourseTest
+                          ? const Color(0xFFEFF6FF)
+                          : colorScheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: isCourseTest
+                            ? const Color(0xFF3B82F6).withValues(alpha: 0.3)
+                            : colorScheme.secondary.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isCourseTest
+                              ? Icons.menu_book_rounded
+                              : Icons.school_rounded,
+                          size: 15,
+                          color: isCourseTest
+                              ? const Color(0xFF1D4ED8)
+                              : colorScheme.onSecondaryContainer,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          displayType,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: isCourseTest
+                                ? const Color(0xFF1D4ED8)
+                                : colorScheme.onSecondaryContainer,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }(),
+
                 // Rounded container / chip showing Total Questions
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -478,7 +679,7 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
   }
 }
 
-/// Confirmation Dialog displayed before deleting a Grand Mock Test.
+/// Confirmation Dialog displayed before deleting a Test.
 class _DeleteTestDialog extends StatefulWidget {
   final ExamSummaryModel exam;
   final ExamService examService;

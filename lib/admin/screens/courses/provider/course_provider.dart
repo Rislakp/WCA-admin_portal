@@ -113,6 +113,41 @@ class CourseProvider extends ChangeNotifier {
     }
   }
 
+  // ==========================================
+  // Toggle Publish / Draft Status
+  // ==========================================
+  Future<CourseModel> toggleCourseStatus(CourseModel course) async {
+    final newStatus = (course.status.toLowerCase() == 'published') ? 'Draft' : 'Published';
+    final updatedCourse = course.copyWith(status: newStatus);
+
+    // Optimistic local update
+    final index = _allCourses.indexWhere((c) => c.id == course.id);
+    if (index != -1) {
+      _allCourses[index] = updatedCourse;
+      _applyFilters();
+      notifyListeners();
+    }
+
+    try {
+      final serverCourse = await _apiService.togglePublishStatus(course);
+      if (index != -1) {
+        _allCourses[index] = serverCourse;
+        _applyFilters();
+        notifyListeners();
+      }
+      return serverCourse;
+    } catch (e) {
+      // Revert on failure
+      if (index != -1) {
+        _allCourses[index] = course;
+        _applyFilters();
+        notifyListeners();
+      }
+      debugPrint('Error toggling course status: $e');
+      rethrow;
+    }
+  }
+
   Future<void> deleteCourse(String id) async {
     _isLoading = true;
     notifyListeners();

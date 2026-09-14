@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/service/course/course_api_service.dart';
+import 'package:homeopathy/services/cloudinary_upload_service.dart';
 import 'package:homeopathy/utils/app_colors.dart';
 import '../course_content_screen.dart';
 import 'dart:typed_data';
@@ -56,6 +57,11 @@ class LessonAttachmentItem {
   int sizeInBytes;
   String? localPath;
   Uint8List? bytes;
+  String? publicId;
+  String? secureUrl;
+  String? resourceType;
+  bool isUploaded;
+  bool isUploading;
 
   LessonAttachmentItem({
     required this.name,
@@ -63,6 +69,11 @@ class LessonAttachmentItem {
     this.sizeInBytes = 0,
     this.localPath,
     this.bytes,
+    this.publicId,
+    this.secureUrl,
+    this.resourceType,
+    this.isUploaded = false,
+    this.isUploading = false,
   });
 }
 
@@ -207,7 +218,31 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     for (final item in items) {
       final name = _mediaItemName(item, category);
       if (name.trim().isEmpty) continue;
-      _attachments.add(LessonAttachmentItem(name: name, category: category));
+      String? publicId;
+      String? secureUrl;
+      String? resType;
+      if (item is Map) {
+        publicId = (item['public_id'] ?? item['publicId'])?.toString();
+        secureUrl = (item['secure_url'] ?? item['secureUrl'] ?? item['url'])?.toString();
+        resType = (item['resource_type'] ?? item['resourceType'])?.toString();
+        if (secureUrl != null && secureUrl.isNotEmpty) {
+          final parsed = CloudinaryUploadService.parseCloudinaryUrl(secureUrl);
+          if (publicId == null || publicId.isEmpty) {
+            publicId = parsed?['public_id'];
+          }
+          if (resType == null || resType.isEmpty) {
+            resType = parsed?['resource_type'];
+          }
+        }
+      }
+      _attachments.add(LessonAttachmentItem(
+        name: name,
+        category: category,
+        publicId: publicId,
+        secureUrl: secureUrl,
+        resourceType: resType,
+        isUploaded: secureUrl != null && secureUrl.isNotEmpty,
+      ));
     }
   }
 
@@ -336,6 +371,34 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
   bool _isPickingFile = false;
   bool _isSaving = false;
 
+  Future<void> _uploadAttachmentAsync(
+    LessonAttachmentItem item,
+    PlatformFile file,
+    String folder,
+  ) async {
+    item.isUploading = true;
+    if (mounted) setState(() {});
+    try {
+      final isVideo = item.category.toLowerCase().contains('video') ||
+          ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'].contains(file.extension?.toLowerCase());
+      final asset = await CloudinaryUploadService.uploadFile(
+        file: file,
+        folder: folder,
+        resourceTypeOverride: isVideo ? 'video' : 'raw',
+      );
+      item.publicId = asset.publicId;
+      item.secureUrl = asset.secureUrl;
+      item.resourceType = asset.resourceType;
+      item.isUploaded = true;
+      item.isUploading = false;
+      debugPrint("Uploaded to Cloudinary: ${item.name} -> ${item.secureUrl} (id: ${item.publicId})");
+    } catch (e) {
+      debugPrint("Cloudinary upload error for ${item.name}: $e");
+      item.isUploading = false;
+    }
+    if (mounted) setState(() {});
+  }
+
   Future<void> _pickVideoFiles() async {
     if (_isPickingFile) return;
     _isPickingFile = true;
@@ -363,10 +426,12 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
               sizeInBytes: file.size,
               localPath: filePath,
               bytes: file.bytes,
+              isUploading: true,
             );
             _videoAttachments.add(item);
             _attachments.add(item);
             _selectedFileName = file.name;
+            _uploadAttachmentAsync(item, file, 'homeopathy/lessons/videos');
           }
           _isNewFileSelected = true;
         });
@@ -405,9 +470,11 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
               sizeInBytes: file.size,
               localPath: filePath,
               bytes: file.bytes,
+              isUploading: true,
             );
             _pdfAttachments.add(item);
             _attachments.add(item);
+            _uploadAttachmentAsync(item, file, 'homeopathy/lessons/notes');
           }
         });
       }
@@ -445,9 +512,11 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
               sizeInBytes: file.size,
               localPath: filePath,
               bytes: file.bytes,
+              isUploading: true,
             );
             _assignmentAttachments.add(item);
             _attachments.add(item);
+            _uploadAttachmentAsync(item, file, 'homeopathy/lessons/assignments');
           }
         });
       }
@@ -489,22 +558,24 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           filePath = null;
         }
 
+        final pickedItem = LessonAttachmentItem(
+          name: picked.name,
+          category: _selectedCategory == 'Recorded Video'
+              ? 'Video Part 1'
+              : _selectedCategory == 'PDF Notes'
+              ? 'PDF Notes'
+              : 'Assignment',
+          sizeInBytes: picked.size,
+          localPath: filePath,
+          bytes: picked.bytes,
+          isUploading: true,
+        );
+
         setState(() {
           _selectedFileName = picked.name;
           _selectedFilePath = filePath;
           _isNewFileSelected = true;
 
-          final pickedItem = LessonAttachmentItem(
-            name: picked.name,
-            category: _selectedCategory == 'Recorded Video'
-                ? 'Video Part 1'
-                : _selectedCategory == 'PDF Notes'
-                ? 'PDF Notes'
-                : 'Assignment',
-            sizeInBytes: picked.size,
-            localPath: filePath,
-            bytes: picked.bytes,
-          );
           _attachments.removeWhere((a) => a.name == picked.name);
           _attachments.insert(0, pickedItem);
           if (_selectedCategory == 'Recorded Video') {
@@ -522,10 +593,17 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           }
         });
 
+        final folder = _selectedCategory == 'Recorded Video'
+            ? 'homeopathy/lessons/videos'
+            : _selectedCategory == 'PDF Notes'
+            ? 'homeopathy/lessons/notes'
+            : 'homeopathy/lessons/assignments';
+        _uploadAttachmentAsync(pickedItem, picked, folder);
+
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text("Selected file '${picked.name}' ready to publish."),
+              content: Text("Selected '${picked.name}' - uploading to Cloudinary..."),
               backgroundColor: AppColors.primary,
               behavior: SnackBarBehavior.floating,
               duration: const Duration(seconds: 2),
@@ -612,15 +690,17 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
             filePath = null;
           }
 
-          newItems.add(
-            LessonAttachmentItem(
-              name: file.name,
-              category: defaultCat,
-              sizeInBytes: file.size,
-              localPath: filePath,
-              bytes: file.bytes,
-            ),
+          final item = LessonAttachmentItem(
+            name: file.name,
+            category: defaultCat,
+            sizeInBytes: file.size,
+            localPath: filePath,
+            bytes: file.bytes,
+            isUploading: true,
           );
+          newItems.add(item);
+          final folder = isVideo ? 'homeopathy/lessons/videos' : 'homeopathy/lessons/documents';
+          _uploadAttachmentAsync(item, file, folder);
         }
       }
 
@@ -1683,16 +1763,52 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                           ),
                                           const SizedBox(width: 8),
                                           Expanded(
-                                            child: Text(
-                                              item.name,
-                                              style: GoogleFonts.inter(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w600,
-                                                color: textColor,
-                                              ),
-                                              overflow: TextOverflow.ellipsis,
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  item.name,
+                                                  style: GoogleFonts.inter(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: textColor,
+                                                  ),
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                                if (item.publicId != null && item.publicId!.isNotEmpty)
+                                                  Text(
+                                                    "Cloudinary: ${item.publicId}",
+                                                    style: GoogleFonts.inter(
+                                                      fontSize: 10,
+                                                      color: Colors.green.shade600,
+                                                      fontWeight: FontWeight.w500,
+                                                    ),
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                              ],
                                             ),
                                           ),
+                                          if (item.isUploading)
+                                            const Padding(
+                                              padding: EdgeInsets.symmetric(horizontal: 6),
+                                              child: SizedBox(
+                                                width: 14,
+                                                height: 14,
+                                                child: CircularProgressIndicator(strokeWidth: 2),
+                                              ),
+                                            )
+                                          else if (item.isUploaded || (item.secureUrl != null && item.secureUrl!.isNotEmpty))
+                                            Tooltip(
+                                              message: "Synced to Cloudinary (${item.publicId ?? 'ready'})",
+                                              child: Padding(
+                                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                                child: Icon(
+                                                  Icons.cloud_done_rounded,
+                                                  size: 16,
+                                                  color: Colors.green.shade500,
+                                                ),
+                                              ),
+                                            ),
                                           IconButton(
                                             icon: const Icon(
                                               Icons.close_rounded,
@@ -1823,16 +1939,52 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                           ),
                                           const SizedBox(width: 8),
                                           Expanded(
-                                            child: Text(
-                                              item.name,
-                                              style: GoogleFonts.inter(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w600,
-                                                color: textColor,
-                                              ),
-                                              overflow: TextOverflow.ellipsis,
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  item.name,
+                                                  style: GoogleFonts.inter(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: textColor,
+                                                  ),
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                                if (item.publicId != null && item.publicId!.isNotEmpty)
+                                                  Text(
+                                                    "Cloudinary: ${item.publicId}",
+                                                    style: GoogleFonts.inter(
+                                                      fontSize: 10,
+                                                      color: Colors.green.shade600,
+                                                      fontWeight: FontWeight.w500,
+                                                    ),
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                              ],
                                             ),
                                           ),
+                                          if (item.isUploading)
+                                            const Padding(
+                                              padding: EdgeInsets.symmetric(horizontal: 6),
+                                              child: SizedBox(
+                                                width: 14,
+                                                height: 14,
+                                                child: CircularProgressIndicator(strokeWidth: 2),
+                                              ),
+                                            )
+                                          else if (item.isUploaded || (item.secureUrl != null && item.secureUrl!.isNotEmpty))
+                                            Tooltip(
+                                              message: "Synced to Cloudinary (${item.publicId ?? 'ready'})",
+                                              child: Padding(
+                                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                                child: Icon(
+                                                  Icons.cloud_done_rounded,
+                                                  size: 16,
+                                                  color: Colors.green.shade500,
+                                                ),
+                                              ),
+                                            ),
                                           IconButton(
                                             icon: const Icon(
                                               Icons.close_rounded,
@@ -1956,12 +2108,27 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                   final bool hasAssignment =
                                       _assignmentAttachments.isNotEmpty;
 
+                                  final bool isStillUploading = _attachments.any((a) => a.isUploading);
+                                  if (isStillUploading) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Files are still uploading to Cloudinary, please wait a moment...'),
+                                        backgroundColor: Colors.orange,
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                    return;
+                                  }
+
                                   final List<Map<String, dynamic>>
                                   videoPartsList = _videoAttachments
                                       .map(
                                         (a) => <String, dynamic>{
-                                          'url': a.name,
+                                          'url': (a.secureUrl != null && a.secureUrl!.isNotEmpty) ? a.secureUrl! : a.name,
                                           'title': a.name,
+                                          if (a.publicId != null && a.publicId!.isNotEmpty) 'public_id': a.publicId!,
+                                          if (a.secureUrl != null && a.secureUrl!.isNotEmpty) 'secure_url': a.secureUrl!,
+                                          'resource_type': a.resourceType ?? 'video',
                                           if (a.localPath != null)
                                             'localPath': a.localPath!,
                                           if (a.bytes != null) 'bytes': a.bytes,
@@ -1977,9 +2144,17 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                           (a) => a.name == _selectedFileName,
                                         )
                                         .firstOrNull;
+                                    final effectiveUrl = (selectedAttachment?.secureUrl != null && selectedAttachment!.secureUrl!.isNotEmpty)
+                                        ? selectedAttachment.secureUrl!
+                                        : _selectedFileName!;
                                     videoPartsList.add(<String, dynamic>{
-                                      'url': _selectedFileName!,
+                                      'url': effectiveUrl,
                                       'title': _selectedFileName!,
+                                      if (selectedAttachment?.publicId != null && selectedAttachment!.publicId!.isNotEmpty)
+                                        'public_id': selectedAttachment!.publicId!,
+                                      if (effectiveUrl.isNotEmpty)
+                                        'secure_url': effectiveUrl,
+                                      'resource_type': selectedAttachment?.resourceType ?? 'video',
                                       if (_selectedFilePath != null)
                                         'localPath': _selectedFilePath!,
                                       if (selectedAttachment?.bytes != null)
@@ -1989,9 +2164,13 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                   if (videoPartsList.isEmpty &&
                                       widget.initialMediaUrl != null &&
                                       widget.initialMediaUrl!.isNotEmpty) {
+                                    final parsed = CloudinaryUploadService.parseCloudinaryUrl(widget.initialMediaUrl!);
                                     videoPartsList.add({
                                       'url': widget.initialMediaUrl!,
                                       'title': widget.initialMediaUrl!,
+                                      if (parsed?['public_id'] != null) 'public_id': parsed!['public_id']!,
+                                      'secure_url': parsed?['secure_url'] ?? widget.initialMediaUrl!,
+                                      'resource_type': parsed?['resource_type'] ?? 'video',
                                     });
                                   }
 
@@ -1999,8 +2178,11 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                   pdfNotesList = _pdfAttachments
                                       .map(
                                         (a) => <String, dynamic>{
-                                          'url': a.name,
+                                          'url': (a.secureUrl != null && a.secureUrl!.isNotEmpty) ? a.secureUrl! : a.name,
                                           'title': a.name,
+                                          if (a.publicId != null && a.publicId!.isNotEmpty) 'public_id': a.publicId!,
+                                          if (a.secureUrl != null && a.secureUrl!.isNotEmpty) 'secure_url': a.secureUrl!,
+                                          'resource_type': a.resourceType ?? 'raw',
                                           if (a.localPath != null)
                                             'localPath': a.localPath!,
                                           if (a.bytes != null) 'bytes': a.bytes,
@@ -2011,8 +2193,11 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                   assignmentFilesList = _assignmentAttachments
                                       .map(
                                         (a) => <String, dynamic>{
-                                          'url': a.name,
+                                          'url': (a.secureUrl != null && a.secureUrl!.isNotEmpty) ? a.secureUrl! : a.name,
                                           'title': a.name,
+                                          if (a.publicId != null && a.publicId!.isNotEmpty) 'public_id': a.publicId!,
+                                          if (a.secureUrl != null && a.secureUrl!.isNotEmpty) 'secure_url': a.secureUrl!,
+                                          'resource_type': a.resourceType ?? 'raw',
                                           if (a.localPath != null)
                                             'localPath': a.localPath!,
                                           if (a.bytes != null) 'bytes': a.bytes,
@@ -2045,10 +2230,10 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                     mediaUrlOrPath = meetingUrl;
                                   } else if (videoPartsList.isNotEmpty) {
                                     mediaUrlOrPath =
-                                        videoPartsList.first['url'] ?? '';
+                                        videoPartsList.first['secure_url'] ?? videoPartsList.first['url'] ?? '';
                                   } else if (attachmentsList.isNotEmpty) {
                                     mediaUrlOrPath =
-                                        attachmentsList.first['url'] ?? '';
+                                        attachmentsList.first['secure_url'] ?? attachmentsList.first['url'] ?? '';
                                   }
 
                                   bool _apiSuccess = false;

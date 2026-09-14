@@ -3,6 +3,7 @@
 class ExamSummaryModel {
   final String id;
   final String title;
+  final String testType;
   final double marksPerQuestion;
   final int durationMinutes;
   final int totalQuestions;
@@ -14,6 +15,7 @@ class ExamSummaryModel {
   const ExamSummaryModel({
     required this.id,
     required this.title,
+    this.testType = 'grand_mock',
     required this.marksPerQuestion,
     required this.durationMinutes,
     required this.totalQuestions,
@@ -28,6 +30,7 @@ class ExamSummaryModel {
     return ExamSummaryModel(
       id: json['_id'] as String? ?? json['id'] as String? ?? '',
       title: json['title'] as String? ?? '',
+      testType: json['testType'] as String? ?? 'grand_mock',
       marksPerQuestion: (json['marksPerQuestion'] as num?)?.toDouble() ?? 0.0,
       durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 0,
       totalQuestions: (json['totalQuestions'] as num?)?.toInt() ?? 0,
@@ -47,6 +50,7 @@ class ExamSummaryModel {
     return {
       '_id': id,
       'title': title,
+      'testType': testType,
       'marksPerQuestion': marksPerQuestion,
       'durationMinutes': durationMinutes,
       'totalQuestions': totalQuestions,
@@ -59,6 +63,6 @@ class ExamSummaryModel {
 
   @override
   String toString() {
-    return 'ExamSummaryModel(id: $id, title: $title, marksPerQuestion: $marksPerQuestion, durationMinutes: $durationMinutes, totalQuestions: $totalQuestions, studentsAttended: $studentsAttended, createdAt: $createdAt, updatedAt: $updatedAt, v: $v)';
+    return 'ExamSummaryModel(id: $id, title: $title, testType: $testType, marksPerQuestion: $marksPerQuestion, durationMinutes: $durationMinutes, totalQuestions: $totalQuestions, studentsAttended: $studentsAttended, createdAt: $createdAt, updatedAt: $updatedAt, v: $v)';
   }
 }

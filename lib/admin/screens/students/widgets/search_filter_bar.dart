@@ -201,29 +201,32 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
   }
 
   Widget _buildSearchField(StudentProvider provider) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final inputBg = isDark ? theme.cardColor : Colors.white;
+    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E)) : const Color(0xFFE5E7EB);
+    final textColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF111827);
+
     return SizedBox(
       height: 46,
       child: TextField(
         controller: _searchController,
-        onChanged: (value) {
-          provider.searchStudents(value);
-        },
+        onChanged: (value) => provider.searchStudents(value),
+        style: TextStyle(fontSize: 16, color: textColor),
         decoration: InputDecoration(
-          hintText: 'Search students...',
+          hintText: 'Search by student name or email...',
           hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 16),
-
           prefixIcon: const Icon(
-            Icons.search,
-            color: Color(0xFF9CA3AF),
+            Icons.search_rounded,
             size: 20,
+            color: Color(0xFF9CA3AF),
           ),
-
           suffixIcon: _searchController.text.isNotEmpty
               ? IconButton(
                   icon: const Icon(
-                    Icons.clear,
-                    color: Color(0xFF9CA3AF),
+                    Icons.close_rounded,
                     size: 18,
+                    color: Color(0xFF9CA3AF),
                   ),
                   onPressed: () {
                     _searchController.clear();
@@ -232,28 +235,23 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
                   },
                 )
               : null,
-
           contentPadding: const EdgeInsets.symmetric(
             vertical: 0,
             horizontal: 16,
           ),
-
           filled: true,
-          fillColor: Colors.white,
-
+          fillColor: inputBg,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+            borderSide: BorderSide(color: borderColor),
           ),
-
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+            borderSide: BorderSide(color: borderColor),
           ),
-
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+            borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
           ),
         ),
       ),
@@ -261,35 +259,35 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
   }
 
   Widget _buildCourseDropdown(StudentProvider provider) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final inputBg = isDark ? theme.cardColor : Colors.white;
+    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E)) : const Color(0xFFE5E7EB);
+    final textColor = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF374151);
+
     return SizedBox(
       height: 46,
       child: DropdownButtonFormField<String>(
-        value: provider.selectedCourse,
-
+        initialValue: provider.selectedCourse,
         isExpanded: true,
-
+        dropdownColor: inputBg,
         decoration: InputDecoration(
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-
           filled: true,
-          fillColor: Colors.white,
-
+          fillColor: inputBg,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+            borderSide: BorderSide(color: borderColor),
           ),
-
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+            borderSide: BorderSide(color: borderColor),
           ),
-
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+            borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
           ),
         ),
-
         items: _courses.map((course) {
           return DropdownMenuItem<String>(
             value: course,
@@ -297,11 +295,10 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
               course,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16, color: Color(0xFF374151)),
+              style: TextStyle(fontSize: 16, color: textColor),
             ),
           );
         }).toList(),
-
         onChanged: (value) {
           if (value != null) {
             provider.filterCourse(value);
@@ -312,35 +309,35 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
   }
 
   Widget _buildStatusDropdown(StudentProvider provider) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final inputBg = isDark ? theme.cardColor : Colors.white;
+    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E)) : const Color(0xFFE5E7EB);
+    final textColor = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF374151);
+
     return SizedBox(
       height: 46,
       child: DropdownButtonFormField<String>(
-        value: provider.selectedStatus,
-
+        initialValue: provider.selectedStatus,
         isExpanded: true,
-
+        dropdownColor: inputBg,
         decoration: InputDecoration(
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-
           filled: true,
-          fillColor: Colors.white,
-
+          fillColor: inputBg,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+            borderSide: BorderSide(color: borderColor),
           ),
-
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+            borderSide: BorderSide(color: borderColor),
           ),
-
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+            borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
           ),
         ),
-
         items: _statuses.map((status) {
           return DropdownMenuItem<String>(
             value: status,
@@ -348,11 +345,10 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
               status,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16, color: Color(0xFF374151)),
+              style: TextStyle(fontSize: 16, color: textColor),
             ),
           );
         }).toList(),
-
         onChanged: (value) {
           if (value != null) {
             provider.filterStatus(value);
