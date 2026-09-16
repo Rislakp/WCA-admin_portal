@@ -1,3 +1,5 @@
+import 'package:homeopathy/utils/video_player_modal.dart';
+import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/courses/course_view/add_lessons/add_lesson_dialog.dart';
 import 'package:homeopathy/widgets/add_demo_video_dialog.dart';
@@ -144,6 +146,7 @@ class CourseViewProvider extends ChangeNotifier {
   String get demoVideoDuration => _demoVideoDuration;
   String get demoVideoDescription => _demoVideoDescription;
   String get demoVideoUrl => _demoVideoUrl;
+  String get demoVideoThumbnail => _demoVideoThumbnail;
   bool get isDemoVideoDeleted => _isDemoVideoDeleted;
   String get lastUpdated => _lastUpdated;
 
@@ -186,6 +189,7 @@ class CourseViewProvider extends ChangeNotifier {
         _demoVideoTitle = (latest['title'] ?? _demoVideoTitle).toString();
         _demoVideoDescription = (latest['description'] ?? _demoVideoDescription).toString();
         _demoVideoUrl = (latest['videoUrl'] ?? _demoVideoUrl).toString();
+        _demoVideoThumbnail = (latest['thumbnail'] ?? latest['thumbnailUrl'] ?? latest['coverImage'] ?? '').toString();
         _isDemoVideoDeleted = false;
         notifyListeners();
       }
@@ -1044,6 +1048,22 @@ class CourseViewScreen extends StatelessWidget {
     Color secondaryTextColor,
     Color borderColor,
   ) {
+    final effectiveThumbnail = () {
+            if (provider.demoVideoThumbnail.trim().isNotEmpty) {
+              return resolveUrl(provider.demoVideoThumbnail.trim());
+            }
+            if (provider.demoVideoUrl.trim().isNotEmpty) {
+              final trimmed = provider.demoVideoUrl.trim();
+              if (trimmed.contains('cloudinary.com') && (trimmed.contains('/video/upload/') || trimmed.contains('/upload/'))) {
+                final withoutExt = trimmed.replaceAll(
+                  RegExp(r'\.(mp4|mov|avi|mkv|flv|webm|wmv)(\?.*)?$', caseSensitive: false),
+                  '',
+                );
+                return '$withoutExt.jpg';
+              }
+            }
+            return '';
+          }();
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -1064,124 +1084,164 @@ class CourseViewScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          GestureDetector(
-            onTap: () {
-              provider.togglePlayDemo(!provider.isPlayingDemo);
-            },
-            child: Container(
-              height: 180,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFF047857), // Deep green
-                    Color(0xFF10B981), // Emerald green
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Decorative visual pattern inside video player
-                  Positioned.fill(
-                    child: Opacity(
-                      opacity: 0.1,
-                      child: Icon(
-                        Icons.psychology,
-                        size: 100,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
+          
 
-                  if (provider.isPlayingDemo) ...[
-                    // Simulated Playback State
-                    Positioned.fill(
-                      child: Container(
-                        color: Colors.black.withOpacity(0.55),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(
-                              Icons.pause_circle_filled,
-                              size: 48,
-                              color: Colors.white,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              "Streaming Demo Video...",
-                              style: GoogleFonts.inter(
-                                color: Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 32),
-                              child: LinearProgressIndicator(
-                                minHeight: 3,
-                                backgroundColor: Colors.white24,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  Color(0xFF10B981),
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: () {
+                if (provider.demoVideoUrl.isNotEmpty) {
+                  VideoPlayerModal.show(
+                    context,
+                    videoUrl: provider.demoVideoUrl,
+                    title: provider.demoVideoTitle,
+                  );
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Demo video not available.'),
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
+                }
+              },
+              child: Container(
+                height: 180,
+                width: double.infinity,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  gradient: const LinearGradient(
+                    colors: [
+                      Color(0xFF0F172A),
+                      Color(0xFF1E293B),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (effectiveThumbnail.isNotEmpty)
+                      Positioned.fill(
+                        child: Image.network(
+                          effectiveThumbnail,
+                          fit: BoxFit.cover,
+                          loadingBuilder: (context, child, progress) {
+                            if (progress == null) return child;
+                            return const Center(
+                              child: SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white70),
                                 ),
                               ),
+                            );
+                          },
+                          errorBuilder: (context, error, stackTrace) =>
+                              const Center(
+                                child: Opacity(
+                                  opacity: 0.2,
+                                  child: Icon(
+                                    Icons.play_circle_filled_rounded,
+                                    size: 72,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                        ),
+                      )
+                    else
+                      Positioned.fill(
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF047857), Color(0xFF10B981)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
                             ),
-                          ],
+                          ),
+                          child: const Center(
+                            child: Opacity(
+                              opacity: 0.15,
+                              child: Icon(
+                                Icons.psychology,
+                                size: 100,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    // Dark overlay vignette for play button contrast
+                    Positioned.fill(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.black.withValues(alpha: 0.1),
+                              Colors.black.withValues(alpha: 0.45),
+                            ],
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                          ),
                         ),
                       ),
                     ),
-                  ] else ...[
-                    // Play Button Circle
+
+                    // Centered Play Button
                     Container(
                       height: 52,
                       width: 52,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.9),
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black12,
-                            blurRadius: 8,
-                            offset: Offset(0, 4),
+                            color: Colors.black.withValues(alpha: 0.35),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
                           ),
                         ],
                       ),
-                      child: const Icon(
-                        Icons.play_arrow_rounded,
-                        size: 32,
-                        color: Color(0xFF047857),
-                      ),
-                    ),
-                  ],
-
-                  // Duration Stamp in Bottom Right
-                  Positioned(
-                    bottom: 10,
-                    right: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.65),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        provider.demoVideoDuration,
-                        style: GoogleFonts.inter(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
+                      child: const Center(
+                        child: Icon(
+                          Icons.play_arrow_rounded,
+                          size: 34,
+                          color: Color(0xFF047857),
                         ),
                       ),
                     ),
-                  ),
-                ],
+
+                    // Duration Stamp in Bottom Right
+                    Positioned(
+                      bottom: 10,
+                      right: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.75),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          provider.demoVideoDuration,
+                          style: GoogleFonts.inter(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

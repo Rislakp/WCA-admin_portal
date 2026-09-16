@@ -10,9 +10,9 @@ class FacultyScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => FacultyProvider(),
-      child: const Scaffold(
-        backgroundColor: Color(0xFFF8FAFC),
-        body: SafeArea(
+      child: Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        body: const SafeArea(
           child: FacultyBody(),
         ),
       ),

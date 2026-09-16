@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class DeleteSubscriptionDialog extends StatelessWidget {
@@ -13,8 +13,10 @@ class DeleteSubscriptionDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return AlertDialog(
-      backgroundColor: Colors.white,
+      backgroundColor: theme.cardColor,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
@@ -26,8 +28,8 @@ class DeleteSubscriptionDialog extends StatelessWidget {
         children: [
           Container(
             padding: const EdgeInsets.all(8),
-            decoration: const BoxDecoration(
-              color: Color(0xFFFEE2E2), // light red
+            decoration: BoxDecoration(
+              color: const Color(0xFFEF4444).withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
             child: const Icon(
@@ -42,7 +44,7 @@ class DeleteSubscriptionDialog extends StatelessWidget {
             style: GoogleFonts.inter(
               fontWeight: FontWeight.bold,
               fontSize: 22,
-              color: const Color(0xFF111827),
+              color: theme.colorScheme.onSurface,
             ),
           ),
         ],
@@ -56,7 +58,7 @@ class DeleteSubscriptionDialog extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 17,
               fontWeight: FontWeight.w600,
-              color: const Color(0xFF111827),
+              color: theme.colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 8),
@@ -65,7 +67,7 @@ class DeleteSubscriptionDialog extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 16,
               fontStyle: FontStyle.italic,
-              color: const Color(0xFF4B5563),
+              color: theme.colorScheme.primary,
             ),
           ),
           const SizedBox(height: 8),
@@ -73,7 +75,7 @@ class DeleteSubscriptionDialog extends StatelessWidget {
             'Students will no longer be able to subscribe to this plan. This action is permanent.',
             style: GoogleFonts.inter(
               fontSize: 15,
-              color: const Color(0xFF9CA3AF),
+              color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? const Color(0xFF9CA3AF),
             ),
           ),
         ],
@@ -90,7 +92,7 @@ class DeleteSubscriptionDialog extends StatelessWidget {
           child: Text(
             'Cancel',
             style: GoogleFonts.inter(
-              color: const Color(0xFF4B5563),
+              color: theme.textTheme.bodyMedium?.color ?? const Color(0xFF4B5563),
               fontWeight: FontWeight.w600,
             ),
           ),

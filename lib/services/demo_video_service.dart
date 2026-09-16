@@ -66,15 +66,17 @@ class DemoVideoService {
           }
         });
 
-        if (videoFile.bytes != null) {
-          request.files.add(
-            http.MultipartFile.fromBytes(
-              'video',
-              videoFile.bytes!,
-              filename: videoFile.name,
-            ),
-          );
-        } else if (videoFile.path != null && videoFile.path!.isNotEmpty) {
+        if (kIsWeb || videoFile.bytes != null) {
+          if (videoFile.bytes != null) {
+            request.files.add(
+              http.MultipartFile.fromBytes(
+                'video',
+                videoFile.bytes!,
+                filename: videoFile.name,
+              ),
+            );
+          }
+        } else if (!kIsWeb && videoFile.path != null && videoFile.path!.isNotEmpty) {
           request.files.add(
             await http.MultipartFile.fromPath(
               'video',

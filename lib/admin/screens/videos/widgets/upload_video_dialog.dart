@@ -1,4 +1,4 @@
-﻿import 'package:file_picker/file_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/models/video_model.dart';
@@ -62,6 +62,7 @@ class _UploadVideoDialogState extends State<UploadVideoDialog> {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.video,
         allowMultiple: false,
+        withData: true,
       );
       if (result != null && result.files.isNotEmpty) {
         setState(() {
@@ -78,6 +79,7 @@ class _UploadVideoDialogState extends State<UploadVideoDialog> {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.image,
         allowMultiple: false,
+        withData: true,
       );
       if (result != null && result.files.isNotEmpty) {
         setState(() {

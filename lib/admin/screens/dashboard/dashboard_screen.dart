@@ -252,11 +252,17 @@ class AdminDashboardScreen extends StatelessWidget {
                       context,
                       'Add New Student',
                       Icons.person_add_alt_1_rounded,
+                      onTap: () {
+                        Navigator.pushNamed(context, '/students');
+                      },
                     ),
                     _buildQuickActionButton(
                       context,
                       'Schedule Live Class',
                       Icons.video_call_rounded,
+                      onTap: () {
+                        Navigator.pushNamed(context, '/courses');
+                      },
                     ),
                   ],
                 ),
@@ -349,8 +355,9 @@ class AdminDashboardScreen extends StatelessWidget {
   Widget _buildQuickActionButton(
     BuildContext context,
     String label,
-    IconData icon,
-  ) {
+    IconData icon, {
+    VoidCallback? onTap,
+  }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : AppColors.textPrimary;
@@ -359,11 +366,12 @@ class AdminDashboardScreen extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: OutlinedButton.icon(
-        onPressed: () {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Action: $label triggered.')));
-        },
+        onPressed: onTap ??
+            () {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text('Action: $label triggered.')));
+            },
         icon: Icon(icon, size: 18, color: isDark ? const Color(0xFFFB7185) : AppColors.primary),
         label: Align(
           alignment: Alignment.centerLeft,

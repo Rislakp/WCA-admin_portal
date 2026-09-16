@@ -38,7 +38,7 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
     final provider = context.watch<SubscriptionPlanProvider>();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24.0),

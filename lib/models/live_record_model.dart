@@ -12,6 +12,7 @@ class LiveRecordModel {
   final String liveClassUrl;
   final String recordingFileUrl;
   final int duration;
+  final double fileSizeMb;
   final String status;
   final DateTime? createdAt;
 
@@ -29,6 +30,7 @@ class LiveRecordModel {
     this.liveClassUrl = '',
     this.recordingFileUrl = '',
     this.duration = 0,
+    this.fileSizeMb = 0.0,
     this.status = 'Active',
     this.createdAt,
   });
@@ -45,6 +47,7 @@ class LiveRecordModel {
       courseIdVal = cMap['_id']?.toString() ?? cMap['id']?.toString() ?? '';
       courseTitleVal = cMap['title']?.toString() ??
           cMap['courseTitle']?.toString() ??
+          cMap['courseName']?.toString() ??
           'Unknown Course';
       thumbnailVal =
           cMap['thumbnail']?.toString() ?? cMap['image']?.toString() ?? '';
@@ -53,6 +56,7 @@ class LiveRecordModel {
       final cMap = Map<String, dynamic>.from(json['courseId']);
       courseIdVal = cMap['_id']?.toString() ?? cMap['id']?.toString() ?? '';
       courseTitleVal = cMap['courseTitle']?.toString() ??
+          cMap['courseName']?.toString() ??
           cMap['title']?.toString() ??
           'Unknown Course';
       thumbnailVal =
@@ -60,7 +64,9 @@ class LiveRecordModel {
       categoryVal = cMap['category']?.toString() ?? '';
     } else {
       courseIdVal = json['courseId']?.toString() ?? '';
-      courseTitleVal = json['courseTitle']?.toString() ?? 'Unknown Course';
+      courseTitleVal = json['courseTitle']?.toString() ??
+          json['courseName']?.toString() ??
+          'Unknown Course';
       thumbnailVal = json['thumbnail']?.toString() ?? '';
       categoryVal = json['category']?.toString() ?? '';
     }
@@ -92,13 +98,17 @@ class LiveRecordModel {
       lessonTitleVal = lMap['lessonTitle']?.toString() ??
           lMap['title']?.toString() ??
           'Unknown Lesson';
-      liveClassUrlVal = lMap['meetingUrl']?.toString() ??
+      liveClassUrlVal = lMap['streamUrl']?.toString() ??
+          lMap['meetingUrl']?.toString() ??
           lMap['liveClassUrl']?.toString() ??
           '';
     } else {
       lessonIdVal = json['lessonId']?.toString() ?? '';
-      lessonTitleVal = json['lessonTitle']?.toString() ?? 'Unknown Lesson';
-      liveClassUrlVal = json['liveClassUrl']?.toString() ??
+      lessonTitleVal = json['lessonTitle']?.toString() ??
+          json['title']?.toString() ??
+          'Unknown Lesson';
+      liveClassUrlVal = json['streamUrl']?.toString() ??
+          json['liveClassUrl']?.toString() ??
           json['meetingUrl']?.toString() ??
           '';
     }
@@ -108,12 +118,14 @@ class LiveRecordModel {
     if (json['recording'] is Map) {
       final rMap = Map<String, dynamic>.from(json['recording']);
       recordingUrlVal = rMap['recordingFileUrl']?.toString() ??
-          rMap['url']?.toString() ??
           rMap['recordingUrl']?.toString() ??
+          rMap['videoUrl']?.toString() ??
+          rMap['url']?.toString() ??
           '';
     } else {
       recordingUrlVal = json['recordingFileUrl']?.toString() ??
           json['recordingUrl']?.toString() ??
+          json['videoUrl']?.toString() ??
           json['url']?.toString() ??
           '';
     }
@@ -122,6 +134,28 @@ class LiveRecordModel {
     int durationVal = 0;
     if (json['duration'] != null) {
       durationVal = num.tryParse(json['duration'].toString())?.toInt() ?? 0;
+    }
+
+    // 5b. File Size Resolution (in MB)
+    double fileSizeMbVal = 0.0;
+    if (json['fileSizeMb'] != null) {
+      fileSizeMbVal = double.tryParse(json['fileSizeMb'].toString()) ?? 0.0;
+    } else if (json['sizeInMb'] != null) {
+      fileSizeMbVal = double.tryParse(json['sizeInMb'].toString()) ?? 0.0;
+    } else if (json['fileSize'] != null) {
+      final numVal = num.tryParse(json['fileSize'].toString()) ?? 0;
+      if (numVal > 10000) {
+        fileSizeMbVal = numVal / (1024 * 1024);
+      } else {
+        fileSizeMbVal = numVal.toDouble();
+      }
+    } else if (json['size'] != null) {
+      final numVal = num.tryParse(json['size'].toString()) ?? 0;
+      if (numVal > 10000) {
+        fileSizeMbVal = numVal / (1024 * 1024);
+      } else {
+        fileSizeMbVal = numVal.toDouble();
+      }
     }
 
     // 6. CreatedAt Resolution
@@ -147,7 +181,8 @@ class LiveRecordModel {
       liveClassUrl: liveClassUrlVal,
       recordingFileUrl: recordingUrlVal,
       duration: durationVal,
-      status: json['status']?.toString() ?? 'Active',
+      fileSizeMb: fileSizeMbVal,
+      status: json['status']?.toString() ?? 'pending',
       createdAt: parsedDate,
     );
   }
@@ -158,6 +193,7 @@ class LiveRecordModel {
       'courseId': courseId,
       'customCourseId': customCourseId,
       'courseTitle': courseTitle,
+      'courseName': courseTitle,
       'thumbnail': thumbnail,
       'category': category,
       'moduleId': moduleId,
@@ -165,11 +201,53 @@ class LiveRecordModel {
       'lessonId': lessonId,
       'lessonTitle': lessonTitle,
       'liveClassUrl': liveClassUrl,
+      'streamUrl': liveClassUrl,
       'recordingFileUrl': recordingFileUrl,
+      'recordingUrl': recordingFileUrl,
       'duration': duration,
+      'fileSizeMb': fileSizeMb,
+      'fileSize': fileSizeMb > 0 ? (fileSizeMb * 1024 * 1024).round() : 0,
       'status': status,
       'createdAt': createdAt?.toIso8601String(),
     };
+  }
+
+  LiveRecordModel copyWith({
+    String? id,
+    String? courseId,
+    String? customCourseId,
+    String? courseTitle,
+    String? thumbnail,
+    String? category,
+    String? moduleId,
+    String? moduleName,
+    String? lessonId,
+    String? lessonTitle,
+    String? liveClassUrl,
+    String? recordingFileUrl,
+    int? duration,
+    double? fileSizeMb,
+    String? status,
+    DateTime? createdAt,
+  }) {
+    return LiveRecordModel(
+      id: id ?? this.id,
+      courseId: courseId ?? this.courseId,
+      customCourseId: customCourseId ?? this.customCourseId,
+      courseTitle: courseTitle ?? this.courseTitle,
+      thumbnail: thumbnail ?? this.thumbnail,
+      category: category ?? this.category,
+      moduleId: moduleId ?? this.moduleId,
+      moduleName: moduleName ?? this.moduleName,
+      lessonId: lessonId ?? this.lessonId,
+      lessonTitle: lessonTitle ?? this.lessonTitle,
+      liveClassUrl: liveClassUrl ?? this.liveClassUrl,
+      recordingFileUrl: recordingFileUrl ?? this.recordingFileUrl,
+      duration: duration ?? this.duration,
+      fileSizeMb: fileSizeMb ?? this.fileSizeMb,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
+    );
   }
 
   bool get hasRecording => recordingFileUrl.trim().isNotEmpty;
@@ -182,6 +260,24 @@ class LiveRecordModel {
     final secs = duration % 60;
     if (secs == 0) return '$mins min';
     return '${mins}m ${secs}s';
+  }
+
+  String get formattedDurationMMSS {
+    final mins = (duration ~/ 60).toString().padLeft(2, '0');
+    final secs = (duration % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
+
+  String get formattedFileSize {
+    if (fileSizeMb > 0) {
+      return '${fileSizeMb.toStringAsFixed(2)} MB';
+    }
+    if (duration > 0) {
+      // average 720p/1080p stream ~ 0.45 MB/sec
+      final estimate = (duration * 0.45).clamp(2.5, 450.0);
+      return '${estimate.toStringAsFixed(2)} MB';
+    }
+    return '0.00 MB';
   }
 
   String get formattedDate {

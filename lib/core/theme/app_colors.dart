@@ -47,9 +47,9 @@ class AppColors {
   // ---------------------------------------------------------------------------
   // Borders, Lines & Dividers
   // ---------------------------------------------------------------------------
-  static const Color border = Color(0xFFE5E7EB); // Subtle Slate border
-  static const Color borderLight = Color(0xFFF3F4F6);
-  static const Color divider = Color(0xFFE5E7EB);
+  static const Color border = Color(0xFFE2E8F0); // Soft subtle modern border
+  static const Color borderLight = Color(0xFFF1F5F9);
+  static const Color divider = Color(0xFFE2E8F0);
 
   // ---------------------------------------------------------------------------
   // Semantic Status Colors

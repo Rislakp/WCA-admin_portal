@@ -11,16 +11,20 @@ class EmptySubscriptionWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Center(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
         constraints: const BoxConstraints(maxWidth: 450),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: theme.cardColor,
           borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: theme.dividerColor),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
               blurRadius: 16,
               offset: const Offset(0, 8),
             ),
@@ -48,7 +52,7 @@ class EmptySubscriptionWidget extends StatelessWidget {
               style: GoogleFonts.inter(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
-                color: const Color(0xFF111827),
+                color: theme.colorScheme.onSurface,
               ),
             ),
             const SizedBox(height: 10),
@@ -57,7 +61,7 @@ class EmptySubscriptionWidget extends StatelessWidget {
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
                 fontSize: 15,
-                color: const Color(0xFF4B5563),
+                color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? const Color(0xFF4B5563),
                 height: 1.5,
               ),
             ),

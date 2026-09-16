@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../models/course_model.dart';
 import '../admin/service/course/course_api_service.dart';
 
 class CourseProvider extends ChangeNotifier {
@@ -62,7 +61,17 @@ class CourseProvider extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     try {
-      final created = await _apiService.createCourse(course);
+      final created = await _apiService.createCourse(
+        course: course,
+        courseTitle: course.title,
+        instructor: course.instructor,
+        category: course.category,
+        price: course.price,
+        duration: course.duration,
+        status: course.status,
+        description: course.description,
+        courseBanner: course.courseBanner,
+      );
       _allCourses.insert(0, created);
     } catch (e) {
       debugPrint('Error adding course: $e');
@@ -77,7 +86,18 @@ class CourseProvider extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     try {
-      final updated = await _apiService.updateCourse(course);
+      final updated = await _apiService.updateCourse(
+        course: course,
+        id: course.id,
+        courseTitle: course.title,
+        instructor: course.instructor,
+        category: course.category,
+        price: course.price,
+        duration: course.duration,
+        status: course.status,
+        description: course.description,
+        courseBanner: course.courseBanner,
+      );
       final index = _allCourses.indexWhere((c) => c.id == course.id);
       if (index != -1) {
         _allCourses[index] = updated;

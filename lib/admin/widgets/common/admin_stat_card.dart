@@ -20,7 +20,7 @@ class AdminStatCard extends StatelessWidget {
         ? (theme.cardTheme.color ?? theme.colorScheme.surface)
         : AppColors.cardBackground;
     final cardBorder = isDark
-        ? (theme.dividerTheme.color ?? const Color(0xFF334155))
+        ? (theme.dividerTheme.color ?? const Color(0xFF1E293B))
         : AppColors.border;
 
     final titleColor = isDark

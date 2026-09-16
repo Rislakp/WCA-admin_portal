@@ -338,6 +338,57 @@ class CourseContentProvider extends ChangeNotifier {
       });
     }
 
+    // Deduplicate and strictly separate pdfFiles, assignmentFiles, and generic attachments
+    final Set<String> seenPdfUrls = {};
+    for (var f in parsedPdfFiles) {
+      final u = (f['secure_url'] ?? f['url'] ?? f['name'] ?? '').toString().trim();
+      if (u.isNotEmpty) seenPdfUrls.add(u);
+    }
+    final Set<String> seenAsgnUrls = {};
+    for (var f in parsedAssignmentFiles) {
+      final u = (f['secure_url'] ?? f['url'] ?? f['name'] ?? '').toString().trim();
+      if (u.isNotEmpty) seenAsgnUrls.add(u);
+    }
+
+    final List<Map<String, dynamic>> pureAttachments = [];
+    for (var att in parsedAttachments) {
+      final name = (att['name'] ?? att['title'] ?? '').toString().toLowerCase();
+      final cat = (att['category'] ?? att['type'] ?? '').toString().toLowerCase();
+      final u = (att['secure_url'] ?? att['url'] ?? att['name'] ?? '').toString().trim();
+
+      final isAssignment = cat.contains('assign') ||
+          name.contains('assign') ||
+          cat.contains('task') ||
+          name.contains('task') ||
+          cat.contains('worksheet') ||
+          name.contains('worksheet') ||
+          name.contains('homework');
+      final isPdfNote = !isAssignment &&
+          (cat.contains('pdf') ||
+              cat.contains('note') ||
+              name.contains('notes') ||
+              name.contains('study') ||
+              name.endsWith('.pdf'));
+
+      if (isAssignment) {
+        if (u.isNotEmpty && !seenAsgnUrls.contains(u)) {
+          seenAsgnUrls.add(u);
+          parsedAssignmentFiles.add(att);
+        }
+      } else if (isPdfNote) {
+        if (u.isNotEmpty && !seenPdfUrls.contains(u)) {
+          seenPdfUrls.add(u);
+          parsedPdfFiles.add(att);
+        }
+      } else {
+        if (u.isNotEmpty && !seenPdfUrls.contains(u) && !seenAsgnUrls.contains(u)) {
+          pureAttachments.add(att);
+        }
+      }
+    }
+    parsedAttachments.clear();
+    parsedAttachments.addAll(pureAttachments);
+
     return LessonItem(
       id: id,
       title: title,
@@ -772,11 +823,23 @@ class CourseContentProvider extends ChangeNotifier {
   Future<void> deleteLessonAsync(String moduleId, String lessonId) async {
     final cid = courseId;
     if (cid != null && cid.isNotEmpty) {
+      final modIndex = _modules.indexWhere((m) => m.id == moduleId);
+      LessonItem? backupLesson;
+      int? backupIndex;
+      if (modIndex != -1) {
+        final idx = _modules[modIndex].lessons.indexWhere((l) => l.id == lessonId);
+        if (idx != -1) {
+          backupLesson = _modules[modIndex].lessons[idx];
+          backupIndex = idx;
+        }
+      }
+
+      deleteLesson(
+        moduleId,
+        lessonId,
+      ); // Optimistically remove from state instantly
+
       try {
-        deleteLesson(
-          moduleId,
-          lessonId,
-        ); // Optimistically remove from state instantly
         await CourseApiService().deleteLesson(
           courseId: cid,
           moduleId: moduleId,
@@ -785,6 +848,10 @@ class CourseContentProvider extends ChangeNotifier {
         await fetchLessonsForModule(moduleId);
         return;
       } catch (e) {
+        if (backupLesson != null && backupIndex != null && modIndex != -1 && modIndex < _modules.length) {
+          _modules[modIndex].lessons.insert(backupIndex, backupLesson);
+          notifyListeners();
+        }
         debugPrint('API deleteLesson failed: $e');
         rethrow;
       }
@@ -2240,7 +2307,16 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       ...lesson.pdfFiles,
       ...lesson.attachments.where((a) {
         final cat = (a['category'] ?? '').toString().toLowerCase();
-        return cat.contains('pdf') || cat.contains('note');
+        final name = (a['name'] ?? a['title'] ?? '').toString().toLowerCase();
+        final isAsgn = cat.contains('assign') ||
+            name.contains('assign') ||
+            cat.contains('task') ||
+            name.contains('task') ||
+            cat.contains('worksheet') ||
+            name.contains('worksheet') ||
+            name.contains('homework');
+        return !isAsgn &&
+            (cat.contains('pdf') || cat.contains('note') || name.endsWith('.pdf'));
       }),
     ];
     if (allPdfs.isNotEmpty) {
@@ -2298,9 +2374,14 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       ...lesson.assignmentFiles,
       ...lesson.attachments.where((a) {
         final cat = (a['category'] ?? '').toString().toLowerCase();
-        return cat.contains('assignment') ||
+        final name = (a['name'] ?? a['title'] ?? '').toString().toLowerCase();
+        return cat.contains('assign') ||
+            name.contains('assign') ||
             cat.contains('task') ||
-            cat.contains('worksheet');
+            name.contains('task') ||
+            cat.contains('worksheet') ||
+            name.contains('worksheet') ||
+            name.contains('homework');
       }),
     ];
     if (allAssignments.isNotEmpty) {
@@ -2335,6 +2416,24 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             borderColor: borderColor,
             isPdf: true,
             isAssignment: true,
+            onPreview: () {
+              final target = asgnUrl.isNotEmpty
+                  ? asgnUrl
+                  : lesson.mediaUrlOrPath;
+              if (target.toLowerCase().endsWith('.pdf')) {
+                PDFPreviewScreen.show(
+                  context,
+                  pdfUrl: getSafeFileUrl(target),
+                  title: asgnTitle,
+                );
+              } else {
+                DocumentViewerUtils.launchDocumentUrl(
+                  context,
+                  getSafeFileUrl(target),
+                  title: asgnTitle,
+                );
+              }
+            },
             onAction: () {
               final target = asgnUrl.isNotEmpty
                   ? asgnUrl
@@ -2353,11 +2452,19 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     // ── Generic attachments (not categorised above) ───────────────────────────
     final uncategorised = lesson.attachments.where((a) {
       final cat = (a['category'] ?? '').toString().toLowerCase();
-      return !cat.contains('pdf') &&
-          !cat.contains('note') &&
-          !cat.contains('assignment') &&
-          !cat.contains('task') &&
-          !cat.contains('worksheet');
+      final name = (a['name'] ?? a['title'] ?? '').toString().toLowerCase();
+      final isAsgn = cat.contains('assign') ||
+          name.contains('assign') ||
+          cat.contains('task') ||
+          name.contains('task') ||
+          cat.contains('worksheet') ||
+          name.contains('worksheet') ||
+          name.contains('homework');
+      final isPdf = !isAsgn &&
+          (cat.contains('pdf') ||
+              cat.contains('note') ||
+              name.endsWith('.pdf'));
+      return !isAsgn && !isPdf;
     }).toList();
     if (uncategorised.isNotEmpty) {
       if (sections.isNotEmpty) sections.add(const SizedBox(height: 14));
@@ -2605,6 +2712,68 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     ModuleContent module,
     LessonItem lesson,
   ) {
+    final List<Map<String, String>> videosList = [];
+    for (var vp in lesson.videoParts) {
+      videosList.add({
+        'title': (vp['title'] ?? vp['name'] ?? 'Video Part').toString(),
+        'size': (vp['subtitle'] ?? vp['size'] ?? 'HD Video Content').toString(),
+        'url': (vp['url'] ?? vp['secure_url'] ?? vp['path'] ?? '').toString(),
+      });
+    }
+
+    final List<Map<String, String>> pdfsList = [];
+    for (var pdf in lesson.pdfFiles) {
+      pdfsList.add({
+        'title': (pdf['name'] ?? pdf['title'] ?? 'PDF Document').toString(),
+        'size': (pdf['size'] ?? pdf['subtitle'] ?? 'PDF Document').toString(),
+        'url': (pdf['url'] ?? pdf['secure_url'] ?? pdf['path'] ?? '').toString(),
+      });
+    }
+
+    final List<Map<String, String>> assignmentsList = [];
+    for (var asgn in lesson.assignmentFiles) {
+      assignmentsList.add({
+        'title': (asgn['name'] ?? asgn['title'] ?? 'Assignment Worksheet').toString(),
+        'size': (asgn['size'] ?? asgn['subtitle'] ?? 'Assignment Worksheet').toString(),
+        'url': (asgn['url'] ?? asgn['secure_url'] ?? asgn['path'] ?? '').toString(),
+      });
+    }
+
+    for (var att in lesson.attachments) {
+      final name = (att['name'] ?? att['title'] ?? '').toString();
+      final cat = (att['category'] ?? '').toString().toLowerCase();
+      final url = (att['url'] ?? att['secure_url'] ?? att['path'] ?? '').toString();
+      final isAsgn = cat.contains('assign') ||
+          name.toLowerCase().contains('assign') ||
+          cat.contains('task') ||
+          name.toLowerCase().contains('task') ||
+          cat.contains('worksheet') ||
+          name.toLowerCase().contains('worksheet') ||
+          name.toLowerCase().contains('homework');
+      final isPdf = !isAsgn &&
+          (cat.contains('pdf') ||
+              cat.contains('note') ||
+              name.toLowerCase().endsWith('.pdf'));
+
+      if (isAsgn) {
+        if (!assignmentsList.any((a) => a['url'] == url || a['title'] == name)) {
+          assignmentsList.add({
+            'title': name.isNotEmpty ? name : 'Assignment Worksheet',
+            'size': (att['size'] ?? 'Assignment Worksheet').toString(),
+            'url': url,
+          });
+        }
+      } else if (isPdf) {
+        if (!pdfsList.any((p) => p['url'] == url || p['title'] == name)) {
+          pdfsList.add({
+            'title': name.isNotEmpty ? name : 'PDF Document',
+            'size': (att['size'] ?? 'PDF Document').toString(),
+            'url': url,
+          });
+        }
+      }
+    }
+
     UnifiedLessonActionModal.showViewModal(
       context: context,
       title: lesson.title,
@@ -2613,54 +2782,100 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       status: lesson.status,
       isLocked: lesson.isLocked,
       moduleTitle: module.title,
+      description: lesson.description.isNotEmpty ? lesson.description : null,
+      meetingUrl: lesson.meetingUrl.isNotEmpty ? lesson.meetingUrl : null,
+      videos: videosList,
+      pdfs: pdfsList,
+      assignments: assignmentsList,
       onEditPressed: () => _handleEditLesson(context, provider, module, lesson),
       onDeletePressed: () =>
           _handleDeleteLesson(context, provider, module, lesson),
     );
   }
 
-  void _handleEditLesson(
+  Future<void> _handleEditLesson(
     BuildContext context,
     CourseContentProvider provider,
     ModuleContent module,
     LessonItem lesson,
-  ) {
+  ) async {
     // Build existing attachment items for prefilling the edit dialog
     final List<LessonAttachmentItem> existingAttachments = [];
 
     for (var vp in lesson.videoParts) {
       final name = (vp['title'] ?? vp['name'] ?? vp['url'] ?? 'Video')
           .toString();
+      final url = (vp['secure_url'] ?? vp['url'])?.toString();
+      final pubId = vp['public_id']?.toString();
       existingAttachments.add(
         LessonAttachmentItem(
           name: name,
           category:
               'Video Part ${existingAttachments.where((a) => a.category.contains('Video')).length + 1}',
           sizeInBytes: 0,
+          secureUrl: url,
+          publicId: pubId,
+          resourceType: 'video',
+          isUploaded: url != null && url.isNotEmpty,
         ),
       );
     }
     for (var pdf in lesson.pdfFiles) {
       final name = (pdf['name'] ?? pdf['title'] ?? pdf['url'] ?? 'PDF Notes')
           .toString();
+      final url = (pdf['secure_url'] ?? pdf['url'])?.toString();
+      final pubId = pdf['public_id']?.toString();
       existingAttachments.add(
-        LessonAttachmentItem(name: name, category: 'PDF Notes', sizeInBytes: 0),
+        LessonAttachmentItem(
+          name: name,
+          category: 'PDF Notes',
+          sizeInBytes: 0,
+          secureUrl: url,
+          publicId: pubId,
+          resourceType: 'raw',
+          isUploaded: url != null && url.isNotEmpty,
+        ),
       );
     }
     for (var asgn in lesson.assignmentFiles) {
       final name =
           (asgn['name'] ?? asgn['title'] ?? asgn['url'] ?? 'Assignment')
               .toString();
+      final url = (asgn['secure_url'] ?? asgn['url'])?.toString();
+      final pubId = asgn['public_id']?.toString();
       existingAttachments.add(
         LessonAttachmentItem(
           name: name,
           category: 'Assignment',
           sizeInBytes: 0,
+          secureUrl: url,
+          publicId: pubId,
+          resourceType: 'raw',
+          isUploaded: url != null && url.isNotEmpty,
         ),
       );
     }
+    for (var att in lesson.attachments) {
+      final name = (att['name'] ?? att['title'] ?? att['url'] ?? 'Attachment').toString();
+      final cat = (att['category'] ?? 'Attachment').toString();
+      final url = (att['secure_url'] ?? att['url'])?.toString();
+      final pubId = att['public_id']?.toString();
+      if (!existingAttachments.any((a) => a.name == name || (url != null && url.isNotEmpty && a.secureUrl == url))) {
+        existingAttachments.add(
+          LessonAttachmentItem(
+            name: name,
+            category: cat.isNotEmpty ? cat : 'Attachment',
+            sizeInBytes: 0,
+            secureUrl: url,
+            publicId: pubId,
+            resourceType: 'raw',
+            isUploaded: url != null && url.isNotEmpty,
+          ),
+        );
+      }
+    }
 
-    UnifiedLessonActionModal.showEditModal(
+    final result = await UnifiedLessonActionModal.showEditModal(
       context: context,
       courseId: provider.courseId,
       moduleId: module.id,
@@ -2677,16 +2892,11 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
           ? existingAttachments
           : null,
       lesson: lesson,
-      onSave: (newTitle, newType, newStatus) {
-        provider.updateLessonAsync(
-          moduleId: module.id,
-          lessonId: lesson.id,
-          newTitle: newTitle,
-          newType: newType,
-          newStatus: newStatus,
-        );
-      },
     );
+
+    if (result == true && context.mounted) {
+      await provider.fetchLessonsForModule(module.id);
+    }
   }
 
   void _handleDeleteLesson(

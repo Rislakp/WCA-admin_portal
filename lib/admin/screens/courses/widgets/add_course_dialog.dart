@@ -19,7 +19,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
   String _instructor = '';
   String _category = 'Materia Medica';
   double _price = 0.0;
-  String _duration = '~10 Months';
+  String _duration = '';
   int _students = 0;
   String _status = 'Published';
   String _description = '';
@@ -237,9 +237,13 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                           // Duration
                           TextFormField(
                             initialValue: _duration,
-                            decoration: const InputDecoration(labelText: 'Duration', prefixIcon: Icon(Icons.schedule, size: 18)),
+                            decoration: const InputDecoration(
+                              labelText: 'Duration',
+                              hintText: 'e.g. ~6 Months',
+                              prefixIcon: Icon(Icons.timer_outlined, size: 20),
+                            ),
                             validator: (v) => v == null || v.trim().isEmpty ? 'Duration is required' : null,
-                            onSaved: (v) => _duration = v?.trim() ?? '~10 Months',
+                            onSaved: (v) => _duration = v?.trim() ?? '',
                           ),
                           const SizedBox(height: 16),
                           // Dropdown of Illustration Icon

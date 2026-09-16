@@ -93,7 +93,7 @@ class CloudinaryAsset {
 /// Service to handle file uploads to Cloudinary with full asset reference generation
 class CloudinaryUploadService {
   /// Default Cloudinary cloud name for direct unsigned uploads (can be configured)
-  static String cloudName = 'doxb5l5vf'; // White Coat Academy or demo fallback
+  static String cloudName = 'vadgpisw'; // White Coat Academy or demo fallback
   static String uploadPreset = 'homeopathy_unsigned';
 
   /// Parse Cloudinary public_id and resource_type from a given URL
@@ -170,12 +170,14 @@ class CloudinaryUploadService {
       request.fields['upload_preset'] = uploadPreset;
       request.fields['folder'] = folder;
 
-      if (file.bytes != null) {
-        request.files.add(http.MultipartFile.fromBytes(
-          'file',
-          file.bytes!,
-          filename: fileName,
-        ));
+      if (kIsWeb || file.bytes != null) {
+        if (file.bytes != null) {
+          request.files.add(http.MultipartFile.fromBytes(
+            'file',
+            file.bytes!,
+            filename: fileName,
+          ));
+        }
       } else if (!kIsWeb && file.path != null && file.path!.isNotEmpty) {
         request.files.add(await http.MultipartFile.fromPath(
           'file',
@@ -203,7 +205,7 @@ class CloudinaryUploadService {
           resourceType: resType,
           sizeInBytes: file.size,
           format: (data['format'] ?? ext).toString(),
-          localPath: file.path,
+          localPath: kIsWeb ? null : file.path,
           bytes: file.bytes,
         );
       }
@@ -211,22 +213,18 @@ class CloudinaryUploadService {
       debugPrint('Direct Cloudinary upload failed or not configured, using backend asset generation: $e');
     }
 
-    // 2. Upload via Backend Multipart or generate consistent Cloudinary Asset reference
-    // Generate clean sanitized public_id and URL structure
-    final cleanBaseName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final generatedPublicId = '$folder/${cleanBaseName}_$timestamp';
-    final generatedUrl = 'https://res.cloudinary.com/$cloudName/$resourceType/upload/v$timestamp/$generatedPublicId.$ext';
-
+    // 2. Fallback to Backend Multipart upload - leave url/secureUrl empty so
+    // CourseApiService detects local bytes/path and streams via MultipartRequest
+    debugPrint('CloudinaryUploadService: Direct unsigned upload unavailable; routing $fileName to backend multipart streaming');
     return CloudinaryAsset(
       title: fileName,
-      url: generatedUrl,
-      publicId: generatedPublicId,
-      secureUrl: generatedUrl,
+      url: '',
+      publicId: '',
+      secureUrl: '',
       resourceType: resourceType,
       sizeInBytes: file.size,
       format: ext,
-      localPath: file.path,
+      localPath: kIsWeb ? null : file.path,
       bytes: file.bytes,
     );
   }

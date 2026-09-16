@@ -45,7 +45,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
       text: c != null && c.price > 0 ? c.price.toStringAsFixed(0) : '',
     );
     _durationController = TextEditingController(
-      text: c != null && c.duration.isNotEmpty ? c.duration : '~6 Months',
+      text: c != null && c.duration.isNotEmpty ? c.duration : '',
     );
     _descriptionController = TextEditingController(text: c?.description ?? '');
     _bannerFileName = c?.courseBanner;
@@ -65,6 +65,18 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
   void _onSave() async {
     if (!_formKey.currentState!.validate()) return;
     _formKey.currentState!.save();
+
+    if (_isUploadingBanner) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Banner image is still uploading to Cloudinary, please wait a moment..."),
+          backgroundColor: Colors.orange,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
 
     final title = _titleController.text.trim();
     final instructor = _instructorController.text.trim();
@@ -132,7 +144,6 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to save course: $e'),
@@ -140,6 +151,10 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
             behavior: SnackBarBehavior.floating,
           ),
         );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
       }
     }
   }
@@ -166,7 +181,6 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
           if (mounted) {
             setState(() {
               _bannerFileName = asset.secureUrl;
-              _isUploadingBanner = false;
             });
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -179,8 +193,10 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
           }
         } catch (uploadErr) {
           debugPrint("Banner upload error: $uploadErr");
+        } finally {
           if (mounted) {
             setState(() => _isUploadingBanner = false);
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
           }
         }
       }
@@ -202,7 +218,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
         borderRadius: BorderRadius.circular(16),
       ),
       elevation: 6,
-      backgroundColor: AppColors.surface,
+      backgroundColor: Theme.of(context).cardColor,
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -237,7 +253,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                       Text(
                         isEditing ? 'Edit Course' : 'Add New Course',
                         style: AppTextStyles.titleMedium.copyWith(
-                          color: AppColors.textPrimary,
+                          color: Theme.of(context).colorScheme.onSurface,
                           fontWeight: FontWeight.w700,
                           fontSize: 18,
                         ),
@@ -247,14 +263,14 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                   IconButton(
                     onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close_rounded),
-                    color: AppColors.textMuted,
+                    color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                     tooltip: 'Close',
                   ),
                 ],
               ),
 
               const SizedBox(height: 14),
-              const Divider(height: 1, color: AppColors.border),
+              Divider(height: 1, color: Theme.of(context).dividerColor),
               const SizedBox(height: 18),
 
               // FORM FIELDS
@@ -269,7 +285,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                         Text(
                           'Course Banner / Thumbnail',
                           style: AppTextStyles.labelMedium.copyWith(
-                            color: AppColors.textPrimary,
+                            color: Theme.of(context).colorScheme.onSurface,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -281,9 +297,9 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 14, vertical: 12),
                             decoration: BoxDecoration(
-                              color: AppColors.scaffoldBg,
+                              color: Theme.of(context).scaffoldBackgroundColor,
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: AppColors.border),
+                              border: Border.all(color: Theme.of(context).dividerColor),
                             ),
                             child: Row(
                               children: [
@@ -324,8 +340,8 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                                         'No image chosen (Default banner)',
                                     style: AppTextStyles.bodyMedium.copyWith(
                                       color: _bannerFileName == null
-                                          ? AppColors.textMuted
-                                          : AppColors.textPrimary,
+                                          ? Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7)
+                                          : Theme.of(context).colorScheme.onSurface,
                                       fontSize: 13,
                                     ),
                                     overflow: TextOverflow.ellipsis,
@@ -342,7 +358,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                         Text(
                           'Student Portal Visibility',
                           style: AppTextStyles.labelMedium.copyWith(
-                            color: AppColors.textPrimary,
+                            color: Theme.of(context).colorScheme.onSurface,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -350,9 +366,9 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                         Container(
                           padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(
-                            color: AppColors.scaffoldBg,
+                            color: Theme.of(context).scaffoldBackgroundColor,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: AppColors.border),
+                            border: Border.all(color: Theme.of(context).dividerColor),
                           ),
                           child: Row(
                             children: [
@@ -376,7 +392,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                                           size: 16,
                                           color: _status.toLowerCase() == 'published'
                                               ? Colors.white
-                                              : AppColors.textMuted,
+                                              : Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
@@ -384,7 +400,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                                           style: TextStyle(
                                             color: _status.toLowerCase() == 'published'
                                                 ? Colors.white
-                                                : AppColors.textSecondary,
+                                                : Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                                             fontWeight: FontWeight.w600,
                                             fontSize: 12,
                                           ),
@@ -414,7 +430,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                                           size: 16,
                                           color: _status.toLowerCase() != 'published'
                                               ? Colors.white
-                                              : AppColors.textMuted,
+                                              : Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
@@ -422,7 +438,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                                           style: TextStyle(
                                             color: _status.toLowerCase() != 'published'
                                                 ? Colors.white
-                                                : AppColors.textSecondary,
+                                                : Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                                             fontWeight: FontWeight.w600,
                                             fontSize: 12,
                                           ),
@@ -442,7 +458,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                         Text(
                           'Course Title',
                           style: AppTextStyles.labelMedium.copyWith(
-                            color: AppColors.textPrimary,
+                            color: Theme.of(context).colorScheme.onSurface,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -453,27 +469,27 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                           decoration: InputDecoration(
                             hintText: 'e.g. Advanced Materia Medica & Clinical Practice',
                             hintStyle: AppTextStyles.bodyMedium.copyWith(
-                              color: AppColors.textMuted,
+                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
                               fontSize: 13,
                             ),
-                            prefixIcon: const Icon(
+                            prefixIcon: Icon(
                               Icons.book_outlined,
                               size: 18,
-                              color: AppColors.textMuted,
+                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
                             ),
                             filled: true,
-                            fillColor: AppColors.scaffoldBg,
+                            fillColor: Theme.of(context).scaffoldBackgroundColor,
                             contentPadding: const EdgeInsets.symmetric(
                               vertical: 12,
                               horizontal: 14,
                             ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: AppColors.border),
+                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: AppColors.border),
+                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -497,7 +513,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                         Text(
                           'Instructor',
                           style: AppTextStyles.labelMedium.copyWith(
-                            color: AppColors.textPrimary,
+                            color: Theme.of(context).colorScheme.onSurface,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -508,27 +524,27 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                           decoration: InputDecoration(
                             hintText: 'e.g. Dr. A. K. Sharma',
                             hintStyle: AppTextStyles.bodyMedium.copyWith(
-                              color: AppColors.textMuted,
+                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
                               fontSize: 13,
                             ),
-                            prefixIcon: const Icon(
+                            prefixIcon: Icon(
                               Icons.person_outline_rounded,
                               size: 18,
-                              color: AppColors.textMuted,
+                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
                             ),
                             filled: true,
-                            fillColor: AppColors.scaffoldBg,
+                            fillColor: Theme.of(context).scaffoldBackgroundColor,
                             contentPadding: const EdgeInsets.symmetric(
                               vertical: 12,
                               horizontal: 14,
                             ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: AppColors.border),
+                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: AppColors.border),
+                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -552,7 +568,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                         Text(
                           'Price (₹)',
                           style: AppTextStyles.labelMedium.copyWith(
-                            color: AppColors.textPrimary,
+                            color: Theme.of(context).colorScheme.onSurface,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -564,27 +580,27 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                           decoration: InputDecoration(
                             hintText: 'e.g. 4999',
                             hintStyle: AppTextStyles.bodyMedium.copyWith(
-                              color: AppColors.textMuted,
+                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
                               fontSize: 13,
                             ),
-                            prefixIcon: const Icon(
+                            prefixIcon: Icon(
                               Icons.currency_rupee_rounded,
                               size: 18,
-                              color: AppColors.textMuted,
+                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
                             ),
                             filled: true,
-                            fillColor: AppColors.scaffoldBg,
+                            fillColor: Theme.of(context).scaffoldBackgroundColor,
                             contentPadding: const EdgeInsets.symmetric(
                               vertical: 12,
                               horizontal: 14,
                             ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: AppColors.border),
+                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: AppColors.border),
+                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -611,7 +627,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                         Text(
                           'Course Duration',
                           style: AppTextStyles.labelMedium.copyWith(
-                            color: AppColors.textPrimary,
+                            color: Theme.of(context).colorScheme.onSurface,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -622,27 +638,27 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                           decoration: InputDecoration(
                             hintText: 'e.g. ~6 Months',
                             hintStyle: AppTextStyles.bodyMedium.copyWith(
-                              color: AppColors.textMuted,
+                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
                               fontSize: 13,
                             ),
-                            prefixIcon: const Icon(
-                              Icons.schedule_rounded,
-                              size: 18,
-                              color: AppColors.textMuted,
+                            prefixIcon: Icon(
+                              Icons.timer_outlined,
+                              size: 20,
+                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
                             ),
                             filled: true,
-                            fillColor: AppColors.scaffoldBg,
+                            fillColor: Theme.of(context).scaffoldBackgroundColor,
                             contentPadding: const EdgeInsets.symmetric(
                               vertical: 12,
                               horizontal: 14,
                             ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: AppColors.border),
+                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: AppColors.border),
+                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -660,7 +676,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                         Text(
                           'Description',
                           style: AppTextStyles.labelMedium.copyWith(
-                            color: AppColors.textPrimary,
+                            color: Theme.of(context).colorScheme.onSurface,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -672,23 +688,23 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                           decoration: InputDecoration(
                             hintText: 'Enter course overview and summary...',
                             hintStyle: AppTextStyles.bodyMedium.copyWith(
-                              color: AppColors.textMuted,
+                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
                               fontSize: 13,
                             ),
                             alignLabelWithHint: true,
                             filled: true,
-                            fillColor: AppColors.scaffoldBg,
+                            fillColor: Theme.of(context).scaffoldBackgroundColor,
                             contentPadding: const EdgeInsets.symmetric(
                               vertical: 12,
                               horizontal: 14,
                             ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: AppColors.border),
+                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: AppColors.border),
+                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -706,7 +722,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
               ),
 
               const SizedBox(height: 18),
-              const Divider(height: 1, color: AppColors.border),
+              Divider(height: 1, color: Theme.of(context).dividerColor),
               const SizedBox(height: 18),
 
               // FOOTER BUTTONS
@@ -716,8 +732,8 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                   OutlinedButton(
                     onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.textSecondary,
-                      side: const BorderSide(color: AppColors.border),
+                      foregroundColor: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                      side: BorderSide(color: Theme.of(context).dividerColor),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
                         vertical: 12,

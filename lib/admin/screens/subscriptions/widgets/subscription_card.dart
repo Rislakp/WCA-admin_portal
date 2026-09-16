@@ -26,6 +26,8 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final p = widget.plan;
     final isPopular = p.isPopular || p.billingCycle.toLowerCase() == 'quarterly';
 
@@ -39,19 +41,21 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
         transform: Matrix4.identity()
           ..translate(0.0, _isHovered ? -4.0 : 0.0),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: theme.cardColor,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: isPopular
                 ? AppColors.accent
-                : (_isHovered ? AppColors.primary.withValues(alpha: 0.4) : const Color(0xFFE2E8F0)),
+                : (_isHovered
+                    ? (isDark ? const Color(0xFF90CAF9).withValues(alpha: 0.4) : AppColors.primary.withValues(alpha: 0.4))
+                    : theme.dividerColor),
             width: isPopular ? 2.5 : 1.2,
           ),
           boxShadow: [
             BoxShadow(
               color: isPopular
                   ? AppColors.accent.withValues(alpha: _isHovered ? 0.25 : 0.12)
-                  : Colors.black.withValues(alpha: _isHovered ? 0.08 : 0.04),
+                  : Colors.black.withValues(alpha: _isHovered ? (isDark ? 0.3 : 0.08) : (isDark ? 0.15 : 0.04)),
               blurRadius: _isHovered ? 20 : 12,
               offset: _isHovered ? const Offset(0, 8) : const Offset(0, 4),
             ),
@@ -125,7 +129,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                               style: GoogleFonts.inter(
                                 fontSize: 19,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.primary,
+                                color: isDark ? const Color(0xFF90CAF9) : AppColors.primary,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -137,13 +141,13 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
                               color: p.isActive
-                                  ? const Color(0xFFDCFCE7)
-                                  : const Color(0xFFF1F5F9),
+                                  ? const Color(0xFF10B981).withValues(alpha: 0.15)
+                                  : (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(
                                 color: p.isActive
-                                    ? const Color(0xFF86EFAC)
-                                    : const Color(0xFFCBD5E1),
+                                    ? const Color(0xFF10B981).withValues(alpha: 0.4)
+                                    : theme.dividerColor,
                               ),
                             ),
                             child: Text(
@@ -151,8 +155,8 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                               style: GoogleFonts.inter(
                                 fontSize: 11.5,
                                 color: p.isActive
-                                    ? const Color(0xFF15803D)
-                                    : const Color(0xFF64748B),
+                                    ? const Color(0xFF34D399)
+                                    : (theme.textTheme.bodyMedium?.color ?? const Color(0xFF64748B)),
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -171,7 +175,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                           style: GoogleFonts.inter(
                             fontSize: 32,
                             fontWeight: FontWeight.w900,
-                            color: const Color(0xFF0F172A),
+                            color: theme.colorScheme.onSurface,
                             letterSpacing: -0.5,
                           ),
                         ),
@@ -180,7 +184,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                           '/ ${p.billingCycle.toLowerCase()}',
                           style: GoogleFonts.inter(
                             fontSize: 14,
-                            color: const Color(0xFF64748B),
+                            color: theme.textTheme.bodyMedium?.color ?? const Color(0xFF64748B),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -193,7 +197,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                       p.description,
                       style: GoogleFonts.inter(
                         fontSize: 13.5,
-                        color: const Color(0xFF475569),
+                        color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.8) ?? const Color(0xFF475569),
                         height: 1.4,
                       ),
                       maxLines: 2,
@@ -201,7 +205,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                     ),
                     const SizedBox(height: 16),
 
-                    const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                    Divider(height: 1, color: theme.dividerColor),
                     const SizedBox(height: 16),
 
                     // Feature Checklist Section
@@ -210,7 +214,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                       style: GoogleFonts.inter(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
+                        color: isDark ? const Color(0xFF90CAF9) : AppColors.primary,
                         letterSpacing: 0.3,
                       ),
                     ),
@@ -240,7 +244,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                                     p.features[index],
                                     style: GoogleFonts.inter(
                                       fontSize: 13,
-                                      color: const Color(0xFF334155),
+                                      color: theme.colorScheme.onSurface,
                                       height: 1.3,
                                     ),
                                     maxLines: 2,
@@ -279,9 +283,9 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                               ),
                             ),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.primary,
+                              foregroundColor: isDark ? const Color(0xFF90CAF9) : AppColors.primary,
                               side: BorderSide(
-                                color: AppColors.primary.withValues(alpha: 0.4),
+                                color: (isDark ? const Color(0xFF90CAF9) : AppColors.primary).withValues(alpha: 0.4),
                               ),
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(
@@ -306,7 +310,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                           tooltip: 'Delete Plan',
                           color: const Color(0xFFEF4444),
                           style: IconButton.styleFrom(
-                            backgroundColor: const Color(0xFFFEE2E2),
+                            backgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.15),
                             padding: const EdgeInsets.all(10),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),

@@ -44,10 +44,10 @@ class AppColors {
   static const Color textOnPrimary = Color(0xFFFFFFFF);
   static const Color textOnAccent = Color(0xFFFFFFFF);
   
-  // Borders & Dividers
-  static const Color border = Color(0xFFE5E7EB);
-  static const Color borderLight = Color(0xFFF3F4F6);
-  static const Color divider = Color(0xFFE5E7EB);
+  // Borders & Dividers (Clean modern soft grey)
+  static const Color border = Color(0xFFE2E8F0);
+  static const Color borderLight = Color(0xFFF1F5F9);
+  static const Color divider = Color(0xFFE2E8F0);
   
   // Status Colors
   static const Color success = Color(0xFF10B981);

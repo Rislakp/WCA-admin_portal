@@ -703,6 +703,24 @@ class UnifiedLessonActionModal {
                                       ),
                                       IconButton(
                                         icon: const Icon(
+                                          Icons.visibility_outlined,
+                                          size: 18,
+                                          color: Colors.blue,
+                                        ),
+                                        tooltip: "View Worksheet",
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(),
+                                        onPressed: () {
+                                          DocumentViewerUtils.launchDocumentUrl(
+                                            context,
+                                            assignUrl?.toString(),
+                                            title: assign['title']?.toString(),
+                                          );
+                                        },
+                                      ),
+                                      const SizedBox(width: 8),
+                                      IconButton(
+                                        icon: const Icon(
                                           Icons.download_rounded,
                                           size: 18,
                                           color: AppColors.primary,
@@ -801,9 +819,10 @@ class UnifiedLessonActionModal {
   }
 
   /// Opens a Pre-filled Edit Form Modal with Update button.
-  static void showEditModal({
+  static Future<bool?> showEditModal({
     required BuildContext context,
     String? courseId,
+    String? courseTitle,
     String? moduleId,
     String? lessonId,
     required String currentTitle,
@@ -816,18 +835,19 @@ class UnifiedLessonActionModal {
     String? description,
     List<LessonAttachmentItem>? initialAttachments,
     dynamic lesson,
-    required Function(
+    Function(
       String updatedTitle,
       String updatedType,
       String updatedStatus,
-    )
+    )?
     onSave,
   }) {
-    showDialog(
+    return showDialog<bool>(
       context: context,
       builder: (context) => AddLessonDialog(
         isEdit: true,
         courseId: courseId,
+        courseTitle: courseTitle,
         initialModuleId: moduleId,
         initialLessonId: lessonId,
         initialModuleTitle: moduleTitle ?? "Module Content",
@@ -847,7 +867,7 @@ class UnifiedLessonActionModal {
                   }
                 : null),
         onUpdate: (data) {
-          onSave(
+          onSave?.call(
             data['title']?.toString() ?? currentTitle,
             data['category']?.toString() ?? currentType,
             currentStatus,

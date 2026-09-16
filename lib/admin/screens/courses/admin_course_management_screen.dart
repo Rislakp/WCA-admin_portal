@@ -113,7 +113,7 @@ class _AdminCourseManagementScreenState
     }
 
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         bottom: true,
         child: SingleChildScrollView(
@@ -267,10 +267,16 @@ class _AdminCourseManagementScreenState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.softShadow,
+        border: Border.all(color: Theme.of(context).dividerColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -291,7 +297,7 @@ class _AdminCourseManagementScreenState
                 Text(
                   title,
                   style: AppTextStyles.caption.copyWith(
-                    color: AppColors.textMuted,
+                    color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                     fontSize: 12,
                   ),
                   maxLines: 1,
@@ -301,7 +307,7 @@ class _AdminCourseManagementScreenState
                 Text(
                   value,
                   style: AppTextStyles.titleMedium.copyWith(
-                    color: AppColors.textPrimary,
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontWeight: FontWeight.w700,
                     fontSize: 16,
                   ),
@@ -336,10 +342,16 @@ class _AdminCourseManagementScreenState
           return Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border),
-              boxShadow: AppColors.softShadow,
+              border: Border.all(color: Theme.of(context).dividerColor),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
             child: Row(
               children: [
@@ -350,27 +362,27 @@ class _AdminCourseManagementScreenState
                     decoration: InputDecoration(
                       hintText: 'Search courses...',
                       hintStyle: AppTextStyles.bodyMedium.copyWith(
-                        color: AppColors.textMuted,
+                        color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
                         fontSize: 13,
                       ),
-                      prefixIcon: const Icon(
+                      prefixIcon: Icon(
                         Icons.search_rounded,
-                        color: AppColors.textMuted,
+                        color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
                         size: 20,
                       ),
                       filled: true,
-                      fillColor: AppColors.scaffoldBg,
+                      fillColor: Theme.of(context).scaffoldBackgroundColor,
                       contentPadding: const EdgeInsets.symmetric(
                         vertical: 10,
                         horizontal: 14,
                       ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: AppColors.border),
+                        borderSide: BorderSide(color: Theme.of(context).dividerColor),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: AppColors.border),
+                        borderSide: BorderSide(color: Theme.of(context).dividerColor),
                       ),
                     ),
                   ),
@@ -431,10 +443,16 @@ class _AdminCourseManagementScreenState
         return Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
-            boxShadow: AppColors.softShadow,
+            border: Border.all(color: Theme.of(context).dividerColor),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -444,27 +462,27 @@ class _AdminCourseManagementScreenState
                 decoration: InputDecoration(
                   hintText: 'Search courses...',
                   hintStyle: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.textMuted,
+                    color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
                     fontSize: 13,
                   ),
-                  prefixIcon: const Icon(
+                  prefixIcon: Icon(
                     Icons.search_rounded,
-                    color: AppColors.textMuted,
+                    color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
                     size: 20,
                   ),
                   filled: true,
-                  fillColor: AppColors.scaffoldBg,
+                  fillColor: Theme.of(context).scaffoldBackgroundColor,
                   contentPadding: const EdgeInsets.symmetric(
                     vertical: 10,
                     horizontal: 14,
                   ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: AppColors.border),
+                    borderSide: BorderSide(color: Theme.of(context).dividerColor),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: AppColors.border),
+                    borderSide: BorderSide(color: Theme.of(context).dividerColor),
                   ),
                 ),
               ),
@@ -475,19 +493,20 @@ class _AdminCourseManagementScreenState
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       decoration: BoxDecoration(
-                        color: AppColors.scaffoldBg,
+                        color: Theme.of(context).scaffoldBackgroundColor,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: Theme.of(context).dividerColor),
                       ),
                       child: DropdownButton<String>(
                         isExpanded: true,
+                        dropdownColor: Theme.of(context).cardColor,
                         value: categories.contains(provider.selectedCategory)
                             ? provider.selectedCategory
                             : 'All Categories',
                         underline: const SizedBox.shrink(),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.keyboard_arrow_down_rounded,
-                          color: AppColors.textMuted,
+                          color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                         ),
                         items: categories.map((cat) {
                           return DropdownMenuItem(
@@ -495,7 +514,7 @@ class _AdminCourseManagementScreenState
                             child: Text(
                               cat,
                               style: AppTextStyles.bodySmall.copyWith(
-                                color: AppColors.textPrimary,
+                                color: Theme.of(context).colorScheme.onSurface,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -601,10 +620,16 @@ class _AdminCourseManagementScreenState
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.softShadow,
+        border: Border.all(color: Theme.of(context).dividerColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -756,7 +781,7 @@ class _AdminCourseManagementScreenState
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: Theme.of(context).cardColor,
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
@@ -791,7 +816,7 @@ class _AdminCourseManagementScreenState
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.titleSmall.copyWith(
-                    color: AppColors.textPrimary,
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontWeight: FontWeight.w700,
                     fontSize: 14,
                     height: 1.25,
@@ -800,10 +825,10 @@ class _AdminCourseManagementScreenState
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.person_outline_rounded,
                       size: 14,
-                      color: AppColors.textMuted,
+                      color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                     ),
                     const SizedBox(width: 4),
                     Expanded(
@@ -812,7 +837,7 @@ class _AdminCourseManagementScreenState
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.caption.copyWith(
-                          color: AppColors.textMuted,
+                          color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
                         ),
@@ -856,16 +881,16 @@ class _AdminCourseManagementScreenState
                     const Spacer(),
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.people_outline_rounded,
                           size: 14,
-                          color: AppColors.textMuted,
+                          color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                         ),
                         const SizedBox(width: 4),
                         Text(
                           '${course.students} Enrolled',
                           style: AppTextStyles.caption.copyWith(
-                            color: AppColors.textMuted,
+                            color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                             fontWeight: FontWeight.w600,
                             fontSize: 11,
                           ),
@@ -877,7 +902,7 @@ class _AdminCourseManagementScreenState
                   ],
                 ),
                 const SizedBox(height: 8),
-                const Divider(height: 1, color: AppColors.divider),
+                Divider(height: 1, color: Theme.of(context).dividerColor),
                 const SizedBox(height: 6),
 
                 // Action Buttons Row (View, Edit, Delete)
@@ -891,7 +916,7 @@ class _AdminCourseManagementScreenState
                         label: const Text('View'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.accent,
-                          side: const BorderSide(color: AppColors.border),
+                          side: BorderSide(color: Theme.of(context).dividerColor),
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           textStyle: AppTextStyles.caption.copyWith(
                             fontWeight: FontWeight.w700,
@@ -956,10 +981,16 @@ class _AdminCourseManagementScreenState
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.softShadow,
+        border: Border.all(color: Theme.of(context).dividerColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
@@ -974,18 +1005,18 @@ class _AdminCourseManagementScreenState
                     : MediaQuery.of(context).size.width - 340,
               ),
               child: DataTable(
-                headingRowColor: WidgetStateProperty.all(AppColors.scaffoldBg),
+                headingRowColor: WidgetStateProperty.all(Theme.of(context).scaffoldBackgroundColor),
                 horizontalMargin: 20,
                 columnSpacing: 24,
                 dataRowMaxHeight: 72,
-                columns: const [
+                columns: [
                   DataColumn(
                     label: Text(
                       'COURSE TITLE & ID',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
-                        color: AppColors.textMuted,
+                        color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                       ),
                     ),
                   ),
@@ -995,7 +1026,7 @@ class _AdminCourseManagementScreenState
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
-                        color: AppColors.textMuted,
+                        color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                       ),
                     ),
                   ),
@@ -1005,7 +1036,7 @@ class _AdminCourseManagementScreenState
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
-                        color: AppColors.textMuted,
+                        color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                       ),
                     ),
                   ),
@@ -1015,7 +1046,7 @@ class _AdminCourseManagementScreenState
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
-                        color: AppColors.textMuted,
+                        color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                       ),
                     ),
                   ),
@@ -1025,7 +1056,7 @@ class _AdminCourseManagementScreenState
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
-                        color: AppColors.textMuted,
+                        color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                       ),
                     ),
                   ),
@@ -1035,7 +1066,7 @@ class _AdminCourseManagementScreenState
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
-                        color: AppColors.textMuted,
+                        color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                       ),
                     ),
                   ),
@@ -1054,7 +1085,9 @@ class _AdminCourseManagementScreenState
                               width: 40,
                               height: 40,
                               decoration: BoxDecoration(
-                                color: AppColors.primaryLight,
+                                color: AppColors.primaryLight.withValues(
+                                  alpha: Theme.of(context).brightness == Brightness.dark ? 0.2 : 1.0,
+                                ),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: const Icon(
@@ -1071,7 +1104,7 @@ class _AdminCourseManagementScreenState
                                 Text(
                                   course.title,
                                   style: AppTextStyles.titleSmall.copyWith(
-                                    color: AppColors.textPrimary,
+                                    color: Theme.of(context).colorScheme.onSurface,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 14,
                                   ),
@@ -1082,7 +1115,7 @@ class _AdminCourseManagementScreenState
                                       ? course.id
                                       : 'ID: WCA-GEN',
                                   style: AppTextStyles.caption.copyWith(
-                                    color: AppColors.textMuted,
+                                    color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                                     fontSize: 12,
                                   ),
                                 ),
@@ -1097,7 +1130,7 @@ class _AdminCourseManagementScreenState
                         Text(
                           course.instructor,
                           style: AppTextStyles.bodyMedium.copyWith(
-                            color: AppColors.textPrimary,
+                            color: Theme.of(context).colorScheme.onSurface,
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
                           ),
@@ -1134,7 +1167,7 @@ class _AdminCourseManagementScreenState
                         Text(
                           '₹${course.price.toStringAsFixed(0)}',
                           style: AppTextStyles.titleSmall.copyWith(
-                            color: AppColors.textPrimary,
+                            color: Theme.of(context).colorScheme.onSurface,
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
                           ),
@@ -1285,9 +1318,9 @@ class _AdminCourseManagementScreenState
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: Theme.of(context).dividerColor),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1308,7 +1341,7 @@ class _AdminCourseManagementScreenState
           Text(
             'No courses found',
             style: AppTextStyles.headlineSmall.copyWith(
-              color: AppColors.textPrimary,
+              color: Theme.of(context).colorScheme.onSurface,
               fontWeight: FontWeight.bold,
             ),
           ),

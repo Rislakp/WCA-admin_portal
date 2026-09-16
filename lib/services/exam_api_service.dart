@@ -106,19 +106,17 @@ class ExamApiService {
             contentType: mediaType,
           ),
         );
+      } else if (!kIsWeb && pickedFile.path != null) {
+        request.files.add(
+          await http.MultipartFile.fromPath(
+            fileFieldName,
+            pickedFile.path!,
+            filename: fullFileName,
+            contentType: mediaType,
+          ),
+        );
       } else {
-        if (pickedFile.path != null) {
-          request.files.add(
-            await http.MultipartFile.fromPath(
-              fileFieldName,
-              pickedFile.path!,
-              filename: fullFileName,
-              contentType: mediaType,
-            ),
-          );
-        } else {
-          throw Exception('Neither file path nor file bytes are available.');
-        }
+        throw Exception('Neither file path nor file bytes are available.');
       }
 
       final streamedResponse = await request.send();

@@ -100,7 +100,15 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
         folder: folder,
         resourceTypeOverride: resourceType,
       );
-      _uploadedAssets[file.name] = asset;
+      if (mounted) {
+        setState(() {
+          _uploadedAssets[file.name] = asset;
+          _uploadingFileNames.remove(file.name);
+        });
+        if (_uploadingFileNames.isEmpty) {
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        }
+      }
       debugPrint("Uploaded ${file.name} to Cloudinary: ${asset.secureUrl}");
     } catch (e) {
       debugPrint("Error uploading ${file.name} to Cloudinary: $e");
@@ -109,6 +117,9 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
         setState(() {
           _uploadingFileNames.remove(file.name);
         });
+        if (_uploadingFileNames.isEmpty) {
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        }
       }
     }
   }
@@ -340,6 +351,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
         type: FileType.custom,
         allowedExtensions: ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'],
         allowMultiple: true,
+        withData: true,
       );
 
       if (result != null && result.files.isNotEmpty) {
@@ -365,6 +377,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
         type: FileType.custom,
         allowedExtensions: ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'txt'],
         allowMultiple: true,
+        withData: true,
       );
 
       if (result != null && result.files.isNotEmpty) {
@@ -390,6 +403,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
         type: FileType.custom,
         allowedExtensions: ['pdf', 'doc', 'docx', 'zip', 'rar', 'txt'],
         allowMultiple: true,
+        withData: true,
       );
 
       if (result != null && result.files.isNotEmpty) {
@@ -424,21 +438,6 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
     if (!_formKey.currentState!.validate()) return;
     _formKey.currentState!.save();
 
-    setState(() => _isSaving = true);
-
-    final title = _titleController.text.trim();
-    final instructor = _instructorController.text.trim();
-    final durationInput = _durationController.text.trim();
-    final durationOrPages = durationInput.isNotEmpty
-        ? (RegExp(r'^\d+$').hasMatch(durationInput) ? '$durationInput mins' : durationInput)
-        : '45 mins';
-    final description = _descriptionController.text.trim();
-    final status = isPublishing ? 'Published' : 'Draft';
-    final dateStr =
-        '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
-    final timeStr = _selectedTime.format(context);
-    final meetingUrl = _meetingUrlController.text.trim();
-
     if (_uploadingFileNames.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -449,6 +448,25 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
       );
       return;
     }
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
+    final title = _titleController.text.trim();
+    bool isApiSuccess = false;
+    String? apiErrorMessage;
+
+    setState(() => _isSaving = true);
+    try {
+      final instructor = _instructorController.text.trim();
+      final durationInput = _durationController.text.trim();
+      final durationOrPages = durationInput.isNotEmpty
+          ? (RegExp(r'^\d+$').hasMatch(durationInput) ? '$durationInput mins' : durationInput)
+          : '45 mins';
+      final description = _descriptionController.text.trim();
+      final status = isPublishing ? 'Published' : 'Draft';
+      final dateStr =
+          '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
+      final timeStr = _selectedTime.format(context);
+      final meetingUrl = _meetingUrlController.text.trim();
 
     // Merge existing server items with newly picked files with full Cloudinary references
     final List<Map<String, dynamic>> videoParts = [
@@ -595,8 +613,8 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
     debugPrint('JSON Body Payload: ${json.encode(body)}');
     debugPrint('==================================================================');
 
-    bool isApiSuccess = false;
-    String? apiErrorMessage;
+    isApiSuccess = false;
+    apiErrorMessage = null;
 
     if (widget.courseId != null &&
         widget.courseId!.isNotEmpty &&
@@ -636,10 +654,13 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
     } else {
       isApiSuccess = true;
     }
-
+  } finally {
     if (mounted) {
       setState(() => _isSaving = false);
+    }
+  }
 
+    if (mounted) {
       if (isApiSuccess) {
         widget.onSaved?.call(title);
 
@@ -967,12 +988,55 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                               height: 1, color: _NeutralColors.slate200),
                           const SizedBox(height: 24),
 
+                          if (_uploadingFileNames.isNotEmpty) ...[
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 16),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.orange.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: Colors.orange.shade400,
+                                  width: 1,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        Colors.orange,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      "Files are still uploading to Cloudinary, please wait a moment...",
+                                      style: GoogleFonts.inter(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.orange.shade800,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+
                           // 4. ACTION BUTTONS (Save Draft, Publish Changes)
                           Row(
                             mainAxisAlignment: MainAxisAlignment.start,
                             children: [
                               OutlinedButton.icon(
-                                onPressed: _isSaving
+                                onPressed: (_isSaving || _uploadingFileNames.isNotEmpty)
                                     ? null
                                     : () => _handleSave(isPublishing: false),
                                 icon: const Icon(Icons.save_outlined, size: 18),
@@ -991,7 +1055,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                               const SizedBox(width: 14),
 
                               ElevatedButton.icon(
-                                onPressed: _isSaving
+                                onPressed: (_isSaving || _uploadingFileNames.isNotEmpty)
                                     ? null
                                     : () => _handleSave(isPublishing: true),
                                 icon: _isSaving
@@ -1541,10 +1605,54 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 2),
-                            const Text('New file', style: TextStyle(fontSize: 10, color: Colors.blueAccent)),
+                            Row(
+                              children: [
+                                Text(
+                                  _uploadingFileNames.contains(file.name)
+                                      ? 'Uploading to Cloudinary...'
+                                      : (_uploadedAssets.containsKey(file.name) ? 'Uploaded' : 'New file'),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: _uploadingFileNames.contains(file.name)
+                                        ? Colors.orange
+                                        : (_uploadedAssets.containsKey(file.name) ? Colors.green : Colors.blueAccent),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                if (_uploadedAssets.containsKey(file.name)) ...[
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '(${_uploadedAssets[file.name]!.publicId})',
+                                    style: TextStyle(fontSize: 10, color: Colors.green.shade700),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ],
+                            ),
                           ],
                         ),
                       ),
+                      if (_uploadingFileNames.contains(file.name))
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 6),
+                          child: SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      else if (_uploadedAssets.containsKey(file.name))
+                        Tooltip(
+                          message: "Synced to Cloudinary (${_uploadedAssets[file.name]!.publicId})",
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Icon(
+                              Icons.cloud_done_rounded,
+                              size: 16,
+                              color: Colors.green.shade500,
+                            ),
+                          ),
+                        ),
                       IconButton(
                         onPressed: () => setState(() => _videoFiles.removeAt(index)),
                         icon: const Icon(Icons.close_rounded, size: 18, color: Colors.redAccent),
@@ -1736,10 +1844,54 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 2),
-                            const Text('New file', style: TextStyle(fontSize: 10, color: Colors.redAccent)),
+                            Row(
+                              children: [
+                                Text(
+                                  _uploadingFileNames.contains(file.name)
+                                      ? 'Uploading to Cloudinary...'
+                                      : (_uploadedAssets.containsKey(file.name) ? 'Uploaded' : 'New file'),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: _uploadingFileNames.contains(file.name)
+                                        ? Colors.orange
+                                        : (_uploadedAssets.containsKey(file.name) ? Colors.green : Colors.redAccent),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                if (_uploadedAssets.containsKey(file.name)) ...[
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '(${_uploadedAssets[file.name]!.publicId})',
+                                    style: TextStyle(fontSize: 10, color: Colors.green.shade700),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ],
+                            ),
                           ],
                         ),
                       ),
+                      if (_uploadingFileNames.contains(file.name))
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 6),
+                          child: SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      else if (_uploadedAssets.containsKey(file.name))
+                        Tooltip(
+                          message: "Synced to Cloudinary (${_uploadedAssets[file.name]!.publicId})",
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Icon(
+                              Icons.cloud_done_rounded,
+                              size: 16,
+                              color: Colors.green.shade500,
+                            ),
+                          ),
+                        ),
                       IconButton(
                         onPressed: () => setState(() => _pdfFiles.removeAt(index)),
                         icon: const Icon(Icons.close_rounded, size: 18, color: Colors.redAccent),
@@ -1931,10 +2083,54 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 2),
-                            const Text('New file', style: TextStyle(fontSize: 10, color: Colors.orangeAccent)),
+                            Row(
+                              children: [
+                                Text(
+                                  _uploadingFileNames.contains(file.name)
+                                      ? 'Uploading to Cloudinary...'
+                                      : (_uploadedAssets.containsKey(file.name) ? 'Uploaded' : 'New file'),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: _uploadingFileNames.contains(file.name)
+                                        ? Colors.orange
+                                        : (_uploadedAssets.containsKey(file.name) ? Colors.green : Colors.orangeAccent),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                if (_uploadedAssets.containsKey(file.name)) ...[
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '(${_uploadedAssets[file.name]!.publicId})',
+                                    style: TextStyle(fontSize: 10, color: Colors.green.shade700),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ],
+                            ),
                           ],
                         ),
                       ),
+                      if (_uploadingFileNames.contains(file.name))
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 6),
+                          child: SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      else if (_uploadedAssets.containsKey(file.name))
+                        Tooltip(
+                          message: "Synced to Cloudinary (${_uploadedAssets[file.name]!.publicId})",
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Icon(
+                              Icons.cloud_done_rounded,
+                              size: 16,
+                              color: Colors.green.shade500,
+                            ),
+                          ),
+                        ),
                       IconButton(
                         onPressed: () => setState(() => _assignmentFiles.removeAt(index)),
                         icon: const Icon(Icons.close_rounded, size: 18, color: Colors.redAccent),

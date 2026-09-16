@@ -12,6 +12,7 @@ class AdminTheme {
       useMaterial3: true,
       scaffoldBackgroundColor: AppColors.background,
       primaryColor: AppColors.primary,
+      dividerColor: AppColors.divider,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
         primary: AppColors.primary,
@@ -24,6 +25,8 @@ class AdminTheme {
         onSecondaryContainer: AppColors.accentHover,
         surface: AppColors.surface,
         onSurface: AppColors.textPrimary,
+        outline: AppColors.border,
+        outlineVariant: AppColors.borderLight,
         error: AppColors.danger,
         onError: Colors.white,
         brightness: Brightness.light,
@@ -84,9 +87,27 @@ class AdminTheme {
         thickness: 1,
         space: 1,
       ),
+      dataTableTheme: DataTableThemeData(
+        headingRowColor: WidgetStateProperty.all(const Color(0xFFF9FAFB)),
+        dataRowColor: WidgetStateProperty.all(AppColors.surface),
+        dividerThickness: 1,
+        headingTextStyle: GoogleFonts.inter(
+          color: AppColors.textPrimary,
+          fontWeight: FontWeight.bold,
+          fontSize: 14,
+        ),
+        dataTextStyle: GoogleFonts.inter(
+          color: AppColors.textSecondary,
+          fontSize: 14,
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surface,
+        hintStyle: GoogleFonts.inter(
+          color: const Color(0xFF94A3B8), // Clean slate grey (Colors.grey.shade500)
+          fontSize: 14,
+        ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 12,
@@ -166,6 +187,7 @@ class AdminTheme {
       scaffoldBackgroundColor: darkBg,
       canvasColor: darkBg,
       cardColor: darkSurface,
+      dividerColor: darkBorder,
       primaryColor: const Color(0xFF90CAF9),
       colorScheme: const ColorScheme.dark(
         surface: darkSurface,
@@ -253,7 +275,10 @@ class AdminTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: darkSurface,
-        hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 14),
+        hintStyle: GoogleFonts.inter(
+          color: const Color(0xFF64748B), // Slate 500 for clear dark mode contrast
+          fontSize: 14,
+        ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 12,

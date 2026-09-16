@@ -1,0 +1,312 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'course_api_service.dart';
+
+/// Centralized service to manage Live Records ingestion, persistence, and state updates.
+class LiveRecordsService {
+  LiveRecordsService._internal();
+  static final LiveRecordsService instance = LiveRecordsService._internal();
+
+  final CourseApiService _apiService = CourseApiService();
+  static const String _storageKey = 'homeopathy_live_records_local_cache_v1';
+
+  final List<LiveRecordModel> _cachedRecords = [];
+
+  /// Fetch combined live records from backend API and local persistence.
+  Future<List<LiveRecordModel>> getLiveRecords({bool forceRefresh = false}) async {
+    final localRecords = await _loadFromPreferences();
+
+    List<LiveRecordModel> remoteRecords = [];
+    try {
+      remoteRecords = await _apiService.getLiveRecords();
+      debugPrint('[LiveRecordsService] Fetched ${remoteRecords.length} records from backend.');
+    } catch (e) {
+      debugPrint('[LiveRecordsService] Remote fetch error (using local cache): $e');
+    }
+
+    // Merge strategy:
+    // 1. Start with remote records.
+    // 2. Add local records that don't match any remote record by ID or lessonId.
+    // 3. For matching records, if the local one has a recorded file while the remote one doesn't, keep local.
+    final Map<String, LiveRecordModel> mergedMap = {};
+
+    for (final remote in remoteRecords) {
+      final key = remote.id.isNotEmpty ? remote.id : '${remote.lessonId}_${remote.liveClassUrl}';
+      mergedMap[key] = remote;
+    }
+
+    for (final local in localRecords) {
+      final key = local.id.isNotEmpty ? local.id : '${local.lessonId}_${local.liveClassUrl}';
+      if (mergedMap.containsKey(key)) {
+        // If local has recording data or was updated, prioritize local recording info
+        final existing = mergedMap[key]!;
+        if (local.hasRecording && !existing.hasRecording) {
+          mergedMap[key] = existing.copyWith(
+            recordingFileUrl: local.recordingFileUrl,
+            duration: local.duration > 0 ? local.duration : existing.duration,
+            status: local.status,
+          );
+        }
+      } else {
+        // Check if matching by lessonId alone
+        final matchByLesson = mergedMap.values.any((r) => r.lessonId.isNotEmpty && r.lessonId == local.lessonId);
+        if (!matchByLesson) {
+          mergedMap[key] = local;
+        }
+      }
+    }
+
+    _cachedRecords.clear();
+    _cachedRecords.addAll(mergedMap.values.toList());
+
+    // Sort newest first
+    _cachedRecords.sort((a, b) {
+      final aDate = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bDate = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return bDate.compareTo(aDate);
+    });
+
+    return List<LiveRecordModel>.from(_cachedRecords);
+  }
+
+  /// Trigger POST /api/recordings with the exact required body:
+  /// {
+  ///   "courseName": "...",
+  ///   "moduleName": "...",
+  ///   "lessonTitle": "...",
+  ///   "streamUrl": "...",
+  ///   "status": "pending"
+  /// }
+  Future<LiveRecordModel> createRecording({
+    required String courseName,
+    required String moduleName,
+    required String lessonTitle,
+    required String streamUrl,
+    String status = 'pending',
+    String? courseId,
+    String? moduleId,
+    String? lessonId,
+  }) async {
+    debugPrint('[LiveRecordsService] createRecording triggered for "$lessonTitle"');
+
+    String recordId = 'rec_${DateTime.now().millisecondsSinceEpoch}';
+    LiveRecordModel? remoteRecord;
+
+    try {
+      final responseData = await _apiService.createRecording(
+        courseName: courseName,
+        moduleName: moduleName,
+        lessonTitle: lessonTitle,
+        streamUrl: streamUrl,
+        status: status,
+        courseId: courseId,
+        moduleId: moduleId,
+        lessonId: lessonId,
+      );
+
+      final recordMap = responseData['data'] is Map<String, dynamic>
+          ? responseData['data'] as Map<String, dynamic>
+          : (responseData['recording'] is Map<String, dynamic>
+              ? responseData['recording'] as Map<String, dynamic>
+              : (responseData['record'] is Map<String, dynamic>
+                  ? responseData['record'] as Map<String, dynamic>
+                  : responseData));
+
+      if (recordMap.isNotEmpty &&
+          (recordMap['_id'] != null || recordMap['id'] != null || recordMap['courseName'] != null)) {
+        remoteRecord = LiveRecordModel.fromJson(recordMap);
+        if (remoteRecord.id.isNotEmpty) {
+          recordId = remoteRecord.id;
+        }
+      }
+    } catch (e) {
+      debugPrint('[LiveRecordsService] Backend createRecording warning: $e');
+    }
+
+    final finalRecord = remoteRecord ??
+        LiveRecordModel(
+          id: recordId,
+          courseId: courseId ?? '',
+          courseTitle: courseName,
+          moduleId: moduleId ?? '',
+          moduleName: moduleName,
+          lessonId: lessonId ?? 'l-${DateTime.now().millisecondsSinceEpoch}',
+          lessonTitle: lessonTitle,
+          liveClassUrl: streamUrl,
+          status: status,
+          createdAt: DateTime.now(),
+        );
+
+    // Save to local cache
+    await saveLiveRecord(finalRecord, skipBackendPost: true);
+    return finalRecord;
+  }
+
+  /// Ingest a newly created lesson flagged for recording.
+  Future<void> saveLiveRecord(LiveRecordModel record, {bool skipBackendPost = false}) async {
+    debugPrint('[LiveRecordsService] Ingesting new live record: ${record.lessonTitle} (${record.courseTitle})');
+
+    // 1. Add or replace in cached records
+    final existingIndex = _cachedRecords.indexWhere(
+      (r) => (r.id.isNotEmpty && r.id == record.id) ||
+             (r.lessonId.isNotEmpty && r.lessonId == record.lessonId),
+    );
+
+    if (existingIndex >= 0) {
+      _cachedRecords[existingIndex] = record;
+    } else {
+      _cachedRecords.insert(0, record);
+    }
+
+    // 2. Persist to local storage
+    await _saveToPreferences(_cachedRecords);
+
+    // 3. Proactively push to backend /api/recordings if not already posted
+    if (!skipBackendPost) {
+      try {
+        await _apiService.createRecording(
+          courseName: record.courseTitle,
+          moduleName: record.moduleName,
+          lessonTitle: record.lessonTitle,
+          streamUrl: record.liveClassUrl,
+          status: record.status.isNotEmpty ? record.status.toLowerCase() : 'pending',
+          courseId: record.courseId,
+          moduleId: record.moduleId,
+          lessonId: record.lessonId,
+        );
+      } catch (e) {
+        debugPrint('[LiveRecordsService] Proactive backend POST warning: $e');
+      }
+    }
+  }
+
+  /// PATCH /api/recordings/:id/status
+  Future<void> patchRecordingStatus(String recordingId, String status) async {
+    if (recordingId.isNotEmpty && !recordingId.startsWith('rec_')) {
+      try {
+        await _apiService.patchRecordingStatus(
+          recordingId: recordingId,
+          status: status,
+        );
+      } catch (e) {
+        debugPrint('[LiveRecordsService] patchRecordingStatus error: $e');
+      }
+    }
+  }
+
+  /// POST /api/recordings/:id/upload
+  Future<String?> uploadRecording({
+    required String recordId,
+    List<int>? bytes,
+    String filename = 'recording.mp4',
+    int? duration,
+    double? fileSizeMb,
+  }) async {
+    if (recordId.isNotEmpty && !recordId.startsWith('rec_')) {
+      try {
+        final res = await _apiService.uploadRecordingFile(
+          recordingId: recordId,
+          bytes: bytes,
+          filename: filename,
+          duration: duration,
+          fileSizeMb: fileSizeMb,
+        );
+        final url = res['recordedVideoUrl'] ??
+            res['recordingFileUrl'] ??
+            res['videoUrl'] ??
+            res['url'] ??
+            res['data']?['recordedVideoUrl'] ??
+            res['data']?['recordingFileUrl'] ??
+            res['data']?['url'];
+        if (url != null && url.toString().isNotEmpty) {
+          return url.toString();
+        }
+      } catch (e) {
+        debugPrint('[LiveRecordsService] uploadRecording error: $e');
+      }
+    }
+    return null;
+  }
+
+  /// Update an existing record (e.g. after stopping a recording or updating metadata).
+  Future<void> updateLiveRecord(LiveRecordModel updatedRecord) async {
+    final index = _cachedRecords.indexWhere(
+      (r) => (r.id.isNotEmpty && r.id == updatedRecord.id) ||
+             (r.lessonId.isNotEmpty && r.lessonId == updatedRecord.lessonId),
+    );
+
+    if (index >= 0) {
+      _cachedRecords[index] = updatedRecord;
+    } else {
+      _cachedRecords.insert(0, updatedRecord);
+    }
+
+    await _saveToPreferences(_cachedRecords);
+
+    // Sync status/recordingUrl with backend if remote ID exists
+    if (updatedRecord.id.isNotEmpty && !updatedRecord.id.startsWith('rec_')) {
+      try {
+        await _apiService.updateRecordingStatus(
+          recordingId: updatedRecord.id,
+          status: updatedRecord.status,
+          recordingFileUrl: updatedRecord.recordingFileUrl,
+          duration: updatedRecord.duration,
+        );
+      } catch (e) {
+        debugPrint('[LiveRecordsService] Backend update status warning: $e');
+      }
+    }
+  }
+
+  /// Delete a record from both local cache and backend.
+  Future<bool> deleteLiveRecord(LiveRecordModel record) async {
+    _cachedRecords.removeWhere(
+      (r) => (r.id.isNotEmpty && r.id == record.id) ||
+             (r.lessonId.isNotEmpty && r.lessonId == record.lessonId),
+    );
+
+    await _saveToPreferences(_cachedRecords);
+
+    // If it has a remote ID, call backend delete
+    if (record.id.isNotEmpty && !record.id.startsWith('rec_')) {
+      try {
+        return await _apiService.deleteRecording(record.id);
+      } catch (e) {
+        debugPrint('[LiveRecordsService] Remote delete error: $e');
+      }
+    }
+    return true;
+  }
+
+  // --- Private SharedPreferences Helpers ---
+
+  Future<List<LiveRecordModel>> _loadFromPreferences() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final rawJson = prefs.getString(_storageKey);
+      if (rawJson == null || rawJson.isEmpty) return [];
+
+      final decoded = json.decode(rawJson);
+      if (decoded is List) {
+        return decoded
+            .whereType<Map>()
+            .map((item) => LiveRecordModel.fromJson(Map<String, dynamic>.from(item)))
+            .toList();
+      }
+    } catch (e) {
+      debugPrint('[LiveRecordsService] Error loading local cache: $e');
+    }
+    return [];
+  }
+
+  Future<void> _saveToPreferences(List<LiveRecordModel> records) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final serialized = json.encode(records.map((r) => r.toJson()).toList());
+      await prefs.setString(_storageKey, serialized);
+    } catch (e) {
+      debugPrint('[LiveRecordsService] Error saving local cache: $e');
+    }
+  }
+}

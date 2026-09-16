@@ -7,11 +7,14 @@ import 'package:homeopathy/admin/service/course/course_api_service.dart';
 import 'package:homeopathy/services/cloudinary_upload_service.dart';
 import 'package:homeopathy/utils/app_colors.dart';
 import '../course_content_screen.dart';
-import 'dart:typed_data';
+import 'package:video_player/video_player.dart';
+import 'dart:io';
+import 'package:homeopathy/admin/service/course/live_records_service.dart';
 
 class AddLessonDialog extends StatefulWidget {
   final bool isEdit;
   final String? courseId;
+  final String? courseTitle;
   final String? initialModuleId;
   final String? initialModuleTitle;
   final String? initialLessonId;
@@ -31,6 +34,7 @@ class AddLessonDialog extends StatefulWidget {
     super.key,
     this.isEdit = false,
     this.courseId,
+    this.courseTitle,
     this.initialModuleId,
     this.initialModuleTitle,
     this.initialLessonId,
@@ -82,14 +86,14 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
   final _moduleController = TextEditingController();
   final _titleController = TextEditingController();
   final _typeController = TextEditingController();
-  final _durationController = TextEditingController(text: '45 mins');
+  final _durationController = TextEditingController();
   final _descriptionController = TextEditingController();
 
   String? _selectedModuleId;
   String _selectedCategory = 'Recorded Video';
   final _scheduleTimeController = TextEditingController();
   final _platformController = TextEditingController();
-  bool _isRecording = false;
+  bool _recordSession = false;
 
   final List<Map<String, dynamic>> _categoryCardOptions = [
     {
@@ -124,6 +128,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
   final List<LessonAttachmentItem> _assignmentAttachments = [];
 
   bool _isPlayingVideo = false;
+  // Controllers for each video attachment
+  final Map<String, VideoPlayerController> _videoControllers = {};
   int _activeVideoPartIndex = 0;
   final _meetingUrlController = TextEditingController();
 
@@ -235,15 +241,45 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           }
         }
       }
-      _attachments.add(LessonAttachmentItem(
-        name: name,
-        category: category,
-        publicId: publicId,
-        secureUrl: secureUrl,
-        resourceType: resType,
-        isUploaded: secureUrl != null && secureUrl.isNotEmpty,
-      ));
+
+      // Check if already in _attachments by publicId, secureUrl or name
+      final alreadyExists = _attachments.any((a) {
+        if (publicId != null && publicId.isNotEmpty && a.publicId == publicId) return true;
+        if (secureUrl != null && secureUrl.isNotEmpty && (a.secureUrl == secureUrl || a.name == secureUrl)) return true;
+        return a.name.trim().toLowerCase() == name.trim().toLowerCase() && a.category == category;
+      });
+
+      if (!alreadyExists) {
+        _attachments.add(LessonAttachmentItem(
+          name: name,
+          category: category,
+          publicId: publicId,
+          secureUrl: secureUrl,
+          resourceType: resType,
+          isUploaded: secureUrl != null && secureUrl.isNotEmpty,
+        ));
+      }
     }
+  }
+
+  static List<Map<String, dynamic>> _dedupeMediaItems(List<Map<String, dynamic>> list) {
+    final seen = <String>{};
+    final result = <Map<String, dynamic>>[];
+    for (final item in list) {
+      final pubId = (item['public_id'] ?? item['publicId'])?.toString().trim();
+      final secUrl = (item['secure_url'] ?? item['secureUrl'] ?? item['url'])?.toString().trim();
+      final title = (item['title'] ?? item['name'])?.toString().trim();
+      final key = (pubId != null && pubId.isNotEmpty)
+          ? 'id:$pubId'
+          : (secUrl != null && secUrl.isNotEmpty)
+              ? 'url:$secUrl'
+              : 'title:${title ?? ''}';
+      if (key.isNotEmpty && !seen.contains(key)) {
+        seen.add(key);
+        result.add(item);
+      }
+    }
+    return result;
   }
 
   @override
@@ -280,6 +316,15 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     }
     if (lessonMeetingUrl.isNotEmpty) {
       _meetingUrlController.text = lessonMeetingUrl;
+    }
+
+    final rawRecord = _lessonField('recordSession') ??
+        _lessonField('record') ??
+        _lessonField('isRecording');
+    if (rawRecord is bool) {
+      _recordSession = rawRecord;
+    } else if (rawRecord != null) {
+      _recordSession = rawRecord.toString().toLowerCase() == 'true';
     }
 
     String? categorySource = widget.initialCategory ?? widget.initialLessonType;
@@ -344,13 +389,23 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       final cat = att.category.toLowerCase();
       final name = att.name.toLowerCase();
       if (cat.contains('video') ||
+          cat.startsWith('video part') ||
+          cat == 'recorded video' ||
           name.endsWith('.mp4') ||
-          name.endsWith('.mov')) {
-        _videoAttachments.add(att);
-      } else if (cat.contains('assign') || name.contains('assignment')) {
-        _assignmentAttachments.add(att);
-      } else {
-        _pdfAttachments.add(att);
+          name.endsWith('.mov') ||
+          name.endsWith('.avi') ||
+          name.endsWith('.mkv')) {
+        if (!_videoAttachments.contains(att)) {
+          _videoAttachments.add(att);
+        }
+      } else if (cat == 'assignment' || cat.contains('assign') || name.contains('assignment')) {
+        if (!_assignmentAttachments.contains(att)) {
+          _assignmentAttachments.add(att);
+        }
+      } else if (cat == 'pdf notes' || cat.contains('pdf') || cat.contains('note') || name.endsWith('.pdf')) {
+        if (!_pdfAttachments.contains(att)) {
+          _pdfAttachments.add(att);
+        }
       }
     }
   }
@@ -365,11 +420,23 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     _meetingUrlController.dispose();
     _scheduleTimeController.dispose();
     _platformController.dispose();
+    // Dispose video controllers
+    for (var controller in _videoControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
   bool _isPickingFile = false;
   bool _isSaving = false;
+  bool _isUploading = false;
+
+  bool get isUploading =>
+      _isUploading ||
+      _attachments.any((a) => a.isUploading) ||
+      _videoAttachments.any((a) => a.isUploading) ||
+      _pdfAttachments.any((a) => a.isUploading) ||
+      _assignmentAttachments.any((a) => a.isUploading);
 
   Future<void> _uploadAttachmentAsync(
     LessonAttachmentItem item,
@@ -377,7 +444,11 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     String folder,
   ) async {
     item.isUploading = true;
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {
+        _isUploading = true;
+      });
+    }
     try {
       final isVideo = item.category.toLowerCase().contains('video') ||
           ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'].contains(file.extension?.toLowerCase());
@@ -386,17 +457,48 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         folder: folder,
         resourceTypeOverride: isVideo ? 'video' : 'raw',
       );
-      item.publicId = asset.publicId;
-      item.secureUrl = asset.secureUrl;
-      item.resourceType = asset.resourceType;
-      item.isUploaded = true;
-      item.isUploading = false;
+      if (mounted) {
+        setState(() {
+          item.publicId = asset.publicId;
+          item.secureUrl = asset.secureUrl;
+          item.resourceType = asset.resourceType;
+          item.isUploaded = true;
+          item.isUploading = false;
+          _isUploading = _attachments.any((a) => a.isUploading) ||
+              _videoAttachments.any((a) => a.isUploading) ||
+              _pdfAttachments.any((a) => a.isUploading) ||
+              _assignmentAttachments.any((a) => a.isUploading);
+        });
+        if (!_isUploading) {
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        }
+      }
       debugPrint("Uploaded to Cloudinary: ${item.name} -> ${item.secureUrl} (id: ${item.publicId})");
     } catch (e) {
       debugPrint("Cloudinary upload error for ${item.name}: $e");
+      if (mounted) {
+        setState(() {
+          item.isUploading = false;
+          _isUploading = _attachments.any((a) => a.isUploading) ||
+              _videoAttachments.any((a) => a.isUploading) ||
+              _pdfAttachments.any((a) => a.isUploading) ||
+              _assignmentAttachments.any((a) => a.isUploading);
+        });
+      }
+    } finally {
       item.isUploading = false;
+      if (mounted) {
+        setState(() {
+          _isUploading = _attachments.any((a) => a.isUploading) ||
+              _videoAttachments.any((a) => a.isUploading) ||
+              _pdfAttachments.any((a) => a.isUploading) ||
+              _assignmentAttachments.any((a) => a.isUploading);
+        });
+        if (!_isUploading) {
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        }
+      }
     }
-    if (mounted) setState(() {});
   }
 
   Future<void> _pickVideoFiles() async {
@@ -410,31 +512,49 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         withData: true,
       );
       if (result != null && result.files.isNotEmpty) {
-        setState(() {
-          for (var file in result.files) {
-            String? filePath;
-            try {
-              if (!kIsWeb) {
-                filePath = file.path;
-              }
-            } catch (_) {
-              filePath = null;
+        final newItems = <LessonAttachmentItem>[];
+        final uploadTasks = <({LessonAttachmentItem item, PlatformFile file})>[];
+        for (var file in result.files) {
+          String? filePath;
+          try {
+            if (!kIsWeb) {
+              filePath = file.path;
             }
-            final item = LessonAttachmentItem(
-              name: file.name,
-              category: 'Video Part ${_videoAttachments.length + 1}',
-              sizeInBytes: file.size,
-              localPath: filePath,
-              bytes: file.bytes,
-              isUploading: true,
-            );
-            _videoAttachments.add(item);
-            _attachments.add(item);
-            _selectedFileName = file.name;
-            _uploadAttachmentAsync(item, file, 'homeopathy/lessons/videos');
+          } catch (_) {
+            filePath = null;
+          }
+          final item = LessonAttachmentItem(
+            name: file.name,
+            category: 'Video Part ${_videoAttachments.length + newItems.length + 1}',
+            sizeInBytes: file.size,
+            localPath: filePath,
+            bytes: file.bytes,
+            isUploading: true,
+          );
+          newItems.add(item);
+          uploadTasks.add((item: item, file: file));
+        }
+
+        setState(() {
+          _attachments.removeWhere(
+            (a) =>
+                a.category.startsWith('Video Part') ||
+                a.category == 'Recorded Video' ||
+                _videoAttachments.contains(a),
+          );
+          _videoAttachments.clear();
+          _videoAttachments.addAll(newItems);
+          _attachments.addAll(newItems);
+          if (newItems.isNotEmpty) {
+            _selectedFileName = newItems.last.name;
           }
           _isNewFileSelected = true;
+          _isUploading = true;
         });
+
+        for (final task in uploadTasks) {
+          _uploadAttachmentAsync(task.item, task.file, 'homeopathy/lessons/videos');
+        }
       }
     } catch (e) {
       debugPrint("Error picking video files: $e");
@@ -450,33 +570,48 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'txt'],
-        allowMultiple: true,
+        allowMultiple: false,
         withData: true,
       );
       if (result != null && result.files.isNotEmpty) {
-        setState(() {
-          for (var file in result.files) {
-            String? filePath;
-            try {
-              if (!kIsWeb) {
-                filePath = file.path;
-              }
-            } catch (_) {
-              filePath = null;
+        final newItems = <LessonAttachmentItem>[];
+        final uploadTasks = <({LessonAttachmentItem item, PlatformFile file})>[];
+        for (var file in result.files) {
+          String? filePath;
+          try {
+            if (!kIsWeb) {
+              filePath = file.path;
             }
-            final item = LessonAttachmentItem(
-              name: file.name,
-              category: 'PDF Notes',
-              sizeInBytes: file.size,
-              localPath: filePath,
-              bytes: file.bytes,
-              isUploading: true,
-            );
-            _pdfAttachments.add(item);
-            _attachments.add(item);
-            _uploadAttachmentAsync(item, file, 'homeopathy/lessons/notes');
+          } catch (_) {
+            filePath = null;
           }
+          final item = LessonAttachmentItem(
+            name: file.name,
+            category: 'PDF Notes',
+            sizeInBytes: file.size,
+            localPath: filePath,
+            bytes: file.bytes,
+            isUploading: true,
+          );
+          newItems.add(item);
+          uploadTasks.add((item: item, file: file));
+        }
+
+        setState(() {
+          _attachments.removeWhere(
+            (a) =>
+                a.category == 'PDF Notes' ||
+                _pdfAttachments.contains(a),
+          );
+          _pdfAttachments.clear();
+          _pdfAttachments.addAll(newItems);
+          _attachments.addAll(newItems);
+          _isUploading = true;
         });
+
+        for (final task in uploadTasks) {
+          _uploadAttachmentAsync(task.item, task.file, 'homeopathy/lessons/notes');
+        }
       }
     } catch (e) {
       debugPrint("Error picking PDF files: $e");
@@ -492,33 +627,48 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['pdf', 'doc', 'docx', 'zip', 'rar', 'txt'],
-        allowMultiple: true,
+        allowMultiple: false,
         withData: true,
       );
       if (result != null && result.files.isNotEmpty) {
-        setState(() {
-          for (var file in result.files) {
-            String? filePath;
-            try {
-              if (!kIsWeb) {
-                filePath = file.path;
-              }
-            } catch (_) {
-              filePath = null;
+        final newItems = <LessonAttachmentItem>[];
+        final uploadTasks = <({LessonAttachmentItem item, PlatformFile file})>[];
+        for (var file in result.files) {
+          String? filePath;
+          try {
+            if (!kIsWeb) {
+              filePath = file.path;
             }
-            final item = LessonAttachmentItem(
-              name: file.name,
-              category: 'Assignment',
-              sizeInBytes: file.size,
-              localPath: filePath,
-              bytes: file.bytes,
-              isUploading: true,
-            );
-            _assignmentAttachments.add(item);
-            _attachments.add(item);
-            _uploadAttachmentAsync(item, file, 'homeopathy/lessons/assignments');
+          } catch (_) {
+            filePath = null;
           }
+          final item = LessonAttachmentItem(
+            name: file.name,
+            category: 'Assignment',
+            sizeInBytes: file.size,
+            localPath: filePath,
+            bytes: file.bytes,
+            isUploading: true,
+          );
+          newItems.add(item);
+          uploadTasks.add((item: item, file: file));
+        }
+
+        setState(() {
+          _attachments.removeWhere(
+            (a) =>
+                a.category == 'Assignment' ||
+                _assignmentAttachments.contains(a),
+          );
+          _assignmentAttachments.clear();
+          _assignmentAttachments.addAll(newItems);
+          _attachments.addAll(newItems);
+          _isUploading = true;
         });
+
+        for (final task in uploadTasks) {
+          _uploadAttachmentAsync(task.item, task.file, 'homeopathy/lessons/assignments');
+        }
       }
     } catch (e) {
       debugPrint("Error picking assignment files: $e");
@@ -575,21 +725,42 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           _selectedFileName = picked.name;
           _selectedFilePath = filePath;
           _isNewFileSelected = true;
+          _isUploading = true;
 
-          _attachments.removeWhere((a) => a.name == picked.name);
-          _attachments.insert(0, pickedItem);
           if (_selectedCategory == 'Recorded Video') {
-            _videoAttachments
-              ..removeWhere((item) => item.name == picked.name)
-              ..add(pickedItem);
+            // When replacing in Recorded Video mode, clear old video parts to prevent stale URLs
+            _attachments.removeWhere(
+              (a) =>
+                  a.category.startsWith('Video Part') ||
+                  a.category == 'Recorded Video' ||
+                  _videoAttachments.contains(a),
+            );
+            _videoAttachments.clear();
+            _videoAttachments.add(pickedItem);
+            _attachments.insert(0, pickedItem);
+            _activeVideoPartIndex = 0;
           } else if (_selectedCategory == 'PDF Notes') {
-            _pdfAttachments
-              ..removeWhere((item) => item.name == picked.name)
-              ..add(pickedItem);
+            // In single resource mode, replace old PDF notes
+            _attachments.removeWhere(
+              (a) =>
+                  a.category == 'PDF Notes' ||
+                  _pdfAttachments.contains(a),
+            );
+            _pdfAttachments.clear();
+            _pdfAttachments.add(pickedItem);
+            _attachments.insert(0, pickedItem);
           } else if (_selectedCategory == 'Assignment') {
-            _assignmentAttachments
-              ..removeWhere((item) => item.name == picked.name)
-              ..add(pickedItem);
+            _attachments.removeWhere(
+              (a) =>
+                  a.category == 'Assignment' ||
+                  _assignmentAttachments.contains(a),
+            );
+            _assignmentAttachments.clear();
+            _assignmentAttachments.add(pickedItem);
+            _attachments.insert(0, pickedItem);
+          } else {
+            _attachments.removeWhere((a) => a.name == picked.name);
+            _attachments.insert(0, pickedItem);
           }
         });
 
@@ -618,154 +789,259 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     }
   }
 
-  Future<void> _pickMultipleFiles() async {
+  Future<void> _replaceActiveVideo([int? targetIndex]) async {
     if (_isPickingFile) return;
     _isPickingFile = true;
-
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: const [
-          'pdf',
-          'doc',
-          'docx',
-          'ppt',
-          'pptx',
-          'xls',
-          'xlsx',
-          'jpg',
-          'jpeg',
-          'png',
-          'gif',
-          'bmp',
-          'webp',
-          'mp4',
-          'avi',
-          'mov',
-          'mkv',
-          'flv',
-          'wmv',
-        ],
-        allowMultiple: true,
+        allowedExtensions: const ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'],
+        allowMultiple: false,
         withData: true,
       );
-
-      if (result == null || result.files.isEmpty) {
-        return;
-      }
-
-      final newItems = <LessonAttachmentItem>[];
-      final existingNames = _attachments
-          .map((a) => a.name.trim().toLowerCase())
-          .toSet();
-
-      for (var file in result.files) {
-        final normalizedName = file.name.trim().toLowerCase();
-        if (!existingNames.contains(normalizedName)) {
-          existingNames.add(normalizedName);
-          final ext = file.extension?.toLowerCase() ?? '';
-          final isVideo = [
-            'mp4',
-            'avi',
-            'mov',
-            'mkv',
-            'flv',
-            'wmv',
-          ].contains(ext);
-          final videoPartsCount = _attachments
-              .where((a) => a.category.startsWith('Video Part'))
-              .length;
-          String defaultCat = isVideo
-              ? (videoPartsCount == 0
-                    ? 'Video Part 1'
-                    : 'Video Part ${videoPartsCount + 1}')
-              : 'Lecture Notes PDF';
-
-          String? filePath;
-          try {
-            if (!kIsWeb) {
-              filePath = file.path;
-            }
-          } catch (_) {
-            filePath = null;
+      if (result != null && result.files.isNotEmpty) {
+        final picked = result.files.first;
+        String? filePath;
+        try {
+          if (!kIsWeb) {
+            filePath = picked.path;
           }
-
-          final item = LessonAttachmentItem(
-            name: file.name,
-            category: defaultCat,
-            sizeInBytes: file.size,
-            localPath: filePath,
-            bytes: file.bytes,
-            isUploading: true,
-          );
-          newItems.add(item);
-          final folder = isVideo ? 'homeopathy/lessons/videos' : 'homeopathy/lessons/documents';
-          _uploadAttachmentAsync(item, file, folder);
+        } catch (_) {
+          filePath = null;
         }
-      }
 
-      if (newItems.isNotEmpty && mounted) {
+        final int idx = targetIndex ?? _activeVideoPartIndex;
+        final partNumber = (idx >= 0 && idx < _videoAttachments.length) ? (idx + 1) : 1;
+
+        final pickedItem = LessonAttachmentItem(
+          name: picked.name,
+          category: 'Video Part $partNumber',
+          sizeInBytes: picked.size,
+          localPath: filePath,
+          bytes: picked.bytes,
+          isUploading: true,
+        );
+
         setState(() {
-          _attachments.addAll(newItems);
-          for (final item in newItems) {
-            if (item.category.startsWith('Video Part')) {
-              _videoAttachments.add(item);
-            } else if (item.category == 'Lecture Notes PDF') {
-              _pdfAttachments.add(item);
+          _selectedFileName = picked.name;
+          _selectedFilePath = filePath;
+          _isNewFileSelected = true;
+          _isUploading = true;
+
+          if (idx >= 0 && idx < _videoAttachments.length) {
+            final oldItem = _videoAttachments[idx];
+            _videoAttachments[idx] = pickedItem;
+            final attIdx = _attachments.indexOf(oldItem);
+            if (attIdx != -1) {
+              _attachments[attIdx] = pickedItem;
             } else {
-              _assignmentAttachments.add(item);
+              _attachments.insert(0, pickedItem);
             }
+          } else {
+            _videoAttachments.add(pickedItem);
+            _attachments.insert(0, pickedItem);
+            _activeVideoPartIndex = _videoAttachments.length - 1;
           }
         });
+
+        _uploadAttachmentAsync(pickedItem, picked, 'homeopathy/lessons/videos');
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text("Replaced with '${picked.name}' - uploading to Cloudinary..."),
+              backgroundColor: AppColors.primary,
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
       }
     } catch (e) {
-      debugPrint('Error picking files: $e');
-      if (mounted) {
-        _showErrorDialog(
-          "File Selection Error",
-          "Failed to select files: ${e.toString()}",
-        );
-      }
+      debugPrint("Error replacing video: $e");
     } finally {
       _isPickingFile = false;
     }
   }
 
-  void _showErrorDialog(String title, String message) {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-        return AlertDialog(
-          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          title: Text(
-            title,
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.bold,
-              color: isDark ? Colors.white : const Color(0xFF1F2937),
-            ),
-          ),
-          content: Text(
-            message,
-            style: GoogleFonts.inter(
-              color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF4B5563),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(
-                "OK",
-                style: GoogleFonts.inter(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
+  void _removeActiveVideo([int? targetIndex]) {
+    final int idx = targetIndex ?? _activeVideoPartIndex;
+    if (idx < 0 || idx >= _videoAttachments.length) return;
+
+    setState(() {
+      final removed = _videoAttachments.removeAt(idx);
+      _attachments.remove(removed);
+      if (_videoAttachments.isEmpty) {
+        _selectedFileName = null;
+        _selectedFilePath = null;
+        _isNewFileSelected = false;
+        _activeVideoPartIndex = 0;
+      } else if (_activeVideoPartIndex >= _videoAttachments.length) {
+        _activeVideoPartIndex = _videoAttachments.length - 1;
+        _selectedFileName = _videoAttachments[_activeVideoPartIndex].name;
+      }
+      _isUploading = isUploading;
+    });
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Video removed"),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  Future<void> _replacePdfFile(int index) async {
+    if (_isPickingFile || index < 0 || index >= _pdfAttachments.length) return;
+    _isPickingFile = true;
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'txt'],
+        allowMultiple: false,
+        withData: true,
+      );
+      if (result != null && result.files.isNotEmpty) {
+        final picked = result.files.first;
+        String? filePath;
+        try {
+          if (!kIsWeb) {
+            filePath = picked.path;
+          }
+        } catch (_) {
+          filePath = null;
+        }
+
+        final pickedItem = LessonAttachmentItem(
+          name: picked.name,
+          category: 'PDF Notes',
+          sizeInBytes: picked.size,
+          localPath: filePath,
+          bytes: picked.bytes,
+          isUploading: true,
         );
-      },
-    );
+
+        setState(() {
+          final oldItem = _pdfAttachments[index];
+          _pdfAttachments[index] = pickedItem;
+          final attIdx = _attachments.indexOf(oldItem);
+          if (attIdx != -1) {
+            _attachments[attIdx] = pickedItem;
+          } else {
+            _attachments.insert(0, pickedItem);
+          }
+          _selectedFileName = picked.name;
+          _selectedFilePath = filePath;
+          _isNewFileSelected = true;
+          _isUploading = true;
+        });
+
+        _uploadAttachmentAsync(pickedItem, picked, 'homeopathy/lessons/notes');
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text("Replaced PDF with '${picked.name}' - uploading to Cloudinary..."),
+              backgroundColor: AppColors.primary,
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint("Error replacing PDF: $e");
+    } finally {
+      _isPickingFile = false;
+    }
+  }
+
+  Future<void> _replaceAssignmentFile(int index) async {
+    if (_isPickingFile || index < 0 || index >= _assignmentAttachments.length) return;
+    _isPickingFile = true;
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf', 'doc', 'docx', 'zip', 'rar', 'txt'],
+        allowMultiple: false,
+        withData: true,
+      );
+      if (result != null && result.files.isNotEmpty) {
+        final picked = result.files.first;
+        String? filePath;
+        try {
+          if (!kIsWeb) {
+            filePath = picked.path;
+          }
+        } catch (_) {
+          filePath = null;
+        }
+
+        final pickedItem = LessonAttachmentItem(
+          name: picked.name,
+          category: 'Assignment',
+          sizeInBytes: picked.size,
+          localPath: filePath,
+          bytes: picked.bytes,
+          isUploading: true,
+        );
+
+        setState(() {
+          final oldItem = _assignmentAttachments[index];
+          _assignmentAttachments[index] = pickedItem;
+          final attIdx = _attachments.indexOf(oldItem);
+          if (attIdx != -1) {
+            _attachments[attIdx] = pickedItem;
+          } else {
+            _attachments.insert(0, pickedItem);
+          }
+          _selectedFileName = picked.name;
+          _selectedFilePath = filePath;
+          _isNewFileSelected = true;
+          _isUploading = true;
+        });
+
+        _uploadAttachmentAsync(pickedItem, picked, 'homeopathy/lessons/assignments');
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text("Replaced Assignment with '${picked.name}' - uploading to Cloudinary..."),
+              backgroundColor: AppColors.primary,
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint("Error replacing assignment file: $e");
+    } finally {
+      _isPickingFile = false;
+    }
+  }
+
+  VideoPlayerController? _getControllerForUrl(String? url, String? localPath) {
+    final key = url ?? localPath;
+    if (key == null || key.isEmpty) return null;
+    if (_videoControllers.containsKey(key)) {
+      return _videoControllers[key];
+    }
+    VideoPlayerController controller;
+    if (url != null && url.isNotEmpty) {
+      controller = VideoPlayerController.networkUrl(Uri.parse(url));
+    } else {
+      controller = VideoPlayerController.file(File(localPath!));
+    }
+    _videoControllers[key] = controller;
+    controller.initialize().then((_) {
+      if (mounted) setState(() {});
+    }).catchError((e) {
+      debugPrint("Error initializing video player: $e");
+    });
+    return controller;
   }
 
   Widget _buildInlineVideoPreviewPlayer(
@@ -773,50 +1049,32 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     Color textColor,
     Color secColor,
   ) {
-    final List<Map<String, String>> videoParts = [];
-    final videoItems = _attachments
-        .where(
-          (a) =>
-              a.category.startsWith('Video Part') ||
-              [
-                'mp4',
-                'avi',
-                'mov',
-                'mkv',
-                'flv',
-                'wmv',
-              ].any((ext) => a.name.toLowerCase().endsWith(ext)),
-        )
-        .toList();
+    final List<LessonAttachmentItem> videoItems = _videoAttachments.isNotEmpty
+        ? _videoAttachments
+        : _attachments
+            .where(
+              (a) =>
+                  a.category.startsWith('Video Part') ||
+                  [
+                    'mp4',
+                    'avi',
+                    'mov',
+                    'mkv',
+                    'flv',
+                    'wmv',
+                  ].any((ext) => a.name.toLowerCase().endsWith(ext)),
+            )
+            .toList();
 
-    if (videoItems.isNotEmpty) {
-      for (int i = 0; i < videoItems.length; i++) {
-        final item = videoItems[i];
-        final double sizeMb = (item.sizeInBytes > 0)
-            ? (item.sizeInBytes / (1024 * 1024))
-            : 24.5;
-        videoParts.add({
-          'title': item.name,
-          'duration': '45:00',
-          'size': '${sizeMb.toStringAsFixed(1)} MB',
-        });
-      }
-    } else if (_selectedFileName != null && _selectedFileName!.isNotEmpty) {
-      videoParts.add({
-        'title': _selectedFileName!,
-        'duration': '45:00',
-        'size': '25.0 MB',
-      });
-    } else if (widget.initialMediaUrl != null &&
-        widget.initialMediaUrl!.isNotEmpty) {
-      videoParts.add({
-        'title': widget.initialMediaUrl!,
-        'duration': '45:00',
-        'size': '25.0 MB',
-      });
+    LessonAttachmentItem? activeItem;
+    final safeIndex = _activeVideoPartIndex < videoItems.length
+        ? _activeVideoPartIndex
+        : 0;
+    if (videoItems.isNotEmpty && safeIndex < videoItems.length) {
+      activeItem = videoItems[safeIndex];
     }
 
-    if (videoParts.isEmpty) {
+    if (activeItem == null && (_selectedFileName == null || _selectedFileName!.isEmpty)) {
       return GestureDetector(
         onTap: _pickFileForResource,
         child: Container(
@@ -856,10 +1114,27 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       );
     }
 
-    final safeIndex = _activeVideoPartIndex < videoParts.length
-        ? _activeVideoPartIndex
-        : 0;
-    final activeVideo = videoParts[safeIndex];
+    final String activeTitle = activeItem?.name ?? _selectedFileName ?? 'Video';
+    final double sizeMb = activeItem != null && activeItem.sizeInBytes > 0
+        ? (activeItem.sizeInBytes / (1024 * 1024))
+        : 25.0;
+    final String sizeString = '${sizeMb.toStringAsFixed(1)} MB';
+
+    final controller = _getControllerForUrl(activeItem?.secureUrl, activeItem?.localPath ?? _selectedFilePath);
+    final isInitialized = controller?.value.isInitialized ?? false;
+    final duration = controller?.value.duration ?? Duration.zero;
+    final position = controller?.value.position ?? Duration.zero;
+    final isPlaying = controller?.value.isPlaying ?? false;
+
+    String formatDuration(Duration d) {
+      final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+      final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+      if (d.inHours > 0) {
+        final hours = d.inHours.toString().padLeft(2, '0');
+        return '$hours:$minutes:$seconds';
+      }
+      return '$minutes:$seconds';
+    }
 
     return Container(
       margin: const EdgeInsets.only(top: 12),
@@ -904,7 +1179,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    activeVideo['title']!,
+                    activeTitle,
                     style: GoogleFonts.inter(
                       fontSize: 12.5,
                       fontWeight: FontWeight.bold,
@@ -940,6 +1215,28 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                 ],
                 IconButton(
                   icon: const Icon(
+                    Icons.sync_rounded,
+                    size: 20,
+                    color: Colors.amber,
+                  ),
+                  onPressed: () => _replaceActiveVideo(safeIndex),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  constraints: const BoxConstraints(),
+                  tooltip: "Replace Video File",
+                ),
+                IconButton(
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    size: 20,
+                    color: Colors.redAccent,
+                  ),
+                  onPressed: () => _removeActiveVideo(safeIndex),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  constraints: const BoxConstraints(),
+                  tooltip: "Remove Video",
+                ),
+                IconButton(
+                  icon: const Icon(
                     Icons.fullscreen_rounded,
                     size: 20,
                     color: Colors.white70,
@@ -956,9 +1253,15 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           // Video Player Screen
           GestureDetector(
             onTap: () {
-              setState(() {
-                _isPlayingVideo = !_isPlayingVideo;
-              });
+              if (controller != null && isInitialized) {
+                setState(() {
+                  if (controller.value.isPlaying) {
+                    controller.pause();
+                  } else {
+                    controller.play();
+                  }
+                });
+              }
             },
             child: Container(
               height: 180,
@@ -973,33 +1276,48 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  Icon(
-                    Icons.ondemand_video_rounded,
-                    size: 72,
-                    color: Colors.white.withValues(alpha: 0.06),
-                  ),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.4),
-                          blurRadius: 16,
-                          spreadRadius: 2,
+                  if (controller != null && isInitialized)
+                    SizedBox.expand(
+                      child: FittedBox(
+                        fit: BoxFit.cover,
+                        child: SizedBox(
+                          width: controller.value.size.width,
+                          height: controller.value.size.height,
+                          child: VideoPlayer(controller),
                         ),
-                      ],
+                      ),
+                    )
+                  else
+                    Icon(
+                      Icons.ondemand_video_rounded,
+                      size: 72,
+                      color: Colors.white.withValues(alpha: 0.06),
                     ),
-                    child: Icon(
-                      _isPlayingVideo
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
-                      size: 32,
-                      color: Colors.white,
+                  if (controller == null || !isInitialized)
+                    const CircularProgressIndicator(color: AppColors.primary),
+                  if (isInitialized)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 150),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: isPlaying ? 0.4 : 0.9),
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.primary.withValues(alpha: 0.4),
+                            blurRadius: 16,
+                            spreadRadius: 2,
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        isPlaying
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        size: 32,
+                        color: Colors.white,
+                      ),
                     ),
-                  ),
                   Positioned(
                     bottom: 12,
                     left: 14,
@@ -1013,9 +1331,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
-                        _isPlayingVideo
-                            ? "14:20 / ${activeVideo['duration']}"
-                            : "00:00 / ${activeVideo['duration']}",
+                        isInitialized
+                            ? "${formatDuration(position)} / ${formatDuration(duration)}"
+                            : "Loading...",
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -1037,7 +1355,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
-                        activeVideo['size']!,
+                        sizeString,
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -1083,7 +1401,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
-                          children: List.generate(videoParts.length, (index) {
+                          children: List.generate(_videoAttachments.length, (index) {
                             final bool isActivePart =
                                 _activeVideoPartIndex == index;
                             return Padding(
@@ -1226,6 +1544,49 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (isUploading) ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: Colors.orange.shade400,
+                                width: 1,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.orange,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    "Files are still uploading to Cloudinary, please wait a moment...",
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.orange.shade800,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+
                         // A. Target Module Field (Read-only / Fixed Context)
                         Text(
                           "Target Module",
@@ -1364,10 +1725,16 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         ).copyWith(
                                           prefixIcon: const Icon(
                                             Icons.timer_outlined,
-                                            size: 18,
+                                            size: 20,
                                             color: AppColors.primary,
                                           ),
-                                          hintText: "e.g. 45 mins",
+                                          hintText: "e.g. 45 mins or 15 pages",
+                                          hintStyle: GoogleFonts.inter(
+                                            color: isDark
+                                                ? const Color(0xFF64748B)
+                                                : const Color(0xFF9CA3AF),
+                                            fontSize: 14,
+                                          ),
                                         ),
                                   ),
                                 ],
@@ -1503,78 +1870,114 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                 },
                               ),
                               const SizedBox(height: 12),
-                              if (!_isRecording)
-                                ElevatedButton.icon(
-                                  onPressed: () {
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? const Color(0xFF1E293B).withValues(alpha: 0.6)
+                                      : const Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: _recordSession
+                                        ? AppColors.primary.withValues(alpha: 0.6)
+                                        : border.color,
+                                  ),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                child: InkWell(
+                                  onTap: () {
                                     setState(() {
-                                      _isRecording = true;
-                                      // TODO: Start actual recording logic
+                                      _recordSession = !_recordSession;
                                     });
                                   },
-                                  icon: const Icon(
-                                    Icons.fiber_manual_record,
-                                    color: Colors.red,
-                                  ),
-                                  label: const Text('Add Record'),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: isDark
-                                        ? const Color(0xFF1E293B)
-                                        : Colors.white,
-                                    foregroundColor: textColor,
-                                    side: BorderSide(
-                                      color: isDark
-                                          ? const Color(0xFF334155)
-                                          : const Color(0xFFE2E8F0),
-                                    ),
-                                    elevation: 0,
-                                  ),
-                                )
-                              else
-                                Row(
-                                  children: [
-                                    ElevatedButton.icon(
-                                      onPressed: () {
-                                        // TODO: Implement pause/resume logic
-                                      },
-                                      icon: const Icon(
-                                        Icons.pause,
-                                        color: Colors.orange,
-                                      ),
-                                      label: const Text('Pause'),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: isDark
-                                            ? const Color(0xFF1E293B)
-                                            : Colors.white,
-                                        foregroundColor: textColor,
-                                        side: BorderSide(
-                                          color: isDark
-                                              ? const Color(0xFF334155)
-                                              : const Color(0xFFE2E8F0),
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: Checkbox(
+                                          value: _recordSession,
+                                          activeColor: AppColors.primary,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(4),
+                                          ),
+                                          onChanged: (val) {
+                                            setState(() {
+                                              _recordSession = val ?? false;
+                                            });
+                                          },
                                         ),
-                                        elevation: 0,
                                       ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    ElevatedButton.icon(
-                                      onPressed: () {
-                                        setState(() {
-                                          _isRecording = false;
-                                          // TODO: Stop recording and save file path
-                                        });
-                                      },
-                                      icon: const Icon(
-                                        Icons.stop,
-                                        color: Colors.white,
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Text(
+                                                  "Record",
+                                                  style: GoogleFonts.inter(
+                                                    fontSize: 14,
+                                                    fontWeight:
+                                                        FontWeight.w600,
+                                                    color: textColor,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                    horizontal: 7,
+                                                    vertical: 2,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: _recordSession
+                                                        ? AppColors.primary
+                                                            .withValues(
+                                                                alpha: 0.12)
+                                                        : (isDark
+                                                            ? Colors.white10
+                                                            : Colors.black12),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            12),
+                                                  ),
+                                                  child: Text(
+                                                    _recordSession
+                                                        ? "Queued for Live Records"
+                                                        : "Record Session",
+                                                    style: GoogleFonts.inter(
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      color: _recordSession
+                                                          ? AppColors.primary
+                                                          : secColor,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              "Flag this session for recording and automatically make it available in Live Records.",
+                                              style: GoogleFonts.inter(
+                                                fontSize: 12,
+                                                color: secColor,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                      label: const Text('Stop'),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.redAccent,
-                                        foregroundColor: Colors.white,
-                                        elevation: 0,
-                                      ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
+                              ),
                             ],
                           ),
                         ),
@@ -1811,16 +2214,37 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                             ),
                                           IconButton(
                                             icon: const Icon(
+                                              Icons.sync_rounded,
+                                              size: 18,
+                                              color: AppColors.primary,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                                            constraints: const BoxConstraints(),
+                                            tooltip: "Replace PDF File",
+                                            onPressed: () => _replacePdfFile(index),
+                                          ),
+                                          IconButton(
+                                            icon: const Icon(
                                               Icons.close_rounded,
                                               size: 18,
                                               color: Colors.redAccent,
                                             ),
                                             padding: EdgeInsets.zero,
                                             constraints: const BoxConstraints(),
+                                            tooltip: "Remove PDF",
                                             onPressed: () {
                                               setState(() {
-                                                _pdfAttachments.removeAt(index);
-                                                _attachments.remove(item);
+                                                final removed = _pdfAttachments.removeAt(index);
+                                                _attachments.remove(removed);
+                                                if (_selectedFileName == removed.name || _selectedFileName == removed.secureUrl) {
+                                                  _selectedFileName = _pdfAttachments.isNotEmpty ? _pdfAttachments.first.name : null;
+                                                  _selectedFilePath = _pdfAttachments.isNotEmpty ? _pdfAttachments.first.localPath : null;
+                                                  _isNewFileSelected = false;
+                                                }
+                                                _isUploading = _attachments.any((a) => a.isUploading) ||
+                                                    _videoAttachments.any((a) => a.isUploading) ||
+                                                    _pdfAttachments.any((a) => a.isUploading) ||
+                                                    _assignmentAttachments.any((a) => a.isUploading);
                                               });
                                             },
                                           ),
@@ -1987,6 +2411,17 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                             ),
                                           IconButton(
                                             icon: const Icon(
+                                              Icons.sync_rounded,
+                                              size: 18,
+                                              color: Colors.purpleAccent,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                                            constraints: const BoxConstraints(),
+                                            tooltip: "Replace Assignment",
+                                            onPressed: () => _replaceAssignmentFile(index),
+                                          ),
+                                          IconButton(
+                                            icon: const Icon(
                                               Icons.close_rounded,
                                               size: 18,
                                               color: Colors.redAccent,
@@ -1995,10 +2430,19 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                             constraints: const BoxConstraints(),
                                             onPressed: () {
                                               setState(() {
-                                                _assignmentAttachments.removeAt(
+                                                final removed = _assignmentAttachments.removeAt(
                                                   index,
                                                 );
-                                                _attachments.remove(item);
+                                                _attachments.remove(removed);
+                                                if (_selectedFileName == removed.name || _selectedFileName == removed.secureUrl) {
+                                                  _selectedFileName = _assignmentAttachments.isNotEmpty ? _assignmentAttachments.first.name : null;
+                                                  _selectedFilePath = _assignmentAttachments.isNotEmpty ? _assignmentAttachments.first.localPath : null;
+                                                  _isNewFileSelected = false;
+                                                }
+                                                _isUploading = _attachments.any((a) => a.isUploading) ||
+                                                    _videoAttachments.any((a) => a.isUploading) ||
+                                                    _pdfAttachments.any((a) => a.isUploading) ||
+                                                    _assignmentAttachments.any((a) => a.isUploading);
                                               });
                                             },
                                           ),
@@ -2051,7 +2495,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                     const SizedBox(width: 12),
 
                     ElevatedButton(
-                      onPressed: _isSaving
+                      onPressed: (_isSaving || isUploading)
                           ? null
                           : () async {
                               if (_formKey.currentState!.validate()) {
@@ -2108,7 +2552,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                   final bool hasAssignment =
                                       _assignmentAttachments.isNotEmpty;
 
-                                  final bool isStillUploading = _attachments.any((a) => a.isUploading);
+                                  final bool isStillUploading = isUploading;
                                   if (isStillUploading) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
@@ -2119,6 +2563,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                     );
                                     return;
                                   }
+                                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
 
                                   final List<Map<String, dynamic>>
                                   videoPartsList = _videoAttachments
@@ -2138,7 +2583,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
 
                                   if (videoPartsList.isEmpty &&
                                       _selectedFileName != null &&
-                                      _selectedFileName!.isNotEmpty) {
+                                      _selectedFileName!.isNotEmpty &&
+                                      _selectedCategory == 'Recorded Video') {
                                     final selectedAttachment = _attachments
                                         .where(
                                           (a) => a.name == _selectedFileName,
@@ -2150,7 +2596,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                     videoPartsList.add(<String, dynamic>{
                                       'url': effectiveUrl,
                                       'title': _selectedFileName!,
-                                      if (selectedAttachment?.publicId != null && selectedAttachment!.publicId!.isNotEmpty)
+                                      if (selectedAttachment?.publicId?.isNotEmpty == true)
                                         'public_id': selectedAttachment!.publicId!,
                                       if (effectiveUrl.isNotEmpty)
                                         'secure_url': effectiveUrl,
@@ -2163,7 +2609,10 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                   }
                                   if (videoPartsList.isEmpty &&
                                       widget.initialMediaUrl != null &&
-                                      widget.initialMediaUrl!.isNotEmpty) {
+                                      widget.initialMediaUrl!.isNotEmpty &&
+                                      !_isNewFileSelected &&
+                                      _selectedCategory == 'Recorded Video' &&
+                                      _videoAttachments.isNotEmpty) {
                                     final parsed = CloudinaryUploadService.parseCloudinaryUrl(widget.initialMediaUrl!);
                                     videoPartsList.add({
                                       'url': widget.initialMediaUrl!,
@@ -2175,7 +2624,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                   }
 
                                   final List<Map<String, dynamic>>
-                                  pdfNotesList = _pdfAttachments
+                                  pdfNotesList = _dedupeMediaItems(_pdfAttachments
                                       .map(
                                         (a) => <String, dynamic>{
                                           'url': (a.secureUrl != null && a.secureUrl!.isNotEmpty) ? a.secureUrl! : a.name,
@@ -2188,9 +2637,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                           if (a.bytes != null) 'bytes': a.bytes,
                                         },
                                       )
-                                      .toList();
+                                      .toList());
                                   final List<Map<String, dynamic>>
-                                  assignmentFilesList = _assignmentAttachments
+                                  assignmentFilesList = _dedupeMediaItems(_assignmentAttachments
                                       .map(
                                         (a) => <String, dynamic>{
                                           'url': (a.secureUrl != null && a.secureUrl!.isNotEmpty) ? a.secureUrl! : a.name,
@@ -2203,12 +2652,28 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                           if (a.bytes != null) 'bytes': a.bytes,
                                         },
                                       )
-                                      .toList();
+                                      .toList());
                                   final List<Map<String, dynamic>>
-                                  attachmentsList = [
-                                    ...pdfNotesList,
-                                    ...assignmentFilesList,
-                                  ];
+                                  pureAttachmentsList = _dedupeMediaItems(_attachments
+                                      .where(
+                                        (a) =>
+                                            !_videoAttachments.contains(a) &&
+                                            !_pdfAttachments.contains(a) &&
+                                            !_assignmentAttachments.contains(a),
+                                      )
+                                      .map(
+                                        (a) => <String, dynamic>{
+                                          'url': (a.secureUrl != null && a.secureUrl!.isNotEmpty) ? a.secureUrl! : a.name,
+                                          'title': a.name,
+                                          if (a.publicId != null && a.publicId!.isNotEmpty) 'public_id': a.publicId!,
+                                          if (a.secureUrl != null && a.secureUrl!.isNotEmpty) 'secure_url': a.secureUrl!,
+                                          'resource_type': a.resourceType ?? 'raw',
+                                          if (a.localPath != null)
+                                            'localPath': a.localPath!,
+                                          if (a.bytes != null) 'bytes': a.bytes,
+                                        },
+                                      )
+                                      .toList());
 
                                   String effectiveCategory = _selectedCategory;
                                   if (meetingUrl.isNotEmpty) {
@@ -2228,15 +2693,30 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                   String mediaUrlOrPath = '';
                                   if (meetingUrl.isNotEmpty) {
                                     mediaUrlOrPath = meetingUrl;
+                                  } else if (effectiveCategory == 'Recorded Video' && videoPartsList.isNotEmpty) {
+                                    mediaUrlOrPath =
+                                        videoPartsList.first['secure_url'] ?? videoPartsList.first['url'] ?? '';
+                                  } else if (effectiveCategory == 'PDF Notes' && pdfNotesList.isNotEmpty) {
+                                    mediaUrlOrPath =
+                                        pdfNotesList.first['secure_url'] ?? pdfNotesList.first['url'] ?? '';
+                                  } else if (effectiveCategory == 'Assignment' && assignmentFilesList.isNotEmpty) {
+                                    mediaUrlOrPath =
+                                        assignmentFilesList.first['secure_url'] ?? assignmentFilesList.first['url'] ?? '';
+                                  } else if (pdfNotesList.isNotEmpty) {
+                                    mediaUrlOrPath =
+                                        pdfNotesList.first['secure_url'] ?? pdfNotesList.first['url'] ?? '';
+                                  } else if (assignmentFilesList.isNotEmpty) {
+                                    mediaUrlOrPath =
+                                        assignmentFilesList.first['secure_url'] ?? assignmentFilesList.first['url'] ?? '';
                                   } else if (videoPartsList.isNotEmpty) {
                                     mediaUrlOrPath =
                                         videoPartsList.first['secure_url'] ?? videoPartsList.first['url'] ?? '';
-                                  } else if (attachmentsList.isNotEmpty) {
+                                  } else if (pureAttachmentsList.isNotEmpty) {
                                     mediaUrlOrPath =
-                                        attachmentsList.first['secure_url'] ?? attachmentsList.first['url'] ?? '';
+                                        pureAttachmentsList.first['secure_url'] ?? pureAttachmentsList.first['url'] ?? '';
                                   }
 
-                                  bool _apiSuccess = false;
+                                  bool apiSuccess = false;
 
                                   if (widget.isEdit &&
                                       targetCourseId != null &&
@@ -2263,7 +2743,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         hasAssignment: hasAssignment,
                                         pdfNotes: pdfNotesList,
                                         assignmentFiles: assignmentFilesList,
-                                        attachments: attachmentsList,
+                                        attachments: pureAttachmentsList,
                                         description: description,
                                       );
 
@@ -2272,7 +2752,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                           targetModuleId,
                                         );
                                       }
-                                      _apiSuccess = true;
+                                      apiSuccess = true;
                                     } catch (e) {
                                       debugPrint(
                                         "API updateLesson exception: $e",
@@ -2312,7 +2792,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         hasAssignment: hasAssignment,
                                         pdfNotes: pdfNotesList,
                                         assignmentFiles: assignmentFilesList,
-                                        attachments: attachmentsList,
+                                        attachments: pureAttachmentsList,
                                         description: description,
                                       );
 
@@ -2321,7 +2801,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                           targetModuleId,
                                         );
                                       }
-                                      _apiSuccess = true;
+                                      apiSuccess = true;
                                     } catch (e) {
                                       debugPrint("API addLesson exception: $e");
                                       if (context.mounted) {
@@ -2358,19 +2838,29 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         status: 'Published',
                                         isLocked: false,
                                         videoParts: videoPartsList,
-                                        attachments: attachmentsList
-                                            .map((a) => {'name': a, 'url': a})
+                                        attachments: pureAttachmentsList
+                                            .map((a) => {
+                                                  'name': a['title'] ?? a['name'] ?? '',
+                                                  'url': a['secure_url'] ?? a['url'] ?? '',
+                                                  if (a['public_id'] != null) 'public_id': a['public_id'],
+                                                  if (a['secure_url'] != null) 'secure_url': a['secure_url'],
+                                                })
                                             .toList(),
                                         pdfFiles: pdfNotesList
-                                            .map((p) => {'name': p, 'url': p})
+                                            .map((p) => {
+                                                  'name': p['title'] ?? p['name'] ?? '',
+                                                  'url': p['secure_url'] ?? p['url'] ?? '',
+                                                  if (p['public_id'] != null) 'public_id': p['public_id'],
+                                                  if (p['secure_url'] != null) 'secure_url': p['secure_url'],
+                                                })
                                             .toList(),
                                         assignmentFiles: assignmentFilesList
-                                            .map(
-                                              (asgn) => {
-                                                'name': asgn,
-                                                'url': asgn,
-                                              },
-                                            )
+                                            .map((asgn) => {
+                                                  'name': asgn['title'] ?? asgn['name'] ?? '',
+                                                  'url': asgn['secure_url'] ?? asgn['url'] ?? '',
+                                                  if (asgn['public_id'] != null) 'public_id': asgn['public_id'],
+                                                  if (asgn['secure_url'] != null) 'secure_url': asgn['secure_url'],
+                                                })
                                             .toList(),
                                         meetingUrl: meetingUrl,
                                         mediaUrlOrPath: mediaUrlOrPath,
@@ -2387,10 +2877,38 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         newLesson,
                                       );
                                     }
-                                    _apiSuccess = true;
+                                    apiSuccess = true;
                                   }
 
-                                  if (_apiSuccess) {
+                                  if (apiSuccess) {
+                                    if (_recordSession) {
+                                      try {
+                                        final effectiveCourseTitle = widget.courseTitle ??
+                                            (widget.lesson is Map
+                                                ? (widget.lesson['courseTitle'] ?? widget.lesson['courseName'])?.toString()
+                                                : null) ??
+                                            'Homeopathy Masterclass';
+                                        final effectiveModuleName = _moduleController.text.trim().isNotEmpty
+                                            ? _moduleController.text.trim()
+                                            : (widget.initialModuleTitle ?? 'Live Class Module');
+                                        final effectiveLessonId = widget.initialLessonId ??
+                                            'l-${DateTime.now().millisecondsSinceEpoch}';
+
+                                        await LiveRecordsService.instance.createRecording(
+                                          courseName: effectiveCourseTitle,
+                                          moduleName: effectiveModuleName,
+                                          lessonTitle: lessonTitle,
+                                          streamUrl: meetingUrl,
+                                          status: 'pending',
+                                          courseId: targetCourseId,
+                                          moduleId: targetModuleId,
+                                          lessonId: effectiveLessonId,
+                                        );
+                                      } catch (e) {
+                                        debugPrint("Error triggering POST /api/recordings: $e");
+                                      }
+                                    }
+
                                     widget.onUpdate?.call({
                                       'title': lessonTitle,
                                       'category': normalizedLessonType,
@@ -2398,13 +2916,18 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                       'durationOrPages': durationOrPages,
                                       'description': description,
                                       'meetingUrl': meetingUrl,
+                                      'recordSession': _recordSession,
+                                      'record': _recordSession,
+                                      'isRecording': _recordSession,
                                       'hasVideo': hasVideo,
                                       'hasPdfNotes': hasPdfNotes,
                                       'hasAssignment': hasAssignment,
                                       'videoParts': videoPartsList,
                                       'pdfNotes': pdfNotesList,
+                                      'pdfFiles': pdfNotesList,
                                       'assignmentFiles': assignmentFilesList,
-                                      'attachments': attachmentsList,
+                                      'assignments': assignmentFilesList,
+                                      'attachments': pureAttachmentsList,
                                     });
 
                                     if (context.mounted) {
@@ -2427,8 +2950,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                     }
                                   }
                                 } finally {
-                                  if (mounted)
+                                  if (mounted) {
                                     setState(() => _isSaving = false);
+                                  }
                                 }
                               }
                             },

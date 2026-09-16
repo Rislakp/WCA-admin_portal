@@ -36,6 +36,15 @@ class DocumentViewerUtils {
       p = mdMatch.group(1)!.trim();
     }
 
+    // Normalize protocol-relative or scheme-less Cloudinary URLs
+    if (p.startsWith('//res.cloudinary.com')) {
+      p = 'https:$p';
+    } else if (p.startsWith('res.cloudinary.com')) {
+      p = 'https://$p';
+    } else if (p.startsWith('http://res.cloudinary.com')) {
+      p = p.replaceFirst('http://', 'https://');
+    }
+
     // If URL points to localhost or 127.0.0.1, extract path and route to backend
     if (p.contains('localhost') || p.contains('127.0.0.1')) {
       try {
@@ -50,7 +59,7 @@ class DocumentViewerUtils {
         p.startsWith('https://') ||
         p.startsWith('data:') ||
         p.startsWith('blob:')) {
-      return p;
+      return p.replaceAll(' ', '%20');
     }
 
     String origin = 'https://homeopathybackend-1.onrender.com';

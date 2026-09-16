@@ -63,7 +63,7 @@ class _DeleteCourseConfirmationDialogState
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      backgroundColor: AppColors.surface,
+      backgroundColor: Theme.of(context).cardColor,
       child: Container(
         constraints: const BoxConstraints(maxWidth: 440),
         padding: const EdgeInsets.all(24),
@@ -94,7 +94,7 @@ class _DeleteCourseConfirmationDialogState
                       Text(
                         'Delete Course',
                         style: AppTextStyles.headlineSmall.copyWith(
-                          color: AppColors.textPrimary,
+                          color: Theme.of(context).colorScheme.onSurface,
                           fontWeight: FontWeight.w700,
                           fontSize: 20,
                         ),
@@ -102,7 +102,7 @@ class _DeleteCourseConfirmationDialogState
                       Text(
                         'ID: ${course.id}',
                         style: AppTextStyles.caption.copyWith(
-                          color: AppColors.textMuted,
+                          color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                           fontSize: 12,
                         ),
                       ),
@@ -117,7 +117,7 @@ class _DeleteCourseConfirmationDialogState
             RichText(
               text: TextSpan(
                 style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.textSecondary,
+                  color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.8),
                   fontSize: 14,
                   height: 1.5,
                 ),
@@ -127,7 +127,7 @@ class _DeleteCourseConfirmationDialogState
                   TextSpan(
                     text: '"${course.title}"',
                     style: AppTextStyles.titleSmall.copyWith(
-                      color: AppColors.textPrimary,
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -138,7 +138,7 @@ class _DeleteCourseConfirmationDialogState
               ),
             ),
             const SizedBox(height: 24),
-            const Divider(height: 1, color: AppColors.divider),
+            Divider(height: 1, color: Theme.of(context).dividerColor),
             const SizedBox(height: 20),
 
             // Action Buttons
@@ -151,7 +151,7 @@ class _DeleteCourseConfirmationDialogState
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 20, vertical: 14),
-                    side: const BorderSide(color: AppColors.border),
+                    side: BorderSide(color: Theme.of(context).dividerColor),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -159,7 +159,7 @@ class _DeleteCourseConfirmationDialogState
                   child: Text(
                     'Cancel',
                     style: AppTextStyles.button.copyWith(
-                      color: AppColors.textSecondary,
+                      color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                       fontWeight: FontWeight.w600,
                     ),
                   ),

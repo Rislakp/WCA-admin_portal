@@ -118,10 +118,10 @@ class CourseManagementNotifier extends ChangeNotifier {
       final apiModules = await CourseApiService().getModules(courseId);
       final List<ModuleDetailModel> modules = [];
 
-      for (var m in apiModules) {
-        final modId = (m['_id'] ?? m['id'] ?? '').toString();
-        final title = (m['moduleName'] ?? m['title'] ?? 'Untitled Module').toString();
-        List<dynamic> rawLessons = m['lessons'] ?? m['lessonList'] ?? [];
+      for (final m in apiModules) {
+        final modId = m.id;
+        final title = m.title.isNotEmpty ? m.title : 'Untitled Module';
+        List<dynamic> rawLessons = m.lessons;
         try {
           final liveLessons = await CourseApiService().getLessons(
             courseId: courseId,

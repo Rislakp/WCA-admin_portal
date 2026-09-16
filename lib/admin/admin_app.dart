@@ -11,6 +11,7 @@ import 'package:homeopathy/admin/screens/test_history/provider/test_history_prov
 import 'package:homeopathy/widgets/guard/role_guard.dart';
 import 'package:provider/provider.dart';
 
+import 'models/admin_menu_item.dart';
 import 'providers/admin_data_provider.dart';
 import 'providers/drawer_provider.dart';
 import 'providers/theme_provider.dart';
@@ -56,6 +57,36 @@ class WhiteCoatAdminPortal extends StatelessWidget {
                 fallback: AdminLoginScreen(),
                 child: AdminShellLayout(),
               ),
+              '/students': (context) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  context.read<DrawerProvider>().selectMenu(AdminMenuItem.students);
+                });
+                return const RoleGuard(
+                  requiredRole: 'admin',
+                  fallback: AdminLoginScreen(),
+                  child: AdminShellLayout(),
+                );
+              },
+              '/courses': (context) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  context.read<DrawerProvider>().selectMenu(AdminMenuItem.courses);
+                });
+                return const RoleGuard(
+                  requiredRole: 'admin',
+                  fallback: AdminLoginScreen(),
+                  child: AdminShellLayout(),
+                );
+              },
+              '/live-records': (context) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  context.read<DrawerProvider>().selectMenu(AdminMenuItem.liveRecords);
+                });
+                return const RoleGuard(
+                  requiredRole: 'admin',
+                  fallback: AdminLoginScreen(),
+                  child: AdminShellLayout(),
+                );
+              },
             },
           );
         },

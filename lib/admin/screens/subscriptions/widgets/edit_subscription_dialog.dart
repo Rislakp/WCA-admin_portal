@@ -200,8 +200,11 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Dialog(
-      backgroundColor: Colors.white,
+      backgroundColor: theme.cardColor,
       surfaceTintColor: Colors.transparent,
       elevation: 12,
       shape: RoundedRectangleBorder(
@@ -228,12 +231,12 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.08),
+                          color: isDark ? const Color(0xFF90CAF9).withValues(alpha: 0.15) : AppColors.primary.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.edit_note_rounded,
-                          color: AppColors.primary,
+                          color: isDark ? const Color(0xFF90CAF9) : AppColors.primary,
                           size: 20,
                         ),
                       ),
@@ -243,7 +246,7 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                         style: GoogleFonts.inter(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
+                          color: isDark ? const Color(0xFF90CAF9) : AppColors.primary,
                           letterSpacing: -0.3,
                         ),
                       ),
@@ -252,7 +255,7 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                   IconButton(
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close_rounded, size: 20),
-                    color: const Color(0xFF64748B),
+                    color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.8) ?? const Color(0xFF64748B),
                     padding: const EdgeInsets.all(6),
                     constraints: const BoxConstraints(),
                     tooltip: 'Close',
@@ -260,7 +263,7 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                 ],
               ),
               const SizedBox(height: 16),
-              const Divider(height: 1, color: Color(0xFFE2E8F0)),
+              Divider(height: 1, color: theme.dividerColor),
               const SizedBox(height: 20),
 
               // Form content
@@ -270,12 +273,13 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // 1. Plan Title
-                      _buildFieldLabel('Plan Title'),
+                      _buildFieldLabel(theme, 'Plan Title'),
                       const SizedBox(height: 6),
                       TextFormField(
                         controller: _nameController,
-                        style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF0F172A)),
+                        style: GoogleFonts.inter(fontSize: 14, color: theme.colorScheme.onSurface),
                         decoration: _inputDecoration(
+                          theme: theme,
                           hint: 'e.g. Quarterly Explorer / Lifetime Scholar',
                           icon: Icons.title_rounded,
                         ),
@@ -290,21 +294,23 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _buildFieldLabel('Frequency / Cycle'),
+                                _buildFieldLabel(theme, 'Frequency / Cycle'),
                                 const SizedBox(height: 6),
                                 DropdownButtonFormField<String>(
                                   initialValue: _selectedFrequency,
+                                  dropdownColor: theme.cardColor,
                                   items: _frequencyOptions.map((freq) {
                                     return DropdownMenuItem(
                                       value: freq,
                                       child: Text(
                                         freq,
-                                        style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF0F172A)),
+                                        style: GoogleFonts.inter(fontSize: 14, color: theme.colorScheme.onSurface),
                                       ),
                                     );
                                   }).toList(),
                                   onChanged: _onFrequencyChanged,
                                   decoration: _inputDecoration(
+                                    theme: theme,
                                     hint: 'Select frequency',
                                     icon: Icons.repeat_rounded,
                                   ),
@@ -317,12 +323,13 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _buildFieldLabel('Billing Suffix'),
+                                _buildFieldLabel(theme, 'Billing Suffix'),
                                 const SizedBox(height: 6),
                                 TextFormField(
                                   controller: _billingSuffixController,
-                                  style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF0F172A)),
+                                  style: GoogleFonts.inter(fontSize: 14, color: theme.colorScheme.onSurface),
                                   decoration: _inputDecoration(
+                                    theme: theme,
                                     hint: 'e.g. /month, /year, one-time',
                                     icon: Icons.label_outlined,
                                   ),
@@ -336,13 +343,14 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                       const SizedBox(height: 18),
 
                       // 3. Price (₹)
-                      _buildFieldLabel('Price (₹)'),
+                      _buildFieldLabel(theme, 'Price (₹)'),
                       const SizedBox(height: 6),
                       TextFormField(
                         controller: _priceController,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600),
+                        style: GoogleFonts.inter(fontSize: 14, color: theme.colorScheme.onSurface, fontWeight: FontWeight.w600),
                         decoration: _inputDecoration(
+                          theme: theme,
                           hint: 'e.g. 2999',
                           prefixText: '₹ ',
                           icon: Icons.currency_rupee_rounded,
@@ -360,14 +368,15 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                       const SizedBox(height: 18),
 
                       // 4. Description
-                      _buildFieldLabel('Description'),
+                      _buildFieldLabel(theme, 'Description'),
                       const SizedBox(height: 6),
                       TextFormField(
                         controller: _descriptionController,
                         maxLines: 2,
-                        style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF0F172A)),
+                        style: GoogleFonts.inter(fontSize: 14, color: theme.colorScheme.onSurface),
                         decoration: _inputDecoration(
-                          hint: 'Enter plan description...',
+                          theme: theme,
+                          hint: 'Brief summary of target students or course benefits...',
                           icon: Icons.description_outlined,
                         ),
                         validator: (value) => Validators.required(value, 'Description'),
@@ -380,10 +389,10 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                         decoration: BoxDecoration(
                           color: _isPopular
                               ? AppColors.accent.withValues(alpha: 0.08)
-                              : const Color(0xFFF8FAFC),
+                              : (isDark ? theme.scaffoldBackgroundColor : const Color(0xFFF8FAFC)),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: _isPopular ? AppColors.accent : const Color(0xFFE2E8F0),
+                            color: _isPopular ? AppColors.accent : theme.dividerColor,
                             width: _isPopular ? 1.5 : 1.0,
                           ),
                         ),
@@ -406,14 +415,14 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                                       style: GoogleFonts.inter(
                                         fontSize: 14,
                                         fontWeight: FontWeight.bold,
-                                        color: const Color(0xFF0F172A),
+                                        color: theme.colorScheme.onSurface,
                                       ),
                                     ),
                                     Text(
                                       'Displays prominent gold border & badge ribbon',
                                       style: GoogleFonts.inter(
                                         fontSize: 12,
-                                        color: const Color(0xFF64748B),
+                                        color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? const Color(0xFF64748B),
                                       ),
                                     ),
                                   ],
@@ -439,13 +448,13 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          _buildFieldLabel('Features List'),
+                          _buildFieldLabel(theme, 'Features List'),
                           Text(
                             '${_features.length} added',
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.primary,
+                              color: isDark ? const Color(0xFF90CAF9) : AppColors.primary,
                             ),
                           ),
                         ],
@@ -458,8 +467,9 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                           Expanded(
                             child: TextFormField(
                               controller: _featureInputController,
-                              style: GoogleFonts.inter(fontSize: 14),
+                              style: GoogleFonts.inter(fontSize: 14, color: theme.colorScheme.onSurface),
                               decoration: _inputDecoration(
+                                theme: theme,
                                 hint: 'e.g. Access to live webinars & recordings',
                                 icon: Icons.check_circle_outline_rounded,
                               ),
@@ -496,9 +506,9 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
+                            color: isDark ? theme.scaffoldBackgroundColor : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            border: Border.all(color: theme.dividerColor),
                           ),
                           child: Column(
                             children: List.generate(_features.length, (index) {
@@ -506,9 +516,9 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                                 margin: EdgeInsets.only(bottom: index == _features.length - 1 ? 0 : 8),
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: theme.cardColor,
                                   borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                                  border: Border.all(color: theme.dividerColor),
                                 ),
                                 child: Row(
                                   children: [
@@ -523,7 +533,7 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                                         _features[index],
                                         style: GoogleFonts.inter(
                                           fontSize: 13.5,
-                                          color: const Color(0xFF1E293B),
+                                          color: theme.colorScheme.onSurface,
                                           fontWeight: FontWeight.w500,
                                         ),
                                       ),
@@ -548,7 +558,7 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
               ),
 
               const SizedBox(height: 20),
-              const Divider(height: 1, color: Color(0xFFE2E8F0)),
+              Divider(height: 1, color: theme.dividerColor),
               const SizedBox(height: 16),
 
               // Actions
@@ -558,8 +568,8 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                   OutlinedButton(
                     onPressed: () => Navigator.pop(context),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF475569),
-                      side: const BorderSide(color: Color(0xFFCBD5E1)),
+                      foregroundColor: theme.textTheme.bodyMedium?.color ?? const Color(0xFF475569),
+                      side: BorderSide(color: theme.dividerColor),
                       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
@@ -612,46 +622,48 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
     );
   }
 
-  Widget _buildFieldLabel(String label) {
+  Widget _buildFieldLabel(ThemeData theme, String label) {
     return Text(
       label,
       style: GoogleFonts.inter(
         fontSize: 13.5,
         fontWeight: FontWeight.bold,
-        color: const Color(0xFF334155),
+        color: theme.colorScheme.onSurface.withValues(alpha: 0.85),
       ),
     );
   }
 
   InputDecoration _inputDecoration({
+    required ThemeData theme,
     required String hint,
     IconData? icon,
     String? prefixText,
   }) {
+    final isDark = theme.brightness == Brightness.dark;
     return InputDecoration(
       hintText: hint,
-      hintStyle: GoogleFonts.inter(fontSize: 13.5, color: const Color(0xFF94A3B8)),
+      hintStyle: GoogleFonts.inter(fontSize: 13.5, color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.6) ?? const Color(0xFF94A3B8)),
       prefixText: prefixText,
       prefixStyle: GoogleFonts.inter(
         fontSize: 15,
         fontWeight: FontWeight.bold,
-        color: AppColors.primary,
+        color: isDark ? const Color(0xFF90CAF9) : AppColors.primary,
       ),
-      prefixIcon: icon != null ? Icon(icon, size: 18, color: AppColors.primary) : null,
+      prefixIcon: icon != null ? Icon(icon, size: 18, color: isDark ? const Color(0xFF90CAF9) : AppColors.primary) : null,
       filled: true,
-      fillColor: const Color(0xFFF8FAFC),
+      fillColor: isDark ? theme.scaffoldBackgroundColor : const Color(0xFFF8FAFC),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: theme.dividerColor),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: theme.dividerColor),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.8),
+        borderSide: BorderSide(color: isDark ? const Color(0xFF90CAF9) : AppColors.primary, width: 1.8),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),

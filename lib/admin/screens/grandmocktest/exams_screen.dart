@@ -20,15 +20,15 @@ class GrandMockPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Consumer<GrandMockProvider>(
         builder: (context, provider, child) {
           return Column(
             children: [
               _buildTopHeader(context, provider),
-              const Divider(height: 1, color: borderColor),
-              _stepIndicator(provider.currentStep, provider),
-              const Divider(height: 1, color: borderColor),
+              Divider(height: 1, color: Theme.of(context).dividerColor),
+              _stepIndicator(context, provider.currentStep, provider),
+              Divider(height: 1, color: Theme.of(context).dividerColor),
               Expanded(child: _buildStep(context, provider)),
             ],
           );
@@ -59,7 +59,7 @@ class GrandMockPage extends StatelessWidget {
   Widget _buildTopHeader(BuildContext context, GrandMockProvider provider) {
     return Container(
       width: double.infinity,
-      color: Colors.white,
+      color: Theme.of(context).cardColor,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,8 +96,8 @@ class GrandMockPage extends StatelessWidget {
                 provider.testType == 'course_test'
                     ? 'Course Test Builder'
                     : 'Grand Mock Test Builder',
-                style: const TextStyle(
-                  color: darkText,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontWeight: FontWeight.bold,
                   fontSize: 28,
                   letterSpacing: -0.4,
@@ -108,8 +108,8 @@ class GrandMockPage extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: provider.testType == 'course_test'
-                      ? const Color(0xFFEFF6FF)
-                      : lightBlue,
+                      ? (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF5F0515) : const Color.fromARGB(255, 223, 144, 158))
+                      : primaryBlue.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: provider.testType == 'course_test'
@@ -123,8 +123,8 @@ class GrandMockPage extends StatelessWidget {
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: provider.testType == 'course_test'
-                        ? const Color(0xFF1D4ED8)
-                        : primaryBlue,
+                        ? (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8))
+                        : (Theme.of(context).brightness == Brightness.dark ? const Color(0xFFFCA5A5) : primaryBlue),
                   ),
                 ),
               ),
@@ -142,65 +142,73 @@ class GrandMockPage extends StatelessWidget {
     required ValueChanged<String?> onChanged,
   }) {
     final bool isSelected = value == groupValue;
-    return InkWell(
-      onTap: () => onChanged(value),
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 18,
-              height: 18,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isSelected ? primaryBlue : const Color(0xFF9CA3AF),
-                  width: 2,
+    return Builder(
+      builder: (context) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        return InkWell(
+          onTap: () => onChanged(value),
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isSelected ? primaryBlue : (isDark ? const Color(0xFF64748B) : const Color(0xFF9CA3AF)),
+                      width: 2,
+                    ),
+                  ),
+                  child: isSelected
+                      ? Center(
+                          child: Container(
+                            width: 9,
+                            height: 9,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: primaryBlue,
+                            ),
+                          ),
+                        )
+                      : null,
                 ),
-              ),
-              child: isSelected
-                  ? Center(
-                      child: Container(
-                        width: 9,
-                        height: 9,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: primaryBlue,
-                        ),
-                      ),
-                    )
-                  : null,
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: isSelected
+                        ? Theme.of(context).colorScheme.onSurface
+                        : (Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? secondaryText),
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    fontSize: 15,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? darkText : secondaryText,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                fontSize: 15,
-              ),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
   // ============================================================
   // STEP INDICATOR
   // ============================================================
-  Widget _stepIndicator(int currentStep, GrandMockProvider provider) {
+  Widget _stepIndicator(BuildContext context, int currentStep, GrandMockProvider provider) {
     const List<String> steps = [
       'Upload File',
       'Exam Details',
       'MCQ Preview & Edit',
     ];
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
       width: double.infinity,
-      color: Colors.white,
+      color: Theme.of(context).cardColor,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -228,7 +236,7 @@ class GrandMockPage extends StatelessWidget {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: active ? primaryBlue : const Color(0xFFF1F5F9),
+                        color: active ? primaryBlue : (isDark ? const Color(0xFF262C36) : const Color(0xFFF1F5F9)),
                         border: isCurrent
                             ? Border.all(
                                 color: primaryBlue.withValues(alpha: 0.3),
@@ -239,7 +247,7 @@ class GrandMockPage extends StatelessWidget {
                       child: Text(
                         '${index + 1}.',
                         style: TextStyle(
-                          color: active ? Colors.white : secondaryText,
+                          color: active ? Colors.white : (Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? secondaryText),
                           fontWeight: FontWeight.w700,
                           fontSize: 15,
                         ),
@@ -249,7 +257,9 @@ class GrandMockPage extends StatelessWidget {
                     Text(
                       steps[index],
                       style: TextStyle(
-                        color: active ? darkText : secondaryText,
+                        color: active
+                            ? Theme.of(context).colorScheme.onSurface
+                            : (Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? secondaryText),
                         fontWeight: isCurrent
                             ? FontWeight.w700
                             : (active ? FontWeight.w600 : FontWeight.w400),
@@ -270,6 +280,8 @@ class GrandMockPage extends StatelessWidget {
   // STEP 1: PDF UPLOAD & EXTRACTION
   // ============================================================
   Widget _pdfStep(BuildContext context, GrandMockProvider provider) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
@@ -283,12 +295,12 @@ class GrandMockPage extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(36),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: borderColor),
+                  border: Border.all(color: Theme.of(context).dividerColor),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.03),
+                      color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
                       blurRadius: 16,
                       offset: const Offset(0, 4),
                     ),
@@ -299,8 +311,8 @@ class GrandMockPage extends StatelessWidget {
                     Container(
                       width: 80,
                       height: 80,
-                      decoration: const BoxDecoration(
-                        color: lightBlue,
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF3B181E) : lightBlue,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
@@ -310,19 +322,22 @@ class GrandMockPage extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 18),
-                    const Text(
+                    Text(
                       'Upload Question Paper (PDF, Image, Spreadsheet)',
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
-                        color: darkText,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Upload a PDF, Image (PNG, JPG, WEBP), or Spreadsheet (CSV, XLSX, XLS) to automatically extract MCQs.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: secondaryText, fontSize: 16),
+                      style: TextStyle(
+                        color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                        fontSize: 16,
+                      ),
                     ),
                     const SizedBox(height: 24),
 
@@ -334,9 +349,9 @@ class GrandMockPage extends StatelessWidget {
                           vertical: 12,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
+                          color: isDark ? const Color(0xFF262C36) : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: borderColor),
+                          border: Border.all(color: Theme.of(context).dividerColor),
                         ),
                         child: Row(
                           children: [
@@ -352,17 +367,17 @@ class GrandMockPage extends StatelessWidget {
                                 children: [
                                   Text(
                                     provider.selectedPdf!.name,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontWeight: FontWeight.w600,
-                                      color: darkText,
+                                      color: Theme.of(context).colorScheme.onSurface,
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   Text(
                                     '${(provider.selectedPdf!.size / 1024).toStringAsFixed(1)} KB',
-                                    style: const TextStyle(
-                                      color: secondaryText,
+                                    style: TextStyle(
+                                      color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                                       fontSize: 14,
                                     ),
                                   ),
@@ -370,9 +385,9 @@ class GrandMockPage extends StatelessWidget {
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.close,
-                                color: secondaryText,
+                                color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                                 size: 20,
                               ),
                               onPressed: provider.isParsing
@@ -679,12 +694,12 @@ class GrandMockPage extends StatelessWidget {
                   MediaQuery.of(context).size.width < 600 ? 18 : 28,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: borderColor),
+                  border: Border.all(color: Theme.of(context).dividerColor),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.02),
+                      color: Colors.black.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.2 : 0.02),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -837,7 +852,7 @@ class GrandMockPage extends StatelessWidget {
                     icon: const Icon(Icons.arrow_back_rounded, size: 18),
                     label: const Text('Back to File Upload'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: darkText,
+                      foregroundColor: Theme.of(context).colorScheme.onSurface,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
                         vertical: 14,
@@ -845,7 +860,7 @@ class GrandMockPage extends StatelessWidget {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      side: const BorderSide(color: borderColor),
+                      side: BorderSide(color: Theme.of(context).dividerColor),
                     ),
                   );
 
@@ -1054,9 +1069,9 @@ class GrandMockPage extends StatelessWidget {
             // Bottom Publish Action Bar
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: borderColor)),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
               ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -1069,7 +1084,7 @@ class GrandMockPage extends StatelessWidget {
                     icon: const Icon(Icons.arrow_back_rounded, size: 18),
                     label: const Text('Back to Details'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: darkText,
+                      foregroundColor: Theme.of(context).colorScheme.onSurface,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
                         vertical: 14,
@@ -1077,7 +1092,7 @@ class GrandMockPage extends StatelessWidget {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      side: const BorderSide(color: borderColor),
+                      side: BorderSide(color: Theme.of(context).dividerColor),
                     ),
                   );
 
@@ -1187,16 +1202,19 @@ class GrandMockPage extends StatelessWidget {
     AdminMCQQuestion question,
     GrandMockProvider provider,
   ) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
+        border: Border.all(color: theme.dividerColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.02),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -1214,7 +1232,7 @@ class GrandMockPage extends StatelessWidget {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: lightBlue,
+                  color: isDark ? primaryBlue.withValues(alpha: 0.2) : lightBlue,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -1229,7 +1247,10 @@ class GrandMockPage extends StatelessWidget {
               const SizedBox(width: 10),
               Text(
                 '${question.marks} ${question.marks == 1.0 ? 'Mark' : 'Marks'}',
-                style: const TextStyle(color: secondaryText, fontSize: 15),
+                style: TextStyle(
+                  color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? secondaryText,
+                  fontSize: 15,
+                ),
               ),
               const Spacer(),
               IconButton(
@@ -1248,10 +1269,10 @@ class GrandMockPage extends StatelessWidget {
           // Question Text
           Text(
             question.question,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w600,
-              color: darkText,
+              color: theme.colorScheme.onSurface,
               height: 1.4,
             ),
           ),
@@ -1268,10 +1289,12 @@ class GrandMockPage extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: isCorrect ? lightBlue : Colors.white,
+                color: isCorrect
+                    ? (isDark ? primaryBlue.withValues(alpha: 0.2) : lightBlue)
+                    : theme.cardColor,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: isCorrect ? primaryBlue : borderColor,
+                  color: isCorrect ? primaryBlue : theme.dividerColor,
                   width: isCorrect ? 1.5 : 1.0,
                 ),
               ),
@@ -1283,12 +1306,18 @@ class GrandMockPage extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: isCorrect ? primaryBlue : const Color(0xFFF1F5F9),
+                      color: isCorrect
+                          ? primaryBlue
+                          : (isDark
+                              ? theme.scaffoldBackgroundColor
+                              : const Color(0xFFF1F5F9)),
                     ),
                     child: Text(
                       String.fromCharCode(65 + optIdx),
                       style: TextStyle(
-                        color: isCorrect ? Colors.white : secondaryText,
+                        color: isCorrect
+                            ? Colors.white
+                            : (theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.8) ?? secondaryText),
                         fontWeight: FontWeight.w700,
                         fontSize: 14,
                       ),
@@ -1299,7 +1328,9 @@ class GrandMockPage extends StatelessWidget {
                     child: Text(
                       optText.isNotEmpty ? optText : '—',
                       style: TextStyle(
-                        color: darkText,
+                        color: isCorrect
+                            ? (isDark ? const Color(0xFF90CAF9) : primaryBlue)
+                            : theme.colorScheme.onSurface,
                         fontWeight: isCorrect
                             ? FontWeight.w600
                             : FontWeight.w400,
@@ -1346,9 +1377,9 @@ class GrandMockPage extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: theme.scaffoldBackgroundColor,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: theme.dividerColor),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1363,20 +1394,20 @@ class GrandMockPage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Explanation',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
-                            color: Color(0xFF475569),
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           question.explanation!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
-                            color: Color(0xFF334155),
+                            color: theme.textTheme.bodyMedium?.color ?? const Color(0xFF334155),
                             height: 1.4,
                           ),
                         ),
@@ -1403,13 +1434,19 @@ class GrandMockPage extends StatelessWidget {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
+        backgroundColor: Theme.of(dialogCtx).cardColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         title: const Text('Delete Question?'),
         content: Text('Are you sure you want to delete Question ${index + 1}?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Cancel', style: TextStyle(color: secondaryText)),
+            child: Text(
+              'Cancel',
+              style: TextStyle(
+                color: Theme.of(dialogCtx).textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? secondaryText,
+              ),
+            ),
           ),
           ElevatedButton(
             onPressed: () {
@@ -1440,28 +1477,33 @@ class GrandMockPage extends StatelessWidget {
     String? hintText,
     TextInputType? keyboardType,
   }) {
-    return TextFormField(
-      initialValue: initialValue,
-      keyboardType: keyboardType,
-      onChanged: onChanged,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hintText,
-        filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: borderColor),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: borderColor),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: primaryBlue, width: 1.5),
-        ),
-      ),
+    return Builder(
+      builder: (context) {
+        final theme = Theme.of(context);
+        return TextFormField(
+          initialValue: initialValue,
+          keyboardType: keyboardType,
+          onChanged: onChanged,
+          decoration: InputDecoration(
+            labelText: label,
+            hintText: hintText,
+            filled: true,
+            fillColor: theme.cardColor,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: theme.dividerColor),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: theme.dividerColor),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: primaryBlue, width: 1.5),
+            ),
+          ),
+        );
+      },
     );
   }
 

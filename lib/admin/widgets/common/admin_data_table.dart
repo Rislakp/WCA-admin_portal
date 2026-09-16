@@ -20,10 +20,10 @@ class AdminDataTable extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final cardBg = isDark ? theme.colorScheme.surface : AppColors.surface;
     final headerBg = isDark ? theme.scaffoldBackgroundColor : AppColors.background;
-    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF334155)) : AppColors.border;
+    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF1E293B)) : AppColors.border;
     final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : AppColors.textPrimary;
     final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : AppColors.textSecondary;
-    final badgeBg = isDark ? const Color(0xFF334155) : AppColors.background;
+    final badgeBg = isDark ? const Color(0xFF1E293B) : AppColors.background;
 
     final headerStyle = TextStyle(
       fontWeight: FontWeight.bold,
@@ -49,6 +49,12 @@ class AdminDataTable extends StatelessWidget {
               horizontalMargin: 20,
               columnSpacing: 28,
               dataRowMaxHeight: 64,
+              border: TableBorder(
+                horizontalInside: BorderSide(
+                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                  width: 1,
+                ),
+              ),
               columns: [
                 DataColumn(
                   label: Text(

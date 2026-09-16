@@ -62,7 +62,7 @@ class StudentTable extends StatelessWidget {
       final isDark = theme.brightness == Brightness.dark;
       final cardBg = isDark ? theme.colorScheme.surface : Colors.white;
       final headerBg = isDark ? theme.scaffoldBackgroundColor : const Color(0xFFF9FAFB);
-      final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF334155)) : const Color(0xFFE5E7EB);
+      final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF1E293B)) : const Color(0xFFE2E8F0);
       final headerTextColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF4B5563);
       final headerStyle = TextStyle(
         fontSize: 15,
@@ -100,6 +100,12 @@ class StudentTable extends StatelessWidget {
                 desktop: 24,
               ),
               dividerThickness: 1,
+              border: TableBorder(
+                horizontalInside: BorderSide(
+                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                  width: 1,
+                ),
+              ),
               columns: [
                 DataColumn(label: Text('Profile', style: headerStyle)),
                 DataColumn(label: Text('Name', style: headerStyle)),
@@ -135,7 +141,7 @@ class StudentTable extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final cardBg = isDark ? theme.colorScheme.surface : Colors.white;
-    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF334155)) : const Color(0xFFE5E7EB);
+    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF1E293B)) : const Color(0xFFE2E8F0);
 
     return Container(
       width: double.infinity,

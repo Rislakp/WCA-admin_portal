@@ -10,9 +10,9 @@ class CourseManagementPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => CourseProvider(),
-      child: const Scaffold(
-        backgroundColor: Color(0xFFF8FAFC),
-        body: AdminCourseManagementScreen(),
+      child: Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        body: const AdminCourseManagementScreen(),
       ),
     );
   }

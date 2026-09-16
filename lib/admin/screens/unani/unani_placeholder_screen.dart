@@ -163,6 +163,14 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = theme.cardColor;
+    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF282E39)) : AppColors.border;
+    final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : AppColors.textPrimary;
+    final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : AppColors.textSecondary;
+    final mutedTextColor = isDark ? const Color(0xFF64748B) : AppColors.textMuted;
+
     final allRecords = _getMockRecords();
     final filteredRecords = allRecords.where((record) {
       final matchesSearch = _searchQuery.isEmpty ||
@@ -174,7 +182,7 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
         child: Column(
@@ -184,19 +192,19 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
+                color: isDark ? const Color(0xFF1E3A5F).withValues(alpha: 0.3) : const Color(0xFFEFF6FF),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFBFDBFE)),
+                border: Border.all(color: isDark ? const Color(0xFF2563EB).withValues(alpha: 0.4) : const Color(0xFFBFDBFE)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline_rounded, color: Color(0xFF2563EB), size: 20),
+                  Icon(Icons.info_outline_rounded, color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB), size: 20),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'Unani Module (UI Mode): Showing mock data with no backend API integration.',
                       style: GoogleFonts.inter(
-                        color: const Color(0xFF1E40AF),
+                        color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF),
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                       ),
@@ -218,14 +226,14 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
                     children: [
                       Row(
                         children: [
-                          Icon(widget.menuItem.icon, color: AppColors.primary, size: 28),
+                          Icon(widget.menuItem.icon, color: isDark ? const Color(0xFFFB7185) : AppColors.primary, size: 28),
                           const SizedBox(width: 10),
                           Text(
                             'Unani ${widget.menuItem.label}',
                             style: GoogleFonts.inter(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
+                              color: primaryTextColor,
                             ),
                           ),
                         ],
@@ -235,7 +243,7 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
                         _getSubtitle(),
                         style: GoogleFonts.inter(
                           fontSize: 14,
-                          color: AppColors.textSecondary,
+                          color: secondaryTextColor,
                         ),
                       ),
                     ],
@@ -254,8 +262,8 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
                   icon: const Icon(Icons.add, size: 18),
                   label: Text('Add ${widget.menuItem.label}'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    backgroundColor: isDark ? const Color(0xFF90CAF9) : AppColors.primary,
+                    foregroundColor: isDark ? Colors.black : Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
@@ -275,6 +283,10 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
                     value: '${allRecords.length}',
                     icon: widget.menuItem.icon,
                     color: const Color(0xFF3B82F6),
+                    cardBg: cardBg,
+                    borderColor: borderColor,
+                    textColor: primaryTextColor,
+                    mutedColor: mutedTextColor,
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -284,6 +296,10 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
                     value: '${allRecords.where((r) => r.status == 'Active' || r.status == 'Recorded' || r.status == 'Evaluated').length}',
                     icon: Icons.check_circle_outline_rounded,
                     color: const Color(0xFF10B981),
+                    cardBg: cardBg,
+                    borderColor: borderColor,
+                    textColor: primaryTextColor,
+                    mutedColor: mutedTextColor,
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -293,6 +309,10 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
                     value: 'UI Ready',
                     icon: Icons.verified_outlined,
                     color: const Color(0xFF8B5CF6),
+                    cardBg: cardBg,
+                    borderColor: borderColor,
+                    textColor: primaryTextColor,
+                    mutedColor: mutedTextColor,
                   ),
                 ),
               ],
@@ -303,9 +323,9 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: cardBg,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: borderColor),
               ),
               child: Row(
                 children: [
@@ -314,22 +334,23 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
                       height: 40,
                       child: TextField(
                         onChanged: (val) => setState(() => _searchQuery = val),
+                        style: TextStyle(color: primaryTextColor, fontSize: 14),
                         decoration: InputDecoration(
                           hintText: 'Search by title, code, or category...',
-                          hintStyle: GoogleFonts.inter(fontSize: 13, color: AppColors.textMuted),
-                          prefixIcon: const Icon(Icons.search, size: 18, color: AppColors.textMuted),
+                          hintStyle: GoogleFonts.inter(fontSize: 13, color: mutedTextColor),
+                          prefixIcon: Icon(Icons.search, size: 18, color: mutedTextColor),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: AppColors.border),
+                            borderSide: BorderSide(color: borderColor),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: AppColors.border),
+                            borderSide: BorderSide(color: borderColor),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: AppColors.primary),
+                            borderSide: BorderSide(color: theme.colorScheme.primary),
                           ),
                         ),
                       ),
@@ -340,13 +361,16 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
                     height: 40,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.border),
+                      color: isDark ? theme.scaffoldBackgroundColor : Colors.white,
+                      border: Border.all(color: borderColor),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
                         value: _selectedStatus,
-                        icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+                        dropdownColor: isDark ? theme.scaffoldBackgroundColor : Colors.white,
+                        style: TextStyle(color: primaryTextColor, fontSize: 13),
+                        icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: secondaryTextColor),
                         items: const [
                           DropdownMenuItem(value: 'All', child: Text('All Statuses')),
                           DropdownMenuItem(value: 'Active', child: Text('Active')),
@@ -369,9 +393,9 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
             // Records Table / Cards
             Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: cardBg,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: borderColor),
               ),
               child: filteredRecords.isEmpty
                   ? Padding(
@@ -379,20 +403,20 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
                       child: Center(
                         child: Column(
                           children: [
-                            const Icon(Icons.inbox_outlined, size: 48, color: AppColors.textMuted),
+                            Icon(Icons.inbox_outlined, size: 48, color: mutedTextColor),
                             const SizedBox(height: 12),
                             Text(
                               'No matching Unani records found',
                               style: GoogleFonts.inter(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.textPrimary,
+                                color: primaryTextColor,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Try adjusting your search or status filter.',
-                              style: GoogleFonts.inter(fontSize: 13, color: AppColors.textMuted),
+                              style: GoogleFonts.inter(fontSize: 13, color: mutedTextColor),
                             ),
                           ],
                         ),
@@ -402,7 +426,7 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: filteredRecords.length,
-                      separatorBuilder: (context, index) => const Divider(height: 1, color: AppColors.border),
+                      separatorBuilder: (context, index) => Divider(height: 1, color: borderColor),
                       itemBuilder: (context, index) {
                         final record = filteredRecords[index];
                         return ListTile(
@@ -411,24 +435,24 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
                             width: 42,
                             height: 42,
                             decoration: BoxDecoration(
-                              color: AppColors.primaryLight,
+                              color: isDark ? const Color(0xFF1E3A5F) : AppColors.primaryLight,
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Icon(widget.menuItem.icon, color: AppColors.primary, size: 22),
+                            child: Icon(widget.menuItem.icon, color: isDark ? const Color(0xFF90CAF9) : AppColors.primary, size: 22),
                           ),
                           title: Text(
                             record.title,
                             style: GoogleFonts.inter(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
+                              color: primaryTextColor,
                             ),
                           ),
                           subtitle: Text(
                             '${record.code} • ${record.category} • ${record.stats}',
                             style: GoogleFonts.inter(
                               fontSize: 13,
-                              color: AppColors.textMuted,
+                              color: mutedTextColor,
                             ),
                           ),
                           trailing: Row(
@@ -437,7 +461,7 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: _getStatusBg(record.status),
+                                  color: _getStatusBg(record.status, isDark),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
@@ -445,13 +469,13 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
                                   style: GoogleFonts.inter(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: _getStatusTextColor(record.status),
+                                    color: _getStatusTextColor(record.status, isDark),
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 12),
                               IconButton(
-                                icon: const Icon(Icons.more_vert, size: 18, color: AppColors.textMuted),
+                                icon: Icon(Icons.more_vert, size: 18, color: mutedTextColor),
                                 onPressed: () {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
@@ -478,20 +502,24 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
     required String value,
     required IconData icon,
     required Color color,
+    required Color cardBg,
+    required Color borderColor,
+    required Color textColor,
+    required Color mutedColor,
   }) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cardBg,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: borderColor),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
+              color: color.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, color: color, size: 22),
@@ -502,12 +530,12 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
             children: [
               Text(
                 title,
-                style: GoogleFonts.inter(fontSize: 12, color: AppColors.textMuted, fontWeight: FontWeight.w500),
+                style: GoogleFonts.inter(fontSize: 12, color: mutedColor, fontWeight: FontWeight.w500),
               ),
               const SizedBox(height: 4),
               Text(
                 value,
-                style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.bold, color: textColor),
               ),
             ],
           ),
@@ -516,7 +544,21 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
     );
   }
 
-  Color _getStatusBg(String status) {
+  Color _getStatusBg(String status, bool isDark) {
+    if (isDark) {
+      switch (status) {
+        case 'Active':
+        case 'Recorded':
+        case 'Evaluated':
+          return const Color(0xFF064E3B).withValues(alpha: 0.4);
+        case 'Scheduled':
+          return const Color(0xFF1E3A5F).withValues(alpha: 0.4);
+        case 'Draft':
+          return const Color(0xFF78350F).withValues(alpha: 0.4);
+        default:
+          return const Color(0xFF334155);
+      }
+    }
     switch (status) {
       case 'Active':
       case 'Recorded':
@@ -531,7 +573,21 @@ class _UnaniPlaceholderScreenState extends State<UnaniPlaceholderScreen> {
     }
   }
 
-  Color _getStatusTextColor(String status) {
+  Color _getStatusTextColor(String status, bool isDark) {
+    if (isDark) {
+      switch (status) {
+        case 'Active':
+        case 'Recorded':
+        case 'Evaluated':
+          return const Color(0xFF34D399);
+        case 'Scheduled':
+          return const Color(0xFF93C5FD);
+        case 'Draft':
+          return const Color(0xFFFCD34D);
+        default:
+          return const Color(0xFF94A3B8);
+      }
+    }
     switch (status) {
       case 'Active':
       case 'Recorded':

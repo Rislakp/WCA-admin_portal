@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../../../../admin/theme/admin_colors.dart';
 import '../../../../responsive/extensions.dart';
 import '../model/faculty_model.dart';
@@ -49,26 +49,34 @@ class FacultyTable extends StatelessWidget {
       );
     }
 
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = theme.cardColor;
+    final headerBg = isDark ? theme.scaffoldBackgroundColor : const Color(0xFFF9FAFB);
+    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF1E293B)) : const Color(0xFFE2E8F0);
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cardBg,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: isDark
+            ? const []
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.02),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: DataTable(
-            headingRowColor: WidgetStateProperty.all(const Color(0xFFF9FAFB)),
+            headingRowColor: WidgetStateProperty.all(headerBg),
             dataRowMinHeight: 60,
             dataRowMaxHeight: 64,
             headingRowHeight: 52,
@@ -79,6 +87,12 @@ class FacultyTable extends StatelessWidget {
               desktop: 24,
             ),
             dividerThickness: 1,
+            border: TableBorder(
+              horizontalInside: BorderSide(
+                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                width: 1,
+              ),
+            ),
             columns: const [
               DataColumn(label: Text('PROFILE', style: _headerStyle)),
               DataColumn(label: Text('NAME', style: _headerStyle)),
@@ -125,7 +139,7 @@ class FacultyTable extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
