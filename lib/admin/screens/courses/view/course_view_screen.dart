@@ -61,6 +61,7 @@ class CourseViewProvider extends ChangeNotifier {
   String _demoVideoDuration = "15:00";
   String _demoVideoDescription = "Foundational Overview Video";
   String _demoVideoUrl = "https://vimeo.com/example";
+  String _demoVideoThumbnail = "";
   bool _isDemoVideoDeleted = false;
   final String _lastUpdated = "Last updated 2 hours ago by Dr. Anjali Verma";
 

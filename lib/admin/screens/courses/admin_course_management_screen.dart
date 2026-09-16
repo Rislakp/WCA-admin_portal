@@ -8,7 +8,7 @@ import 'provider/course_provider.dart';
 import 'widgets/add_edit_course_dialog.dart';
 import 'widgets/delete_course_dialog.dart';
 
-import 'course_details_screen.dart';
+import 'course_details_screen.dart' show CourseDetailsScreen;
 import 'update_class_content_screen.dart';
 
 class AdminCourseManagementScreen extends StatefulWidget {
