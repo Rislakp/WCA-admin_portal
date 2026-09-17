@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:homeopathy/services/cloudinary_upload_service.dart';
 import 'package:homeopathy/services/exam_api_service.dart';
 
 class AdminMCQQuestion {
@@ -8,6 +9,9 @@ class AdminMCQQuestion {
   int correctAnswer; // Index: 0 for A, 1 for B, 2 for C, 3 for D, etc.
   double marks;
   String? explanation;
+  String? imageUrl;
+  Uint8List? imageBytes;
+  String? imagePath;
 
   AdminMCQQuestion({
     required this.question,
@@ -15,12 +19,19 @@ class AdminMCQQuestion {
     required this.correctAnswer,
     required this.marks,
     this.explanation,
+    this.imageUrl,
+    this.imageBytes,
+    this.imagePath,
   });
 
-  factory AdminMCQQuestion.fromJson(Map<String, dynamic> json, {double defaultMarks = 1.0}) {
-    final qText = (json['questionText'] ?? json['question'] ?? json['title'] ?? '')
-        .toString()
-        .trim();
+  factory AdminMCQQuestion.fromJson(
+    Map<String, dynamic> json, {
+    double defaultMarks = 1.0,
+  }) {
+    final qText =
+        (json['questionText'] ?? json['question'] ?? json['title'] ?? '')
+            .toString()
+            .trim();
 
     List<String> parsedOptions = [];
     final dynamic rawOpts = json['options'];
@@ -54,15 +65,22 @@ class AdminMCQQuestion {
       final correctStr = rawCorrect.toString().trim().toUpperCase();
       if (correctStr == 'A' || correctStr == '0' || correctStr == 'OPTION A') {
         correctIndex = 0;
-      } else if (correctStr == 'B' || correctStr == '1' || correctStr == 'OPTION B') {
+      } else if (correctStr == 'B' ||
+          correctStr == '1' ||
+          correctStr == 'OPTION B') {
         correctIndex = 1;
-      } else if (correctStr == 'C' || correctStr == '2' || correctStr == 'OPTION C') {
+      } else if (correctStr == 'C' ||
+          correctStr == '2' ||
+          correctStr == 'OPTION C') {
         correctIndex = 2;
-      } else if (correctStr == 'D' || correctStr == '3' || correctStr == 'OPTION D') {
+      } else if (correctStr == 'D' ||
+          correctStr == '3' ||
+          correctStr == 'OPTION D') {
         correctIndex = 3;
       } else {
         final foundIdx = parsedOptions.indexWhere(
-          (opt) => opt.toLowerCase() == rawCorrect.toString().trim().toLowerCase(),
+          (opt) =>
+              opt.toLowerCase() == rawCorrect.toString().trim().toLowerCase(),
         );
         if (foundIdx != -1) {
           correctIndex = foundIdx;
@@ -75,10 +93,21 @@ class AdminMCQQuestion {
     }
 
     final rawExplanation =
-        json['explanation'] ?? json['rationale'] ?? json['description'] ?? json['solution'];
-    final String? explanation = (rawExplanation != null && rawExplanation.toString().trim().isNotEmpty)
+        json['explanation'] ??
+        json['rationale'] ??
+        json['description'] ??
+        json['solution'];
+    final String? explanation =
+        (rawExplanation != null && rawExplanation.toString().trim().isNotEmpty)
         ? rawExplanation.toString().trim()
         : null;
+    final String? imageUrl =
+        (json['imageUrl'] ??
+                json['image_url'] ??
+                json['imagePath'] ??
+                json['diagramUrl'])
+            ?.toString()
+            .trim();
 
     return AdminMCQQuestion(
       question: qText,
@@ -88,6 +117,9 @@ class AdminMCQQuestion {
           ? (double.tryParse(json['marks'].toString()) ?? defaultMarks)
           : defaultMarks,
       explanation: explanation,
+      imageUrl: imageUrl != null && imageUrl.isNotEmpty ? imageUrl : null,
+      imageBytes: null,
+      imagePath: (json['imagePath'] ?? json['image_path'])?.toString(),
     );
   }
 
@@ -97,6 +129,8 @@ class AdminMCQQuestion {
       'options': options,
       'correctOption': correctAnswer,
       'marks': marks,
+      if (imageUrl != null && imageUrl!.trim().isNotEmpty)
+        'imageUrl': imageUrl!.trim(),
       if (explanation != null) 'explanation': explanation,
     };
   }
@@ -107,6 +141,9 @@ class AdminMCQQuestion {
     int? correctAnswer,
     double? marks,
     String? explanation,
+    String? imageUrl,
+    Uint8List? imageBytes,
+    String? imagePath,
   }) {
     return AdminMCQQuestion(
       question: question ?? this.question,
@@ -116,6 +153,9 @@ class AdminMCQQuestion {
       correctAnswer: correctAnswer ?? this.correctAnswer,
       marks: marks ?? this.marks,
       explanation: explanation ?? this.explanation,
+      imageUrl: imageUrl ?? this.imageUrl,
+      imageBytes: imageBytes ?? this.imageBytes,
+      imagePath: imagePath ?? this.imagePath,
     );
   }
 }
@@ -179,11 +219,27 @@ class GrandMockProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  String? selectedCourseId;
+  String? selectedModuleId;
+
+  void setSelectedCourseId(String? id) {
+    selectedCourseId = id;
+    selectedModuleId = null;
+    notifyListeners();
+  }
+
+  void setSelectedModuleId(String? id) {
+    selectedModuleId = id;
+    notifyListeners();
+  }
+
   void setTestType(String value) {
     if (value == 'course_test' || value == 'Course Test') {
       testType = 'course_test';
     } else {
       testType = 'grand_mock';
+      selectedCourseId = null;
+      selectedModuleId = null;
     }
     notifyListeners();
   }
@@ -267,6 +323,88 @@ class GrandMockProvider extends ChangeNotifier {
   // API INTEGRATION
   // -----------------------------
 
+  Future<String?> _resolveQuestionImageUrl(
+    AdminMCQQuestion question,
+    int questionNumber,
+  ) async {
+    // ── 1. Already a valid remote URL — return immediately ───────────────────
+    final currentUrl = question.imageUrl?.trim();
+    if (currentUrl != null &&
+        (currentUrl.startsWith('http://') ||
+            currentUrl.startsWith('https://'))) {
+      debugPrint(
+        '[ImageResolve] Q$questionNumber: already has remote URL → $currentUrl',
+      );
+      return currentUrl;
+    }
+
+    // ── 2. Determine whether there is uploadable local data ─────────────────
+    final hasBytes =
+        question.imageBytes != null && question.imageBytes!.isNotEmpty;
+    final localPath = kIsWeb ? null : question.imagePath?.trim();
+    final hasLocalPath = localPath != null && localPath.isNotEmpty;
+
+    if (!hasBytes && !hasLocalPath) {
+      // Nothing to upload — log clearly and return null
+      debugPrint(
+        '[ImageResolve] Q$questionNumber: no bytes and no local path → skipping upload',
+      );
+      return null;
+    }
+
+    debugPrint(
+      '[ImageResolve] Q$questionNumber: uploading to Cloudinary '
+      '(hasBytes=$hasBytes, hasLocalPath=$hasLocalPath)...',
+    );
+
+    // ── 3. Upload with explicit error handling ──────────────────────────────
+    try {
+      final fileName =
+          'question_${questionNumber}_${DateTime.now().millisecondsSinceEpoch}.png';
+
+      final String uploadedUrl;
+      if (hasBytes) {
+        uploadedUrl = await CloudinaryUploadService.uploadQuestionImage(
+          bytes: question.imageBytes!,
+          fileName: fileName,
+          folder: 'grand_mock_questions',
+        );
+      } else {
+        final asset = await CloudinaryUploadService.uploadFile(
+          file: PlatformFile(
+            name: fileName,
+            size: 0,
+            path: localPath,
+          ),
+          folder: 'grand_mock_questions',
+          resourceTypeOverride: 'image',
+        );
+        final urlCandidate = CloudinaryUploadService.extractCloudinaryUrl(asset.toMap()) ??
+            (asset.secureUrl.isNotEmpty ? asset.secureUrl : asset.url);
+
+        if (urlCandidate == null || urlCandidate.trim().isEmpty) {
+          throw Exception(
+            'Image upload succeeded at HTTP level but backend returned no Cloudinary URL',
+          );
+        }
+        uploadedUrl = urlCandidate.trim();
+      }
+
+      question.imageUrl = uploadedUrl;
+      debugPrint(
+        '[ImageResolve] Q$questionNumber: imageUrl assigned successfully',
+      );
+      return uploadedUrl;
+    } catch (e, stackTrace) {
+      debugPrint(
+        '[ImageResolve] Q$questionNumber: ✗ upload EXCEPTION → $e',
+      );
+      debugPrint('[ImageResolve] StackTrace:\n$stackTrace');
+      rethrow;
+    }
+  }
+
+
   Future<void> extractQuestionsFromPdf() async {
     if (selectedPdf == null) {
       throw Exception('No file selected. Please choose a file first.');
@@ -326,7 +464,33 @@ class GrandMockProvider extends ChangeNotifier {
 
     try {
       final optionLetters = const ['A', 'B', 'C', 'D', 'E', 'F'];
-      final mappedQuestions = questions.map((q) {
+      final List<Map<String, dynamic>> mappedQuestions = [];
+
+      for (int qIdx = 0; qIdx < questions.length; qIdx++) {
+        final q = questions[qIdx];
+        final hasImageSource = (q.imageBytes != null && q.imageBytes!.isNotEmpty) ||
+            (q.imagePath != null && q.imagePath!.trim().isNotEmpty);
+
+        // Resolve and persist the Cloudinary URL before creating the JSON item.
+        try {
+          final imageUrl = await _resolveQuestionImageUrl(q, qIdx + 1);
+          if (imageUrl != null && imageUrl.isNotEmpty) {
+            q.imageUrl = imageUrl;
+          }
+        } catch (e) {
+          debugPrint(
+            '[GrandMockProvider] Cloudinary upload error for Q${qIdx + 1}: $e',
+          );
+        }
+
+        final currentUrl = q.imageUrl?.trim();
+        if (hasImageSource &&
+            (currentUrl == null || currentUrl.isEmpty || !currentUrl.startsWith('http'))) {
+          throw Exception(
+            'Image upload failed for Question ${qIdx + 1}. Please try again.',
+          );
+        }
+
         final optionsMap = <String, String>{};
         for (int i = 0; i < q.options.length; i++) {
           final letter = i < optionLetters.length
@@ -336,8 +500,8 @@ class GrandMockProvider extends ChangeNotifier {
         }
         final correctLetter =
             (q.correctAnswer >= 0 && q.correctAnswer < optionLetters.length)
-            ? optionLetters[q.correctAnswer]
-            : 'A';
+                ? optionLetters[q.correctAnswer]
+                : 'A';
 
         final Map<String, dynamic> item = {
           'questionText': q.question,
@@ -345,14 +509,31 @@ class GrandMockProvider extends ChangeNotifier {
           'correctOption': correctLetter,
         };
 
+        final assignedImageUrl = q.imageUrl?.trim();
+        if (assignedImageUrl != null &&
+            (assignedImageUrl.startsWith('http://') ||
+                assignedImageUrl.startsWith('https://'))) {
+          item['imageUrl'] = assignedImageUrl;
+          item['image_url'] = assignedImageUrl;
+          item['image'] = assignedImageUrl;
+        }
+
         if (q.explanation != null && q.explanation!.trim().isNotEmpty) {
           item['explanation'] = q.explanation!.trim();
         }
 
-        return item;
-      }).toList();
+        mappedQuestions.add(item);
+      }
 
       final double normalizedNegativeMark = negativeMarks.abs();
+
+      debugPrint('========== EXAM SUBMISSION PAYLOAD VERIFICATION ==========');
+      for (int i = 0; i < mappedQuestions.length; i++) {
+        final qItem = mappedQuestions[i];
+        final img = qItem['imageUrl'];
+        debugPrint('Question ${i + 1} imageUrl = ${img != null && img.toString().isNotEmpty ? img : 'null'}');
+      }
+      debugPrint('==========================================================');
 
       await _apiService.saveGrandMock(
         title: title.trim(),
@@ -362,6 +543,8 @@ class GrandMockProvider extends ChangeNotifier {
         durationMinutes: durationMinutes,
         totalQuestions: questions.length,
         questions: mappedQuestions,
+        courseId: selectedCourseId,
+        moduleId: selectedModuleId,
       );
 
       // Reset state upon successful publish
@@ -381,6 +564,8 @@ class GrandMockProvider extends ChangeNotifier {
 
     title = '';
     testType = 'grand_mock';
+    selectedCourseId = null;
+    selectedModuleId = null;
     marksPerQuestion = 1.0;
     negativeMarks = 0.0;
     durationMinutes = 60;

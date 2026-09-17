@@ -3,12 +3,24 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:homeopathy/core/constants/api_constants.dart';
 import 'package:homeopathy/services/auth_service.dart';
 
 class ExamApiService {
   Future<String?> _getToken() async {
-    return await AuthService().getToken();
+    String? token = await AuthService().getToken();
+    if (token == null || token.trim().isEmpty) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        token = prefs.getString('admin_token') ??
+            prefs.getString('auth_token') ??
+            prefs.getString('token');
+      } catch (e) {
+        debugPrint('[ExamApiService] Error retrieving fallback token: $e');
+      }
+    }
+    return (token != null && token.trim().isNotEmpty) ? token.trim() : null;
   }
 
   // Extract MCQs from PDF, Image, or Spreadsheet files with automatic field key fallback
@@ -22,7 +34,9 @@ class ExamApiService {
       } catch (e) {
         lastErrorMsg = e.toString().replaceFirst('Exception: ', '');
         if (lastErrorMsg.toLowerCase().contains('unexpected field')) {
-          debugPrint('[ExamApiService] Key "$fieldKey" received "Unexpected field". Retrying with next key candidate...');
+          debugPrint(
+            '[ExamApiService] Key "$fieldKey" received "Unexpected field". Retrying with next key candidate...',
+          );
           continue;
         }
         rethrow;
@@ -32,13 +46,19 @@ class ExamApiService {
     throw Exception(lastErrorMsg ?? 'Extraction Failed');
   }
 
-  Future<Map<String, dynamic>> _uploadWithKey(PlatformFile pickedFile, String fileFieldName) async {
+  Future<Map<String, dynamic>> _uploadWithKey(
+    PlatformFile pickedFile,
+    String fileFieldName,
+  ) async {
     final url = Uri.parse(ApiConstants.extractMcqs);
     debugPrint('API URL (POST Multipart): $url');
 
     String fullFileName = pickedFile.name.trim();
     final String extension = (pickedFile.extension ??
-        (fullFileName.contains('.') ? fullFileName.split('.').last : 'pdf')).toLowerCase();
+            (fullFileName.contains('.')
+                ? fullFileName.split('.').last
+                : 'pdf'))
+        .toLowerCase();
 
     if (!fullFileName.toLowerCase().endsWith('.$extension')) {
       fullFileName = '$fullFileName.$extension';
@@ -59,7 +79,10 @@ class ExamApiService {
         case 'csv':
           return MediaType('text', 'csv');
         case 'xlsx':
-          return MediaType('application', 'vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+          return MediaType(
+            'application',
+            'vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          );
         case 'xls':
           return MediaType('application', 'vnd.ms-excel');
         case 'pdf':
@@ -91,6 +114,9 @@ class ExamApiService {
         debugPrint('[ExamApiService] Authorization header attached');
       } else {
         debugPrint('[ExamApiService] WARNING: No token found!');
+        throw Exception(
+          'Authentication required. Bearer token missing. Please log in again.',
+        );
       }
 
       // Attach file under current candidate field key
@@ -137,7 +163,18 @@ class ExamApiService {
         debugPrint('Error decoding response JSON: $e');
       }
 
-      if (streamedResponse.statusCode == 200 || streamedResponse.statusCode == 201) {
+      if (streamedResponse.statusCode == 401) {
+        throw Exception(
+          'Authentication required. Session expired or Bearer token missing. Please log in again.',
+        );
+      }
+
+      if (streamedResponse.statusCode == 403) {
+        throw Exception('Access forbidden (403). Admin permissions required.');
+      }
+
+      if (streamedResponse.statusCode == 200 ||
+          streamedResponse.statusCode == 201) {
         if (responseData['success'] == true ||
             responseData.containsKey('questions') ||
             responseData.containsKey('data')) {
@@ -150,7 +187,6 @@ class ExamApiService {
           throw Exception(errorMessage.toString());
         }
       } else {
-        // Extract exact message / error from backend response
         final errorMessage = responseData['message'] ??
             responseData['error'] ??
             responseData['details'] ??
@@ -174,19 +210,29 @@ class ExamApiService {
     required int durationMinutes,
     required int totalQuestions,
     required List<Map<String, dynamic>> questions,
+    String? courseId,
+    String? moduleId,
   }) async {
     final url = Uri.parse(ApiConstants.grandMock);
 
     final token = await _getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception(
+        'Authentication required. Bearer token missing. Please log in again.',
+      );
+    }
+
     final headers = {
       'Content-Type': 'application/json',
-      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+      'Accept': 'application/json',
+      'Authorization': 'Bearer $token',
     };
 
     final double normalizedNegativeMark = negativeMarks.abs();
-    final String normalizedTestType = (testType == 'Course Test' || testType == 'course_test')
-        ? 'course_test'
-        : 'grand_mock';
+    final String normalizedTestType =
+        (testType == 'Course Test' || testType == 'course_test')
+            ? 'course_test'
+            : 'grand_mock';
 
     final body = json.encode({
       'title': title,
@@ -197,17 +243,17 @@ class ExamApiService {
       'durationMinutes': durationMinutes,
       'totalQuestions': totalQuestions,
       'questions': questions,
+      if (courseId != null && courseId.isNotEmpty) 'courseId': courseId,
+      if (courseId != null && courseId.isNotEmpty) 'course': courseId,
+      if (moduleId != null && moduleId.isNotEmpty) 'moduleId': moduleId,
+      if (moduleId != null && moduleId.isNotEmpty) 'module': moduleId,
     });
 
     debugPrint('API URL (POST JSON): $url');
     debugPrint('BODY (POST JSON): $body');
 
     try {
-      final response = await http.post(
-        url,
-        headers: headers,
-        body: body,
-      );
+      final response = await http.post(url, headers: headers, body: body);
 
       debugPrint('STATUS (POST JSON): ${response.statusCode}');
       debugPrint('RAW RESPONSE (POST JSON): ${response.body}');
@@ -222,6 +268,16 @@ class ExamApiService {
         }
       } catch (e) {
         debugPrint('Error parsing saveGrandMock response: $e');
+      }
+
+      if (response.statusCode == 401) {
+        throw Exception(
+          'Authentication required. Session expired or Bearer token missing. Please log in again.',
+        );
+      }
+
+      if (response.statusCode == 403) {
+        throw Exception('Access forbidden (403). Admin permissions required.');
       }
 
       if (response.statusCode == 200 || response.statusCode == 201) {

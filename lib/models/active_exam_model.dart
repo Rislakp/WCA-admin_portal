@@ -4,11 +4,13 @@ class SanitizedQuestionModel {
   final String id;
   final String questionText;
   final Map<String, String> options;
+  final String? imageUrl;
 
   const SanitizedQuestionModel({
     required this.id,
     required this.questionText,
     required this.options,
+    this.imageUrl,
   });
 
   /// Factory constructor to parse a [SanitizedQuestionModel] from JSON.
@@ -24,15 +26,23 @@ class SanitizedQuestionModel {
       });
     }
 
-    final String parsedId = json['_id'] as String? ??
+    final String parsedId =
+        json['_id'] as String? ??
         json['id'] as String? ??
         json['questionId'] as String? ??
         '';
 
     return SanitizedQuestionModel(
       id: parsedId,
-      questionText: json['questionText'] as String? ?? json['question'] as String? ?? '',
+      questionText:
+          json['questionText'] as String? ?? json['question'] as String? ?? '',
       options: parsedOptions,
+      imageUrl:
+          (json['imageUrl'] ??
+                  json['image_url'] ??
+                  json['imagePath'] ??
+                  json['diagramUrl'])
+              ?.toString(),
     );
   }
 
@@ -42,6 +52,8 @@ class SanitizedQuestionModel {
       '_id': id,
       'questionText': questionText,
       'options': options,
+      if (imageUrl != null && imageUrl!.trim().isNotEmpty)
+        'imageUrl': imageUrl!.trim(),
     };
   }
 
@@ -71,17 +83,21 @@ class ActiveExamModel {
 
   /// Factory constructor to parse an [ActiveExamModel] from JSON.
   factory ActiveExamModel.fromJson(Map<String, dynamic> json) {
-    final List<dynamic> questionList = json['questions'] as List<dynamic>? ?? [];
+    final List<dynamic> questionList =
+        json['questions'] as List<dynamic>? ?? [];
 
     return ActiveExamModel(
       id: json['_id'] as String? ?? json['id'] as String? ?? '',
       title: json['title'] as String? ?? '',
       marksPerQuestion: (json['marksPerQuestion'] as num?)?.toDouble() ?? 0.0,
       durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 0,
-      totalQuestions: (json['totalQuestions'] as num?)?.toInt() ?? questionList.length,
+      totalQuestions:
+          (json['totalQuestions'] as num?)?.toInt() ?? questionList.length,
       questions: questionList
-          .map((item) =>
-              SanitizedQuestionModel.fromJson(item as Map<String, dynamic>))
+          .map(
+            (item) =>
+                SanitizedQuestionModel.fromJson(item as Map<String, dynamic>),
+          )
           .toList(),
     );
   }

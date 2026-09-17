@@ -6,10 +6,7 @@ import 'package:homeopathy/services/exam_service.dart';
 class ViewAllQuestionsScreen extends StatefulWidget {
   final String examId;
 
-  const ViewAllQuestionsScreen({
-    super.key,
-    required this.examId,
-  });
+  const ViewAllQuestionsScreen({super.key, required this.examId});
 
   @override
   State<ViewAllQuestionsScreen> createState() => _ViewAllQuestionsScreenState();
@@ -44,10 +41,7 @@ class _ViewAllQuestionsScreenState extends State<ViewAllQuestionsScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_rounded,
-            color: colorScheme.onSurface,
-          ),
+          icon: Icon(Icons.arrow_back_rounded, color: colorScheme.onSurface),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -59,10 +53,7 @@ class _ViewAllQuestionsScreenState extends State<ViewAllQuestionsScreen> {
         ),
         actions: [
           IconButton(
-            icon: Icon(
-              Icons.refresh_rounded,
-              color: colorScheme.primary,
-            ),
+            icon: Icon(Icons.refresh_rounded, color: colorScheme.primary),
             tooltip: 'Refresh',
             onPressed: _loadExamDetails,
           ),
@@ -77,9 +68,7 @@ class _ViewAllQuestionsScreenState extends State<ViewAllQuestionsScreen> {
           // -------------------------------------------------------------
           if (snapshot.connectionState == ConnectionState.waiting) {
             return Center(
-              child: CircularProgressIndicator(
-                color: colorScheme.primary,
-              ),
+              child: CircularProgressIndicator(color: colorScheme.primary),
             );
           }
 
@@ -87,9 +76,8 @@ class _ViewAllQuestionsScreenState extends State<ViewAllQuestionsScreen> {
           // 2. Error State
           // -------------------------------------------------------------
           if (snapshot.hasError) {
-            final String errorMessage = snapshot.error
-                    ?.toString()
-                    .replaceAll('Exception: ', '') ??
+            final String errorMessage =
+                snapshot.error?.toString().replaceAll('Exception: ', '') ??
                 'An unexpected error occurred while fetching exam details.';
 
             return Center(
@@ -236,7 +224,8 @@ class _ViewAllQuestionsScreenState extends State<ViewAllQuestionsScreen> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    final double totalMarks = exam.marksPerQuestion *
+    final double totalMarks =
+        exam.marksPerQuestion *
         (exam.totalQuestions > 0 ? exam.totalQuestions : exam.questions.length);
 
     final String marksString = totalMarks % 1 == 0
@@ -253,17 +242,14 @@ class _ViewAllQuestionsScreenState extends State<ViewAllQuestionsScreen> {
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: colorScheme.outlineVariant,
-          width: 1,
-        ),
+        border: Border.all(color: colorScheme.outlineVariant, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Exam Title
           Text(
-            exam.title.isNotEmpty ? exam.title : 'Grand Mock Exam',
+            exam.title.isNotEmpty ? exam.title : 'Exam Details',
             style: theme.textTheme.titleLarge?.copyWith(
               color: colorScheme.onSurface,
               fontWeight: FontWeight.w800,
@@ -276,13 +262,49 @@ class _ViewAllQuestionsScreenState extends State<ViewAllQuestionsScreen> {
             spacing: 10,
             runSpacing: 10,
             children: [
+              // Test Type Badge (Course Test vs Grand Mock Test)
+              _buildMetaBadge(
+                context,
+                icon: exam.isCourseTest
+                    ? Icons.class_outlined
+                    : Icons.verified_outlined,
+                label: exam.isCourseTest ? 'Course Test' : 'Grand Mock Test',
+                backgroundColor: exam.isCourseTest
+                    ? colorScheme.tertiaryContainer
+                    : colorScheme.primaryContainer,
+                textColor: exam.isCourseTest
+                    ? colorScheme.onTertiaryContainer
+                    : colorScheme.onPrimaryContainer,
+              ),
+
+              // Course Name Badge (rendered if Course Test and course data present)
+              if (exam.isCourseTest && exam.displayCourseName != null)
+                _buildMetaBadge(
+                  context,
+                  icon: Icons.school_outlined,
+                  label: 'Course: ${exam.displayCourseName}',
+                  backgroundColor: colorScheme.secondaryContainer,
+                  textColor: colorScheme.onSecondaryContainer,
+                ),
+
+              // Module Name Badge (rendered if Course Test and module data present)
+              if (exam.isCourseTest && exam.displayModuleName != null)
+                _buildMetaBadge(
+                  context,
+                  icon: Icons.view_module_outlined,
+                  label: 'Module: ${exam.displayModuleName}',
+                  backgroundColor: colorScheme.surfaceContainerHighest,
+                  textColor: colorScheme.onSurfaceVariant,
+                ),
+
               // Total Questions Chip
               _buildMetaBadge(
                 context,
                 icon: Icons.quiz_outlined,
-                label: 'Questions: ${exam.totalQuestions > 0 ? exam.totalQuestions : exam.questions.length}',
-                backgroundColor: colorScheme.primaryContainer,
-                textColor: colorScheme.onPrimaryContainer,
+                label:
+                    'Questions: ${exam.totalQuestions > 0 ? exam.totalQuestions : exam.questions.length}',
+                backgroundColor: colorScheme.surfaceContainerHighest,
+                textColor: colorScheme.onSurfaceVariant,
               ),
 
               // Duration Chip
@@ -370,10 +392,7 @@ class _ViewAllQuestionsScreenState extends State<ViewAllQuestionsScreen> {
       color: colorScheme.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: colorScheme.outlineVariant,
-          width: 1,
-        ),
+        side: BorderSide(color: colorScheme.outlineVariant, width: 1),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20.0),
@@ -403,13 +422,39 @@ class _ViewAllQuestionsScreenState extends State<ViewAllQuestionsScreen> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    question.questionText,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: colorScheme.onSurface,
-                      fontWeight: FontWeight.w600,
-                      height: 1.4,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (question.imageUrl != null &&
+                          question.imageUrl!.trim().isNotEmpty) ...[
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: colorScheme.outlineVariant),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.network(
+                              question.imageUrl!.trim(),
+                              width: double.infinity,
+                              height: 200,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const SizedBox.shrink(),
+                            ),
+                          ),
+                        ),
+                      ],
+                      Text(
+                        question.questionText,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -474,10 +519,7 @@ class _ViewAllQuestionsScreenState extends State<ViewAllQuestionsScreen> {
       decoration: BoxDecoration(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: borderColor,
-          width: isCorrect ? 1.5 : 1.0,
-        ),
+        border: Border.all(color: borderColor, width: isCorrect ? 1.5 : 1.0),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -487,10 +529,7 @@ class _ViewAllQuestionsScreenState extends State<ViewAllQuestionsScreen> {
             width: 28,
             height: 28,
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: badgeBg,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: badgeBg, shape: BoxShape.circle),
             child: Text(
               optionKey,
               style: theme.textTheme.labelMedium?.copyWith(

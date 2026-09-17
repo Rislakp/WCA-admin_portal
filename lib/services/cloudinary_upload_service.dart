@@ -1,7 +1,11 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:homeopathy/core/constants/api_constants.dart';
+import 'package:homeopathy/services/auth_service.dart';
 
 /// Structured Cloudinary asset representation containing complete reference fields
 class CloudinaryAsset {
@@ -96,6 +100,115 @@ class CloudinaryUploadService {
   static String cloudName = 'vadgpisw'; // White Coat Academy or demo fallback
   static String uploadPreset = 'homeopathy_unsigned';
 
+  /// Extracts the Cloudinary URL from a backend/Cloudinary response object.
+  /// Checks in order:
+  /// 1. response["secure_url"]
+  /// 2. response["secureUrl"]
+  /// 3. response["url"]
+  /// and if nested under response["data"], response["result"], response["asset"], or response["file"]:
+  /// response["data"]["secure_url"], etc.
+  /// Returns the first valid non-empty URL, or null if no valid URL is found.
+  static String? extractCloudinaryUrl(dynamic response) {
+    if (response == null) return null;
+
+    Map<String, dynamic>? map;
+    if (response is Map<String, dynamic>) {
+      map = response;
+    } else if (response is Map) {
+      map = Map<String, dynamic>.from(response);
+    } else if (response is String) {
+      try {
+        final decoded = json.decode(response);
+        if (decoded is Map<String, dynamic>) {
+          map = decoded;
+        } else if (decoded is Map) {
+          map = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {
+        return null;
+      }
+    }
+
+    if (map == null) return null;
+
+    final keys = ['secure_url', 'secureUrl', 'url'];
+
+    // 1. Root level checks
+    for (final key in keys) {
+      final val = map[key]?.toString().trim();
+      if (val != null &&
+          val.isNotEmpty &&
+          (val.startsWith('http://') || val.startsWith('https://'))) {
+        return val.startsWith('http://res.cloudinary.com')
+            ? val.replaceFirst('http://', 'https://')
+            : val;
+      }
+    }
+
+    // 2. Nested checks under 'data', 'result', 'asset', 'file'
+    final containers = [map['data'], map['result'], map['asset'], map['file']];
+    for (final container in containers) {
+      if (container is Map) {
+        final containerMap = Map<String, dynamic>.from(container);
+        for (final key in keys) {
+          final val = containerMap[key]?.toString().trim();
+          if (val != null &&
+              val.isNotEmpty &&
+              (val.startsWith('http://') || val.startsWith('https://'))) {
+            return val.startsWith('http://res.cloudinary.com')
+                ? val.replaceFirst('http://', 'https://')
+                : val;
+          }
+        }
+      }
+    }
+
+    return null;
+  }
+
+  /// Reusable helper to upload question image bytes and return a real non-empty HTTPS URL.
+  static Future<String> uploadQuestionImage({
+    required Uint8List bytes,
+    required String fileName,
+    required String folder,
+  }) async {
+    final asset = await uploadFile(
+      file: PlatformFile(
+        name: fileName,
+        size: bytes.length,
+        bytes: bytes,
+      ),
+      folder: folder,
+      resourceTypeOverride: 'image',
+    );
+
+    final url = extractCloudinaryUrl(asset.toMap()) ??
+        (asset.secureUrl.isNotEmpty ? asset.secureUrl : asset.url);
+
+    if (url == null || url.trim().isEmpty || (!url.startsWith('http://') && !url.startsWith('https://'))) {
+      throw Exception(
+        'Image upload succeeded at HTTP level but backend returned no Cloudinary URL',
+      );
+    }
+
+    return url.trim();
+  }
+
+  static Future<String?> _getToken() async {
+    String? token = await AuthService().getToken();
+    if (token == null || token.trim().isEmpty) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        token = prefs.getString('admin_token') ??
+            prefs.getString('auth_token') ??
+            prefs.getString('token');
+      } catch (e) {
+        debugPrint('[CloudinaryUploadService] Error retrieving token: $e');
+      }
+    }
+    return (token != null && token.trim().isNotEmpty) ? token.trim() : null;
+  }
+
   /// Parse Cloudinary public_id and resource_type from a given URL
   static Map<String, String>? parseCloudinaryUrl(String? url) {
     if (url == null || url.trim().isEmpty || !url.contains('cloudinary.com')) {
@@ -147,7 +260,7 @@ class CloudinaryUploadService {
   }) async {
     final fileName = file.name;
     final ext = (fileName.contains('.') ? fileName.split('.').last : '').toLowerCase();
-    
+
     // Determine Cloudinary resource_type
     String resourceType = resourceTypeOverride ?? 'auto';
     if (resourceType == 'auto') {
@@ -190,42 +303,134 @@ class CloudinaryUploadService {
       final response = await http.Response.fromStream(streamedResponse);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        final Map<String, dynamic> data = json.decode(response.body);
-        final secureUrl = (data['secure_url'] ?? data['url'] ?? '').toString();
-        final publicId = (data['public_id'] ?? '').toString();
-        final resType = (data['resource_type'] ?? resourceType).toString();
+        final extractedUrl = extractCloudinaryUrl(response.body);
+        if (extractedUrl != null && extractedUrl.isNotEmpty) {
+          final Map<String, dynamic> data = json.decode(response.body);
+          final publicId = (data['public_id'] ?? '').toString();
+          final resType = (data['resource_type'] ?? resourceType).toString();
 
-        debugPrint('Cloudinary Direct Upload SUCCESS: $secureUrl (public_id: $publicId)');
+          debugPrint('[CloudinaryUploadService] HTTP ${response.statusCode}');
+          debugPrint('[CloudinaryUploadService] secure_url=$extractedUrl');
 
-        return CloudinaryAsset(
-          title: fileName,
-          url: secureUrl,
-          publicId: publicId,
-          secureUrl: secureUrl,
-          resourceType: resType,
-          sizeInBytes: file.size,
-          format: (data['format'] ?? ext).toString(),
-          localPath: kIsWeb ? null : file.path,
-          bytes: file.bytes,
-        );
+          return CloudinaryAsset(
+            title: fileName,
+            url: extractedUrl,
+            publicId: publicId,
+            secureUrl: extractedUrl,
+            resourceType: resType,
+            sizeInBytes: file.size,
+            format: (data['format'] ?? ext).toString(),
+            localPath: kIsWeb ? null : file.path,
+            bytes: file.bytes,
+          );
+        }
       }
+      debugPrint('Direct Cloudinary upload returned ${response.statusCode}: ${response.body}');
     } catch (e) {
-      debugPrint('Direct Cloudinary upload failed or not configured, using backend asset generation: $e');
+      debugPrint('Direct Cloudinary upload failed: $e');
     }
 
-    // 2. Fallback to Backend Multipart upload - leave url/secureUrl empty so
-    // CourseApiService detects local bytes/path and streams via MultipartRequest
+    // 2. Fallback to Backend Multipart upload
     debugPrint('CloudinaryUploadService: Direct unsigned upload unavailable; routing $fileName to backend multipart streaming');
-    return CloudinaryAsset(
-      title: fileName,
-      url: '',
-      publicId: '',
-      secureUrl: '',
-      resourceType: resourceType,
-      sizeInBytes: file.size,
-      format: ext,
-      localPath: kIsWeb ? null : file.path,
-      bytes: file.bytes,
+
+    final candidateEndpoints = [
+      '${ApiConstants.baseUrl}/upload',
+      '${ApiConstants.baseUrl}/exams/upload-image',
+      '${ApiConstants.baseUrl}/cloudinary/upload',
+      '${ApiConstants.baseUrl}/upload-image',
+    ];
+
+    String? lastErrorResponseBody;
+    int lastStatusCode = 0;
+
+    for (final endpointUrl in candidateEndpoints) {
+      try {
+        final uri = Uri.parse(endpointUrl);
+        final request = http.MultipartRequest('POST', uri);
+
+        request.headers['Accept'] = 'application/json';
+        final token = await _getToken();
+        if (token != null && token.isNotEmpty) {
+          request.headers['Authorization'] = 'Bearer $token';
+        }
+
+        request.fields['folder'] = folder;
+        request.fields['resourceType'] = resourceType;
+        request.fields['resource_type'] = resourceType;
+
+        if (kIsWeb || file.bytes != null) {
+          if (file.bytes == null) {
+            throw Exception('File bytes are missing for upload.');
+          }
+          request.files.add(http.MultipartFile.fromBytes(
+            'file',
+            file.bytes!,
+            filename: fileName,
+          ));
+        } else if (!kIsWeb && file.path != null && file.path!.isNotEmpty) {
+          request.files.add(await http.MultipartFile.fromPath(
+            'file',
+            file.path!,
+            filename: fileName,
+          ));
+        } else {
+          throw Exception('Neither file path nor bytes are available.');
+        }
+
+        final streamedResponse = await request.send();
+        final response = await http.Response.fromStream(streamedResponse);
+
+        lastStatusCode = response.statusCode;
+        lastErrorResponseBody = response.body;
+
+        debugPrint('[CloudinaryUploadService] HTTP ${response.statusCode}');
+        debugPrint('[CloudinaryUploadService] RAW RESPONSE: ${response.body}');
+
+        if (response.statusCode == 200 || response.statusCode == 201) {
+          final extractedUrl = extractCloudinaryUrl(response.body);
+          if (extractedUrl != null && extractedUrl.isNotEmpty) {
+            debugPrint('[CloudinaryUploadService] secure_url=$extractedUrl');
+
+            Map<String, dynamic> data = {};
+            try {
+              data = json.decode(response.body);
+            } catch (_) {}
+
+            final publicId = (data['public_id'] ?? data['publicId'] ?? '').toString();
+            final resType = (data['resource_type'] ?? data['resourceType'] ?? resourceType).toString();
+
+            return CloudinaryAsset(
+              title: fileName,
+              url: extractedUrl,
+              publicId: publicId,
+              secureUrl: extractedUrl,
+              resourceType: resType,
+              sizeInBytes: file.size,
+              format: (data['format'] ?? ext).toString(),
+              localPath: kIsWeb ? null : file.path,
+              bytes: file.bytes,
+            );
+          } else {
+            throw Exception('Image upload succeeded at HTTP level but backend returned no Cloudinary URL');
+          }
+        } else if (response.statusCode == 404) {
+          // Endpoint candidate not found, try next candidate
+          continue;
+        } else {
+          throw Exception('Backend image upload failed with status ${response.statusCode}: ${response.body}');
+        }
+      } catch (e) {
+        if (e.toString().contains('404')) {
+          continue;
+        }
+        debugPrint('Backend upload attempt to $endpointUrl failed: $e');
+        rethrow;
+      }
+    }
+
+    throw Exception(
+      'Image upload failed (HTTP $lastStatusCode): ${lastErrorResponseBody ?? "No valid upload endpoint responded"}',
     );
   }
 }
+

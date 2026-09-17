@@ -38,7 +38,7 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
     final provider = context.watch<SubscriptionPlanProvider>();
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: const Color(0xFFF9F6F3), // warm cream section bg
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
@@ -103,13 +103,13 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
     return LayoutBuilder(
       key: const ValueKey('grid'),
       builder: (context, constraints) {
-        int crossAxisCount = 4;
+        int crossAxisCount;
         if (constraints.maxWidth < 650) {
           crossAxisCount = 1; // Mobile
-        } else if (constraints.maxWidth < 1100) {
+        } else if (constraints.maxWidth < 1050) {
           crossAxisCount = 2; // Tablet
         } else {
-          crossAxisCount = 4; // Desktop
+          crossAxisCount = 3; // Desktop — 3 equal columns like landing screen
         }
 
         return GridView.builder(
@@ -118,7 +118,7 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: 24,
             mainAxisSpacing: 24,
-            mainAxisExtent: 475, // unified height for pricing card rows
+            mainAxisExtent: 490, // unified fixed height — all cards identical
           ),
           itemBuilder: (context, index) {
             final plan = provider.plans[index];

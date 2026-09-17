@@ -502,14 +502,10 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: isCourseTest
-                          ? const Color(0xFFEFF6FF)
-                          : colorScheme.secondaryContainer,
+                      color: colorScheme.secondaryContainer,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: isCourseTest
-                            ? const Color(0xFF3B82F6).withValues(alpha: 0.3)
-                            : colorScheme.secondary.withValues(alpha: 0.2),
+                        color: colorScheme.secondary.withValues(alpha: 0.2),
                       ),
                     ),
                     child: Row(
@@ -520,17 +516,13 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
                               ? Icons.menu_book_rounded
                               : Icons.school_rounded,
                           size: 15,
-                          color: isCourseTest
-                              ? const Color(0xFF1D4ED8)
-                              : colorScheme.onSecondaryContainer,
+                          color: colorScheme.onSecondaryContainer,
                         ),
                         const SizedBox(width: 6),
                         Text(
                           displayType,
                           style: theme.textTheme.labelMedium?.copyWith(
-                            color: isCourseTest
-                                ? const Color(0xFF1D4ED8)
-                                : colorScheme.onSecondaryContainer,
+                            color: colorScheme.onSecondaryContainer,
                             fontWeight: FontWeight.w700,
                           ),
                         ),

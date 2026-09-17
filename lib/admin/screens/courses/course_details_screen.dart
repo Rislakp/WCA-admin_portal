@@ -33,6 +33,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 
   final String _searchQuery = '';
   final Set<String> _lockedLessons = {};
+
   final Set<String> _expandedLessons = {};
   final Set<String> _deletedLessonIds = {};
 
@@ -42,8 +43,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   // Demo Video state
   Map<String, dynamic>? _demoVideo;
   String? _demoVideoId;
-  String _demoVideoTitle = 'Course Overview & Syllabus Summary';
-  String _demoVideoDuration = '03:45';
+  String _demoVideoTitle = '';
+  String _demoVideoDuration = '';
   String _demoVideoDescription = '';
   String _demoVideoUrl = '';
   String _demoVideoThumbnail = '';
@@ -90,12 +91,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           _demoVideoDescription =
               (matchedVideo['videoDescription'] ??
                       matchedVideo['description'] ??
-                      'Course Overview & Syllabus Summary')
+                      '')
                   .toString();
           _demoVideoDuration =
               (matchedVideo['videoDuration'] ??
                       matchedVideo['duration'] ??
-                      '03:45')
+                      '')
                   .toString();
           _demoVideoUrl =
               (matchedVideo['videoUrl'] ??
@@ -1657,32 +1658,30 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         attachments.isNotEmpty;
 
     if (!hasAnyContent) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8, left: 16, right: 8, bottom: 4),
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.info_outline_rounded,
-                size: 16,
+      return Container(
+        margin: const EdgeInsets.only(top: 8, left: 16, right: 8, bottom: 4),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.info_outline_rounded,
+              size: 16,
+              color: AppColors.textMuted,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'No video parts, notes, or attachments uploaded yet.',
+              style: AppTextStyles.caption.copyWith(
                 color: AppColors.textMuted,
+                fontStyle: FontStyle.italic,
               ),
-              const SizedBox(width: 8),
-              Text(
-                'No video parts, notes, or attachments uploaded yet.',
-                style: AppTextStyles.caption.copyWith(
-                  color: AppColors.textMuted,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
     }
@@ -2361,26 +2360,6 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               );
             }
 
-            final effectiveThumbnail = () {
-              if (_demoVideoThumbnail.trim().isNotEmpty) {
-                return resolveUrl(_demoVideoThumbnail.trim());
-              }
-              if (_demoVideoUrl.trim().isNotEmpty) {
-                final trimmed = _demoVideoUrl.trim();
-                if (trimmed.contains('cloudinary.com') && (trimmed.contains('/video/upload/') || trimmed.contains('/upload/'))) {
-                  final withoutExt = trimmed.replaceAll(
-                    RegExp(r'\.(mp4|mov|avi|mkv|flv|webm|wmv)(\?.*)?', caseSensitive: false),
-                    '',
-                  );
-                  return '$withoutExt.jpg';
-                }
-              }
-              if ((widget.course.thumbnail ?? '').trim().isNotEmpty) {
-                return resolveUrl((widget.course.thumbnail ?? '').trim());
-              }
-              return '';
-            }();
-
             return Container(
               decoration: BoxDecoration(
                 color: AppColors.surface,
@@ -2393,166 +2372,65 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Video Thumbnail Box with Overlay Play Button
-                  MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: () {
-                        if (_demoVideoUrl.isNotEmpty) {
-                          VideoPlayerModal.show(
-                            context,
-                            videoUrl: _demoVideoUrl,
-                            title: _demoVideoTitle,
-                          );
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Demo video not available.'),
-                              duration: Duration(seconds: 2),
-                            ),
-                          );
-                        }
-                      },
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Container(
-                            height: 160,
-                            width: double.infinity,
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                            ),
-                            child: effectiveThumbnail.isNotEmpty
-                                ? Image.network(
-                                    effectiveThumbnail,
-                                    fit: BoxFit.cover,
-                                    loadingBuilder: (context, child, loadingProgress) {
-                                      if (loadingProgress == null) return child;
-                                      return Container(
-                                        color: const Color(0xFF0F172A),
-                                        child: const Center(
-                                          child: SizedBox(
-                                            width: 24,
-                                            height: 24,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white70),
-                                            ),
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    errorBuilder: (context, error, stackTrace) =>
-                                        Container(
-                                          decoration: const BoxDecoration(
-                                            gradient: LinearGradient(
-                                              colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
-                                            ),
-                                          ),
-                                          child: Center(
-                                            child: Opacity(
-                                              opacity: 0.15,
-                                              child: Icon(
-                                                Icons.play_circle_filled_rounded,
-                                                size: 72,
-                                                color: Colors.white,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                  )
-                                : Container(
-                                    decoration: const BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
-                                    ),
-                                    child: Center(
-                                      child: Opacity(
-                                        opacity: 0.15,
-                                        child: Icon(
-                                          Icons.movie_creation_outlined,
-                                          size: 64,
-                                          color: Colors.white,
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        height: 140,
+                        width: double.infinity,
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                        ),
+                        child: _demoVideoThumbnail.isNotEmpty
+                            ? Image.network(
+                                resolveUrl(_demoVideoThumbnail),
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    Center(
+                                      child: Icon(
+                                        Icons.play_circle_fill_rounded,
+                                        size: 52,
+                                        color: Colors.white.withValues(
+                                          alpha: 0.9,
                                         ),
                                       ),
                                     ),
-                                  ),
-                          ),
-
-                          // Subtle dark gradient vignette over thumbnail for contrast
-                          Positioned.fill(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    Colors.black.withValues(alpha: 0.1),
-                                    Colors.black.withValues(alpha: 0.45),
-                                  ],
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
+                              )
+                            : Center(
+                                child: Icon(
+                                  Icons.play_circle_fill_rounded,
+                                  size: 52,
+                                  color: Colors.white.withValues(alpha: 0.9),
                                 ),
                               ),
-                            ),
-                          ),
-
-                          // Prominent Centered Play Button Overlay
-                          Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.9),
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.35),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            child: const Center(
-                              child: Icon(
-                                Icons.play_arrow_rounded,
-                                size: 34,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
-
-                          // Duration Pill in bottom right
-                          Positioned(
-                            bottom: 8,
-                            right: 8,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.75),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                _demoVideoDuration,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
                       ),
-                    ),
+                      Positioned(
+                        bottom: 8,
+                        right: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.75),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            _demoVideoDuration,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
 
                   Padding(
@@ -2584,10 +2462,20 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                           child: OutlinedButton.icon(
                             onPressed: () {
                               if (_demoVideoUrl.isNotEmpty) {
-                                VideoPlayerModal.show(
-                                  context,
-                                  videoUrl: _demoVideoUrl,
-                                  title: _demoVideoTitle,
+                                showDialog(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    title: Text(_demoVideoTitle),
+                                    content: Text(
+                                      'Playing Demo Video:\n$_demoVideoUrl',
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(ctx),
+                                        child: const Text('Close'),
+                                      ),
+                                    ],
+                                  ),
                                 );
                               } else {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -2995,118 +2883,6 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     BuildContext context,
     Map<String, dynamic> lesson,
   ) {
-    final List<Map<String, String>> videosList = [];
-    final rawVideos = lesson['videoParts'] ?? lesson['videos'];
-    if (rawVideos is List) {
-      for (var vp in rawVideos) {
-        if (vp is Map) {
-          videosList.add({
-            'title': (vp['title'] ?? vp['name'] ?? 'Video Part').toString(),
-            'size': (vp['size'] ?? vp['subtitle'] ?? 'HD Video Content').toString(),
-            'url': (vp['url'] ?? vp['secure_url'] ?? vp['path'] ?? '').toString(),
-          });
-        } else if (vp is String && vp.isNotEmpty) {
-          videosList.add({
-            'title': 'Video Part',
-            'size': 'HD Video Content',
-            'url': vp,
-          });
-        }
-      }
-    }
-    if (videosList.isEmpty &&
-        (lesson['mediaUrlOrPath'] != null || lesson['fileOrLink'] != null)) {
-      final mUrl = (lesson['mediaUrlOrPath'] ?? lesson['fileOrLink'] ?? '').toString();
-      final typeStr = (lesson['type'] ?? lesson['lessonType'] ?? '').toString().toLowerCase();
-      if (mUrl.isNotEmpty && (typeStr.contains('video') || typeStr.contains('live'))) {
-        videosList.add({
-          'title': lesson['title']?.toString() ?? 'Video Lesson',
-          'size': 'HD Video Content',
-          'url': mUrl,
-        });
-      }
-    }
-
-    final List<Map<String, String>> pdfsList = [];
-    final rawPdfs = lesson['pdfNotes'] ?? lesson['pdfFiles'] ?? lesson['pdfAttachments'];
-    if (rawPdfs is List) {
-      for (var pdf in rawPdfs) {
-        if (pdf is Map) {
-          pdfsList.add({
-            'title': (pdf['name'] ?? pdf['title'] ?? 'PDF Document').toString(),
-            'size': (pdf['size'] ?? pdf['subtitle'] ?? 'PDF Document').toString(),
-            'url': (pdf['url'] ?? pdf['secure_url'] ?? pdf['path'] ?? '').toString(),
-          });
-        } else if (pdf is String && pdf.isNotEmpty) {
-          pdfsList.add({
-            'title': 'PDF Document',
-            'size': 'PDF Document',
-            'url': pdf,
-          });
-        }
-      }
-    }
-
-    final List<Map<String, String>> assignmentsList = [];
-    final rawAssignments = lesson['assignmentFiles'] ?? lesson['assignments'] ?? lesson['taskFiles'];
-    if (rawAssignments is List) {
-      for (var asgn in rawAssignments) {
-        if (asgn is Map) {
-          assignmentsList.add({
-            'title': (asgn['name'] ?? asgn['title'] ?? 'Assignment Worksheet').toString(),
-            'size': (asgn['size'] ?? asgn['subtitle'] ?? 'Assignment Worksheet').toString(),
-            'url': (asgn['url'] ?? asgn['secure_url'] ?? asgn['path'] ?? '').toString(),
-          });
-        } else if (asgn is String && asgn.isNotEmpty) {
-          assignmentsList.add({
-            'title': 'Assignment Worksheet',
-            'size': 'Assignment Worksheet',
-            'url': asgn,
-          });
-        }
-      }
-    }
-
-    final rawAttachments = lesson['attachments'];
-    if (rawAttachments is List) {
-      for (var att in rawAttachments) {
-        if (att is Map) {
-          final name = (att['name'] ?? att['title'] ?? '').toString();
-          final cat = (att['category'] ?? att['type'] ?? '').toString().toLowerCase();
-          final url = (att['url'] ?? att['secure_url'] ?? att['path'] ?? '').toString();
-          final isAsgn = cat.contains('assign') ||
-              name.toLowerCase().contains('assign') ||
-              cat.contains('task') ||
-              name.toLowerCase().contains('task') ||
-              cat.contains('worksheet') ||
-              name.toLowerCase().contains('worksheet') ||
-              name.toLowerCase().contains('homework');
-          final isPdf = !isAsgn &&
-              (cat.contains('pdf') ||
-                  cat.contains('note') ||
-                  name.toLowerCase().endsWith('.pdf'));
-
-          if (isAsgn) {
-            if (!assignmentsList.any((a) => a['url'] == url || a['title'] == name)) {
-              assignmentsList.add({
-                'title': name.isNotEmpty ? name : 'Assignment Worksheet',
-                'size': (att['size'] ?? 'Assignment Worksheet').toString(),
-                'url': url,
-              });
-            }
-          } else if (isPdf) {
-            if (!pdfsList.any((p) => p['url'] == url || p['title'] == name)) {
-              pdfsList.add({
-                'title': name.isNotEmpty ? name : 'PDF Document',
-                'size': (att['size'] ?? 'PDF Document').toString(),
-                'url': url,
-              });
-            }
-          }
-        }
-      }
-    }
-
     UnifiedLessonActionModal.showViewModal(
       context: context,
       title: lesson['title']?.toString() ?? 'Lesson Title',
@@ -3115,10 +2891,6 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       status: lesson['status']?.toString() ?? 'Published',
       isLocked: lesson['isLocked'] == true,
       description: lesson['description']?.toString(),
-      meetingUrl: (lesson['meetingUrl'] ?? lesson['liveLink'] ?? lesson['meetingLink'])?.toString(),
-      videos: videosList,
-      pdfs: pdfsList,
-      assignments: assignmentsList,
       onEditPressed: () => _showEditLessonDialog(context, lesson),
       onDeletePressed: () =>
           _showDeleteLessonConfirmationDialog(context, lesson),
@@ -3634,4 +3406,3 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     );
   }
 }
-

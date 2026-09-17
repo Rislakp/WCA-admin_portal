@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:homeopathy/core/constants/api_constants.dart';
 import 'package:homeopathy/models/exam_detail_model.dart';
 import 'package:homeopathy/models/exam_summary_model.dart';
@@ -15,13 +16,41 @@ class ExamService {
   /// Timeout for all requests. 50 s covers Render cold-start (~30-45 s).
   static const Duration _timeout = Duration(seconds: 50);
 
+  /// Retrieves authorization headers with Bearer token, with SharedPreferences fallback.
+  Future<Map<String, String>> _getAuthHeaders() async {
+    String? token = await AuthService().getToken();
+    if (token == null || token.trim().isEmpty) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        token = prefs.getString('admin_token') ??
+            prefs.getString('auth_token') ??
+            prefs.getString('token');
+      } catch (e) {
+        debugPrint('[ExamService] Error retrieving fallback token: $e');
+      }
+    }
+
+    final String? cleanToken =
+        (token != null && token.trim().isNotEmpty) ? token.trim() : null;
+
+    return {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      if (cleanToken != null) 'Authorization': 'Bearer $cleanToken',
+    };
+  }
+
   /// Fetches the list of all created Grand Mock exams.
   ///
-  /// Throws an [Exception] if the HTTP status code is not 200,
-  /// if the response JSON indicates `"success": false`, or if a network error occurs.
+  /// Includes Authorization header with Bearer token.
+  /// Throws an [Exception] if token is missing, status is 401/403/non-200,
+  /// or if a network error occurs.
   Future<List<ExamSummaryModel>> getGrandMockExams({String? testType}) async {
     Uri url = Uri.parse(_grandMockBaseUrl);
-    if (testType != null && testType.isNotEmpty && testType != 'All Tests' && testType != 'All') {
+    if (testType != null &&
+        testType.isNotEmpty &&
+        testType != 'All Tests' &&
+        testType != 'All') {
       final queryParam = (testType == 'Course Test' || testType == 'course_test')
           ? 'course_test'
           : (testType == 'Grand Mock Test' || testType == 'grand_mock')
@@ -29,16 +58,18 @@ class ExamService {
               : testType;
       url = url.replace(queryParameters: {'testType': queryParam});
     }
-    final Map<String, String> headers = {
-      'Content-Type': 'application/json',
-    };
+
+    final Map<String, String> headers = await _getAuthHeaders();
+
+    if (!headers.containsKey('Authorization')) {
+      throw Exception(
+        'Authentication required. Bearer token missing. Please log in again.',
+      );
+    }
 
     try {
-      final response = await http
-          .get(url, headers: headers)
-          .timeout(_timeout);
+      final response = await http.get(url, headers: headers).timeout(_timeout);
 
-      // Attempt to decode JSON response body safely
       Map<String, dynamic> responseData = {};
       if (response.body.isNotEmpty) {
         try {
@@ -51,14 +82,33 @@ class ExamService {
         }
       }
 
-      // Check for success status code
+      if (response.statusCode == 401) {
+        throw Exception(
+          'Authentication required. Session expired or Bearer token missing. Please log in again.',
+        );
+      }
+
+      if (response.statusCode == 403) {
+        throw Exception('Access forbidden (403). Admin permissions required.');
+      }
+
       if (response.statusCode == 200) {
         final bool isSuccess = responseData['success'] == true;
         if (isSuccess && responseData['data'] is List) {
           final List<dynamic> dataList = responseData['data'] as List<dynamic>;
           return dataList
-              .map((item) =>
-                  ExamSummaryModel.fromJson(item as Map<String, dynamic>))
+              .map(
+                (item) =>
+                    ExamSummaryModel.fromJson(item as Map<String, dynamic>),
+              )
+              .toList();
+        } else if (responseData['data'] is List) {
+          final List<dynamic> dataList = responseData['data'] as List<dynamic>;
+          return dataList
+              .map(
+                (item) =>
+                    ExamSummaryModel.fromJson(item as Map<String, dynamic>),
+              )
               .toList();
         } else {
           final String errorMessage = responseData['message'] as String? ??
@@ -66,7 +116,6 @@ class ExamService {
           throw Exception(errorMessage);
         }
       } else {
-        // Non-200 status code handler
         final String errorMessage = responseData['message'] as String? ??
             responseData['error'] as String? ??
             'Failed to fetch Grand Mock exams (Status: ${response.statusCode}).';
@@ -74,11 +123,13 @@ class ExamService {
       }
     } on SocketException {
       throw Exception(
-          'Unable to connect to the server. Please check your internet connection.');
+        'Unable to connect to the server. Please check your internet connection.',
+      );
     } on TimeoutException {
       throw Exception(
-          'The server is taking too long to respond. '
-          'This usually means the backend is starting up — please wait a moment and retry.');
+        'The server is taking too long to respond. '
+        'This usually means the backend is starting up — please wait a moment and retry.',
+      );
     } catch (e) {
       debugPrint('Error in ExamService.getGrandMockExams: $e');
       rethrow;
@@ -87,20 +138,20 @@ class ExamService {
 
   /// Fetches the complete details and questions for a specific Grand Mock exam by its [id].
   ///
-  /// Handles 200, 400, 404, and 500 status codes, throwing readable exceptions
-  /// containing the message from the backend response.
+  /// Includes Authorization header with Bearer token.
   Future<ExamDetailModel> getExamDetailsById(String id) async {
     final Uri url = Uri.parse('$_grandMockBaseUrl/$id');
-    final Map<String, String> headers = {
-      'Content-Type': 'application/json',
-    };
+    final Map<String, String> headers = await _getAuthHeaders();
+
+    if (!headers.containsKey('Authorization')) {
+      throw Exception(
+        'Authentication required. Bearer token missing. Please log in again.',
+      );
+    }
 
     try {
-      final response = await http
-          .get(url, headers: headers)
-          .timeout(_timeout);
+      final response = await http.get(url, headers: headers).timeout(_timeout);
 
-      // Attempt to decode JSON response body safely
       Map<String, dynamic> responseData = {};
       if (response.body.isNotEmpty) {
         try {
@@ -116,19 +167,30 @@ class ExamService {
       switch (response.statusCode) {
         case 200:
           final bool isSuccess = responseData['success'] == true;
-          if (isSuccess && responseData['data'] is Map) {
+          if ((isSuccess || responseData['data'] != null) &&
+              responseData['data'] is Map) {
             return ExamDetailModel.fromJson(
               responseData['data'] as Map<String, dynamic>,
             );
+          } else if (responseData.containsKey('questions')) {
+            return ExamDetailModel.fromJson(responseData);
           } else {
             final String message = responseData['message'] as String? ??
                 'Failed to parse Grand Mock Exam details.';
             throw Exception(message);
           }
 
+        case 401:
+          throw Exception(
+            'Authentication required. Session expired or Bearer token missing. Please log in again.',
+          );
+
+        case 403:
+          throw Exception('Access forbidden (403). Admin permissions required.');
+
         case 400:
-          final String message = responseData['message'] as String? ??
-              'Invalid Exam ID format.';
+          final String message =
+              responseData['message'] as String? ?? 'Invalid Exam ID format.';
           throw Exception(message);
 
         case 404:
@@ -149,31 +211,36 @@ class ExamService {
       }
     } on SocketException {
       throw Exception(
-          'Unable to connect to the server. Please check your internet connection.');
+        'Unable to connect to the server. Please check your internet connection.',
+      );
     } on TimeoutException {
       throw Exception(
-          'The server is taking too long to respond. Please try again.');
+        'The server is taking too long to respond. Please try again.',
+      );
     } catch (e) {
       debugPrint('Error in ExamService.getExamDetailsById: $e');
       rethrow;
     }
   }
+
+  /// Deletes a Grand Mock Exam by ID.
   ///
   /// Throws an [Exception] if deletion fails or if a network error occurs.
   Future<bool> deleteExam(String id) async {
     final Uri url = Uri.parse('$_grandMockBaseUrl/$id');
-    final String? token = await AuthService().getToken();
-    final Map<String, String> headers = {
-      'Content-Type': 'application/json',
-      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
-    };
+    final Map<String, String> headers = await _getAuthHeaders();
+
+    if (!headers.containsKey('Authorization')) {
+      throw Exception(
+        'Authentication required. Bearer token missing. Please log in again.',
+      );
+    }
 
     debugPrint('API URL (DELETE Exam): $url');
 
     try {
-      final response = await http
-          .delete(url, headers: headers)
-          .timeout(_timeout);
+      final response =
+          await http.delete(url, headers: headers).timeout(_timeout);
 
       debugPrint('STATUS (DELETE Exam): ${response.statusCode}');
       debugPrint('RESPONSE (DELETE Exam): ${response.body}');
@@ -188,6 +255,16 @@ class ExamService {
         } catch (e) {
           debugPrint('JSON decode error in deleteExam: $e');
         }
+      }
+
+      if (response.statusCode == 401) {
+        throw Exception(
+          'Authentication required. Session expired or Bearer token missing. Please log in again.',
+        );
+      }
+
+      if (response.statusCode == 403) {
+        throw Exception('Access forbidden (403). Admin permissions required.');
       }
 
       if (response.statusCode == 200 || response.statusCode == 204) {
@@ -205,10 +282,12 @@ class ExamService {
       }
     } on SocketException {
       throw Exception(
-          'Unable to connect to the server. Please check your internet connection.');
+        'Unable to connect to the server. Please check your internet connection.',
+      );
     } on TimeoutException {
       throw Exception(
-          'The server is taking too long to respond. Please try again.');
+        'The server is taking too long to respond. Please try again.',
+      );
     } catch (e) {
       debugPrint('Error in ExamService.deleteExam: $e');
       rethrow;

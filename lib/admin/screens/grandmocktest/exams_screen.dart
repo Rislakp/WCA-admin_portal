@@ -1,9 +1,25 @@
+import 'dart:io';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/grandmocktest/provider/test_provider.dart';
+import 'package:homeopathy/models/course_model.dart';
+import 'package:homeopathy/services/cloudinary_upload_service.dart';
+import 'package:homeopathy/services/course_api_service.dart';
 import 'package:provider/provider.dart';
 
-class GrandMockPage extends StatelessWidget {
+// Top-level theme color constants
+const Color primaryBlue = Color(0xFF5F0515);
+const Color accentRed = Color(0xFFBD851E);
+const Color darkText = Color(0xFF111827);
+const Color secondaryText = Color(0xFF4B5563);
+const Color borderColor = Color(0xFFE5E7EB);
+const Color background = Color(0xFFFFFFFF);
+const Color lightBlue = Color(0xFFF9EAEB);
+const Color successGreen = Color(0xFF10B981);
+const Color dangerRed = Color(0xFFEF4444);
+
+class GrandMockPage extends StatefulWidget {
   const GrandMockPage({super.key});
 
   // COLORS & THEME (Deep Red #5F0515 & Gold #BD851E)
@@ -17,6 +33,98 @@ class GrandMockPage extends StatelessWidget {
   static const Color successGreen = Color(0xFF10B981);
   static const Color dangerRed = Color(0xFFEF4444);
 
+  static Widget buildQuestionImageWidget({
+    Uint8List? bytes,
+    String? url,
+    String? path,
+    double? height,
+    double width = double.infinity,
+    BoxFit fit = BoxFit.cover,
+  }) {
+    if (bytes != null && bytes.isNotEmpty) {
+      return Image.memory(
+        bytes,
+        height: height,
+        width: width,
+        fit: fit,
+        errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+      );
+    }
+    if (url != null && url.trim().isNotEmpty) {
+      final trimmed = url.trim();
+      return Image.network(
+        trimmed,
+        height: height,
+        width: width,
+        fit: fit,
+        errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+      );
+    }
+    if (!kIsWeb && path != null && path.trim().isNotEmpty) {
+      return Image.file(
+        File(path),
+        height: height,
+        width: width,
+        fit: fit,
+        errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
+  @override
+  State<GrandMockPage> createState() => _GrandMockPageState();
+}
+
+class _GrandMockPageState extends State<GrandMockPage> {
+  final GlobalKey<_ManualQuestionBuilderState> _manualBuilderKey = GlobalKey();
+
+  Future<void> _importStandaloneFile(
+    BuildContext context,
+    GrandMockProvider provider,
+  ) async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const [
+          'pdf',
+          'png',
+          'jpg',
+          'jpeg',
+          'webp',
+          'csv',
+          'xlsx',
+          'xls',
+        ],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty || !mounted) return;
+      provider.setPdf(result.files.single);
+      await provider.extractQuestionsFromPdf();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Successfully extracted ${provider.questions.length} question(s)!',
+            ),
+            backgroundColor: GrandMockPage.successGreen,
+          ),
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Import failed: ${error.toString().replaceFirst('Exception: ', '')}',
+            ),
+            backgroundColor: GrandMockPage.dangerRed,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -27,7 +135,18 @@ class GrandMockPage extends StatelessWidget {
             children: [
               _buildTopHeader(context, provider),
               Divider(height: 1, color: Theme.of(context).dividerColor),
-              _stepIndicator(context, provider.currentStep, provider),
+              _stepIndicator(
+                context,
+                provider.currentStep,
+                provider,
+                onImportFile: () {
+                  if (_manualBuilderKey.currentState != null) {
+                    _manualBuilderKey.currentState!.importFile();
+                  } else {
+                    _importStandaloneFile(context, provider);
+                  }
+                },
+              ),
               Divider(height: 1, color: Theme.of(context).dividerColor),
               Expanded(child: _buildStep(context, provider)),
             ],
@@ -105,16 +224,17 @@ class GrandMockPage extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
-                  color: provider.testType == 'course_test'
-                      ? (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF5F0515) : const Color.fromARGB(255, 223, 144, 158))
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? const Color(0xFF5F0515)
                       : primaryBlue.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: provider.testType == 'course_test'
-                        ? const Color(0xFF3B82F6).withValues(alpha: 0.3)
-                        : primaryBlue.withValues(alpha: 0.2),
+                    color: primaryBlue.withValues(alpha: 0.2),
                   ),
                 ),
                 child: Text(
@@ -122,9 +242,9 @@ class GrandMockPage extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: provider.testType == 'course_test'
-                        ? (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8))
-                        : (Theme.of(context).brightness == Brightness.dark ? const Color(0xFFFCA5A5) : primaryBlue),
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFFFCA5A5)
+                        : primaryBlue,
                   ),
                 ),
               ),
@@ -159,7 +279,11 @@ class GrandMockPage extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: isSelected ? primaryBlue : (isDark ? const Color(0xFF64748B) : const Color(0xFF9CA3AF)),
+                      color: isSelected
+                          ? primaryBlue
+                          : (isDark
+                                ? const Color(0xFF64748B)
+                                : const Color(0xFF9CA3AF)),
                       width: 2,
                     ),
                   ),
@@ -182,7 +306,9 @@ class GrandMockPage extends StatelessWidget {
                   style: TextStyle(
                     color: isSelected
                         ? Theme.of(context).colorScheme.onSurface
-                        : (Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? secondaryText),
+                        : (Theme.of(context).textTheme.bodyMedium?.color
+                                  ?.withValues(alpha: 0.7) ??
+                              secondaryText),
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     fontSize: 15,
                   ),
@@ -198,7 +324,12 @@ class GrandMockPage extends StatelessWidget {
   // ============================================================
   // STEP INDICATOR
   // ============================================================
-  Widget _stepIndicator(BuildContext context, int currentStep, GrandMockProvider provider) {
+  Widget _stepIndicator(
+    BuildContext context,
+    int currentStep,
+    GrandMockProvider provider, {
+    VoidCallback? onImportFile,
+  }) {
     const List<String> steps = [
       'Upload File',
       'Exam Details',
@@ -209,69 +340,124 @@ class GrandMockPage extends StatelessWidget {
     return Container(
       width: double.infinity,
       color: Theme.of(context).cardColor,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: List.generate(steps.length, (index) {
-            final bool active = index <= currentStep;
-            final bool isCurrent = index == currentStep;
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: List.generate(steps.length, (index) {
+                  final bool active = index <= currentStep;
+                  final bool isCurrent = index == currentStep;
 
-            return Padding(
-              padding: const EdgeInsets.only(right: 28),
-              child: InkWell(
-                onTap: () {
-                  // Allow tapping to previous completed steps or if questions exist
-                  if (index <= currentStep ||
-                      (index == 2 && provider.questions.isNotEmpty)) {
-                    provider.setStep(index);
-                  }
-                },
-                borderRadius: BorderRadius.circular(20),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: active ? primaryBlue : (isDark ? const Color(0xFF262C36) : const Color(0xFFF1F5F9)),
-                        border: isCurrent
-                            ? Border.all(
-                                color: primaryBlue.withValues(alpha: 0.3),
-                                width: 4,
-                              )
-                            : null,
-                      ),
-                      child: Text(
-                        '${index + 1}.',
-                        style: TextStyle(
-                          color: active ? Colors.white : (Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? secondaryText),
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                        ),
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 28),
+                    child: InkWell(
+                      onTap: () {
+                        // Allow tapping to previous completed steps or if questions exist
+                        if (index <= currentStep ||
+                            (index == 2 && provider.questions.isNotEmpty)) {
+                          provider.setStep(index);
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(20),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 32,
+                            height: 32,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: active
+                                  ? GrandMockPage.primaryBlue
+                                  : (isDark
+                                        ? const Color(0xFF262C36)
+                                        : const Color(0xFFF1F5F9)),
+                              border: isCurrent
+                                  ? Border.all(
+                                      color: GrandMockPage.primaryBlue.withValues(
+                                        alpha: 0.3,
+                                      ),
+                                      width: 4,
+                                    )
+                                  : null,
+                            ),
+                            child: Text(
+                              '${index + 1}.',
+                              style: TextStyle(
+                                color: active
+                                    ? Colors.white
+                                    : (Theme.of(
+                                              context,
+                                            ).textTheme.bodyMedium?.color
+                                            ?.withValues(alpha: 0.7) ??
+                                        GrandMockPage.secondaryText),
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            steps[index],
+                            style: TextStyle(
+                              color: active
+                                  ? Theme.of(context).colorScheme.onSurface
+                                  : (Theme.of(
+                                            context,
+                                          ).textTheme.bodyMedium?.color
+                                          ?.withValues(alpha: 0.7) ??
+                                      GrandMockPage.secondaryText),
+                              fontWeight: isCurrent
+                                  ? FontWeight.w700
+                                  : (active ? FontWeight.w600 : FontWeight.w400),
+                              fontSize: 16,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Text(
-                      steps[index],
-                      style: TextStyle(
-                        color: active
-                            ? Theme.of(context).colorScheme.onSurface
-                            : (Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? secondaryText),
-                        fontWeight: isCurrent
-                            ? FontWeight.w700
-                            : (active ? FontWeight.w600 : FontWeight.w400),
-                        fontSize: 16,
+                  );
+                }),
+              ),
+            ),
+          ),
+          if (onImportFile != null) ...[
+            const SizedBox(width: 16),
+            OutlinedButton.icon(
+              onPressed: provider.isParsing ? null : onImportFile,
+              icon: provider.isParsing
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: GrandMockPage.primaryBlue,
                       ),
-                    ),
-                  ],
+                    )
+                  : const Icon(Icons.upload_file_outlined, size: 18),
+              label: Text(
+                provider.isParsing ? 'Importing...' : 'Import File',
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: GrandMockPage.primaryBlue,
+                side: const BorderSide(
+                  color: GrandMockPage.primaryBlue,
+                  width: 1.5,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
                 ),
               ),
-            );
-          }),
-        ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -280,6 +466,19 @@ class GrandMockPage extends StatelessWidget {
   // STEP 1: PDF UPLOAD & EXTRACTION
   // ============================================================
   Widget _pdfStep(BuildContext context, GrandMockProvider provider) {
+    return _ManualQuestionBuilder(
+      key: _manualBuilderKey,
+      provider: provider,
+      onContinue: provider.nextStep,
+    );
+  }
+
+  // Kept as the file-only import surface for the manual builder's import action.
+  // ============================================================
+  // FILE UPLOAD & EXTRACTION
+  // ============================================================
+  // ignore: unused_element
+  Widget _fileUploadStep(BuildContext context, GrandMockProvider provider) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Center(
@@ -300,7 +499,9 @@ class GrandMockPage extends StatelessWidget {
                   border: Border.all(color: Theme.of(context).dividerColor),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+                      color: Colors.black.withValues(
+                        alpha: isDark ? 0.2 : 0.03,
+                      ),
                       blurRadius: 16,
                       offset: const Offset(0, 4),
                     ),
@@ -335,7 +536,9 @@ class GrandMockPage extends StatelessWidget {
                       'Upload a PDF, Image (PNG, JPG, WEBP), or Spreadsheet (CSV, XLSX, XLS) to automatically extract MCQs.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                        color: Theme.of(
+                          context,
+                        ).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                         fontSize: 16,
                       ),
                     ),
@@ -349,9 +552,13 @@ class GrandMockPage extends StatelessWidget {
                           vertical: 12,
                         ),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF262C36) : const Color(0xFFF1F5F9),
+                          color: isDark
+                              ? const Color(0xFF262C36)
+                              : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Theme.of(context).dividerColor),
+                          border: Border.all(
+                            color: Theme.of(context).dividerColor,
+                          ),
                         ),
                         child: Row(
                           children: [
@@ -369,7 +576,9 @@ class GrandMockPage extends StatelessWidget {
                                     provider.selectedPdf!.name,
                                     style: TextStyle(
                                       fontWeight: FontWeight.w600,
-                                      color: Theme.of(context).colorScheme.onSurface,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurface,
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -377,7 +586,11 @@ class GrandMockPage extends StatelessWidget {
                                   Text(
                                     '${(provider.selectedPdf!.size / 1024).toStringAsFixed(1)} KB',
                                     style: TextStyle(
-                                      color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                                      color: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.color
+                                          ?.withValues(alpha: 0.7),
                                       fontSize: 14,
                                     ),
                                   ),
@@ -387,7 +600,11 @@ class GrandMockPage extends StatelessWidget {
                             IconButton(
                               icon: Icon(
                                 Icons.close,
-                                color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.color
+                                    ?.withValues(alpha: 0.7),
                                 size: 20,
                               ),
                               onPressed: provider.isParsing
@@ -420,7 +637,8 @@ class GrandMockPage extends StatelessWidget {
                                     'xls',
                                   ],
                                   allowMultiple: false,
-                                  withData: true, // Required for Web & in-memory bytes
+                                  withData:
+                                      true, // Required for Web & in-memory bytes
                                 );
 
                                 if (result == null || result.files.isEmpty) {
@@ -456,9 +674,13 @@ class GrandMockPage extends StatelessWidget {
                                   'xlsx',
                                   'xls',
                                 ];
-                                final ext = file.extension?.toLowerCase() ??
+                                final ext =
+                                    file.extension?.toLowerCase() ??
                                     (file.name.contains('.')
-                                        ? file.name.split('.').last.toLowerCase()
+                                        ? file.name
+                                              .split('.')
+                                              .last
+                                              .toLowerCase()
                                         : '');
 
                                 if (!allowedExtensions.contains(ext)) {
@@ -656,29 +878,30 @@ class GrandMockPage extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: provider.testType == 'course_test'
-                            ? const Color(0xFFEFF6FF)
-                            : lightBlue,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: provider.testType == 'course_test'
-                              ? const Color(0xFF3B82F6).withValues(alpha: 0.3)
-                              : primaryBlue.withValues(alpha: 0.2),
-                        ),
-                      ),
-                      child: Text(
-                        provider.testTypeDisplayName,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: provider.testType == 'course_test'
-                              ? const Color(0xFF1D4ED8)
-                              : primaryBlue,
-                        ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFF5F0515)
+                          : lightBlue,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: primaryBlue.withValues(alpha: 0.2),
                       ),
                     ),
+                    child: Text(
+                      provider.testTypeDisplayName,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFFFCA5A5)
+                            : primaryBlue,
+                      ),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 6),
@@ -699,7 +922,11 @@ class GrandMockPage extends StatelessWidget {
                   border: Border.all(color: Theme.of(context).dividerColor),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.2 : 0.02),
+                      color: Colors.black.withValues(
+                        alpha: Theme.of(context).brightness == Brightness.dark
+                            ? 0.2
+                            : 0.02,
+                      ),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -710,6 +937,10 @@ class GrandMockPage extends StatelessWidget {
                     final bool isCompact = constraints.maxWidth < 450;
                     return Column(
                       children: [
+                        if (provider.testType == 'course_test') ...[
+                          _CourseAndModuleDropdowns(provider: provider),
+                          const SizedBox(height: 18),
+                        ],
                         _input(
                           label: 'Exam Title',
                           hintText: 'e.g. Materia Medica Grand Mock Exam 2026',
@@ -937,7 +1168,10 @@ class GrandMockPage extends StatelessWidget {
                             ),
                             const SizedBox(width: 12),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
                                 color: provider.testType == 'course_test'
                                     ? const Color(0xFFEFF6FF)
@@ -945,7 +1179,9 @@ class GrandMockPage extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: provider.testType == 'course_test'
-                                      ? const Color(0xFF3B82F6).withValues(alpha: 0.3)
+                                      ? const Color(
+                                          0xFF3B82F6,
+                                        ).withValues(alpha: 0.3)
                                       : primaryBlue.withValues(alpha: 0.2),
                                 ),
                               ),
@@ -1071,7 +1307,9 @@ class GrandMockPage extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
-                border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+                border: Border(
+                  top: BorderSide(color: Theme.of(context).dividerColor),
+                ),
               ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -1232,7 +1470,9 @@ class GrandMockPage extends StatelessWidget {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark ? primaryBlue.withValues(alpha: 0.2) : lightBlue,
+                  color: isDark
+                      ? primaryBlue.withValues(alpha: 0.2)
+                      : lightBlue,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -1248,7 +1488,11 @@ class GrandMockPage extends StatelessWidget {
               Text(
                 '${question.marks} ${question.marks == 1.0 ? 'Mark' : 'Marks'}',
                 style: TextStyle(
-                  color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? secondaryText,
+                  color:
+                      theme.textTheme.bodyMedium?.color?.withValues(
+                        alpha: 0.7,
+                      ) ??
+                      secondaryText,
                   fontSize: 15,
                 ),
               ),
@@ -1265,6 +1509,21 @@ class GrandMockPage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
+
+          if (question.imageBytes != null ||
+              (question.imageUrl != null && question.imageUrl!.trim().isNotEmpty)) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: GrandMockPage.buildQuestionImageWidget(
+                bytes: question.imageBytes,
+                url: question.imageUrl,
+                height: 220,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
 
           // Question Text
           Text(
@@ -1309,15 +1568,18 @@ class GrandMockPage extends StatelessWidget {
                       color: isCorrect
                           ? primaryBlue
                           : (isDark
-                              ? theme.scaffoldBackgroundColor
-                              : const Color(0xFFF1F5F9)),
+                                ? theme.scaffoldBackgroundColor
+                                : const Color(0xFFF1F5F9)),
                     ),
                     child: Text(
                       String.fromCharCode(65 + optIdx),
                       style: TextStyle(
                         color: isCorrect
                             ? Colors.white
-                            : (theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.8) ?? secondaryText),
+                            : (theme.textTheme.bodyMedium?.color?.withValues(
+                                    alpha: 0.8,
+                                  ) ??
+                                  secondaryText),
                         fontWeight: FontWeight.w700,
                         fontSize: 14,
                       ),
@@ -1399,7 +1661,9 @@ class GrandMockPage extends StatelessWidget {
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
-                            color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
+                            color: theme.colorScheme.onSurface.withValues(
+                              alpha: 0.8,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -1407,7 +1671,9 @@ class GrandMockPage extends StatelessWidget {
                           question.explanation!,
                           style: TextStyle(
                             fontSize: 15,
-                            color: theme.textTheme.bodyMedium?.color ?? const Color(0xFF334155),
+                            color:
+                                theme.textTheme.bodyMedium?.color ??
+                                const Color(0xFF334155),
                             height: 1.4,
                           ),
                         ),
@@ -1444,7 +1710,11 @@ class GrandMockPage extends StatelessWidget {
             child: Text(
               'Cancel',
               style: TextStyle(
-                color: Theme.of(dialogCtx).textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? secondaryText,
+                color:
+                    Theme.of(
+                      dialogCtx,
+                    ).textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ??
+                    secondaryText,
               ),
             ),
           ),
@@ -1529,3 +1799,784 @@ class GrandMockPage extends StatelessWidget {
     );
   }
 }
+
+class _ManualQuestionBuilder extends StatefulWidget {
+  final GrandMockProvider provider;
+  final VoidCallback onContinue;
+
+  const _ManualQuestionBuilder({
+    super.key,
+    required this.provider,
+    required this.onContinue,
+  });
+
+  @override
+  State<_ManualQuestionBuilder> createState() => _ManualQuestionBuilderState();
+}
+
+class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
+  final List<_ManualQuestionDraft> _drafts = [];
+  final ScrollController _editorScrollController = ScrollController();
+  bool _isImporting = false;
+
+  GrandMockProvider get provider => widget.provider;
+
+  @override
+  void initState() {
+    super.initState();
+    if (provider.questions.isNotEmpty) {
+      _drafts.addAll(provider.questions.map(_ManualQuestionDraft.fromQuestion));
+    } else {
+      _drafts.add(_ManualQuestionDraft());
+    }
+  }
+
+  @override
+  void dispose() {
+    _editorScrollController.dispose();
+    for (final draft in _drafts) {
+      draft.dispose();
+    }
+    super.dispose();
+  }
+
+  void _addQuestion() {
+    setState(() => _drafts.add(_ManualQuestionDraft()));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_editorScrollController.hasClients) {
+        _editorScrollController.animateTo(
+          _editorScrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  void _removeQuestion(int index) {
+    if (_drafts.length == 1) {
+      _drafts.first.clear();
+      setState(() {});
+      return;
+    }
+    final removed = _drafts.removeAt(index);
+    removed.dispose();
+    setState(() {});
+  }
+
+  Future<void> importFile() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const [
+          'pdf',
+          'png',
+          'jpg',
+          'jpeg',
+          'webp',
+          'csv',
+          'xlsx',
+          'xls',
+        ],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty || !mounted) return;
+      provider.setPdf(result.files.single);
+      setState(() => _isImporting = true);
+      await provider.extractQuestionsFromPdf();
+      if (!mounted) return;
+      for (final draft in _drafts) {
+        draft.dispose();
+      }
+      setState(() {
+        _drafts
+          ..clear()
+          ..addAll(provider.questions.map(_ManualQuestionDraft.fromQuestion));
+      });
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Successfully extracted ${provider.questions.length} question(s)!',
+            ),
+            backgroundColor: GrandMockPage.successGreen,
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Import failed: ${error.toString().replaceFirst('Exception: ', '')}',
+            ),
+            backgroundColor: GrandMockPage.dangerRed,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isImporting = false);
+    }
+  }
+
+  Future<void> _parseAndContinue() async {
+    if (_isImporting) return;
+    final questions = <AdminMCQQuestion>[];
+    for (var index = 0; index < _drafts.length; index++) {
+      final draft = _drafts[index];
+      final questionText = draft.questionController.text.trim();
+      final options = draft.optionControllers
+          .map((controller) => controller.text.trim())
+          .toList();
+      if (questionText.isEmpty || options.any((option) => option.isEmpty)) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Complete Question ${index + 1} and all of its options.',
+            ),
+          ),
+        );
+        return;
+      }
+      String? imageUrl = draft.imageUrl;
+      if (draft.image != null &&
+          (imageUrl == null ||
+              imageUrl.isEmpty ||
+              !imageUrl.startsWith('http'))) {
+        setState(() => _isImporting = true);
+        try {
+          final bytes = draft.image?.bytes ?? draft.imageBytes;
+          if (bytes != null && bytes.isNotEmpty) {
+            final uploadedUrl = await CloudinaryUploadService.uploadQuestionImage(
+              bytes: bytes,
+              fileName: draft.image?.name ?? 'manual_question_${index + 1}.png',
+              folder: 'grand_mock_questions',
+            );
+            imageUrl = uploadedUrl;
+            draft.imageUrl = uploadedUrl;
+          } else {
+            final asset = await CloudinaryUploadService.uploadFile(
+              file: draft.image!,
+              folder: 'grand_mock_questions',
+              resourceTypeOverride: 'image',
+            );
+            final uploadedUrl = CloudinaryUploadService.extractCloudinaryUrl(asset.toMap()) ??
+                (asset.secureUrl.isNotEmpty ? asset.secureUrl : asset.url);
+            if (uploadedUrl != null &&
+                uploadedUrl.isNotEmpty &&
+                (uploadedUrl.startsWith('http://') ||
+                    uploadedUrl.startsWith('https://'))) {
+              imageUrl = uploadedUrl;
+              draft.imageUrl = uploadedUrl;
+            }
+          }
+        } catch (e) {
+          debugPrint('[ManualQuestionBuilder] Cloudinary upload error: $e');
+        } finally {
+          if (mounted) setState(() => _isImporting = false);
+        }
+      }
+      questions.add(
+        AdminMCQQuestion(
+          question: questionText,
+          options: options,
+          correctAnswer: draft.correctAnswer,
+          marks: provider.marksPerQuestion,
+          imageUrl: imageUrl,
+          imageBytes: draft.image?.bytes ?? draft.imageBytes,
+          imagePath: kIsWeb ? null : draft.image?.path,
+        ),
+      );
+    }
+    if (questions.isEmpty) return;
+    provider.questions
+      ..clear()
+      ..addAll(questions);
+    provider.setQuestionCount(questions.length);
+    widget.onContinue();
+  }
+
+  void _clearAll() {
+    for (final draft in _drafts) {
+      draft.dispose();
+    }
+    setState(() {
+      _drafts
+        ..clear()
+        ..add(_ManualQuestionDraft());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            controller: _editorScrollController,
+            padding: const EdgeInsets.fromLTRB(24, 22, 24, 24),
+            child: _buildEditor(context),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            border: Border(top: BorderSide(color: theme.dividerColor)),
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final clear = OutlinedButton.icon(
+                onPressed: _clearAll,
+                icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                label: const Text('Clear All'),
+              );
+              final continueButton = ElevatedButton.icon(
+                onPressed: _isImporting ? null : _parseAndContinue,
+                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                label: const Text('Parse & Continue'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: GrandMockPage.primaryBlue,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 22,
+                    vertical: 14,
+                  ),
+                ),
+              );
+              if (constraints.maxWidth < 500) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [continueButton, const SizedBox(height: 10), clear],
+                );
+              }
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [clear, continueButton],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEditor(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: _drafts.length,
+          separatorBuilder: (context, index) => const SizedBox(height: 14),
+          itemBuilder: (context, index) =>
+              _buildQuestionCard(context, index),
+        ),
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          onPressed: _addQuestion,
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('Add Another Question'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: GrandMockPage.primaryBlue,
+            side: const BorderSide(color: GrandMockPage.primaryBlue),
+            padding: const EdgeInsets.symmetric(vertical: 13),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQuestionCard(BuildContext context, int index) {
+    final draft = _drafts[index];
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Q${index + 1}',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: GrandMockPage.primaryBlue,
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                onPressed: () => _removeQuestion(index),
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: GrandMockPage.dangerRed,
+                ),
+                tooltip: 'Delete question',
+              ),
+            ],
+          ),
+          if (draft.image != null ||
+              draft.imageBytes != null ||
+              (draft.imageUrl != null && draft.imageUrl!.isNotEmpty)) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: GrandMockPage.buildQuestionImageWidget(
+                bytes: draft.image?.bytes ?? draft.imageBytes,
+                url: draft.imageUrl,
+                path: !kIsWeb ? draft.image?.path : null,
+                height: 120,
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _pickImage(draft),
+              icon: const Icon(Icons.image_outlined, size: 17),
+              label: Text(
+                draft.image == null ? 'Add Question Image' : 'Change Image',
+              ),
+            ),
+          ),
+          TextField(
+            controller: draft.questionController,
+            maxLines: 3,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'Question',
+              hintText: 'Enter the question title or body',
+            ),
+          ),
+          const SizedBox(height: 12),
+          RadioGroup<int>(
+            groupValue: draft.correctAnswer,
+            onChanged: (value) =>
+                setState(() => draft.correctAnswer = value ?? 0),
+            child: Column(
+              children: draft.optionControllers.asMap().entries.map((entry) {
+                final optionIndex = entry.key;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Radio<int>(
+                        value: optionIndex,
+                        activeColor: GrandMockPage.primaryBlue,
+                      ),
+                      Text(
+                        String.fromCharCode(65 + optionIndex),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: entry.value,
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            hintText:
+                                'Option ${String.fromCharCode(65 + optionIndex)}',
+                          ),
+                        ),
+                      ),
+                      if (draft.optionControllers.length > 2)
+                        IconButton(
+                          onPressed: () {
+                            final controller = draft.optionControllers.removeAt(
+                              optionIndex,
+                            );
+                            controller.dispose();
+                            if (draft.correctAnswer >=
+                                draft.optionControllers.length) {
+                              draft.correctAnswer = 0;
+                            }
+                            setState(() {});
+                          },
+                          icon: const Icon(Icons.close, size: 18),
+                          tooltip: 'Remove option',
+                        ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(
+                () => draft.optionControllers.add(TextEditingController()),
+              ),
+              icon: const Icon(Icons.add_rounded, size: 17),
+              label: const Text('Add Option'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickImage(_ManualQuestionDraft draft) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
+      withData: true,
+    );
+    if (result != null && result.files.isNotEmpty && mounted) {
+      final picked = result.files.single;
+      setState(() {
+        draft.image = picked;
+        draft.imageBytes = picked.bytes;
+        draft.imageUrl = null;
+      });
+    }
+  }
+
+
+
+
+}
+
+class _ManualQuestionDraft {
+  final TextEditingController questionController;
+  final List<TextEditingController> optionControllers;
+  int correctAnswer;
+  PlatformFile? image;
+  String? imageUrl;
+  Uint8List? imageBytes;
+
+  _ManualQuestionDraft({
+    String question = '',
+    List<String>? options,
+    this.correctAnswer = 0,
+    this.imageUrl,
+    this.imageBytes,
+  }) : questionController = TextEditingController(text: question),
+       optionControllers = (options ?? ['', '', '', ''])
+           .map((text) => TextEditingController(text: text))
+           .toList();
+
+  factory _ManualQuestionDraft.fromQuestion(AdminMCQQuestion question) {
+    return _ManualQuestionDraft(
+      question: question.question,
+      options: question.options,
+      correctAnswer: question.correctAnswer,
+      imageUrl: question.imageUrl,
+      imageBytes: question.imageBytes,
+    );
+  }
+
+  void clear() {
+    questionController.clear();
+    for (final controller in optionControllers) {
+      controller.clear();
+    }
+    correctAnswer = 0;
+    image = null;
+    imageUrl = null;
+    imageBytes = null;
+  }
+
+  void dispose() {
+    questionController.dispose();
+    for (final controller in optionControllers) {
+      controller.dispose();
+    }
+  }
+}
+
+// ============================================================
+// COURSE & MODULE DROPDOWNS FOR COURSE TEST
+// ============================================================
+class _CourseAndModuleDropdowns extends StatefulWidget {
+  final GrandMockProvider provider;
+
+  const _CourseAndModuleDropdowns({required this.provider});
+
+  @override
+  State<_CourseAndModuleDropdowns> createState() =>
+      _CourseAndModuleDropdownsState();
+}
+
+class _CourseAndModuleDropdownsState extends State<_CourseAndModuleDropdowns> {
+  final CourseApiService _apiService = CourseApiService();
+  List<CourseModel> _courses = [];
+  List<CourseModuleItem> _modules = [];
+
+  bool _loadingCourses = false;
+  bool _loadingModules = false;
+  String? _coursesError;
+  String? _modulesError;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchCourses();
+    if (widget.provider.selectedCourseId != null &&
+        widget.provider.selectedCourseId!.isNotEmpty) {
+      _fetchModules(widget.provider.selectedCourseId!);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _CourseAndModuleDropdowns oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.provider.selectedCourseId != oldWidget.provider.selectedCourseId) {
+      if (widget.provider.selectedCourseId != null &&
+          widget.provider.selectedCourseId!.isNotEmpty) {
+        _fetchModules(widget.provider.selectedCourseId!);
+      } else {
+        setState(() {
+          _modules = [];
+          _loadingModules = false;
+          _modulesError = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _fetchCourses() async {
+    setState(() {
+      _loadingCourses = true;
+      _coursesError = null;
+    });
+
+    try {
+      final courses = await _apiService.getCourses();
+      if (mounted) {
+        setState(() {
+          _courses = courses;
+          _loadingCourses = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loadingCourses = false;
+          _coursesError = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  Future<void> _fetchModules(String courseId) async {
+    setState(() {
+      _loadingModules = true;
+      _modulesError = null;
+      _modules = [];
+    });
+
+    try {
+      final modules = await _apiService.getModules(courseId);
+      if (mounted) {
+        setState(() {
+          _modules = modules;
+          _loadingModules = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loadingModules = false;
+          _modulesError = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  InputDecoration _dropdownDecoration(
+    BuildContext context,
+    String label,
+    String hint, {
+    bool isLoading = false,
+  }) {
+    final theme = Theme.of(context);
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      filled: true,
+      fillColor: theme.cardColor,
+      suffixIcon: isLoading
+          ? const Padding(
+              padding: EdgeInsets.all(12),
+              child: SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: primaryBlue,
+                ),
+              ),
+            )
+          : null,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: theme.dividerColor),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: theme.dividerColor),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: primaryBlue, width: 1.5),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isCompact = constraints.maxWidth < 450;
+
+        final String? currentCourseId =
+            _courses.any((c) => c.id == widget.provider.selectedCourseId)
+                ? widget.provider.selectedCourseId
+                : null;
+
+        final String? currentModuleId =
+            _modules.any((m) => m.id == widget.provider.selectedModuleId)
+                ? widget.provider.selectedModuleId
+                : null;
+
+        final courseDropdown = DropdownButtonFormField<String>(
+          initialValue: currentCourseId,
+          isExpanded: true,
+          decoration: _dropdownDecoration(
+            context,
+            'Select Course',
+            _loadingCourses ? 'Loading courses...' : 'Select a Course',
+            isLoading: _loadingCourses,
+          ),
+          items: _courses.map((course) {
+            return DropdownMenuItem<String>(
+              value: course.id,
+              child: Text(
+                course.title,
+                overflow: TextOverflow.ellipsis,
+              ),
+            );
+          }).toList(),
+          onChanged: (val) {
+            widget.provider.setSelectedCourseId(val);
+            if (val != null && val.isNotEmpty) {
+              _fetchModules(val);
+            }
+          },
+        );
+
+        final moduleDropdown = DropdownButtonFormField<String>(
+          initialValue: currentModuleId,
+          isExpanded: true,
+          decoration: _dropdownDecoration(
+            context,
+            'Select Module',
+            widget.provider.selectedCourseId == null
+                ? 'Select Course first'
+                : (_loadingModules
+                    ? 'Loading modules...'
+                    : (_modules.isEmpty
+                        ? 'No modules found'
+                        : 'Select a Module')),
+            isLoading: _loadingModules,
+          ),
+          items: _modules.map((module) {
+            return DropdownMenuItem<String>(
+              value: module.id,
+              child: Text(
+                module.title,
+                overflow: TextOverflow.ellipsis,
+              ),
+            );
+          }).toList(),
+          onChanged: widget.provider.selectedCourseId == null
+              ? null
+              : (val) {
+                  widget.provider.setSelectedModuleId(val);
+                },
+        );
+
+        if (isCompact) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              courseDropdown,
+              if (_coursesError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, left: 4),
+                  child: Text(
+                    _coursesError!,
+                    style: const TextStyle(color: dangerRed, fontSize: 12),
+                  ),
+                ),
+              const SizedBox(height: 18),
+              moduleDropdown,
+              if (_modulesError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, left: 4),
+                  child: Text(
+                    _modulesError!,
+                    style: const TextStyle(color: dangerRed, fontSize: 12),
+                  ),
+                ),
+            ],
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: courseDropdown),
+                const SizedBox(width: 16),
+                Expanded(child: moduleDropdown),
+              ],
+            ),
+            if (_coursesError != null || _modulesError != null) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: _coursesError != null
+                        ? Text(
+                            _coursesError!,
+                            style: const TextStyle(
+                              color: dangerRed,
+                              fontSize: 12,
+                            ),
+                          )
+                        : const SizedBox(),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: _modulesError != null
+                        ? Text(
+                            _modulesError!,
+                            style: const TextStyle(
+                              color: dangerRed,
+                              fontSize: 12,
+                            ),
+                          )
+                        : const SizedBox(),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
