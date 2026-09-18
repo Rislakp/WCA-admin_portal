@@ -38,6 +38,9 @@ class AppDrawerHeader extends StatelessWidget {
                   width: 44,
                   height: 44,
                   fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) {
+                    return const Icon(Icons.school_rounded, size: 44, color: AppColors.primary);
+                  },
                 ),
               ),
             )
@@ -55,6 +58,9 @@ class AppDrawerHeader extends StatelessWidget {
                         width: 44,
                         height: 44,
                         fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) {
+                          return const Icon(Icons.school_rounded, size: 44, color: AppColors.primary);
+                        },
                       ),
                     ),
                     const SizedBox(width: 14),

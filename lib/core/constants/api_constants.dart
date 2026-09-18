@@ -27,6 +27,8 @@ class ApiConstants {
   static String get login => '$baseUrl/auth/login';
   static String get studentLogin => '$baseUrl/auth/student/login';
   static String get adminLogin => '$baseUrl/admin/auth/login';
+  static String get adminDashboardStats => '$baseUrl/admin/dashboard-stats';
+  static String get adminActivities => '$baseUrl/admin/activities';
   static String get register => '$baseUrl/auth/register';
   static String get me => '$baseUrl/auth/me';
 

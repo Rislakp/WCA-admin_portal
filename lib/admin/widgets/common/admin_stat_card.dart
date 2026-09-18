@@ -38,7 +38,7 @@ class AdminStatCard extends StatelessWidget {
         : (isDark ? const Color(0xFFF87171) : AppColors.danger);
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(AppColors.cardRadius),
@@ -63,35 +63,9 @@ class AdminStatCard extends StatelessWidget {
                   size: 22,
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      item.isPositive ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                      size: 12,
-                      color: badgeColor,
-                    ),
-                    const SizedBox(width: 2),
-                    Text(
-                      item.changePercentage,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: badgeColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
           Text(
             item.title,
             style: theme.textTheme.bodyMedium?.copyWith(
@@ -100,7 +74,7 @@ class AdminStatCard extends StatelessWidget {
                   fontWeight: FontWeight.w500,
                 ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             item.value,
             style: theme.textTheme.titleLarge?.copyWith(

@@ -4,9 +4,75 @@ import '../../models/admin_menu_item.dart';
 import '../../theme/admin_colors.dart';
 import '../../widgets/common/admin_breadcrumbs.dart';
 import '../../widgets/common/admin_stat_card.dart';
+import '../../services/dashboard_service.dart';
 
-class AdminDashboardScreen extends StatelessWidget {
+class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
+
+  @override
+  State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
+}
+
+class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+  bool isLoading = true;
+  Map<String, dynamic>? statsData;
+  List<dynamic> activities = [];
+  bool _showAllActivities = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    try {
+      final data = await DashboardService.fetchDashboardStats();
+      final acts = await DashboardService.fetchRecentActivities();
+      if (mounted) {
+        setState(() {
+          statsData = data;
+          activities = acts;
+          isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => isLoading = false);
+      }
+    }
+  }
+
+  String _timeAgo(String? dateString) {
+    if (dateString == null) return '';
+    try {
+      final date = DateTime.parse(dateString);
+      final difference = DateTime.now().difference(date);
+      if (difference.inDays > 8) {
+        return '${date.day}/${date.month}/${date.year}';
+      } else if ((difference.inDays / 7).floor() >= 1) {
+        return '1 week ago';
+      } else if (difference.inDays >= 2) {
+        return '${difference.inDays} days ago';
+      } else if (difference.inDays >= 1) {
+        return '1 day ago';
+      } else if (difference.inHours >= 2) {
+        return '${difference.inHours} hours ago';
+      } else if (difference.inHours >= 1) {
+        return '1 hour ago';
+      } else if (difference.inMinutes >= 2) {
+        return '${difference.inMinutes} mins ago';
+      } else if (difference.inMinutes >= 1) {
+        return '1 min ago';
+      } else if (difference.inSeconds >= 3) {
+        return '${difference.inSeconds} seconds ago';
+      } else {
+        return 'Just now';
+      }
+    } catch (e) {
+      return '';
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,15 +133,28 @@ class AdminDashboardScreen extends StatelessWidget {
                 if (!isMobile) ...[
                   const SizedBox(width: 16),
                   Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
+                    width: 64,
+                    height: 64,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
-                      Icons.school_rounded,
-                      color: Colors.white,
-                      size: 36,
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.asset(
+                      'assets/images/WCA_LOGO.jpg',
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          child: const Center(
+                            child: Icon(
+                              Icons.school_rounded,
+                              color: Colors.white,
+                              size: 36,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -93,67 +172,60 @@ class AdminDashboardScreen extends StatelessWidget {
 
               if (width < 580) {
                 crossAxisCount = 1;
-                childAspectRatio = width < 380 ? 2.4 : 2.8;
+                childAspectRatio = width < 380 ? 3.0 : 3.4;
               } else if (width < 900) {
                 crossAxisCount = 2;
-                childAspectRatio = 1.9;
+                childAspectRatio = 2.4;
               } else if (width < 1200) {
                 crossAxisCount = 2;
-                childAspectRatio = 2.2;
+                childAspectRatio = 2.8;
               } else {
-                crossAxisCount = 4;
-                childAspectRatio = width > 1600 ? 2.3 : 1.9;
+                crossAxisCount = 2;
+                childAspectRatio = width > 1600 ? 3.2 : 2.5;
+              }
+
+              if (isLoading) {
+                return const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(40.0),
+                    child: CircularProgressIndicator(),
+                  ),
+                );
               }
 
               final stats = [
-                const AdminStatItem(
+                AdminStatItem(
                   title: 'Total Enrolled Students',
-                  value: '14,250',
-                  changePercentage: '+18.5%',
-                  isPositive: true,
+                  value: statsData?['totalEnrolledStudents']?.toString() ?? '0',
+                  changePercentage: statsData?['growth']?['totalEnrolledStudents'] ?? '0%',
+                  isPositive: (statsData?['growth']?['totalEnrolledStudents'] ?? '').toString().startsWith('+'),
                   icon: Icons.people_alt_rounded,
-                  color: Color(0xFF10B981),
+                  color: const Color(0xFF10B981),
                 ),
-                const AdminStatItem(
+                AdminStatItem(
                   title: 'Active Medical Courses',
-                  value: '184',
-                  changePercentage: '+6.2%',
-                  isPositive: true,
+                  value: statsData?['activeMedicalCourses']?.toString() ?? '0',
+                  changePercentage: statsData?['growth']?['activeMedicalCourses'] ?? '0%',
+                  isPositive: (statsData?['growth']?['activeMedicalCourses'] ?? '').toString().startsWith('+'),
                   icon: Icons.menu_book_rounded,
-                  color: Color(0xFF3B82F6),
-                ),
-                const AdminStatItem(
-                  title: 'Monthly Revenue',
-                  value: '\$84,920',
-                  changePercentage: '+24.1%',
-                  isPositive: true,
-                  icon: Icons.attach_money_rounded,
-                  color: Color(0xFF8B5CF6),
-                ),
-                const AdminStatItem(
-                  title: 'Live Webinars Completed',
-                  value: '312',
-                  changePercentage: '-1.4%',
-                  isPositive: false,
-                  icon: Icons.video_camera_front_rounded,
-                  color: Color(0xFFF59E0B),
+                  color: const Color(0xFF3B82F6),
                 ),
               ];
 
-              return GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: crossAxisCount,
-                  crossAxisSpacing: 14,
-                  mainAxisSpacing: 14,
-                  childAspectRatio: childAspectRatio,
-                ),
-                itemCount: stats.length,
-                itemBuilder: (context, index) {
-                  return AdminStatCard(item: stats[index]);
-                },
-              );
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: crossAxisCount,
+                      crossAxisSpacing: 14,
+                      mainAxisSpacing: 14,
+                      childAspectRatio: childAspectRatio,
+                    ),
+                    itemCount: stats.length,
+                    itemBuilder: (context, index) {
+                      return AdminStatCard(item: stats[index]);
+                    },
+                  );
             },
           ),
           const SizedBox(height: 24),
@@ -190,44 +262,50 @@ class AdminDashboardScreen extends StatelessWidget {
                               ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         TextButton(
-                          onPressed: () {},
-                          child: const Text('View All'),
+                          onPressed: () {
+                            setState(() {
+                              _showAllActivities = !_showAllActivities;
+                            });
+                          },
+                          child: Text(_showAllActivities ? 'Show Less' : 'View All'),
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
-                    _buildActivityTile(
-                      context,
-                      'New student registration',
-                      'Dr. Aris Thorne joined Materia Medica 101',
-                      '5 mins ago',
-                      Icons.person_add_rounded,
-                      AppColors.primary,
-                    ),
-                    _buildActivityTile(
-                      context,
-                      'Webinar live session',
-                      'Live case study session started by Prof. Smith',
-                      '24 mins ago',
-                      Icons.live_tv_rounded,
-                      AppColors.info,
-                    ),
-                    _buildActivityTile(
-                      context,
-                      'Payment received',
-                      'Course fee \$450 processed for Homeopathy Fundamentals',
-                      '1 hour ago',
-                      Icons.payments_rounded,
-                      AppColors.warning,
-                    ),
-                    _buildActivityTile(
-                      context,
-                      'Exam published',
-                      'Final Pathology Mock Exam published by Admin',
-                      '3 hours ago',
-                      Icons.assignment_turned_in_rounded,
-                      AppColors.primaryDark,
-                    ),
+                    if (activities.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(16.0),
+                        child: Text('No recent activities found.'),
+                      )
+                    else
+                      ...(_showAllActivities ? activities : activities.take(3)).map((act) {
+                        final type = act['type']?.toString().toLowerCase() ?? '';
+                        IconData icon = Icons.notifications_rounded;
+                        Color color = AppColors.primary;
+                        
+                        if (type == 'student') {
+                          icon = Icons.person_add_rounded;
+                          color = AppColors.primary;
+                        } else if (type == 'webinar') {
+                          icon = Icons.live_tv_rounded;
+                          color = AppColors.info;
+                        } else if (type == 'payment') {
+                          icon = Icons.payments_rounded;
+                          color = AppColors.warning;
+                        } else if (type == 'exam') {
+                          icon = Icons.assignment_turned_in_rounded;
+                          color = AppColors.primaryDark;
+                        }
+
+                        return _buildActivityTile(
+                          context,
+                          act['title']?.toString() ?? 'Unknown Activity',
+                          act['description']?.toString() ?? '',
+                          _timeAgo(act['createdAt']?.toString()),
+                          icon,
+                          color,
+                        );
+                      }),
                   ],
                 ),
               );
