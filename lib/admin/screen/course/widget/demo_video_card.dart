@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:homeopathy/models/demo_video_model.dart';
 import 'package:homeopathy/widgets/add_demo_video_dialog.dart';
 import 'package:homeopathy/widgets/edit_demo_video_dialog.dart';
 import 'package:homeopathy/services/course_api_service.dart';
 
 class DemoVideoCard extends StatefulWidget {
+  final DemoVideo? demo;
   final String? demoVideoId;
+  final String? courseId;
   final String? title;
   final String? duration;
+  final String? thumbnailUrl;
+  final String? videoUrl;
   final VoidCallback? onPreviewPressed;
   final VoidCallback? onAddPressed;
   final VoidCallback? onEditPressed;
@@ -14,9 +19,13 @@ class DemoVideoCard extends StatefulWidget {
 
   const DemoVideoCard({
     super.key,
+    this.demo,
     this.demoVideoId,
+    this.courseId,
     this.title,
     this.duration,
+    this.thumbnailUrl,
+    this.videoUrl,
     this.onPreviewPressed,
     this.onAddPressed,
     this.onEditPressed,
@@ -30,8 +39,31 @@ class DemoVideoCard extends StatefulWidget {
 class _DemoVideoCardState extends State<DemoVideoCard> {
   bool _isPlaying = false;
 
+  Widget _buildPlaceholder() {
+    return Container(
+      color: const Color(0xFF0F172A),
+      child: const Center(
+        child: Icon(
+          Icons.play_circle_outline_rounded,
+          size: 48,
+          color: Colors.white24,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final effectiveTitle = widget.title ?? widget.demo?.title ?? 'Demo Video Preview';
+    final effectiveDuration = widget.duration ?? widget.demo?.duration;
+    final effectiveThumb = widget.demo?.effectiveThumbnailUrl ??
+        (widget.thumbnailUrl != null && widget.thumbnailUrl!.trim().isNotEmpty
+            ? widget.thumbnailUrl!.trim()
+            : null) ??
+        (widget.videoUrl != null && widget.videoUrl!.trim().isNotEmpty
+            ? generateCloudinaryThumbnail(widget.videoUrl!)
+            : null);
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -50,7 +82,7 @@ class _DemoVideoCardState extends State<DemoVideoCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            widget.title ?? 'Demo Video Preview',
+            effectiveTitle,
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -58,44 +90,75 @@ class _DemoVideoCardState extends State<DemoVideoCard> {
             ),
           ),
           const SizedBox(height: 12),
-          Container(
-            height: 180,
-            decoration: BoxDecoration(
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              height: 180,
+              width: double.infinity,
               color: const Color(0xFF0F172A),
-              borderRadius: BorderRadius.circular(12),
-              image: const DecorationImage(
-                image: NetworkImage('https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?q=80&w=600&auto=format&fit=crop'),
-                fit: BoxFit.cover,
-                opacity: 0.4,
-              ),
-            ),
-            child: Stack(
-              children: [
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.teal.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (effectiveThumb != null && effectiveThumb.isNotEmpty) ...[
+                    Positioned.fill(
+                      child: Image.network(
+                        effectiveThumb,
+                        fit: BoxFit.cover,
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return Container(
+                            color: const Color(0xFF0F172A),
+                            child: Center(
+                              child: SizedBox(
+                                width: 28,
+                                height: 28,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  value: loadingProgress.expectedTotalBytes != null
+                                      ? loadingProgress.cumulativeBytesLoaded /
+                                          loadingProgress.expectedTotalBytes!
+                                      : null,
+                                  color: Colors.teal,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                        errorBuilder: (context, error, stackTrace) {
+                          debugPrint('[DemoThumbnail] URL: $effectiveThumb');
+                          debugPrint('[DemoThumbnail] ERROR: $error');
+                          debugPrint('[DemoThumbnail] Title: $effectiveTitle');
+                          return _buildPlaceholder();
+                        },
+                      ),
+                    ),
+                  ] else ...[
+                    _buildPlaceholder(),
+                  ],
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.25),
+                    ),
                   ),
-                ),
-                Center(
-                  child: GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _isPlaying = !_isPlaying;
-                      });
-                      widget.onPreviewPressed?.call();
-                    },
-                    child: CircleAvatar(
-                      radius: 28,
-                      backgroundColor: Colors.teal.withValues(alpha: 0.9),
-                      child: Icon(
-                        _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                        size: 32,
-                        color: Colors.white,
+                  Center(
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _isPlaying = !_isPlaying;
+                        });
+                        widget.onPreviewPressed?.call();
+                      },
+                      child: CircleAvatar(
+                        radius: 28,
+                        backgroundColor: Colors.teal.withValues(alpha: 0.9),
+                        child: Icon(
+                          _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                          size: 32,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
-                ),
                 Positioned(
                   bottom: 8,
                   left: 12,
@@ -122,8 +185,8 @@ class _DemoVideoCardState extends State<DemoVideoCard> {
                         children: [
                           Text(
                             _isPlaying
-                                ? '04:12 / ${widget.duration ?? "12:00"}'
-                                : '00:00 / ${widget.duration ?? "12:00"}',
+                                ? '04:12 / ${effectiveDuration ?? "12:00"}'
+                                : '00:00 / ${effectiveDuration ?? "12:00"}',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 12,
@@ -140,7 +203,8 @@ class _DemoVideoCardState extends State<DemoVideoCard> {
                     ],
                   ),
                 ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -177,7 +241,7 @@ class _DemoVideoCardState extends State<DemoVideoCard> {
           ElevatedButton.icon(
             onPressed: widget.onAddPressed ??
                 () {
-                  AddDemoVideoDialog.show(context);
+                  AddDemoVideoDialog.show(context, courseId: widget.courseId);
                 },
             icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
             label: const Text('Add Demo Video'),
@@ -205,6 +269,7 @@ class _DemoVideoCardState extends State<DemoVideoCard> {
                         await EditDemoVideoDialog.show(
                           context,
                           demoVideoId: vidId,
+                          courseId: widget.courseId,
                           initialTitle: widget.title ?? 'Introduction to Materia Medica',
                           initialDuration: widget.duration ?? '15:00',
                         );

@@ -16,9 +16,17 @@ class DemoVideoService {
     };
   }
 
-  /// 1. GET All Demo Videos - GET /api/v1/demo-videos
-  Future<List<Map<String, dynamic>>> getDemoVideos() async {
-    final url = Uri.parse(ApiConstants.demoVideos);
+  /// 1. GET Demo Videos - GET /api/v1/demo-videos (or ?courseId=CRS-XXXX)
+  Future<List<Map<String, dynamic>>> getDemoVideos({String? courseId}) async {
+    final cleanCourseId = courseId?.trim();
+    final Uri url;
+    if (cleanCourseId != null && cleanCourseId.isNotEmpty) {
+      url = Uri.parse(ApiConstants.demoVideos).replace(
+        queryParameters: {'courseId': cleanCourseId},
+      );
+    } else {
+      url = Uri.parse(ApiConstants.demoVideos);
+    }
     final headers = await _getAuthHeaders();
 
     debugPrint('DemoVideoService [GET]: $url');

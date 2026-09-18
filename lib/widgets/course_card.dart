@@ -7,7 +7,7 @@ import '../models/course_model.dart';
 import '../providers/course_provider.dart';
 import '../utils/app_colors.dart';
 import 'delete_course_dialog.dart';
-import 'edit_course_dialog.dart';
+import 'package:homeopathy/admin/screens/courses/widgets/add_edit_course_dialog.dart';
 
 class CourseCard extends StatelessWidget {
   final CourseModel course;
@@ -376,7 +376,7 @@ class CourseCard extends StatelessWidget {
                               barrierDismissible: false,
                               builder: (_) => ChangeNotifierProvider.value(
                                 value: courseProvider,
-                                child: EditCourseDialog(course: course),
+                                child: AddEditCourseDialog(course: course),
                               ),
                             );
                           },

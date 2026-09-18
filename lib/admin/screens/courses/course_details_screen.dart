@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/models/course_model.dart';
+import 'package:homeopathy/models/demo_video_model.dart';
 import 'package:homeopathy/services/course_api_service.dart';
+import 'package:homeopathy/services/demo_video_api_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'widgets/pdf_preview_screen.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
@@ -41,13 +43,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   List<Map<String, dynamic>> _modules = [];
 
   // Demo Video state
-  Map<String, dynamic>? _demoVideo;
-  String? _demoVideoId;
-  String _demoVideoTitle = '';
-  String _demoVideoDuration = '';
-  String _demoVideoDescription = '';
-  String _demoVideoUrl = '';
-  String _demoVideoThumbnail = '';
+  List<DemoVideo> _demoVideos = [];
+  bool _isLoadingDemoVideos = false;
   bool _demoVideoDeleted = false;
   bool _isDemoVideoDeleting = false;
   late String _currentStatus;
@@ -57,65 +54,69 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   void initState() {
     super.initState();
     _fetchModules();
-    _currentStatus = widget.course.status.isNotEmpty ? widget.course.status : 'Published';
-    _fetchDemoVideo();
+    _currentStatus = widget.course.status.isNotEmpty
+        ? widget.course.status
+        : 'Published';
+    _fetchCourseDemoVideos();
   }
 
-  Future<void> _fetchDemoVideo() async {
+  @override
+  void didUpdateWidget(covariant CourseDetailsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldCourseId = oldWidget.course.id.isNotEmpty
+        ? oldWidget.course.id
+        : oldWidget.course.courseId;
+    final newCourseId = widget.course.id.isNotEmpty
+        ? widget.course.id
+        : widget.course.courseId;
+    if (oldCourseId != newCourseId) {
+      _fetchModules();
+      _fetchCourseDemoVideos();
+    }
+  }
+
+  Future<void> _fetchCourseDemoVideos() async {
+    final currentCourseId = widget.course.id.isNotEmpty
+        ? widget.course.id.trim()
+        : widget.course.courseId.trim();
+
+    // Prevent stale data by immediately resetting demo video state
+    if (mounted) {
+      setState(() {
+        _demoVideos = [];
+        _isLoadingDemoVideos = true;
+        _demoVideoDeleted = false;
+      });
+    }
+
     try {
-      final allVideos = await CourseApiService().getDemoVideos();
-      Map<String, dynamic>? matchedVideo;
-      for (var v in allVideos) {
-        final cid = (v['courseId'] ?? v['course'] ?? v['course_id'] ?? '')
-            .toString();
-        if (cid == widget.course.id || cid == widget.course.courseId) {
-          matchedVideo = v;
-          break;
-        }
-      }
-      if (matchedVideo == null && allVideos.isNotEmpty) {
-        matchedVideo = allVideos.first;
+      final videos = await DemoVideoApiService().getDemoVideosByCourse(
+        currentCourseId,
+      );
+
+      for (var demo in videos) {
+        debugPrint('========== DEMO THUMBNAIL DEBUG ==========');
+        debugPrint('Title: ${demo.title}');
+        debugPrint('Video URL: ${demo.videoUrl}');
+        debugPrint('thumbnailUrl: ${demo.thumbnailUrl}');
+        debugPrint('thumbnail: ${demo.thumbnail}');
+        debugPrint('effectiveThumbnailUrl: ${demo.effectiveThumbnailUrl}');
+        debugPrint('==========================================');
       }
 
-      if (matchedVideo != null && mounted) {
+      if (mounted) {
         setState(() {
-          _demoVideo = matchedVideo;
-          _demoVideoId = (matchedVideo!['_id'] ?? matchedVideo['id'] ?? '')
-              .toString();
-          _demoVideoTitle =
-              (matchedVideo['videoTitle'] ??
-                      matchedVideo['title'] ??
-                      matchedVideo['name'] ??
-                      'Demo Video')
-                  .toString();
-          _demoVideoDescription =
-              (matchedVideo['videoDescription'] ??
-                      matchedVideo['description'] ??
-                      '')
-                  .toString();
-          _demoVideoDuration =
-              (matchedVideo['videoDuration'] ??
-                      matchedVideo['duration'] ??
-                      '')
-                  .toString();
-          _demoVideoUrl =
-              (matchedVideo['videoUrl'] ??
-                      matchedVideo['mediaUrl'] ??
-                      matchedVideo['fileOrLink'] ??
-                      matchedVideo['url'] ??
-                      '')
-                  .toString();
-          _demoVideoThumbnail =
-              (matchedVideo['thumbnail'] ??
-                      matchedVideo['thumbnailUrl'] ??
-                      matchedVideo['coverImage'] ??
-                      '')
-                  .toString();
-          _demoVideoDeleted = false;
+          _demoVideos = videos;
+          _isLoadingDemoVideos = false;
         });
       }
     } catch (e) {
-      debugPrint('Error fetching demo video: $e');
+      debugPrint('Error fetching demo videos for course $currentCourseId: $e');
+      if (mounted) {
+        setState(() {
+          _isLoadingDemoVideos = false;
+        });
+      }
     }
   }
 
@@ -301,7 +302,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             content: Row(
               children: [
                 Icon(
-                  isLive ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+                  isLive
+                      ? Icons.check_circle_rounded
+                      : Icons.info_outline_rounded,
                   color: Colors.white,
                 ),
                 const SizedBox(width: 10),
@@ -315,7 +318,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                 ),
               ],
             ),
-            backgroundColor: isLive ? Colors.green.shade700 : AppColors.primaryDark,
+            backgroundColor: isLive
+                ? Colors.green.shade700
+                : AppColors.primaryDark,
             behavior: SnackBarBehavior.floating,
             duration: const Duration(seconds: 3),
           ),
@@ -432,6 +437,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 
   // Course Overview Banner Card
   Widget _buildCourseBannerCard(CourseModel course, bool isMobile) {
+    final rawBanner =
+        course.bannerUrl ?? course.thumbnail ?? course.courseBanner;
+    final hasBannerImage = rawBanner != null && rawBanner.trim().isNotEmpty;
+    final bannerUrl = hasBannerImage ? resolveUrl(rawBanner.trim()) : null;
+
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -442,134 +452,177 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          // Banner Gradient Header
-          Container(
-            padding: const EdgeInsets.all(20),
+          // Banner Gradient/Image Header
+          SizedBox(
             width: double.infinity,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [AppColors.primary, AppColors.primaryDark],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            child: Row(
+            child: Stack(
               children: [
+                if (hasBannerImage && bannerUrl != null && bannerUrl.isNotEmpty)
+                  Positioned.fill(
+                    child: Image.network(
+                      bannerUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [AppColors.primary, AppColors.primaryDark],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(20),
+                  width: double.infinity,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(14),
+                    gradient: hasBannerImage
+                        ? LinearGradient(
+                            colors: [
+                              Colors.black.withValues(alpha: 0.75),
+                              Colors.black.withValues(alpha: 0.45),
+                            ],
+                            begin: Alignment.bottomLeft,
+                            end: Alignment.topRight,
+                          )
+                        : const LinearGradient(
+                            colors: [AppColors.primary, AppColors.primaryDark],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
                   ),
-                  child: const Icon(
-                    Icons.school_rounded,
-                    color: Colors.white,
-                    size: 32,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Row(
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: (_currentStatus.toLowerCase() == 'published')
-                                  ? Colors.green.shade600
-                                  : Colors.amber.shade700,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(
+                          Icons.school_rounded,
+                          color: Colors.white,
+                          size: 32,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Icon(
-                                  (_currentStatus.toLowerCase() == 'published')
-                                      ? Icons.check_circle_rounded
-                                      : Icons.edit_note_rounded,
-                                  size: 13,
-                                  color: Colors.white,
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        (_currentStatus.toLowerCase() ==
+                                            'published')
+                                        ? Colors.green.shade600
+                                        : Colors.amber.shade700,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        (_currentStatus.toLowerCase() ==
+                                                'published')
+                                            ? Icons.check_circle_rounded
+                                            : Icons.edit_note_rounded,
+                                        size: 13,
+                                        color: Colors.white,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        _currentStatus.toUpperCase(),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  _currentStatus.toUpperCase(),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 11,
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.3,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        (_currentStatus.toLowerCase() ==
+                                                'published')
+                                            ? "Student Portal: Live"
+                                            : "Student Portal: Hidden",
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      _isTogglingPublish
+                                          ? const SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                valueColor:
+                                                    AlwaysStoppedAnimation<
+                                                      Color
+                                                    >(Colors.white),
+                                              ),
+                                            )
+                                          : Switch(
+                                              value:
+                                                  _currentStatus
+                                                      .toLowerCase() ==
+                                                  'published',
+                                              activeThumbColor: Colors.white,
+                                              activeTrackColor:
+                                                  Colors.green.shade400,
+                                              inactiveThumbColor: Colors.white,
+                                              inactiveTrackColor:
+                                                  Colors.white38,
+                                              materialTapTargetSize:
+                                                  MaterialTapTargetSize
+                                                      .shrinkWrap,
+                                              onChanged: (val) =>
+                                                  _handleTogglePublishStatus(),
+                                            ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.3),
+                            const SizedBox(height: 6),
+                            Text(
+                              course.title,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 20,
                               ),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  (_currentStatus.toLowerCase() == 'published')
-                                      ? "Student Portal: Live"
-                                      : "Student Portal: Hidden",
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _isTogglingPublish
-                                    ? const SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          valueColor:
-                                              AlwaysStoppedAnimation<Color>(
-                                            Colors.white,
-                                          ),
-                                        ),
-                                      )
-                                    : Switch(
-                                        value: _currentStatus.toLowerCase() ==
-                                            'published',
-                                        activeThumbColor: Colors.white,
-                                        activeTrackColor: Colors.green.shade400,
-                                        inactiveThumbColor: Colors.white,
-                                        inactiveTrackColor: Colors.white38,
-                                        materialTapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                        onChanged: (val) =>
-                                            _handleTogglePublishStatus(),
-                                      ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        course.title,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 20,
+                          ],
                         ),
                       ),
                     ],
@@ -998,13 +1051,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                                               fontWeight:
                                                                   FontWeight
                                                                       .w600,
-                                                              fontSize:
-                                                                  13.5,
+                                                              fontSize: 13.5,
                                                             ),
                                                         maxLines: 1,
-                                                        overflow:
-                                                            TextOverflow
-                                                                .ellipsis,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
                                                       ),
                                                       const SizedBox(height: 8),
                                                       Row(
@@ -1569,7 +1620,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       for (var att in lesson['attachments']) {
         if (att is Map) {
           final normalized = Map<String, dynamic>.from(att);
-          normalized['url'] =
+          final url =
               (att['url'] ??
                       att['secure_url'] ??
                       att['secureUrl'] ??
@@ -1577,28 +1628,33 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       att['path'] ??
                       '')
                   .toString();
-          final cat = (normalized['category'] ?? '').toString().toLowerCase();
-          final name = (normalized['name'] ?? '').toString().toLowerCase();
-          if (cat.contains('pdf') ||
-              cat.contains('note') ||
-              name.endsWith('.pdf')) {
-            if (!pdfNotes.any(
-              (p) =>
-                  (p['url'] == normalized['url'] ||
-                  p['name'] == normalized['name']),
-            )) {
-              pdfNotes.add(normalized);
-            }
-          } else {
+          final publicId = (att['public_id'] ?? att['publicId'] ?? '')
+              .toString();
+          normalized['url'] = url;
+          if (publicId.isNotEmpty) normalized['public_id'] = publicId;
+
+          // Prevent accidental duplicate if exact same URL or public_id exists in pdfNotes
+          final isAccidentalPdfDuplicate = pdfNotes.any((p) {
+            final pUrl = (p['url'] ?? p['secure_url'] ?? '').toString();
+            final pPublicId = (p['public_id'] ?? p['publicId'] ?? '')
+                .toString();
+            if (url.isNotEmpty && pUrl.isNotEmpty && url == pUrl) return true;
+            if (publicId.isNotEmpty &&
+                pPublicId.isNotEmpty &&
+                publicId == pPublicId)
+              return true;
+            return false;
+          });
+
+          if (!isAccidentalPdfDuplicate) {
             attachments.add(normalized);
           }
         } else if (att is String && att.isNotEmpty) {
-          if (att.toLowerCase().endsWith('.pdf') ||
-              att.toLowerCase().contains('pdf')) {
-            if (!pdfNotes.any((p) => p['url'] == att || p['name'] == att)) {
-              pdfNotes.add({'name': att, 'size': 'PDF Notes', 'url': att});
-            }
-          } else {
+          final isAccidentalPdfDuplicate = pdfNotes.any((p) {
+            final pUrl = (p['url'] ?? p['secure_url'] ?? '').toString();
+            return pUrl.isNotEmpty && pUrl == att;
+          });
+          if (!isAccidentalPdfDuplicate) {
             attachments.add({'name': att, 'size': 'Document File', 'url': att});
           }
         }
@@ -1613,7 +1669,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       for (var asgn in rawAssKey) {
         if (asgn is Map) {
           final normalized = Map<String, dynamic>.from(asgn);
-          normalized['url'] =
+          final url =
               (asgn['url'] ??
                       asgn['secure_url'] ??
                       asgn['secureUrl'] ??
@@ -1621,13 +1677,46 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       asgn['path'] ??
                       '')
                   .toString();
-          attachments.add(normalized);
-        } else if (asgn is String && asgn.isNotEmpty) {
-          attachments.add({
-            'name': asgn,
-            'size': 'Assignment Task',
-            'url': asgn,
+          final publicId = (asgn['public_id'] ?? asgn['publicId'] ?? '')
+              .toString();
+          normalized['url'] = url;
+          if (publicId.isNotEmpty) normalized['public_id'] = publicId;
+
+          final isDuplicateInPdf = pdfNotes.any((p) {
+            final pUrl = (p['url'] ?? p['secure_url'] ?? '').toString();
+            final pPublicId = (p['public_id'] ?? p['publicId'] ?? '')
+                .toString();
+            if (url.isNotEmpty && pUrl.isNotEmpty && url == pUrl) return true;
+            if (publicId.isNotEmpty &&
+                pPublicId.isNotEmpty &&
+                publicId == pPublicId)
+              return true;
+            return false;
           });
+
+          final isAlreadyInAttachments = attachments.any((a) {
+            final aUrl = (a['url'] ?? a['secure_url'] ?? '').toString();
+            final aPublicId = (a['public_id'] ?? a['publicId'] ?? '')
+                .toString();
+            if (url.isNotEmpty && aUrl.isNotEmpty && url == aUrl) return true;
+            if (publicId.isNotEmpty &&
+                aPublicId.isNotEmpty &&
+                publicId == aPublicId)
+              return true;
+            return false;
+          });
+
+          if (!isDuplicateInPdf && !isAlreadyInAttachments) {
+            attachments.add(normalized);
+          }
+        } else if (asgn is String && asgn.isNotEmpty) {
+          if (!attachments.any((a) => a['url'] == asgn)) {
+            attachments.add({
+              'name': asgn,
+              'size': 'Assignment Task',
+              'url': asgn,
+            });
+          }
         }
       }
     }
@@ -1960,7 +2049,20 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                 final subStr =
                     (pdf['size'] ?? pdf['subtitle'] ?? 'PDF Document')
                         .toString();
-                final urlStr = (pdf['url'] ?? pdf['path'] ?? '').toString();
+                // Priority: secure_url → secureUrl → url → path
+                final urlStr = getDocumentUrl(pdf) ?? '';
+                final downloadUrl = getDocumentDownloadUrl(pdf);
+                final resType =
+                    (pdf['resource_type'] ?? pdf['resourceType'] ?? 'raw')
+                        .toString();
+                final mimeType =
+                    (pdf['mimetype'] ??
+                            pdf['mimeType'] ??
+                            pdf['mime_type'] ??
+                            '')
+                        .toString();
+                final publicId = (pdf['public_id'] ?? pdf['publicId'] ?? '')
+                    .toString();
 
                 return Container(
                   padding: const EdgeInsets.symmetric(
@@ -2025,6 +2127,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                             context,
                             pdfUrl: fullPdfUrl,
                             title: titleStr,
+                            mimeType: mimeType,
+                            resourceType: resType,
+                            publicId: publicId,
+                            downloadUrl: downloadUrl,
                           );
                         },
                         icon: const Icon(
@@ -2058,9 +2164,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                           final resolvedUrl = DocumentViewerUtils.getFileUrl(
                             rawTarget,
                           );
+                          final targetDownloadUrl = downloadUrl.isNotEmpty
+                              ? downloadUrl
+                              : getDownloadUrl(resolvedUrl);
                           DocumentViewerUtils.downloadFile(
                             context,
-                            resolvedUrl,
+                            targetDownloadUrl,
+                            fileName: titleStr,
                             title: titleStr,
                           );
                         },
@@ -2131,7 +2241,20 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                             att['category'] ??
                             'Resource Document')
                         .toString();
-                final urlStr = (att['url'] ?? att['path'] ?? '').toString();
+                // Priority: secure_url → secureUrl → url → path
+                final urlStr = getDocumentUrl(att) ?? '';
+                final downloadUrl = getDocumentDownloadUrl(att);
+                final resType =
+                    (att['resource_type'] ?? att['resourceType'] ?? '')
+                        .toString();
+                final mimeType =
+                    (att['mimetype'] ??
+                            att['mimeType'] ??
+                            att['mime_type'] ??
+                            '')
+                        .toString();
+                final publicId = (att['public_id'] ?? att['publicId'] ?? '')
+                    .toString();
 
                 return Container(
                   padding: const EdgeInsets.symmetric(
@@ -2183,16 +2306,21 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                               : mediaUrlOrPath;
                           final resolvedUrl = getSafeFileUrl(rawTarget);
                           final isPdf =
-                              resolvedUrl.toLowerCase().endsWith('.pdf') ||
-                              titleStr.toLowerCase().endsWith('.pdf');
+                              resolvedUrl.toLowerCase().contains('.pdf') ||
+                              titleStr.toLowerCase().contains('.pdf') ||
+                              mimeType.contains('pdf');
                           if (isPdf) {
                             PDFPreviewScreen.show(
                               context,
                               pdfUrl: resolvedUrl,
                               title: titleStr,
+                              mimeType: mimeType,
+                              resourceType: resType,
+                              publicId: publicId,
+                              downloadUrl: downloadUrl,
                             );
                           } else {
-                            DocumentViewerUtils.downloadFile(
+                            DocumentViewerUtils.launchDocumentUrl(
                               context,
                               resolvedUrl,
                               title: titleStr,
@@ -2230,9 +2358,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                           final resolvedUrl = DocumentViewerUtils.getFileUrl(
                             rawTarget,
                           );
+                          final targetDownloadUrl = downloadUrl.isNotEmpty
+                              ? downloadUrl
+                              : getDownloadUrl(resolvedUrl);
                           DocumentViewerUtils.downloadFile(
                             context,
-                            resolvedUrl,
+                            targetDownloadUrl,
+                            fileName: titleStr,
                             title: titleStr,
                           );
                         },
@@ -2276,287 +2408,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. DEMO VIDEO CARD (Conditional Rendering)
-        Builder(
-          builder: (context) {
-            final bool hasVideo =
-                !_demoVideoDeleted &&
-                _demoVideo != null &&
-                (_demoVideoUrl.isNotEmpty ||
-                    (_demoVideoId != null && _demoVideoId!.isNotEmpty));
-
-            if (!hasVideo) {
-              return Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFF1F5F9)),
-                  boxShadow: AppColors.softShadow,
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: const BoxDecoration(
-                        color: AppColors.primaryLight,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.video_library_outlined,
-                        size: 32,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'No demo video added yet',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Upload an intro or overview video to give students a preview of this course.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () async {
-                          await AddDemoVideoDialog.show(
-                            context,
-                            courseId: widget.course.id,
-                          );
-                          await _fetchDemoVideo();
-                        },
-                        icon: const Icon(
-                          Icons.add_circle_outline_rounded,
-                          size: 16,
-                        ),
-                        label: const Text('Add Demo Video'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0F172A),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 11),
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            return Container(
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFF1F5F9)),
-                boxShadow: AppColors.softShadow,
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Video Thumbnail Box with Overlay Play Button
-                  Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Container(
-                        height: 140,
-                        width: double.infinity,
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                        ),
-                        child: _demoVideoThumbnail.isNotEmpty
-                            ? Image.network(
-                                resolveUrl(_demoVideoThumbnail),
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    Center(
-                                      child: Icon(
-                                        Icons.play_circle_fill_rounded,
-                                        size: 52,
-                                        color: Colors.white.withValues(
-                                          alpha: 0.9,
-                                        ),
-                                      ),
-                                    ),
-                              )
-                            : Center(
-                                child: Icon(
-                                  Icons.play_circle_fill_rounded,
-                                  size: 52,
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                ),
-                              ),
-                      ),
-                      Positioned(
-                        bottom: 8,
-                        right: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.75),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            _demoVideoDuration,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _demoVideoTitle,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _demoVideoDescription.isNotEmpty
-                              ? _demoVideoDescription
-                              : 'Course Overview & Syllabus Summary',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            onPressed: () {
-                              if (_demoVideoUrl.isNotEmpty) {
-                                showDialog(
-                                  context: context,
-                                  builder: (ctx) => AlertDialog(
-                                    title: Text(_demoVideoTitle),
-                                    content: Text(
-                                      'Playing Demo Video:\n$_demoVideoUrl',
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () => Navigator.pop(ctx),
-                                        child: const Text('Close'),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              } else {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Playing Demo Video...'),
-                                    duration: Duration(seconds: 2),
-                                  ),
-                                );
-                              }
-                            },
-                            icon: const Icon(
-                              Icons.play_arrow_rounded,
-                              size: 18,
-                            ),
-                            label: const Text('Preview Demo'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.primary,
-                              side: const BorderSide(color: AppColors.primary),
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () => _handleEditDemoVideo(context),
-                                icon: const Icon(Icons.edit_outlined, size: 16),
-                                label: const Text('Edit'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: const Color(0xFF1E293B),
-                                  side: const BorderSide(
-                                    color: Color(0xFFCBD5E1),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 10,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () =>
-                                    _handleDeleteDemoVideo(context),
-                                icon: const Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 16,
-                                ),
-                                label: const Text('Delete'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.redAccent,
-                                  side: const BorderSide(
-                                    color: Colors.redAccent,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 10,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
+        // 1. DEMO VIDEO SECTION (Course-Specific)
+        _buildDemoVideoSection(context),
 
         const SizedBox(height: 16),
 
@@ -2713,22 +2566,426 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   }
 
   // =============================================================================
-  // DEMO VIDEO ACTION HANDLERS (Edit & Delete API Integration)
+  // DEMO VIDEO SECTION & ACTION HANDLERS (Course-Specific)
   // =============================================================================
 
-  void _handleEditDemoVideo(BuildContext context) {
-    if (_demoVideoDeleted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No demo video available to edit. Add one first.'),
-          behavior: SnackBarBehavior.floating,
+  Widget _buildDemoVideoSection(BuildContext context) {
+    if (_isLoadingDemoVideos) {
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFF1F5F9)),
+          boxShadow: AppColors.softShadow,
+        ),
+        child: const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 28,
+                height: 28,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: AppColors.primary,
+                ),
+              ),
+              SizedBox(height: 12),
+              Text(
+                'Loading demo videos...',
+                style: TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
         ),
       );
-      return;
     }
 
-    final demoVideoId = _demoVideoId;
-    if (demoVideoId == null || demoVideoId.isEmpty) {
+    if (_demoVideos.isEmpty || _demoVideoDeleted) {
+      return Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFF1F5F9)),
+          boxShadow: AppColors.softShadow,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: const BoxDecoration(
+                color: AppColors.primaryLight,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.video_library_outlined,
+                size: 32,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'No demo video added for this course.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Upload an intro or overview video to give students a preview of this course.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () async {
+                  final currentCourseId = widget.course.id.isNotEmpty
+                      ? widget.course.id
+                      : widget.course.courseId;
+                  final created = await AddDemoVideoDialog.show(
+                    context,
+                    courseId: currentCourseId,
+                  );
+                  if (created == true) {
+                    await _fetchCourseDemoVideos();
+                  }
+                },
+                icon: const Icon(Icons.add_circle_outline_rounded, size: 16),
+                label: const Text('Add Demo Video'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0F172A),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Multiple demo videos support (Requirement 12, 21)
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_demoVideos.length > 1) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Demo Videos (${_demoVideos.length})',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () async {
+                    final currentCourseId = widget.course.id.isNotEmpty
+                        ? widget.course.id
+                        : widget.course.courseId;
+                    final created = await AddDemoVideoDialog.show(
+                      context,
+                      courseId: currentCourseId,
+                    );
+                    if (created == true) {
+                      await _fetchCourseDemoVideos();
+                    }
+                  },
+                  icon: const Icon(Icons.add, size: 16),
+                  label: const Text('Add Another'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        ..._demoVideos.asMap().entries.map((entry) {
+          final int index = entry.key;
+          final DemoVideo demo = entry.value;
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: index < _demoVideos.length - 1 ? 16 : 0,
+            ),
+            child: _buildSingleDemoVideoCard(context, demo),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildDemoVideoPlaceholder() {
+    return Container(
+      height: 140,
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Center(
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.5),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.play_arrow_rounded,
+            size: 32,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSingleDemoVideoCard(BuildContext context, DemoVideo demo) {
+    final thumbUrl = demo.effectiveThumbnailUrl;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFF1F5F9)),
+        boxShadow: AppColors.softShadow,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Video Thumbnail Box with Overlay Play Button
+          GestureDetector(
+            onTap: () {
+              if (demo.videoUrl.isNotEmpty) {
+                VideoPlayerModal.show(
+                  context,
+                  videoUrl: demo.resolvedVideoUrl,
+                  title: demo.title,
+                );
+              }
+            },
+            child: SizedBox(
+              height: 140,
+              width: double.infinity,
+              child: Stack(
+                fit: StackFit.expand,
+                alignment: Alignment.center,
+                children: [
+                  if (thumbUrl != null && thumbUrl.isNotEmpty) ...[
+                    Positioned.fill(
+                      child: Image.network(
+                        thumbUrl,
+                        fit: BoxFit.cover,
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) {
+                            return child;
+                          }
+                          return Container(
+                            color: const Color(0xFF0F172A),
+                            child: Center(
+                              child: SizedBox(
+                                width: 28,
+                                height: 28,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  value:
+                                      loadingProgress.expectedTotalBytes != null
+                                      ? loadingProgress.cumulativeBytesLoaded /
+                                            loadingProgress.expectedTotalBytes!
+                                      : null,
+                                  color: Colors.white70,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                        errorBuilder: (context, error, stackTrace) {
+                          debugPrint('[DemoThumbnail] URL: $thumbUrl');
+                          debugPrint('[DemoThumbnail] ERROR: $error');
+                          debugPrint('[DemoThumbnail] Title: ${demo.title}');
+                          return _buildDemoVideoPlaceholder();
+                        },
+                      ),
+                    ),
+                    Center(
+                      child: Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.5),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.play_arrow_rounded,
+                          size: 32,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ] else ...[
+                    _buildDemoVideoPlaceholder(),
+                  ],
+                  if (demo.duration != null && demo.duration!.isNotEmpty)
+                    Positioned(
+                      bottom: 8,
+                      right: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.75),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          demo.duration!,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  demo.title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                if (demo.description.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    demo.description,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      if (demo.videoUrl.isNotEmpty) {
+                        VideoPlayerModal.show(
+                          context,
+                          videoUrl: demo.resolvedVideoUrl,
+                          title: demo.title,
+                        );
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'No video URL available for preview.',
+                            ),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                    label: const Text('Preview Demo'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primary,
+                      side: const BorderSide(color: AppColors.primary),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _handleEditDemoVideo(context, demo),
+                        icon: const Icon(Icons.edit_outlined, size: 16),
+                        label: const Text('Edit'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF1E293B),
+                          side: const BorderSide(color: Color(0xFFCBD5E1)),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _handleDeleteDemoVideo(context, demo),
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 16,
+                        ),
+                        label: const Text('Delete'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.redAccent,
+                          side: const BorderSide(color: Colors.redAccent),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _handleEditDemoVideo(BuildContext context, DemoVideo demo) {
+    if (demo.id.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -2740,38 +2997,33 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       return;
     }
 
+    final currentCourseId = widget.course.id.isNotEmpty
+        ? widget.course.id
+        : widget.course.courseId;
+
     EditDemoVideoDialog.show(
       context,
-      demoVideoId: demoVideoId,
-      courseId: widget.course.id,
-      initialTitle: _demoVideoTitle,
-      initialDescription: _demoVideoDescription,
-      initialDuration: _demoVideoDuration,
-      initialVideoUrl: _demoVideoUrl,
+      demoVideoId: demo.id,
+      courseId: currentCourseId,
+      initialTitle: demo.title,
+      initialDescription: demo.description,
+      initialDuration: demo.duration,
+      initialVideoUrl: demo.videoUrl,
+      initialThumbnailUrl: demo.thumbnailUrl,
+      initialThumbnail: demo.thumbnail,
       onSuccess: () async {
-        await _fetchDemoVideo();
-        if (mounted) {
-          setState(() {});
-        }
+        await _fetchCourseDemoVideos();
       },
     );
   }
 
-  Future<void> _handleDeleteDemoVideo(BuildContext context) async {
-    if (_demoVideoDeleted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No demo video available to delete.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-
+  Future<void> _handleDeleteDemoVideo(
+    BuildContext context,
+    DemoVideo demo,
+  ) async {
     if (_isDemoVideoDeleting) return;
 
-    final demoVideoId = _demoVideoId;
-    if (demoVideoId == null || demoVideoId.isEmpty) {
+    if (demo.id.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -2801,7 +3053,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             ),
           ),
           content: Text(
-            'Are you sure you want to delete this demo video?',
+            'Are you sure you want to delete "${demo.title}"?',
             style: AppTextStyles.bodyMedium,
           ),
           actions: [
@@ -2835,34 +3087,22 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     setState(() => _isDemoVideoDeleting = true);
 
     try {
-      final success = await CourseApiService().deleteDemoVideo(
-        demoVideoId: demoVideoId,
-      );
+      await DemoVideoApiService().deleteDemoVideo(demo.id);
 
-      if (success && mounted) {
-        setState(() {
-          _demoVideo = null;
-          _demoVideoId = null;
-          _demoVideoDeleted = true;
-          _demoVideoTitle = 'Course Overview & Syllabus Summary';
-          _demoVideoDuration = '03:45';
-          _isDemoVideoDeleting = false;
-        });
-
+      if (mounted) {
         messenger.showSnackBar(
-          SnackBar(
+          const SnackBar(
             content: Text('Demo video deleted successfully!'),
             backgroundColor: Colors.redAccent,
             behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 3),
+            duration: Duration(seconds: 3),
           ),
         );
+        await _fetchCourseDemoVideos();
       }
     } catch (e) {
       debugPrint('Error deleting demo video: $e');
       if (mounted) {
-        setState(() => _isDemoVideoDeleting = false);
-
         messenger.showSnackBar(
           SnackBar(
             content: Text(
@@ -2874,6 +3114,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             duration: const Duration(seconds: 4),
           ),
         );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isDemoVideoDeleting = false);
       }
     }
   }

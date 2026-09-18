@@ -98,6 +98,10 @@ class CourseModel {
       'image': image,
       'courseBanner': courseBanner,
       'banner': courseBanner,
+      'bannerUrl': courseBanner,
+      'thumbnail': courseBanner,
+      'thumbnailUrl': courseBanner,
+      'imageUrl': courseBanner,
     };
   }
 

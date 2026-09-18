@@ -250,7 +250,14 @@ class LiveRecordModel {
     );
   }
 
-  bool get hasRecording => recordingFileUrl.trim().isNotEmpty;
+  bool get hasRecording {
+    final uri = Uri.tryParse(recordingFileUrl.trim());
+    return uri != null &&
+        uri.scheme == 'https' &&
+        (uri.host == 'res.cloudinary.com' ||
+            uri.host.endsWith('.cloudinary.com')) &&
+        uri.path.contains('/video/upload');
+  }
   bool get hasLiveUrl => liveClassUrl.trim().isNotEmpty;
 
   String get formattedDuration {

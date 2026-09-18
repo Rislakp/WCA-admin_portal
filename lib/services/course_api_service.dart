@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/constants/api_constants.dart';
 import '../models/course_model.dart';
+import '../models/demo_video_model.dart';
 import '../models/live_record_model.dart';
 import '../utils/document_viewer_utils.dart';
 import 'auth_service.dart';
@@ -18,11 +19,15 @@ class CourseApiService {
 
   /// Retrieves authorization headers with Bearer token, with SharedPreferences fallback.
   Future<Map<String, String>> _getAuthHeaders() async {
-    String? token = await AuthService().getToken();
+    String? token;
+    try {
+      token = await AuthService().getToken();
+    } catch (_) {}
     if (token == null || token.isEmpty) {
       try {
         final prefs = await SharedPreferences.getInstance();
-        token = prefs.getString('admin_token') ??
+        token =
+            prefs.getString('admin_token') ??
             prefs.getString('auth_token') ??
             prefs.getString('token');
       } catch (e) {
@@ -60,15 +65,21 @@ class CourseApiService {
       debugPrint('[CourseApiService] Headers: $sanitizedHeaders');
     }
     if (body != null) {
-      debugPrint('[CourseApiService] Body/Fields: ${body is String ? body : json.encode(body)}');
+      debugPrint(
+        '[CourseApiService] Body/Fields: ${body is String ? body : json.encode(body)}',
+      );
     }
     debugPrint('─────────────────────────────────────────────────────────────');
   }
 
   static void _logFiles(String context, List<http.MultipartFile> files) {
-    debugPrint('[CourseApiService] Files attached ($context) [${files.length}]:');
+    debugPrint(
+      '[CourseApiService] Files attached ($context) [${files.length}]:',
+    );
     for (final f in files) {
-      debugPrint('   • field: "${f.field}" | filename: "${f.filename}" | length: ${f.length} bytes');
+      debugPrint(
+        '   • field: "${f.field}" | filename: "${f.filename}" | length: ${f.length} bytes',
+      );
     }
   }
 
@@ -81,7 +92,9 @@ class CourseApiService {
     debugPrint('─────────────────────────────────────────────────────────────');
     debugPrint('[CourseApiService] <<< $method $url Status: $statusCode');
     if (responseBody.length > 1000) {
-      debugPrint('[CourseApiService] Response (truncated): ${responseBody.substring(0, 1000)}...');
+      debugPrint(
+        '[CourseApiService] Response (truncated): ${responseBody.substring(0, 1000)}...',
+      );
     } else {
       debugPrint('[CourseApiService] Response: $responseBody');
     }
@@ -109,7 +122,8 @@ class CourseApiService {
     try {
       final dynamic decoded = json.decode(response.body);
       if (decoded is Map<String, dynamic>) {
-        if (decoded['errors'] is List && (decoded['errors'] as List).isNotEmpty) {
+        if (decoded['errors'] is List &&
+            (decoded['errors'] as List).isNotEmpty) {
           final list = (decoded['errors'] as List).map((e) {
             if (e is Map) return e['msg'] ?? e['message'] ?? e.toString();
             return e.toString();
@@ -120,17 +134,20 @@ class CourseApiService {
           final errMap = decoded['errors'] as Map;
           return errMap.values.join('; ');
         }
-        if (decoded['message'] != null && decoded['message'].toString().trim().isNotEmpty) {
+        if (decoded['message'] != null &&
+            decoded['message'].toString().trim().isNotEmpty) {
           return decoded['message'].toString().trim();
         }
-        if (decoded['error'] != null && decoded['error'].toString().trim().isNotEmpty) {
+        if (decoded['error'] != null &&
+            decoded['error'].toString().trim().isNotEmpty) {
           final err = decoded['error'];
           if (err is Map) {
             return (err['message'] ?? err.toString()).toString();
           }
           return err.toString();
         }
-        if (decoded['msg'] != null && decoded['msg'].toString().trim().isNotEmpty) {
+        if (decoded['msg'] != null &&
+            decoded['msg'].toString().trim().isNotEmpty) {
           return decoded['msg'].toString().trim();
         }
       }
@@ -154,9 +171,20 @@ class CourseApiService {
           if (item is! Map) return false;
           final path = (item['localPath'] ?? item['path'])?.toString().trim();
           final bytes = item['bytes'];
-          final secureUrl = (item['secure_url'] ?? item['secureUrl'] ?? item['url'])?.toString().trim();
-          final isRemote = secureUrl != null && (secureUrl.startsWith('http') || secureUrl.startsWith('/uploads')) && !secureUrl.contains('doxb5l5vf');
-          return (!isRemote && bytes != null) || (!isRemote && path != null && path.isNotEmpty && !path.startsWith('http'));
+          final secureUrl =
+              (item['secure_url'] ?? item['secureUrl'] ?? item['url'])
+                  ?.toString()
+                  .trim();
+          final isRemote =
+              secureUrl != null &&
+              (secureUrl.startsWith('http') ||
+                  secureUrl.startsWith('/uploads')) &&
+              !secureUrl.contains('doxb5l5vf');
+          return (!isRemote && bytes != null) ||
+              (!isRemote &&
+                  path != null &&
+                  path.isNotEmpty &&
+                  !path.startsWith('http'));
         }) ??
         false;
   }
@@ -169,11 +197,21 @@ class CourseApiService {
 
     for (final item in items) {
       if (item is Map) {
-        final localPath = (item['localPath'] ?? item['path'])?.toString().trim();
+        final localPath = (item['localPath'] ?? item['path'])
+            ?.toString()
+            .trim();
         final bytes = item['bytes'];
-        final rawUrl = (item['secure_url'] ?? item['secureUrl'] ?? item['url'] ?? '').toString().trim();
+        final rawUrl =
+            (item['secure_url'] ?? item['secureUrl'] ?? item['url'] ?? '')
+                .toString()
+                .trim();
 
-        final bool isPureLocal = (bytes != null || (localPath != null && localPath.isNotEmpty && !localPath.startsWith('http') && !localPath.startsWith('/uploads'))) &&
+        final bool isPureLocal =
+            (bytes != null ||
+                (localPath != null &&
+                    localPath.isNotEmpty &&
+                    !localPath.startsWith('http') &&
+                    !localPath.startsWith('/uploads'))) &&
             !rawUrl.startsWith('http') &&
             !rawUrl.startsWith('/uploads');
 
@@ -182,19 +220,32 @@ class CourseApiService {
           continue;
         }
 
-        final secureUrl = (item['secure_url'] ?? item['secureUrl'] ?? rawUrl).toString().trim();
+        final secureUrl = (item['secure_url'] ?? item['secureUrl'] ?? rawUrl)
+            .toString()
+            .trim();
         final effectiveUrl = secureUrl.isNotEmpty ? secureUrl : rawUrl;
-        final title = (item['title'] ?? item['name'] ?? 'Resource').toString().trim();
-        final publicId = (item['public_id'] ?? item['publicId'] ?? '').toString().trim();
-        final resourceType = (item['resource_type'] ?? item['resourceType'] ?? 'auto').toString().trim();
+        final title = (item['title'] ?? item['name'] ?? 'Resource')
+            .toString()
+            .trim();
+        final publicId = (item['public_id'] ?? item['publicId'] ?? '')
+            .toString()
+            .trim();
+        final resourceType =
+            (item['resource_type'] ?? item['resourceType'] ?? 'auto')
+                .toString()
+                .trim();
+        final category = (item['category'] ?? '').toString().trim();
 
         if (effectiveUrl.isNotEmpty) {
           result.add({
             'url': DocumentViewerUtils.resolveUrl(effectiveUrl),
             'title': title.isNotEmpty ? title : 'Resource',
             'public_id': publicId,
-            'secure_url': DocumentViewerUtils.resolveUrl(secureUrl.isNotEmpty ? secureUrl : effectiveUrl),
+            'secure_url': DocumentViewerUtils.resolveUrl(
+              secureUrl.isNotEmpty ? secureUrl : effectiveUrl,
+            ),
             'resource_type': resourceType,
+            if (category.isNotEmpty) 'category': category,
           });
         }
       } else if (item is String && item.trim().isNotEmpty) {
@@ -225,23 +276,30 @@ class CourseApiService {
       if (item is! Map) continue;
       final path = (item['localPath'] ?? item['path'])?.toString().trim();
       final bytes = item['bytes'];
-      final rawUrl = (item['secure_url'] ?? item['secureUrl'] ?? item['url'])?.toString().trim() ?? '';
-      final filename = (item['name'] ?? item['title'])?.toString().trim() ?? 'file';
+      final rawUrl =
+          (item['secure_url'] ?? item['secureUrl'] ?? item['url'])
+              ?.toString()
+              .trim() ??
+          '';
+      final filename =
+          (item['name'] ?? item['title'])?.toString().trim() ?? 'file';
 
       // Skip already-hosted remote files (do not skip if placeholder or if local content exists)
-      if ((rawUrl.startsWith('http') || rawUrl.startsWith('/uploads')) && !rawUrl.contains('doxb5l5vf') && bytes == null && (path == null || path.isEmpty || path.startsWith('http'))) {
+      if ((rawUrl.startsWith('http') || rawUrl.startsWith('/uploads')) &&
+          !rawUrl.contains('doxb5l5vf') &&
+          bytes == null &&
+          (path == null || path.isEmpty || path.startsWith('http'))) {
         continue;
       }
 
       if (bytes != null && bytes is List<int>) {
         request.files.add(
-          http.MultipartFile.fromBytes(
-            fieldName,
-            bytes,
-            filename: filename,
-          ),
+          http.MultipartFile.fromBytes(fieldName, bytes, filename: filename),
         );
-      } else if (!kIsWeb && path != null && path.isNotEmpty && !path.startsWith('http')) {
+      } else if (!kIsWeb &&
+          path != null &&
+          path.isNotEmpty &&
+          !path.startsWith('http')) {
         request.files.add(
           await http.MultipartFile.fromPath(
             fieldName,
@@ -263,17 +321,24 @@ class CourseApiService {
     sanitized['id'] = id;
 
     // 2. Normalized Title & Type
-    final title = (raw['lessonTitle'] ?? raw['title'] ?? raw['name'] ?? 'Untitled Lesson').toString();
+    final title =
+        (raw['lessonTitle'] ?? raw['title'] ?? raw['name'] ?? 'Untitled Lesson')
+            .toString();
     sanitized['lessonTitle'] = title;
     sanitized['title'] = title;
 
-    final type = (raw['lessonType'] ?? raw['type'] ?? 'Recorded Video').toString();
+    final type = (raw['lessonType'] ?? raw['type'] ?? 'Recorded Video')
+        .toString();
     sanitized['lessonType'] = type;
     sanitized['type'] = type;
 
-    sanitized['durationOrPages'] = (raw['durationOrPages'] ?? raw['duration'] ?? raw['pages'] ?? '').toString();
+    sanitized['durationOrPages'] =
+        (raw['durationOrPages'] ?? raw['duration'] ?? raw['pages'] ?? '')
+            .toString();
     sanitized['description'] = (raw['description'] ?? '').toString();
-    sanitized['meetingUrl'] = (raw['meetingUrl'] ?? raw['liveLink'] ?? raw['meetingLink'] ?? '').toString();
+    sanitized['meetingUrl'] =
+        (raw['meetingUrl'] ?? raw['liveLink'] ?? raw['meetingLink'] ?? '')
+            .toString();
     sanitized['status'] = (raw['status'] ?? 'Published').toString();
 
     // 3. Normalized Video Parts Array
@@ -283,14 +348,21 @@ class CourseApiService {
       for (final vp in rawVideoParts) {
         if (vp is Map) {
           final vpMap = Map<String, dynamic>.from(vp);
-          final url = DocumentViewerUtils.resolveUrl((vpMap['secure_url'] ?? vpMap['secureUrl'] ?? vpMap['url'] ?? '').toString());
-          final partTitle = (vpMap['title'] ?? vpMap['name'] ?? 'Video Part').toString();
+          final url = DocumentViewerUtils.resolveUrl(
+            (vpMap['secure_url'] ?? vpMap['secureUrl'] ?? vpMap['url'] ?? '')
+                .toString(),
+          );
+          final partTitle = (vpMap['title'] ?? vpMap['name'] ?? 'Video Part')
+              .toString();
           cleanVideoParts.add({
             'title': partTitle,
             'url': url,
             'secure_url': url,
-            'public_id': (vpMap['public_id'] ?? vpMap['publicId'] ?? '').toString(),
-            'resource_type': (vpMap['resource_type'] ?? vpMap['resourceType'] ?? 'video').toString(),
+            'public_id': (vpMap['public_id'] ?? vpMap['publicId'] ?? '')
+                .toString(),
+            'resource_type':
+                (vpMap['resource_type'] ?? vpMap['resourceType'] ?? 'video')
+                    .toString(),
           });
         } else if (vp is String && vp.trim().isNotEmpty) {
           final url = DocumentViewerUtils.resolveUrl(vp.trim());
@@ -307,21 +379,30 @@ class CourseApiService {
     sanitized['videoParts'] = cleanVideoParts;
 
     // 4. Normalized PDF Notes Array
-    final rawPdfNotes = raw['pdfNotes'] ?? raw['pdfFiles'] ?? raw['pdfAttachments'];
+    final rawPdfNotes =
+        raw['pdfNotes'] ?? raw['pdfFiles'] ?? raw['pdfAttachments'];
     final List<Map<String, dynamic>> cleanPdfNotes = [];
     if (rawPdfNotes is List) {
       for (final p in rawPdfNotes) {
         if (p is Map) {
           final pMap = Map<String, dynamic>.from(p);
-          final url = DocumentViewerUtils.resolveUrl((pMap['secure_url'] ?? pMap['secureUrl'] ?? pMap['url'] ?? '').toString());
-          final noteTitle = (pMap['title'] ?? pMap['name'] ?? 'PDF Note').toString();
+          final url = DocumentViewerUtils.resolveUrl(
+            (pMap['secure_url'] ?? pMap['secureUrl'] ?? pMap['url'] ?? '')
+                .toString(),
+          );
+          final noteTitle = (pMap['title'] ?? pMap['name'] ?? 'PDF Note')
+              .toString();
           cleanPdfNotes.add({
+            ...pMap,
             'title': noteTitle,
             'name': noteTitle,
             'url': url,
             'secure_url': url,
-            'public_id': (pMap['public_id'] ?? pMap['publicId'] ?? '').toString(),
-            'resource_type': (pMap['resource_type'] ?? pMap['resourceType'] ?? 'raw').toString(),
+            'public_id': (pMap['public_id'] ?? pMap['publicId'] ?? '')
+                .toString(),
+            'resource_type':
+                (pMap['resource_type'] ?? pMap['resourceType'] ?? 'raw')
+                    .toString(),
           });
         } else if (p is String && p.trim().isNotEmpty) {
           final url = DocumentViewerUtils.resolveUrl(p.trim());
@@ -340,21 +421,29 @@ class CourseApiService {
     sanitized['pdfFiles'] = cleanPdfNotes;
 
     // 5. Normalized Attachments Array
-    final rawAttachments = raw['attachments'] ?? raw['assignmentFiles'] ?? raw['assignments'];
+    final rawAttachments = raw['attachments'];
     final List<Map<String, dynamic>> cleanAttachments = [];
     if (rawAttachments is List) {
       for (final a in rawAttachments) {
         if (a is Map) {
           final aMap = Map<String, dynamic>.from(a);
-          final url = DocumentViewerUtils.resolveUrl((aMap['secure_url'] ?? aMap['secureUrl'] ?? aMap['url'] ?? '').toString());
-          final attTitle = (aMap['title'] ?? aMap['name'] ?? 'Attachment').toString();
+          final url = DocumentViewerUtils.resolveUrl(
+            (aMap['secure_url'] ?? aMap['secureUrl'] ?? aMap['url'] ?? '')
+                .toString(),
+          );
+          final attTitle = (aMap['title'] ?? aMap['name'] ?? 'Attachment')
+              .toString();
           cleanAttachments.add({
+            ...aMap,
             'title': attTitle,
             'name': attTitle,
             'url': url,
             'secure_url': url,
-            'public_id': (aMap['public_id'] ?? aMap['publicId'] ?? '').toString(),
-            'resource_type': (aMap['resource_type'] ?? aMap['resourceType'] ?? 'raw').toString(),
+            'public_id': (aMap['public_id'] ?? aMap['publicId'] ?? '')
+                .toString(),
+            'resource_type':
+                (aMap['resource_type'] ?? aMap['resourceType'] ?? 'raw')
+                    .toString(),
           });
         } else if (a is String && a.trim().isNotEmpty) {
           final url = DocumentViewerUtils.resolveUrl(a.trim());
@@ -371,9 +460,64 @@ class CourseApiService {
     }
     sanitized['attachments'] = cleanAttachments;
 
+    // 6. Preserve assignment resources independently from generic attachments.
+    final rawAssignments =
+        raw['assignmentFiles'] ?? raw['assignments'] ?? raw['taskFiles'];
+    final List<Map<String, dynamic>> cleanAssignments = [];
+    if (rawAssignments is List) {
+      for (final assignment in rawAssignments) {
+        if (assignment is Map) {
+          final assignmentMap = Map<String, dynamic>.from(assignment);
+          final url = DocumentViewerUtils.resolveUrl(
+            (assignmentMap['secure_url'] ??
+                    assignmentMap['secureUrl'] ??
+                    assignmentMap['url'] ??
+                    '')
+                .toString(),
+          );
+          final title =
+              (assignmentMap['title'] ?? assignmentMap['name'] ?? 'Assignment')
+                  .toString();
+          cleanAssignments.add({
+            ...assignmentMap,
+            'title': title,
+            'name': title,
+            'url': url,
+            'secure_url': url,
+            'public_id':
+                (assignmentMap['public_id'] ?? assignmentMap['publicId'] ?? '')
+                    .toString(),
+            'resource_type':
+                (assignmentMap['resource_type'] ??
+                        assignmentMap['resourceType'] ??
+                        'raw')
+                    .toString(),
+            'category': 'assignment',
+          });
+        } else if (assignment is String && assignment.trim().isNotEmpty) {
+          final url = DocumentViewerUtils.resolveUrl(assignment.trim());
+          cleanAssignments.add({
+            'title': url.split('/').last,
+            'name': url.split('/').last,
+            'url': url,
+            'secure_url': url,
+            'public_id': '',
+            'resource_type': 'raw',
+            'category': 'assignment',
+          });
+        }
+      }
+    }
+    sanitized['assignmentFiles'] = cleanAssignments;
+    sanitized['assignments'] = cleanAssignments;
+
     // 6. Video URL
-    final rawVideoUrl = (raw['videoUrl'] ?? raw['mediaUrlOrPath'] ?? raw['mediaUrl'] ?? '').toString();
-    sanitized['videoUrl'] = rawVideoUrl.isNotEmpty ? DocumentViewerUtils.resolveUrl(rawVideoUrl) : '';
+    final rawVideoUrl =
+        (raw['videoUrl'] ?? raw['mediaUrlOrPath'] ?? raw['mediaUrl'] ?? '')
+            .toString();
+    sanitized['videoUrl'] = rawVideoUrl.isNotEmpty
+        ? DocumentViewerUtils.resolveUrl(rawVideoUrl)
+        : '';
     sanitized['mediaUrlOrPath'] = sanitized['videoUrl'];
 
     return sanitized;
@@ -398,10 +542,24 @@ class CourseApiService {
       }
     }
 
-    if (lower.contains('live') || lower.contains('stream') || lower.contains('zoom')) return 'Live Class';
-    if (lower.contains('note') || lower.contains('pdf') || lower.contains('doc') || lower.contains('sheet')) return 'PDF Notes';
-    if (lower.contains('assign') || lower.contains('task') || lower.contains('homework') || lower.contains('quiz')) return 'Assignment';
-    if (lower.contains('record') || lower.contains('video') || lower.contains('mp4')) return 'Recorded Video';
+    if (lower.contains('live') ||
+        lower.contains('stream') ||
+        lower.contains('zoom'))
+      return 'Live Class';
+    if (lower.contains('note') ||
+        lower.contains('pdf') ||
+        lower.contains('doc') ||
+        lower.contains('sheet'))
+      return 'PDF Notes';
+    if (lower.contains('assign') ||
+        lower.contains('task') ||
+        lower.contains('homework') ||
+        lower.contains('quiz'))
+      return 'Assignment';
+    if (lower.contains('record') ||
+        lower.contains('video') ||
+        lower.contains('mp4'))
+      return 'Recorded Video';
 
     return 'Recorded Video';
   }
@@ -432,7 +590,9 @@ class CourseApiService {
           } else if (decoded['courses'] is List) {
             rawList = decoded['courses'];
           } else if (decoded['success'] == true && decoded['data'] != null) {
-            rawList = decoded['data'] is List ? decoded['data'] : [decoded['data']];
+            rawList = decoded['data'] is List
+                ? decoded['data']
+                : [decoded['data']];
           }
         }
 
@@ -441,7 +601,10 @@ class CourseApiService {
             .map((item) => CourseModel.fromJson(item))
             .toList();
       } else {
-        final errorMessage = _extractErrorMessage(response, defaultMsg: 'Failed to load courses');
+        final errorMessage = _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to load courses',
+        );
         throw Exception(errorMessage);
       }
     } catch (e) {
@@ -459,14 +622,23 @@ class CourseApiService {
 
     try {
       final response = await http.get(url, headers: headers).timeout(_timeout);
-      _logResponse('GET Single', url.toString(), response.statusCode, response.body);
+      _logResponse(
+        'GET Single',
+        url.toString(),
+        response.statusCode,
+        response.body,
+      );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final Map<String, dynamic> responseData = json.decode(response.body);
-        final Map<String, dynamic> data = responseData['data'] ?? responseData['course'] ?? responseData;
+        final Map<String, dynamic> data =
+            responseData['data'] ?? responseData['course'] ?? responseData;
         return CourseModel.fromJson(data);
       } else {
-        final errorMessage = _extractErrorMessage(response, defaultMsg: 'Course not found');
+        final errorMessage = _extractErrorMessage(
+          response,
+          defaultMsg: 'Course not found',
+        );
         throw Exception(errorMessage);
       }
     } catch (e) {
@@ -491,8 +663,14 @@ class CourseApiService {
     final instr = (course?.instructor ?? instructor ?? '').trim();
     final cat = (course?.category ?? category ?? '').trim();
     final p = course?.price ?? price ?? 0.0;
-    final dur = (course != null && course.duration.isNotEmpty ? course.duration : duration).trim();
-    final stat = (course != null && course.status.isNotEmpty ? course.status : status).trim();
+    final dur =
+        (course != null && course.duration.isNotEmpty
+                ? course.duration
+                : duration)
+            .trim();
+    final stat =
+        (course != null && course.status.isNotEmpty ? course.status : status)
+            .trim();
     final desc = (course?.description ?? description).trim();
     final banner = course?.courseBanner ?? courseBanner;
 
@@ -507,9 +685,15 @@ class CourseApiService {
       'status': stat,
       'description': desc,
     };
-    if (banner != null && banner.isNotEmpty) {
-      bodyData['courseBanner'] = banner;
-      bodyData['banner'] = banner;
+    if (banner != null && banner.trim().isNotEmpty) {
+      final cleanBanner = banner.trim();
+      bodyData['courseBanner'] = cleanBanner;
+      bodyData['banner'] = cleanBanner;
+      bodyData['bannerUrl'] = cleanBanner;
+      bodyData['thumbnail'] = cleanBanner;
+      bodyData['thumbnailUrl'] = cleanBanner;
+      bodyData['imageUrl'] = cleanBanner;
+      bodyData['image'] = cleanBanner;
     }
 
     _logRequest('POST', url.toString(), headers: headers, body: bodyData);
@@ -522,7 +706,8 @@ class CourseApiService {
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final Map<String, dynamic> responseData = json.decode(response.body);
-        final dynamic data = responseData['data'] ?? responseData['course'] ?? responseData;
+        final dynamic data =
+            responseData['data'] ?? responseData['course'] ?? responseData;
         if (data is Map<String, dynamic>) {
           return CourseModel.fromJson(data);
         }
@@ -540,7 +725,10 @@ class CourseApiService {
           courseBanner: banner,
         );
       } else {
-        final errorMessage = _extractErrorMessage(response, defaultMsg: 'Failed to create course');
+        final errorMessage = _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to create course',
+        );
         throw Exception(errorMessage);
       }
     } catch (e) {
@@ -583,9 +771,15 @@ class CourseApiService {
     if (dur != null) bodyData['duration'] = dur.trim();
     if (stat != null) bodyData['status'] = stat.trim();
     if (desc != null) bodyData['description'] = desc.trim();
-    if (banner != null) {
-      bodyData['courseBanner'] = banner;
-      bodyData['banner'] = banner;
+    if (banner != null && banner.trim().isNotEmpty) {
+      final cleanBanner = banner.trim();
+      bodyData['courseBanner'] = cleanBanner;
+      bodyData['banner'] = cleanBanner;
+      bodyData['bannerUrl'] = cleanBanner;
+      bodyData['thumbnail'] = cleanBanner;
+      bodyData['thumbnailUrl'] = cleanBanner;
+      bodyData['imageUrl'] = cleanBanner;
+      bodyData['image'] = cleanBanner;
     }
 
     _logRequest('PUT', url.toString(), headers: headers, body: bodyData);
@@ -598,13 +792,17 @@ class CourseApiService {
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final Map<String, dynamic> responseData = json.decode(response.body);
-        final dynamic data = responseData['data'] ?? responseData['course'] ?? responseData;
+        final dynamic data =
+            responseData['data'] ?? responseData['course'] ?? responseData;
         if (data is Map<String, dynamic>) {
           return CourseModel.fromJson(data);
         }
         return getCourseById(cleanId);
       } else {
-        final errorMessage = _extractErrorMessage(response, defaultMsg: 'Failed to update course');
+        final errorMessage = _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to update course',
+        );
         throw Exception(errorMessage);
       }
     } catch (e) {
@@ -617,10 +815,7 @@ class CourseApiService {
   Future<CourseModel> togglePublishStatus(CourseModel course) async {
     final isPublished = course.status.trim().toLowerCase() == 'published';
     final nextStatus = isPublished ? 'Draft' : 'Published';
-    return updateCourse(
-      id: course.id,
-      status: nextStatus,
-    );
+    return updateCourse(id: course.id, status: nextStatus);
   }
 
   // DELETE: Delete a course
@@ -631,13 +826,23 @@ class CourseApiService {
     _logRequest('DELETE', url.toString(), headers: headers);
 
     try {
-      final response = await http.delete(url, headers: headers).timeout(_timeout);
-      _logResponse('DELETE', url.toString(), response.statusCode, response.body);
+      final response = await http
+          .delete(url, headers: headers)
+          .timeout(_timeout);
+      _logResponse(
+        'DELETE',
+        url.toString(),
+        response.statusCode,
+        response.body,
+      );
 
       if (response.statusCode == 200 || response.statusCode == 204) {
         return true;
       } else {
-        final errorMessage = _extractErrorMessage(response, defaultMsg: 'Failed to delete course');
+        final errorMessage = _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to delete course',
+        );
         throw Exception(errorMessage);
       }
     } catch (e) {
@@ -659,7 +864,12 @@ class CourseApiService {
 
     try {
       final response = await http.get(url, headers: headers).timeout(_timeout);
-      _logResponse('GET Modules', url.toString(), response.statusCode, response.body);
+      _logResponse(
+        'GET Modules',
+        url.toString(),
+        response.statusCode,
+        response.body,
+      );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final dynamic decoded = json.decode(response.body);
@@ -682,10 +892,16 @@ class CourseApiService {
 
         return rawList
             .whereType<Map>()
-            .map((item) => CourseModuleItem.fromJson(Map<String, dynamic>.from(item)))
+            .map(
+              (item) =>
+                  CourseModuleItem.fromJson(Map<String, dynamic>.from(item)),
+            )
             .toList();
       } else {
-        final errorMessage = _extractErrorMessage(response, defaultMsg: 'Failed to load modules');
+        final errorMessage = _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to load modules',
+        );
         throw Exception(errorMessage);
       }
     } catch (e) {
@@ -710,22 +926,36 @@ class CourseApiService {
     _logRequest('POST Module', url.toString(), headers: headers, body: body);
 
     try {
-      final response = await http.post(url, headers: headers, body: body).timeout(_timeout);
-      _logResponse('POST Module', url.toString(), response.statusCode, response.body);
+      final response = await http
+          .post(url, headers: headers, body: body)
+          .timeout(_timeout);
+      _logResponse(
+        'POST Module',
+        url.toString(),
+        response.statusCode,
+        response.body,
+      );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final Map<String, dynamic> responseData = json.decode(response.body);
-        final rawModule = responseData['module'] ?? responseData['data'] ?? responseData;
+        final rawModule =
+            responseData['module'] ?? responseData['data'] ?? responseData;
         if (rawModule is Map<String, dynamic>) {
           return CourseModuleItem.fromJson(rawModule);
         }
         return CourseModuleItem(
-          id: responseData['moduleId']?.toString() ?? responseData['_id']?.toString() ?? DateTime.now().millisecondsSinceEpoch.toString(),
+          id:
+              responseData['moduleId']?.toString() ??
+              responseData['_id']?.toString() ??
+              DateTime.now().millisecondsSinceEpoch.toString(),
           title: moduleName,
           lessons: [],
         );
       } else {
-        final errorMessage = _extractErrorMessage(response, defaultMsg: 'Failed to create module');
+        final errorMessage = _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to create module',
+        );
         throw Exception(errorMessage);
       }
     } catch (e) {
@@ -742,23 +972,33 @@ class CourseApiService {
   }) async {
     final cleanCourseId = courseId.trim();
     final cleanModuleId = moduleId.trim();
-    final url = Uri.parse(ApiConstants.moduleById(cleanCourseId, cleanModuleId));
+    final url = Uri.parse(
+      ApiConstants.moduleById(cleanCourseId, cleanModuleId),
+    );
     final headers = await _getAuthHeaders();
-    final body = json.encode({
-      'moduleName': moduleName.trim(),
-    });
+    final body = json.encode({'moduleName': moduleName.trim()});
 
     _logRequest('PUT Module', url.toString(), headers: headers, body: body);
 
     try {
-      final response = await http.put(url, headers: headers, body: body).timeout(_timeout);
-      _logResponse('PUT Module', url.toString(), response.statusCode, response.body);
+      final response = await http
+          .put(url, headers: headers, body: body)
+          .timeout(_timeout);
+      _logResponse(
+        'PUT Module',
+        url.toString(),
+        response.statusCode,
+        response.body,
+      );
 
       final Map<String, dynamic> responseData = json.decode(response.body);
       if (response.statusCode == 200 || response.statusCode == 201) {
         return responseData;
       } else {
-        final errorMessage = _extractErrorMessage(response, defaultMsg: 'Failed to update module');
+        final errorMessage = _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to update module',
+        );
         throw Exception(errorMessage);
       }
     } catch (e) {
@@ -774,19 +1014,31 @@ class CourseApiService {
   }) async {
     final cleanCourseId = courseId.trim();
     final cleanModuleId = moduleId.trim();
-    final url = Uri.parse(ApiConstants.moduleById(cleanCourseId, cleanModuleId));
+    final url = Uri.parse(
+      ApiConstants.moduleById(cleanCourseId, cleanModuleId),
+    );
     final headers = await _getAuthHeaders();
 
     _logRequest('DELETE Module', url.toString(), headers: headers);
 
     try {
-      final response = await http.delete(url, headers: headers).timeout(_timeout);
-      _logResponse('DELETE Module', url.toString(), response.statusCode, response.body);
+      final response = await http
+          .delete(url, headers: headers)
+          .timeout(_timeout);
+      _logResponse(
+        'DELETE Module',
+        url.toString(),
+        response.statusCode,
+        response.body,
+      );
 
       if (response.statusCode == 200 || response.statusCode == 204) {
         return true;
       } else {
-        final errorMessage = _extractErrorMessage(response, defaultMsg: 'Failed to delete module');
+        final errorMessage = _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to delete module',
+        );
         throw Exception(errorMessage);
       }
     } catch (e) {
@@ -813,7 +1065,12 @@ class CourseApiService {
 
     try {
       final response = await http.get(url, headers: headers).timeout(_timeout);
-      _logResponse('GET Lessons', url.toString(), response.statusCode, response.body);
+      _logResponse(
+        'GET Lessons',
+        url.toString(),
+        response.statusCode,
+        response.body,
+      );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final dynamic decoded = json.decode(response.body);
@@ -876,13 +1133,23 @@ class CourseApiService {
     final headers = await _getAuthHeaders();
 
     // 1. Filter out local files from JSON body arrays so only remote URLs are sent
-    final List<Map<String, String>> remoteVideoParts = _formatRemoteItems(videoParts);
-    final List<Map<String, String>> remotePdfNotes = _formatRemoteItems(pdfNotes);
-    final List<Map<String, String>> remoteAssignmentFiles = _formatRemoteItems(assignmentFiles);
-    final List<Map<String, String>> remoteAttachments = _formatRemoteItems(attachments);
+    final List<Map<String, String>> remoteVideoParts = _formatRemoteItems(
+      videoParts,
+    );
+    final List<Map<String, String>> remotePdfNotes = _formatRemoteItems(
+      pdfNotes,
+    );
+    final List<Map<String, String>> remoteAssignmentFiles = _formatRemoteItems(
+      assignmentFiles,
+    );
+    final List<Map<String, String>> remoteAttachments = _formatRemoteItems(
+      attachments,
+    );
 
     final String normalizedType = normalizeLessonType(lessonType);
-    final String cleanDuration = durationOrPages.trim().isNotEmpty ? durationOrPages.trim() : '45 mins';
+    final String cleanDuration = durationOrPages.trim().isNotEmpty
+        ? durationOrPages.trim()
+        : '45 mins';
     final String cleanTitle = lessonTitle.trim();
 
     final Map<String, dynamic> bodyData = {
@@ -892,8 +1159,10 @@ class CourseApiService {
       'status': status.trim().isNotEmpty ? status.trim() : 'Published',
       'mediaUrlOrPath': (mediaUrlOrPath ?? fileOrLink ?? '').trim(),
       'videoParts': remoteVideoParts,
-      if (fileOrLink != null && fileOrLink.trim().isNotEmpty) 'fileOrLink': fileOrLink.trim(),
-      if (meetingUrl != null && meetingUrl.trim().isNotEmpty) 'meetingUrl': meetingUrl.trim(),
+      if (fileOrLink != null && fileOrLink.trim().isNotEmpty)
+        'fileOrLink': fileOrLink.trim(),
+      if (meetingUrl != null && meetingUrl.trim().isNotEmpty)
+        'meetingUrl': meetingUrl.trim(),
       'hasVideo': ?hasVideo,
       'hasPdfNotes': ?hasPdfNotes,
       'hasAssignment': ?hasAssignment,
@@ -902,7 +1171,8 @@ class CourseApiService {
       'assignmentFiles': remoteAssignmentFiles,
       'assignments': remoteAssignmentFiles,
       'attachments': remoteAttachments,
-      if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
+      if (description != null && description.trim().isNotEmpty)
+        'description': description.trim(),
       if (recordSession != null) ...{
         'recordSession': recordSession,
         'record': recordSession,
@@ -910,7 +1180,8 @@ class CourseApiService {
       },
     };
 
-    final hasLocalFiles = _hasLocalFile(videoParts) ||
+    final hasLocalFiles =
+        _hasLocalFile(videoParts) ||
         _hasLocalFile(pdfNotes) ||
         _hasLocalFile(assignmentFiles) ||
         _hasLocalFile(attachments);
@@ -926,7 +1197,8 @@ class CourseApiService {
       final http.Response response;
       if (hasLocalFiles) {
         final request = http.MultipartRequest('POST', url);
-        final multiHeaders = Map<String, String>.from(headers)..remove('Content-Type');
+        final multiHeaders = Map<String, String>.from(headers)
+          ..remove('Content-Type');
         request.headers.addAll(multiHeaders);
 
         request.fields.addAll({
@@ -951,11 +1223,17 @@ class CourseApiService {
             .timeout(_timeout);
       }
 
-      _logResponse('POST Lesson', url.toString(), response.statusCode, response.body);
+      _logResponse(
+        'POST Lesson',
+        url.toString(),
+        response.statusCode,
+        response.body,
+      );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final Map<String, dynamic> responseData = json.decode(response.body);
-        final lesson = responseData['data'] ?? responseData['lesson'] ?? responseData;
+        final lesson =
+            responseData['data'] ?? responseData['lesson'] ?? responseData;
         if (lesson is Map<String, dynamic>) {
           return _sanitizeLessonMap(lesson);
         }
@@ -1002,7 +1280,9 @@ class CourseApiService {
     final cleanCourseId = courseId.trim();
     final cleanModuleId = moduleId.trim();
     final cleanLessonId = lessonId.trim();
-    final url = Uri.parse(ApiConstants.lessonById(cleanCourseId, cleanModuleId, cleanLessonId));
+    final url = Uri.parse(
+      ApiConstants.lessonById(cleanCourseId, cleanModuleId, cleanLessonId),
+    );
     final headers = await _getAuthHeaders();
     final Map<String, dynamic> bodyData = {};
 
@@ -1016,7 +1296,8 @@ class CourseApiService {
       bodyData['durationOrPages'] = durationOrPages.trim();
     }
     if (description != null) bodyData['description'] = description.trim();
-    if (status != null && status.trim().isNotEmpty) bodyData['status'] = status.trim();
+    if (status != null && status.trim().isNotEmpty)
+      bodyData['status'] = status.trim();
     if (mediaUrlOrPath != null && mediaUrlOrPath.trim().isNotEmpty) {
       bodyData['mediaUrlOrPath'] = mediaUrlOrPath.trim();
     }
@@ -1059,7 +1340,8 @@ class CourseApiService {
       bodyData['attachments'] = _formatRemoteItems(attachments);
     }
 
-    final hasLocalFiles = _hasLocalFile(videoParts) ||
+    final hasLocalFiles =
+        _hasLocalFile(videoParts) ||
         _hasLocalFile(pdfNotes) ||
         _hasLocalFile(assignmentFiles) ||
         _hasLocalFile(attachments);
@@ -1075,7 +1357,8 @@ class CourseApiService {
       final http.Response response;
       if (hasLocalFiles) {
         final request = http.MultipartRequest('PUT', url);
-        final multiHeaders = Map<String, String>.from(headers)..remove('Content-Type');
+        final multiHeaders = Map<String, String>.from(headers)
+          ..remove('Content-Type');
         request.headers.addAll(multiHeaders);
 
         request.fields.addAll({
@@ -1100,14 +1383,22 @@ class CourseApiService {
             .timeout(_timeout);
       }
 
-      _logResponse('PUT Lesson', url.toString(), response.statusCode, response.body);
+      _logResponse(
+        'PUT Lesson',
+        url.toString(),
+        response.statusCode,
+        response.body,
+      );
 
-      if (response.statusCode == 200 || response.statusCode == 201 || response.statusCode == 204) {
+      if (response.statusCode == 200 ||
+          response.statusCode == 201 ||
+          response.statusCode == 204) {
         if (response.body.trim().isEmpty) {
           return {'success': true, ...bodyData};
         }
         final Map<String, dynamic> responseData = json.decode(response.body);
-        final lesson = responseData['data'] ?? responseData['lesson'] ?? responseData;
+        final lesson =
+            responseData['data'] ?? responseData['lesson'] ?? responseData;
         if (lesson is Map<String, dynamic>) {
           return _sanitizeLessonMap(lesson);
         }
@@ -1134,14 +1425,23 @@ class CourseApiService {
     final cleanCourseId = courseId.trim();
     final cleanModuleId = moduleId.trim();
     final cleanLessonId = lessonId.trim();
-    final url = Uri.parse(ApiConstants.lessonById(cleanCourseId, cleanModuleId, cleanLessonId));
+    final url = Uri.parse(
+      ApiConstants.lessonById(cleanCourseId, cleanModuleId, cleanLessonId),
+    );
     final headers = await _getAuthHeaders();
 
     _logRequest('DELETE Lesson', url.toString(), headers: headers);
 
     try {
-      final response = await http.delete(url, headers: headers).timeout(_timeout);
-      _logResponse('DELETE Lesson', url.toString(), response.statusCode, response.body);
+      final response = await http
+          .delete(url, headers: headers)
+          .timeout(_timeout);
+      _logResponse(
+        'DELETE Lesson',
+        url.toString(),
+        response.statusCode,
+        response.body,
+      );
 
       if (response.statusCode == 200 || response.statusCode == 204) {
         return true;
@@ -1226,7 +1526,9 @@ class CourseApiService {
       final url = ApiConstants.recordings(courseId, moduleId, lessonId);
 
       final request = http.MultipartRequest('POST', Uri.parse(url));
-      request.headers.addAll(Map<String, String>.from(headers)..remove('Content-Type'));
+      request.headers.addAll(
+        Map<String, String>.from(headers)..remove('Content-Type'),
+      );
 
       request.fields['status'] = status;
       if (liveClassUrl != null) request.fields['liveClassUrl'] = liveClassUrl;
@@ -1246,11 +1548,18 @@ class CourseApiService {
       final streamedResponse = await request.send().timeout(_timeout);
       final response = await http.Response.fromStream(streamedResponse);
 
-      _logResponse('POST Recording Upload', url, response.statusCode, response.body);
+      _logResponse(
+        'POST Recording Upload',
+        url,
+        response.statusCode,
+        response.body,
+      );
 
       final Map<String, dynamic> responseData = json.decode(response.body);
       if (response.statusCode == 200 || response.statusCode == 201) {
-        return responseData['data'] ?? responseData['recording'] ?? responseData;
+        return responseData['data'] ??
+            responseData['recording'] ??
+            responseData;
       } else {
         final errorMessage = _extractErrorMessage(
           response,
@@ -1273,7 +1582,9 @@ class CourseApiService {
       final url = ApiConstants.liveRecordings;
       _logRequest('GET LiveRecords', url, headers: headers);
 
-      final response = await http.get(Uri.parse(url), headers: headers).timeout(_timeout);
+      final response = await http
+          .get(Uri.parse(url), headers: headers)
+          .timeout(_timeout);
       _logResponse('GET LiveRecords', url, response.statusCode, response.body);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
@@ -1289,19 +1600,26 @@ class CourseApiService {
           } else if (decoded['records'] is List) {
             rawList = decoded['records'];
           } else if (decoded['success'] == true && decoded['data'] != null) {
-            rawList = decoded['data'] is List ? decoded['data'] : [decoded['data']];
+            rawList = decoded['data'] is List
+                ? decoded['data']
+                : [decoded['data']];
           }
         }
         if (rawList.isNotEmpty) {
           final records = rawList
               .whereType<Map>()
-              .map((item) => LiveRecordModel.fromJson(Map<String, dynamic>.from(item)))
+              .map(
+                (item) =>
+                    LiveRecordModel.fromJson(Map<String, dynamic>.from(item)),
+              )
               .toList();
           return records;
         }
       }
     } catch (e) {
-      debugPrint('[CourseApiService] GET /api/recordings failed (trying fallback): $e');
+      debugPrint(
+        '[CourseApiService] GET /api/recordings failed (trying fallback): $e',
+      );
     }
 
     // 2. Fallback: Try GET /api/live-records
@@ -1309,8 +1627,15 @@ class CourseApiService {
       final url = ApiConstants.liveRecords;
       _logRequest('GET LiveRecords (Fallback)', url, headers: headers);
 
-      final response = await http.get(Uri.parse(url), headers: headers).timeout(_timeout);
-      _logResponse('GET LiveRecords (Fallback)', url, response.statusCode, response.body);
+      final response = await http
+          .get(Uri.parse(url), headers: headers)
+          .timeout(_timeout);
+      _logResponse(
+        'GET LiveRecords (Fallback)',
+        url,
+        response.statusCode,
+        response.body,
+      );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final dynamic decoded = json.decode(response.body);
@@ -1323,12 +1648,17 @@ class CourseApiService {
           } else if (decoded['records'] is List) {
             rawList = decoded['records'];
           } else if (decoded['success'] == true && decoded['data'] != null) {
-            rawList = decoded['data'] is List ? decoded['data'] : [decoded['data']];
+            rawList = decoded['data'] is List
+                ? decoded['data']
+                : [decoded['data']];
           }
         }
         final records = rawList
             .whereType<Map>()
-            .map((item) => LiveRecordModel.fromJson(Map<String, dynamic>.from(item)))
+            .map(
+              (item) =>
+                  LiveRecordModel.fromJson(Map<String, dynamic>.from(item)),
+            )
             .toList();
         return records;
       }
@@ -1355,7 +1685,12 @@ class CourseApiService {
           .patch(Uri.parse(url), headers: headers, body: json.encode(body))
           .timeout(_timeout);
 
-      _logResponse('PATCH Recording Status', url, response.statusCode, response.body);
+      _logResponse(
+        'PATCH Recording Status',
+        url,
+        response.statusCode,
+        response.body,
+      );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final dynamic decoded = json.decode(response.body);
@@ -1364,7 +1699,10 @@ class CourseApiService {
         }
         return {'success': true, 'data': decoded};
       } else {
-        final errorMessage = _extractErrorMessage(response, defaultMsg: 'Failed to update recording status');
+        final errorMessage = _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to update recording status',
+        );
         throw Exception(errorMessage);
       }
     } catch (e) {
@@ -1385,12 +1723,19 @@ class CourseApiService {
       final url = ApiConstants.recordingStatus(recordingId);
       final body = <String, dynamic>{
         'status': status,
-        if (recordingFileUrl != null && recordingFileUrl.isNotEmpty) 'recordingFileUrl': recordingFileUrl,
-        if (recordingFileUrl != null && recordingFileUrl.isNotEmpty) 'recordedVideoUrl': recordingFileUrl,
+        if (recordingFileUrl != null && recordingFileUrl.isNotEmpty)
+          'recordingFileUrl': recordingFileUrl,
+        if (recordingFileUrl != null && recordingFileUrl.isNotEmpty)
+          'recordedVideoUrl': recordingFileUrl,
         if (duration != null && duration > 0) 'duration': duration,
       };
 
-      _logRequest('PUT/PATCH Recording Status', url, headers: headers, body: body);
+      _logRequest(
+        'PUT/PATCH Recording Status',
+        url,
+        headers: headers,
+        body: body,
+      );
 
       http.Response response = await http
           .patch(Uri.parse(url), headers: headers, body: json.encode(body))
@@ -1399,11 +1744,20 @@ class CourseApiService {
       if (response.statusCode == 404 || response.statusCode == 405) {
         final fallbackUrl = ApiConstants.recordingById(recordingId);
         response = await http
-            .put(Uri.parse(fallbackUrl), headers: headers, body: json.encode(body))
+            .put(
+              Uri.parse(fallbackUrl),
+              headers: headers,
+              body: json.encode(body),
+            )
             .timeout(_timeout);
       }
 
-      _logResponse('Update Recording Status', url, response.statusCode, response.body);
+      _logResponse(
+        'Update Recording Status',
+        url,
+        response.statusCode,
+        response.body,
+      );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final dynamic decoded = json.decode(response.body);
@@ -1412,7 +1766,10 @@ class CourseApiService {
         }
         return {'success': true, 'data': decoded};
       } else {
-        final errorMessage = _extractErrorMessage(response, defaultMsg: 'Failed to update recording status');
+        final errorMessage = _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to update recording status',
+        );
         throw Exception(errorMessage);
       }
     } catch (e) {
@@ -1434,7 +1791,9 @@ class CourseApiService {
       final url = ApiConstants.recordingUpload(recordingId);
 
       final request = http.MultipartRequest('POST', Uri.parse(url));
-      request.headers.addAll(Map<String, String>.from(headers)..remove('Content-Type'));
+      request.headers.addAll(
+        Map<String, String>.from(headers)..remove('Content-Type'),
+      );
 
       if (duration != null && duration > 0) {
         request.fields['duration'] = duration.toString();
@@ -1453,25 +1812,36 @@ class CourseApiService {
         );
       }
 
-      _logRequest('POST Recording Upload', url, headers: headers, body: request.fields);
+      _logRequest(
+        'POST Recording Upload',
+        url,
+        headers: headers,
+        body: request.fields,
+      );
       _logFiles('POST Recording Upload', request.files);
 
       final streamedResponse = await request.send().timeout(_timeout);
       final response = await http.Response.fromStream(streamedResponse);
 
-      _logResponse('POST Recording Upload', url, response.statusCode, response.body);
+      _logResponse(
+        'POST Recording Upload',
+        url,
+        response.statusCode,
+        response.body,
+      );
 
       final Map<String, dynamic> responseData = json.decode(response.body);
       if (response.statusCode == 200 || response.statusCode == 201) {
         return responseData['data'] is Map<String, dynamic>
             ? responseData['data'] as Map<String, dynamic>
             : (responseData['recording'] is Map<String, dynamic>
-                ? responseData['recording'] as Map<String, dynamic>
-                : responseData);
+                  ? responseData['recording'] as Map<String, dynamic>
+                  : responseData);
       } else {
         final errorMessage = _extractErrorMessage(
           response,
-          defaultMsg: 'Failed to upload recording file (${response.statusCode})',
+          defaultMsg:
+              'Failed to upload recording file (${response.statusCode})',
         );
         throw Exception(errorMessage);
       }
@@ -1489,7 +1859,9 @@ class CourseApiService {
 
       _logRequest('DELETE Recording', url, headers: headers);
 
-      final response = await http.delete(Uri.parse(url), headers: headers).timeout(_timeout);
+      final response = await http
+          .delete(Uri.parse(url), headers: headers)
+          .timeout(_timeout);
       _logResponse('DELETE Recording', url, response.statusCode, response.body);
 
       return response.statusCode == 200 || response.statusCode == 204;
@@ -1518,7 +1890,8 @@ class CourseApiService {
     try {
       if (videoFile != null) {
         final request = http.MultipartRequest('POST', url);
-        final multiHeaders = Map<String, String>.from(headers)..remove('Content-Type');
+        final multiHeaders = Map<String, String>.from(headers)
+          ..remove('Content-Type');
         request.headers.addAll(multiHeaders);
 
         request.fields['title'] = title.trim();
@@ -1540,7 +1913,9 @@ class CourseApiService {
               filename: videoFile.name,
             ),
           );
-        } else if (!kIsWeb && videoFile.path != null && videoFile.path!.isNotEmpty) {
+        } else if (!kIsWeb &&
+            videoFile.path != null &&
+            videoFile.path!.isNotEmpty) {
           request.files.add(
             await http.MultipartFile.fromPath(
               'video',
@@ -1550,19 +1925,34 @@ class CourseApiService {
           );
         }
 
-        _logRequest('POST Demo Video Multipart', url.toString(), headers: headers, body: request.fields);
+        _logRequest(
+          'POST Demo Video Multipart',
+          url.toString(),
+          headers: headers,
+          body: request.fields,
+        );
         _logFiles('POST Demo Video', request.files);
 
         final streamedResponse = await request.send().timeout(_timeout);
         final response = await http.Response.fromStream(streamedResponse);
 
-        _logResponse('POST Demo Video Multipart', url.toString(), response.statusCode, response.body);
+        _logResponse(
+          'POST Demo Video Multipart',
+          url.toString(),
+          response.statusCode,
+          response.body,
+        );
 
         if (response.statusCode == 200 || response.statusCode == 201) {
           final Map<String, dynamic> responseData = json.decode(response.body);
-          return responseData['data'] ?? responseData['demoVideo'] ?? responseData;
+          return responseData['data'] ??
+              responseData['demoVideo'] ??
+              responseData;
         } else {
-          final errorMessage = _extractErrorMessage(response, defaultMsg: 'Failed to create demo video');
+          final errorMessage = _extractErrorMessage(
+            response,
+            defaultMsg: 'Failed to create demo video',
+          );
           throw Exception(errorMessage);
         }
       } else {
@@ -1570,23 +1960,40 @@ class CourseApiService {
           'title': title.trim(),
           'description': description?.trim() ?? '',
           'videoUrl': videoUrl?.trim() ?? '',
-          if (duration != null && duration.trim().isNotEmpty) 'duration': duration.trim(),
-          if (courseId != null && courseId.trim().isNotEmpty) 'courseId': courseId.trim(),
+          if (duration != null && duration.trim().isNotEmpty)
+            'duration': duration.trim(),
+          if (courseId != null && courseId.trim().isNotEmpty)
+            'courseId': courseId.trim(),
         };
 
-        _logRequest('POST Demo Video JSON', url.toString(), headers: headers, body: bodyData);
+        _logRequest(
+          'POST Demo Video JSON',
+          url.toString(),
+          headers: headers,
+          body: bodyData,
+        );
 
         final response = await http
             .post(url, headers: headers, body: json.encode(bodyData))
             .timeout(_timeout);
 
-        _logResponse('POST Demo Video JSON', url.toString(), response.statusCode, response.body);
+        _logResponse(
+          'POST Demo Video JSON',
+          url.toString(),
+          response.statusCode,
+          response.body,
+        );
 
         if (response.statusCode == 200 || response.statusCode == 201) {
           final Map<String, dynamic> responseData = json.decode(response.body);
-          return responseData['data'] ?? responseData['demoVideo'] ?? responseData;
+          return responseData['data'] ??
+              responseData['demoVideo'] ??
+              responseData;
         } else {
-          final errorMessage = _extractErrorMessage(response, defaultMsg: 'Failed to create demo video');
+          final errorMessage = _extractErrorMessage(
+            response,
+            defaultMsg: 'Failed to create demo video',
+          );
           throw Exception(errorMessage);
         }
       }
@@ -1610,29 +2017,51 @@ class CourseApiService {
     final headers = await _getAuthHeaders();
     final Map<String, dynamic> bodyData = {};
 
-    if (title != null && title.trim().isNotEmpty) bodyData['title'] = title.trim();
-    if (description != null && description.trim().isNotEmpty) bodyData['description'] = description.trim();
-    if (videoUrl != null && videoUrl.trim().isNotEmpty) bodyData['videoUrl'] = videoUrl.trim();
-    if (duration != null && duration.trim().isNotEmpty) bodyData['duration'] = duration.trim();
-    if (courseId != null && courseId.trim().isNotEmpty) bodyData['courseId'] = courseId.trim();
+    if (title != null && title.trim().isNotEmpty)
+      bodyData['title'] = title.trim();
+    if (description != null && description.trim().isNotEmpty)
+      bodyData['description'] = description.trim();
+    if (videoUrl != null && videoUrl.trim().isNotEmpty)
+      bodyData['videoUrl'] = videoUrl.trim();
+    if (duration != null && duration.trim().isNotEmpty)
+      bodyData['duration'] = duration.trim();
+    if (courseId != null && courseId.trim().isNotEmpty)
+      bodyData['courseId'] = courseId.trim();
 
-    _logRequest('PUT Demo Video', url.toString(), headers: headers, body: bodyData);
+    _logRequest(
+      'PUT Demo Video',
+      url.toString(),
+      headers: headers,
+      body: bodyData,
+    );
 
     try {
       final response = await http
           .put(url, headers: headers, body: json.encode(bodyData))
           .timeout(_timeout);
 
-      _logResponse('PUT Demo Video', url.toString(), response.statusCode, response.body);
+      _logResponse(
+        'PUT Demo Video',
+        url.toString(),
+        response.statusCode,
+        response.body,
+      );
 
-      if (response.statusCode == 200 || response.statusCode == 201 || response.statusCode == 204) {
+      if (response.statusCode == 200 ||
+          response.statusCode == 201 ||
+          response.statusCode == 204) {
         if (response.body.trim().isEmpty) {
           return {'id': cleanId, ...bodyData};
         }
         final Map<String, dynamic> responseData = json.decode(response.body);
-        return responseData['data'] ?? responseData['demoVideo'] ?? responseData;
+        return responseData['data'] ??
+            responseData['demoVideo'] ??
+            responseData;
       } else {
-        final errorMessage = _extractErrorMessage(response, defaultMsg: 'Failed to update demo video');
+        final errorMessage = _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to update demo video',
+        );
         throw Exception(errorMessage);
       }
     } catch (e) {
@@ -1642,9 +2071,7 @@ class CourseApiService {
   }
 
   /// DELETE Demo Video DELETE /api/v1/demo-videos/:id
-  Future<bool> deleteDemoVideo({
-    required String demoVideoId,
-  }) async {
+  Future<bool> deleteDemoVideo({required String demoVideoId}) async {
     final cleanId = demoVideoId.trim();
     final url = Uri.parse(ApiConstants.demoVideoById(cleanId));
     final headers = await _getAuthHeaders();
@@ -1652,13 +2079,23 @@ class CourseApiService {
     _logRequest('DELETE Demo Video', url.toString(), headers: headers);
 
     try {
-      final response = await http.delete(url, headers: headers).timeout(_timeout);
-      _logResponse('DELETE Demo Video', url.toString(), response.statusCode, response.body);
+      final response = await http
+          .delete(url, headers: headers)
+          .timeout(_timeout);
+      _logResponse(
+        'DELETE Demo Video',
+        url.toString(),
+        response.statusCode,
+        response.body,
+      );
 
       if (response.statusCode == 200 || response.statusCode == 204) {
         return true;
       } else {
-        final errorMessage = _extractErrorMessage(response, defaultMsg: 'Failed to delete demo video');
+        final errorMessage = _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to delete demo video',
+        );
         throw Exception(errorMessage);
       }
     } catch (e) {
@@ -1667,31 +2104,68 @@ class CourseApiService {
     }
   }
 
-  /// GET All Demo Videos GET /api/v1/demo-videos
-  Future<List<Map<String, dynamic>>> getDemoVideos() async {
-    final url = Uri.parse(ApiConstants.demoVideos);
-    final headers = await _getAuthHeaders();
+  /// GET Demo Videos GET /api/v1/demo-videos (or ?courseId=CRS-XXXX)
+  Future<List<Map<String, dynamic>>> getDemoVideos({String? courseId}) async {
+    final cleanCourseId = courseId?.trim();
+    final Uri url;
+    if (cleanCourseId != null && cleanCourseId.isNotEmpty) {
+      url = Uri.parse(
+        ApiConstants.demoVideos,
+      ).replace(queryParameters: {'courseId': cleanCourseId});
+    } else {
+      url = Uri.parse(ApiConstants.demoVideos);
+    }
 
+    final headers = await _getAuthHeaders();
     _logRequest('GET Demo Videos', url.toString(), headers: headers);
 
     try {
       final response = await http.get(url, headers: headers).timeout(_timeout);
-      _logResponse('GET Demo Videos', url.toString(), response.statusCode, response.body);
+      _logResponse(
+        'GET Demo Videos',
+        url.toString(),
+        response.statusCode,
+        response.body,
+      );
 
       if (response.statusCode == 200) {
         final dynamic responseData = json.decode(response.body);
         final List<dynamic> list = responseData is List
             ? responseData
             : (responseData['data'] ?? responseData['demoVideos'] ?? []);
-        return list.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+        return list
+            .map((item) => Map<String, dynamic>.from(item as Map))
+            .toList();
       } else {
-        final errorMessage = _extractErrorMessage(response, defaultMsg: 'Failed to fetch demo videos');
+        final errorMessage = _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to fetch demo videos',
+        );
         throw Exception(errorMessage);
       }
     } catch (e) {
       debugPrint('[CourseApiService] Error in getDemoVideos: $e');
       rethrow;
     }
+  }
+
+  /// GET Course Specific Demo Videos as strongly typed `List<DemoVideo>`
+  Future<List<DemoVideo>> getCourseDemoVideos(String courseId) async {
+    final cleanCourseId = courseId.trim();
+    final rawList = await getDemoVideos(courseId: cleanCourseId);
+    final List<DemoVideo> parsedList = [];
+
+    for (var item in rawList) {
+      final demo = DemoVideo.fromJson(item);
+      // Strictly verify that the demo video belongs to this course
+      if (cleanCourseId.isEmpty ||
+          demo.courseId.isEmpty ||
+          demo.courseId == cleanCourseId) {
+        parsedList.add(demo);
+      }
+    }
+
+    return parsedList;
   }
 }
 
@@ -1760,20 +2234,20 @@ class CourseLessonItem {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        '_id': id,
-        'lessonTitle': lessonTitle,
-        'lessonType': lessonType,
-        'durationOrPages': durationOrPages,
-        'description': description,
-        'meetingUrl': meetingUrl,
-        'videoUrl': videoUrl,
-        'status': status,
-        'isLocked': isLocked,
-        'videoParts': videoParts,
-        'pdfNotes': pdfNotes,
-        'attachments': attachments,
-      };
+    'id': id,
+    '_id': id,
+    'lessonTitle': lessonTitle,
+    'lessonType': lessonType,
+    'durationOrPages': durationOrPages,
+    'description': description,
+    'meetingUrl': meetingUrl,
+    'videoUrl': videoUrl,
+    'status': status,
+    'isLocked': isLocked,
+    'videoParts': videoParts,
+    'pdfNotes': pdfNotes,
+    'attachments': attachments,
+  };
 }
 
 /// Course Module Item containing subdocument lessons list.
@@ -1827,7 +2301,12 @@ class CourseModuleItem {
 
   factory CourseModuleItem.fromJson(Map<String, dynamic> json) {
     final rawId = json['_id'] ?? json['id'] ?? json['moduleId'] ?? '';
-    final rawTitle = json['moduleName'] ?? json['moduleTitle'] ?? json['title'] ?? json['name'] ?? '';
+    final rawTitle =
+        json['moduleName'] ??
+        json['moduleTitle'] ??
+        json['title'] ??
+        json['name'] ??
+        '';
     final rawDuration = json['duration'] ?? '';
     final rawDescription = json['description'] ?? '';
     final rawLessons = json['lessons'] ?? json['lessonList'];
@@ -1847,12 +2326,12 @@ class CourseModuleItem {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        '_id': id,
-        'moduleName': title,
-        'title': title,
-        'duration': duration,
-        'description': description,
-        'lessons': lessons,
-      };
+    'id': id,
+    '_id': id,
+    'moduleName': title,
+    'title': title,
+    'duration': duration,
+    'description': description,
+    'lessons': lessons,
+  };
 }

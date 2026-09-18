@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/admin/screens/courses/course_view/add_lessons/add_lesson_dialog.dart';
+import 'package:homeopathy/admin/screens/courses/widgets/pdf_preview_screen.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
 
@@ -24,9 +25,9 @@ class UnifiedLessonActionModal {
     String? moduleTitle,
     String? description,
     String? meetingUrl,
-    List<Map<String, String>>? videos,
-    List<Map<String, String>>? pdfs,
-    List<Map<String, String>>? assignments,
+    List<Map<String, dynamic>>? videos,
+    List<Map<String, dynamic>>? pdfs,
+    List<Map<String, dynamic>>? assignments,
     VoidCallback? onEditPressed,
     VoidCallback? onDeletePressed,
   }) {
@@ -504,14 +505,13 @@ class UnifiedLessonActionModal {
                             const SizedBox(height: 8),
                             Column(
                               children: pdfList.map((pdf) {
-                                final pdfUrl =
-                                    pdf['url'] ??
-                                    pdf['secure_url'] ??
-                                    pdf['secureUrl'] ??
-                                    pdf['pdfUrl'] ??
-                                    pdf['fileUrl'] ??
-                                    pdf['path'] ??
-                                    pdf['fileOrLink'];
+                                final pdfUrl = getDocumentUrl(pdf) ?? '';
+                                final pdfTitle =
+                                    (pdf['title'] ?? 'Document Notes.pdf')
+                                        .toString();
+                                final pdfDownloadUrl = getDocumentDownloadUrl(
+                                  pdf,
+                                );
                                 return Container(
                                   margin: const EdgeInsets.only(bottom: 8),
                                   padding: const EdgeInsets.all(10),
@@ -551,8 +551,7 @@ class UnifiedLessonActionModal {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              pdf['title'] ??
-                                                  'Document Notes.pdf',
+                                              pdfTitle,
                                               style: GoogleFonts.inter(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.bold,
@@ -580,10 +579,26 @@ class UnifiedLessonActionModal {
                                         padding: EdgeInsets.zero,
                                         constraints: const BoxConstraints(),
                                         onPressed: () {
-                                          DocumentViewerUtils.launchDocumentUrl(
+                                          DocumentPreviewDialog.show(
                                             context,
-                                            pdfUrl?.toString(),
-                                            title: pdf['title']?.toString(),
+                                            url: pdfUrl,
+                                            title: pdfTitle,
+                                            mimeType:
+                                                (pdf['mimetype'] ??
+                                                        pdf['mimeType'] ??
+                                                        '')
+                                                    .toString(),
+                                            resourceType:
+                                                (pdf['resource_type'] ??
+                                                        pdf['resourceType'] ??
+                                                        'raw')
+                                                    .toString(),
+                                            publicId:
+                                                (pdf['public_id'] ??
+                                                        pdf['publicId'] ??
+                                                        '')
+                                                    .toString(),
+                                            downloadUrl: pdfDownloadUrl,
                                           );
                                         },
                                       ),
@@ -600,8 +615,11 @@ class UnifiedLessonActionModal {
                                         onPressed: () {
                                           DocumentViewerUtils.downloadFile(
                                             context,
-                                            pdfUrl?.toString(),
-                                            title: pdf['title']?.toString(),
+                                            pdfDownloadUrl.isNotEmpty
+                                                ? pdfDownloadUrl
+                                                : pdfUrl,
+                                            fileName: pdfTitle,
+                                            title: pdfTitle,
                                           );
                                         },
                                       ),
@@ -636,13 +654,23 @@ class UnifiedLessonActionModal {
                             const SizedBox(height: 8),
                             Column(
                               children: assignmentList.map((assign) {
-                                final assignUrl =
-                                    assign['url'] ??
-                                    assign['secure_url'] ??
-                                    assign['secureUrl'] ??
-                                    assign['fileUrl'] ??
-                                    assign['path'] ??
-                                    assign['fileOrLink'];
+                                final assignUrl = getDocumentUrl(assign) ?? '';
+                                final assignTitle =
+                                    (assign['title'] ?? 'Worksheet.pdf')
+                                        .toString();
+                                final assignDownloadUrl =
+                                    getDocumentDownloadUrl(assign);
+                                final assignMimeType =
+                                    (assign['mimetype'] ??
+                                            assign['mimeType'] ??
+                                            '')
+                                        .toString();
+                                final isPdfAssignment =
+                                    assignUrl.toLowerCase().contains('.pdf') ||
+                                    assignTitle.toLowerCase().contains(
+                                      '.pdf',
+                                    ) ||
+                                    assignMimeType.contains('pdf');
                                 return Container(
                                   margin: const EdgeInsets.only(bottom: 8),
                                   padding: const EdgeInsets.all(10),
@@ -682,8 +710,7 @@ class UnifiedLessonActionModal {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              assign['title'] ??
-                                                  'Worksheet.pdf',
+                                              assignTitle,
                                               style: GoogleFonts.inter(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.bold,
@@ -711,11 +738,31 @@ class UnifiedLessonActionModal {
                                         padding: EdgeInsets.zero,
                                         constraints: const BoxConstraints(),
                                         onPressed: () {
-                                          DocumentViewerUtils.launchDocumentUrl(
-                                            context,
-                                            assignUrl?.toString(),
-                                            title: assign['title']?.toString(),
-                                          );
+                                          if (isPdfAssignment) {
+                                            DocumentPreviewDialog.show(
+                                              context,
+                                              url: assignUrl,
+                                              title: assignTitle,
+                                              mimeType: assignMimeType,
+                                              resourceType:
+                                                  (assign['resource_type'] ??
+                                                          assign['resourceType'] ??
+                                                          'raw')
+                                                      .toString(),
+                                              publicId:
+                                                  (assign['public_id'] ??
+                                                          assign['publicId'] ??
+                                                          '')
+                                                      .toString(),
+                                              downloadUrl: assignDownloadUrl,
+                                            );
+                                          } else {
+                                            DocumentViewerUtils.launchDocumentUrl(
+                                              context,
+                                              assignUrl,
+                                              title: assignTitle,
+                                            );
+                                          }
                                         },
                                       ),
                                       const SizedBox(width: 8),
@@ -731,8 +778,11 @@ class UnifiedLessonActionModal {
                                         onPressed: () {
                                           DocumentViewerUtils.downloadFile(
                                             context,
-                                            assignUrl?.toString(),
-                                            title: assign['title']?.toString(),
+                                            assignDownloadUrl.isNotEmpty
+                                                ? assignDownloadUrl
+                                                : assignUrl,
+                                            fileName: assignTitle,
+                                            title: assignTitle,
                                           );
                                         },
                                       ),
@@ -835,11 +885,7 @@ class UnifiedLessonActionModal {
     String? description,
     List<LessonAttachmentItem>? initialAttachments,
     dynamic lesson,
-    Function(
-      String updatedTitle,
-      String updatedType,
-      String updatedStatus,
-    )?
+    Function(String updatedTitle, String updatedType, String updatedStatus)?
     onSave,
   }) {
     return showDialog<bool>(

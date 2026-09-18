@@ -242,14 +242,23 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         }
       }
 
-      // Check if already in _attachments by publicId, secureUrl or name
+      // Resource identity is the Cloudinary public ID or URL, never the filename.
       final alreadyExists = _attachments.any((a) {
-        if (publicId != null && publicId.isNotEmpty && a.publicId == publicId) return true;
-        if (secureUrl != null && secureUrl.isNotEmpty && (a.secureUrl == secureUrl || a.name == secureUrl)) return true;
-        return a.name.trim().toLowerCase() == name.trim().toLowerCase() && a.category == category;
+        if (a.category != category) return false;
+        if (publicId != null && publicId.isNotEmpty) {
+          return a.publicId == publicId;
+        }
+        return secureUrl != null &&
+            secureUrl.isNotEmpty &&
+            a.secureUrl == secureUrl;
       });
 
       if (!alreadyExists) {
+        if (category == 'Assignment' && publicId != null && publicId.isNotEmpty) {
+          _attachments.removeWhere(
+            (a) => a.category == 'PDF Notes' && a.publicId == publicId,
+          );
+        }
         _attachments.add(LessonAttachmentItem(
           name: name,
           category: category,
@@ -268,14 +277,12 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     for (final item in list) {
       final pubId = (item['public_id'] ?? item['publicId'])?.toString().trim();
       final secUrl = (item['secure_url'] ?? item['secureUrl'] ?? item['url'])?.toString().trim();
-      final title = (item['title'] ?? item['name'])?.toString().trim();
       final key = (pubId != null && pubId.isNotEmpty)
           ? 'id:$pubId'
           : (secUrl != null && secUrl.isNotEmpty)
               ? 'url:$secUrl'
-              : 'title:${title ?? ''}';
-      if (key.isNotEmpty && !seen.contains(key)) {
-        seen.add(key);
+              : null;
+      if (key == null || seen.add(key)) {
         result.add(item);
       }
     }
@@ -364,18 +371,18 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           source['pdfNotes'] ?? source['pdfFiles'],
           'PDF Notes',
         );
-        _addLessonAttachments(source['attachments'], 'Attachment');
         _addLessonAttachments(
           source['assignmentFiles'] ?? source['assignments'],
           'Assignment',
         );
+        _addLessonAttachments(source['attachments'], 'Attachment');
       } else if (source != null) {
         try {
           final model = source as dynamic;
           _addLessonAttachments(model.videoParts, 'Video Part 1');
           _addLessonAttachments(model.pdfFiles, 'PDF Notes');
-          _addLessonAttachments(model.attachments, 'Attachment');
           _addLessonAttachments(model.assignmentFiles, 'Assignment');
+          _addLessonAttachments(model.attachments, 'Attachment');
         } catch (_) {}
       }
       if (_attachments.isEmpty && lessonMediaUrl.isNotEmpty) {
@@ -398,11 +405,11 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         if (!_videoAttachments.contains(att)) {
           _videoAttachments.add(att);
         }
-      } else if (cat == 'assignment' || cat.contains('assign') || name.contains('assignment')) {
+      } else if (cat == 'assignment' || cat.contains('assign')) {
         if (!_assignmentAttachments.contains(att)) {
           _assignmentAttachments.add(att);
         }
-      } else if (cat == 'pdf notes' || cat.contains('pdf') || cat.contains('note') || name.endsWith('.pdf')) {
+      } else if (cat == 'pdf notes' || cat == 'pdf' || cat.contains('pdf note')) {
         if (!_pdfAttachments.contains(att)) {
           _pdfAttachments.add(att);
         }
@@ -450,12 +457,19 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       });
     }
     try {
+      final ext = file.extension?.toLowerCase() ?? '';
       final isVideo = item.category.toLowerCase().contains('video') ||
-          ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'].contains(file.extension?.toLowerCase());
+          ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'].contains(ext);
+      final isPdf = ext == 'pdf';
+      final isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].contains(ext);
       final asset = await CloudinaryUploadService.uploadFile(
         file: file,
         folder: folder,
-        resourceTypeOverride: isVideo ? 'video' : 'raw',
+        resourceTypeOverride: isVideo
+            ? 'video'
+            : (isPdf || isImage)
+            ? 'image'
+            : 'raw',
       );
       if (mounted) {
         setState(() {
@@ -569,7 +583,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: const ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'txt'],
+        allowedExtensions: const ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'txt', 'jpg', 'jpeg', 'png', 'webp'],
         allowMultiple: false,
         withData: true,
       );
@@ -626,7 +640,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: const ['pdf', 'doc', 'docx', 'zip', 'rar', 'txt'],
+        allowedExtensions: const ['pdf', 'doc', 'docx', 'zip', 'rar', 'txt', 'jpg', 'jpeg', 'png', 'webp'],
         allowMultiple: false,
         withData: true,
       );
@@ -2571,6 +2585,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         (a) => <String, dynamic>{
                                           'url': (a.secureUrl != null && a.secureUrl!.isNotEmpty) ? a.secureUrl! : a.name,
                                           'title': a.name,
+                                          'category': 'pdf_note',
                                           if (a.publicId != null && a.publicId!.isNotEmpty) 'public_id': a.publicId!,
                                           if (a.secureUrl != null && a.secureUrl!.isNotEmpty) 'secure_url': a.secureUrl!,
                                           'resource_type': a.resourceType ?? 'video',
@@ -2629,6 +2644,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         (a) => <String, dynamic>{
                                           'url': (a.secureUrl != null && a.secureUrl!.isNotEmpty) ? a.secureUrl! : a.name,
                                           'title': a.name,
+                                          'category': 'pdf_note',
                                           if (a.publicId != null && a.publicId!.isNotEmpty) 'public_id': a.publicId!,
                                           if (a.secureUrl != null && a.secureUrl!.isNotEmpty) 'secure_url': a.secureUrl!,
                                           'resource_type': a.resourceType ?? 'raw',
@@ -2644,6 +2660,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         (a) => <String, dynamic>{
                                           'url': (a.secureUrl != null && a.secureUrl!.isNotEmpty) ? a.secureUrl! : a.name,
                                           'title': a.name,
+                                          'category': 'assignment',
                                           if (a.publicId != null && a.publicId!.isNotEmpty) 'public_id': a.publicId!,
                                           if (a.secureUrl != null && a.secureUrl!.isNotEmpty) 'secure_url': a.secureUrl!,
                                           'resource_type': a.resourceType ?? 'raw',
@@ -2653,6 +2670,17 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         },
                                       )
                                       .toList());
+
+                                  debugPrint('========== LESSON RESOURCE DEBUG ==========');
+                                  debugPrint('PDF NOTES:');
+                                  for (var i = 0; i < pdfNotesList.length; i++) {
+                                    debugPrint('${i + 1}. ${pdfNotesList[i]['title']}');
+                                  }
+                                  debugPrint('ASSIGNMENTS:');
+                                  for (var i = 0; i < assignmentFilesList.length; i++) {
+                                    debugPrint('${i + 1}. ${assignmentFilesList[i]['title']}');
+                                  }
+                                  debugPrint('===========================================');
                                   final List<Map<String, dynamic>>
                                   pureAttachmentsList = _dedupeMediaItems(_attachments
                                       .where(

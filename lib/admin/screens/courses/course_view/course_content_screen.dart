@@ -341,34 +341,31 @@ class CourseContentProvider extends ChangeNotifier {
     // Deduplicate and strictly separate pdfFiles, assignmentFiles, and generic attachments
     final Set<String> seenPdfUrls = {};
     for (var f in parsedPdfFiles) {
-      final u = (f['secure_url'] ?? f['url'] ?? f['name'] ?? '').toString().trim();
+      final u = (f['secure_url'] ?? f['url'] ?? f['name'] ?? '')
+          .toString()
+          .trim();
       if (u.isNotEmpty) seenPdfUrls.add(u);
     }
     final Set<String> seenAsgnUrls = {};
     for (var f in parsedAssignmentFiles) {
-      final u = (f['secure_url'] ?? f['url'] ?? f['name'] ?? '').toString().trim();
+      final u = (f['secure_url'] ?? f['url'] ?? f['name'] ?? '')
+          .toString()
+          .trim();
       if (u.isNotEmpty) seenAsgnUrls.add(u);
     }
 
     final List<Map<String, dynamic>> pureAttachments = [];
     for (var att in parsedAttachments) {
-      final name = (att['name'] ?? att['title'] ?? '').toString().toLowerCase();
-      final cat = (att['category'] ?? att['type'] ?? '').toString().toLowerCase();
-      final u = (att['secure_url'] ?? att['url'] ?? att['name'] ?? '').toString().trim();
+      final cat = (att['category'] ?? att['type'] ?? '')
+          .toString()
+          .toLowerCase();
+      final u = (att['secure_url'] ?? att['url'] ?? att['name'] ?? '')
+          .toString()
+          .trim();
 
-      final isAssignment = cat.contains('assign') ||
-          name.contains('assign') ||
-          cat.contains('task') ||
-          name.contains('task') ||
-          cat.contains('worksheet') ||
-          name.contains('worksheet') ||
-          name.contains('homework');
-      final isPdfNote = !isAssignment &&
-          (cat.contains('pdf') ||
-              cat.contains('note') ||
-              name.contains('notes') ||
-              name.contains('study') ||
-              name.endsWith('.pdf'));
+      final isAssignment = cat.contains('assign') || cat.contains('task');
+      final isPdfNote =
+          !isAssignment && (cat.contains('pdf') || cat.contains('note'));
 
       if (isAssignment) {
         if (u.isNotEmpty && !seenAsgnUrls.contains(u)) {
@@ -381,7 +378,9 @@ class CourseContentProvider extends ChangeNotifier {
           parsedPdfFiles.add(att);
         }
       } else {
-        if (u.isNotEmpty && !seenPdfUrls.contains(u) && !seenAsgnUrls.contains(u)) {
+        if (u.isNotEmpty &&
+            !seenPdfUrls.contains(u) &&
+            !seenAsgnUrls.contains(u)) {
           pureAttachments.add(att);
         }
       }
@@ -827,7 +826,9 @@ class CourseContentProvider extends ChangeNotifier {
       LessonItem? backupLesson;
       int? backupIndex;
       if (modIndex != -1) {
-        final idx = _modules[modIndex].lessons.indexWhere((l) => l.id == lessonId);
+        final idx = _modules[modIndex].lessons.indexWhere(
+          (l) => l.id == lessonId,
+        );
         if (idx != -1) {
           backupLesson = _modules[modIndex].lessons[idx];
           backupIndex = idx;
@@ -848,7 +849,10 @@ class CourseContentProvider extends ChangeNotifier {
         await fetchLessonsForModule(moduleId);
         return;
       } catch (e) {
-        if (backupLesson != null && backupIndex != null && modIndex != -1 && modIndex < _modules.length) {
+        if (backupLesson != null &&
+            backupIndex != null &&
+            modIndex != -1 &&
+            modIndex < _modules.length) {
           _modules[modIndex].lessons.insert(backupIndex, backupLesson);
           notifyListeners();
         }
@@ -2210,8 +2214,6 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     );
   }
 
-
-
   Widget _buildLessonSubSection(
     BuildContext context,
     LessonItem lesson,
@@ -2303,22 +2305,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     }
 
     // ── 3. PDF Notes ──────────────────────────────────────────────────────────
-    final allPdfs = [
-      ...lesson.pdfFiles,
-      ...lesson.attachments.where((a) {
-        final cat = (a['category'] ?? '').toString().toLowerCase();
-        final name = (a['name'] ?? a['title'] ?? '').toString().toLowerCase();
-        final isAsgn = cat.contains('assign') ||
-            name.contains('assign') ||
-            cat.contains('task') ||
-            name.contains('task') ||
-            cat.contains('worksheet') ||
-            name.contains('worksheet') ||
-            name.contains('homework');
-        return !isAsgn &&
-            (cat.contains('pdf') || cat.contains('note') || name.endsWith('.pdf'));
-      }),
-    ];
+    final allPdfs = [...lesson.pdfFiles];
     if (allPdfs.isNotEmpty) {
       if (sections.isNotEmpty) sections.add(const SizedBox(height: 14));
       sections.add(
@@ -2336,7 +2323,16 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             .toString();
         final pdfSubtitle = (pdf['size'] ?? pdf['subtitle'] ?? 'PDF Document')
             .toString();
-        final pdfUrl = (pdf['url'] ?? pdf['path'] ?? '').toString();
+        // Priority: secure_url → secureUrl → url → path
+        final pdfUrl = getDocumentUrl(pdf) ?? '';
+        final pdfDownloadUrl = getDocumentDownloadUrl(pdf);
+        final pdfResourceType =
+            (pdf['resource_type'] ?? pdf['resourceType'] ?? 'raw').toString();
+        final pdfMimeType =
+            (pdf['mimetype'] ?? pdf['mimeType'] ?? pdf['mime_type'] ?? '')
+                .toString();
+        final pdfPublicId = (pdf['public_id'] ?? pdf['publicId'] ?? '')
+            .toString();
         if (idx > 0) sections.add(const SizedBox(height: 6));
         sections.add(
           _buildSubPartRow(
@@ -2354,13 +2350,21 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                 context,
                 pdfUrl: getSafeFileUrl(target),
                 title: pdfTitle,
+                mimeType: pdfMimeType,
+                resourceType: pdfResourceType,
+                publicId: pdfPublicId,
+                downloadUrl: pdfDownloadUrl,
               );
             },
             onAction: () {
               final target = pdfUrl.isNotEmpty ? pdfUrl : lesson.mediaUrlOrPath;
+              final downloadUrl = pdfDownloadUrl.isNotEmpty
+                  ? pdfDownloadUrl
+                  : getDownloadUrl(getSafeFileUrl(target));
               DocumentViewerUtils.downloadFile(
                 context,
-                getSafeFileUrl(target),
+                downloadUrl,
+                fileName: pdfTitle,
                 title: pdfTitle,
               );
             },
@@ -2403,7 +2407,20 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
         final asgnSubtitle =
             (asgn['size'] ?? asgn['subtitle'] ?? 'Assignment Worksheet')
                 .toString();
-        final asgnUrl = (asgn['url'] ?? asgn['path'] ?? '').toString();
+        // Priority: secure_url → secureUrl → url → path
+        final asgnUrl = getDocumentUrl(asgn) ?? '';
+        final asgnDownloadUrl = getDocumentDownloadUrl(asgn);
+        final asgnResourceType =
+            (asgn['resource_type'] ?? asgn['resourceType'] ?? 'raw').toString();
+        final asgnMimeType =
+            (asgn['mimetype'] ?? asgn['mimeType'] ?? asgn['mime_type'] ?? '')
+                .toString();
+        final asgnPublicId = (asgn['public_id'] ?? asgn['publicId'] ?? '')
+            .toString();
+        // Treat as PDF if the URL ends with .pdf OR resource_type is raw with a pdf mime
+        final isPdfAsgn =
+            asgnUrl.toLowerCase().contains('.pdf') ||
+            asgnMimeType.contains('pdf');
         if (idx > 0) sections.add(const SizedBox(height: 6));
         sections.add(
           _buildSubPartRow(
@@ -2420,11 +2437,15 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               final target = asgnUrl.isNotEmpty
                   ? asgnUrl
                   : lesson.mediaUrlOrPath;
-              if (target.toLowerCase().endsWith('.pdf')) {
+              if (isPdfAsgn) {
                 PDFPreviewScreen.show(
                   context,
                   pdfUrl: getSafeFileUrl(target),
                   title: asgnTitle,
+                  mimeType: asgnMimeType,
+                  resourceType: asgnResourceType,
+                  publicId: asgnPublicId,
+                  downloadUrl: asgnDownloadUrl,
                 );
               } else {
                 DocumentViewerUtils.launchDocumentUrl(
@@ -2438,9 +2459,13 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               final target = asgnUrl.isNotEmpty
                   ? asgnUrl
                   : lesson.mediaUrlOrPath;
+              final downloadUrl = asgnDownloadUrl.isNotEmpty
+                  ? asgnDownloadUrl
+                  : getDownloadUrl(getSafeFileUrl(target));
               DocumentViewerUtils.downloadFile(
                 context,
-                target,
+                downloadUrl,
+                fileName: asgnTitle,
                 title: asgnTitle,
               );
             },
@@ -2451,20 +2476,20 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
 
     // ── Generic attachments (not categorised above) ───────────────────────────
     final uncategorised = lesson.attachments.where((a) {
-      final cat = (a['category'] ?? '').toString().toLowerCase();
-      final name = (a['name'] ?? a['title'] ?? '').toString().toLowerCase();
-      final isAsgn = cat.contains('assign') ||
-          name.contains('assign') ||
-          cat.contains('task') ||
-          name.contains('task') ||
-          cat.contains('worksheet') ||
-          name.contains('worksheet') ||
-          name.contains('homework');
-      final isPdf = !isAsgn &&
-          (cat.contains('pdf') ||
-              cat.contains('note') ||
-              name.endsWith('.pdf'));
-      return !isAsgn && !isPdf;
+      final aUrl = (a['url'] ?? a['secure_url'] ?? '').toString();
+      final aPublicId = (a['public_id'] ?? a['publicId'] ?? '').toString();
+      final isAccidentalPdfDuplicate = lesson.pdfFiles.any((pdf) {
+        final pdfUrl = (pdf['url'] ?? pdf['secure_url'] ?? '').toString();
+        final pdfPublicId = (pdf['public_id'] ?? pdf['publicId'] ?? '')
+            .toString();
+        if (aUrl.isNotEmpty && pdfUrl.isNotEmpty && aUrl == pdfUrl) return true;
+        if (aPublicId.isNotEmpty &&
+            pdfPublicId.isNotEmpty &&
+            aPublicId == pdfPublicId)
+          return true;
+        return false;
+      });
+      return !isAccidentalPdfDuplicate;
     }).toList();
     if (uncategorised.isNotEmpty) {
       if (sections.isNotEmpty) sections.add(const SizedBox(height: 14));
@@ -2483,9 +2508,20 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             (att['name'] ?? att['title'] ?? 'Attachment ${idx + 1}').toString();
         final attSubtitle =
             (att['size'] ?? att['subtitle'] ?? 'File Attachment').toString();
-        final attUrl = (att['url'] ?? att['path'] ?? '').toString();
-        final isPdfAtt = attTitle.toLowerCase().endsWith('.pdf') ||
-            attUrl.toLowerCase().endsWith('.pdf');
+        // Priority: secure_url → secureUrl → url → path
+        final attUrl = getDocumentUrl(att) ?? '';
+        final attDownloadUrl = getDocumentDownloadUrl(att);
+        final attResourceType =
+            (att['resource_type'] ?? att['resourceType'] ?? '').toString();
+        final attMimeType =
+            (att['mimetype'] ?? att['mimeType'] ?? att['mime_type'] ?? '')
+                .toString();
+        final attPublicId = (att['public_id'] ?? att['publicId'] ?? '')
+            .toString();
+        final isPdfAtt =
+            attTitle.toLowerCase().contains('.pdf') ||
+            attUrl.toLowerCase().contains('.pdf') ||
+            attMimeType.contains('pdf');
         if (idx > 0) sections.add(const SizedBox(height: 6));
         sections.add(
           _buildSubPartRow(
@@ -2499,19 +2535,29 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             isPdf: isPdfAtt,
             onPreview: isPdfAtt
                 ? () {
-                    final target = attUrl.isNotEmpty ? attUrl : lesson.mediaUrlOrPath;
+                    final target = attUrl.isNotEmpty
+                        ? attUrl
+                        : lesson.mediaUrlOrPath;
                     PDFPreviewScreen.show(
                       context,
                       pdfUrl: getSafeFileUrl(target),
                       title: attTitle,
+                      mimeType: attMimeType,
+                      resourceType: attResourceType,
+                      publicId: attPublicId,
+                      downloadUrl: attDownloadUrl,
                     );
                   }
                 : null,
             onAction: () {
               final target = attUrl.isNotEmpty ? attUrl : lesson.mediaUrlOrPath;
+              final downloadUrl = attDownloadUrl.isNotEmpty
+                  ? attDownloadUrl
+                  : getDownloadUrl(getSafeFileUrl(target));
               DocumentViewerUtils.downloadFile(
                 context,
-                getSafeFileUrl(target),
+                downloadUrl,
+                fileName: attTitle,
                 title: attTitle,
               );
             },
@@ -2674,7 +2720,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                 ),
               ),
               style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 side: const BorderSide(color: Color(0xFFF59E0B)),
@@ -2712,7 +2761,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     ModuleContent module,
     LessonItem lesson,
   ) {
-    final List<Map<String, String>> videosList = [];
+    final List<Map<String, dynamic>> videosList = [];
     for (var vp in lesson.videoParts) {
       videosList.add({
         'title': (vp['title'] ?? vp['name'] ?? 'Video Part').toString(),
@@ -2721,56 +2770,51 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       });
     }
 
-    final List<Map<String, String>> pdfsList = [];
+    final List<Map<String, dynamic>> pdfsList = [];
     for (var pdf in lesson.pdfFiles) {
       pdfsList.add({
+        ...pdf,
         'title': (pdf['name'] ?? pdf['title'] ?? 'PDF Document').toString(),
         'size': (pdf['size'] ?? pdf['subtitle'] ?? 'PDF Document').toString(),
-        'url': (pdf['url'] ?? pdf['secure_url'] ?? pdf['path'] ?? '').toString(),
+        'url': (getDocumentUrl(pdf) ?? '').toString(),
       });
     }
 
-    final List<Map<String, String>> assignmentsList = [];
+    final List<Map<String, dynamic>> assignmentsList = [];
     for (var asgn in lesson.assignmentFiles) {
       assignmentsList.add({
-        'title': (asgn['name'] ?? asgn['title'] ?? 'Assignment Worksheet').toString(),
-        'size': (asgn['size'] ?? asgn['subtitle'] ?? 'Assignment Worksheet').toString(),
-        'url': (asgn['url'] ?? asgn['secure_url'] ?? asgn['path'] ?? '').toString(),
+        ...asgn,
+        'title': (asgn['name'] ?? asgn['title'] ?? 'Assignment Worksheet')
+            .toString(),
+        'size': (asgn['size'] ?? asgn['subtitle'] ?? 'Assignment Worksheet')
+            .toString(),
+        'url': (getDocumentUrl(asgn) ?? '').toString(),
       });
     }
 
     for (var att in lesson.attachments) {
       final name = (att['name'] ?? att['title'] ?? '').toString();
-      final cat = (att['category'] ?? '').toString().toLowerCase();
-      final url = (att['url'] ?? att['secure_url'] ?? att['path'] ?? '').toString();
-      final isAsgn = cat.contains('assign') ||
-          name.toLowerCase().contains('assign') ||
-          cat.contains('task') ||
-          name.toLowerCase().contains('task') ||
-          cat.contains('worksheet') ||
-          name.toLowerCase().contains('worksheet') ||
-          name.toLowerCase().contains('homework');
-      final isPdf = !isAsgn &&
-          (cat.contains('pdf') ||
-              cat.contains('note') ||
-              name.toLowerCase().endsWith('.pdf'));
-
-      if (isAsgn) {
-        if (!assignmentsList.any((a) => a['url'] == url || a['title'] == name)) {
-          assignmentsList.add({
-            'title': name.isNotEmpty ? name : 'Assignment Worksheet',
-            'size': (att['size'] ?? 'Assignment Worksheet').toString(),
-            'url': url,
-          });
-        }
-      } else if (isPdf) {
-        if (!pdfsList.any((p) => p['url'] == url || p['title'] == name)) {
-          pdfsList.add({
-            'title': name.isNotEmpty ? name : 'PDF Document',
-            'size': (att['size'] ?? 'PDF Document').toString(),
-            'url': url,
-          });
-        }
+      final url = (att['url'] ?? att['secure_url'] ?? att['path'] ?? '')
+          .toString();
+      final isAccidentalPdfDuplicate = lesson.pdfFiles.any((pdf) {
+        final pdfUrl = (pdf['url'] ?? pdf['secure_url'] ?? '').toString();
+        final pdfPublicId = (pdf['public_id'] ?? pdf['publicId'] ?? '')
+            .toString();
+        if (url.isNotEmpty && pdfUrl.isNotEmpty && url == pdfUrl) return true;
+        if (att['public_id'] != null &&
+            pdfPublicId.isNotEmpty &&
+            att['public_id'] == pdfPublicId)
+          return true;
+        return false;
+      });
+      if (!isAccidentalPdfDuplicate &&
+          !assignmentsList.any((a) => a['url'] == url || a['title'] == name)) {
+        assignmentsList.add({
+          ...att,
+          'title': name.isNotEmpty ? name : 'Attachment Document',
+          'size': (att['size'] ?? 'Attachment Document').toString(),
+          'url': (getDocumentUrl(att) ?? url).toString(),
+        });
       }
     }
 
@@ -2856,11 +2900,16 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       );
     }
     for (var att in lesson.attachments) {
-      final name = (att['name'] ?? att['title'] ?? att['url'] ?? 'Attachment').toString();
+      final name = (att['name'] ?? att['title'] ?? att['url'] ?? 'Attachment')
+          .toString();
       final cat = (att['category'] ?? 'Attachment').toString();
       final url = (att['secure_url'] ?? att['url'])?.toString();
       final pubId = att['public_id']?.toString();
-      if (!existingAttachments.any((a) => a.name == name || (url != null && url.isNotEmpty && a.secureUrl == url))) {
+      if (!existingAttachments.any(
+        (a) =>
+            a.name == name ||
+            (url != null && url.isNotEmpty && a.secureUrl == url),
+      )) {
         existingAttachments.add(
           LessonAttachmentItem(
             name: name,

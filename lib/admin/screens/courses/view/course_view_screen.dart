@@ -181,9 +181,9 @@ class CourseViewProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> fetchDemoVideos() async {
+  Future<void> fetchDemoVideos({String? courseId}) async {
     try {
-      final videos = await CourseApiService().getDemoVideos();
+      final videos = await CourseApiService().getDemoVideos(courseId: courseId);
       if (videos.isNotEmpty) {
         final latest = videos.first;
         _demoVideoId = (latest['id'] ?? latest['_id'] ?? _demoVideoId).toString();

@@ -212,15 +212,26 @@ class LiveRecordsService {
           duration: duration,
           fileSizeMb: fileSizeMb,
         );
-        final url = res['recordedVideoUrl'] ??
+        final url = res['secureUrl'] ??
+            res['secure_url'] ??
+            res['recordedVideoUrl'] ??
             res['recordingFileUrl'] ??
             res['videoUrl'] ??
             res['url'] ??
+            res['data']?['secureUrl'] ??
+            res['data']?['secure_url'] ??
             res['data']?['recordedVideoUrl'] ??
             res['data']?['recordingFileUrl'] ??
             res['data']?['url'];
-        if (url != null && url.toString().isNotEmpty) {
-          return url.toString();
+        final candidate = url?.toString().trim() ?? '';
+        final parsed = Uri.tryParse(candidate);
+        final isCloudinaryVideo = parsed != null &&
+            parsed.scheme == 'https' &&
+            (parsed.host == 'res.cloudinary.com' ||
+                parsed.host.endsWith('.cloudinary.com')) &&
+            parsed.path.contains('/video/upload');
+        if (isCloudinaryVideo) {
+          return candidate;
         }
       } catch (e) {
         debugPrint('[LiveRecordsService] uploadRecording error: $e');

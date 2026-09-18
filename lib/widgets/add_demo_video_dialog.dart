@@ -2,7 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
-import 'package:homeopathy/services/course_api_service.dart';
+import 'package:homeopathy/services/demo_video_api_service.dart';
 
 class AddDemoVideoDialog extends StatefulWidget {
   final String? courseId;
@@ -112,20 +112,33 @@ class _AddDemoVideoDialogState extends State<AddDemoVideoDialog> {
 
     if (!isFormValid) return;
 
+    if (widget.courseId == null || widget.courseId!.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            "Course ID is missing. Cannot create demo video.",
+            style: GoogleFonts.inter(),
+          ),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
     setState(() {
       _isLoading = true;
     });
 
     try {
-      final res = await CourseApiService().createDemoVideo(
+      final res = await DemoVideoApiService().createDemoVideo(
         title: _titleController.text.trim(),
         description: _descriptionController.text.trim(),
         videoFile: _selectedVideoFile,
         videoUrl: _selectedVideoFile?.name ?? '',
-        courseId: widget.courseId,
+        courseId: widget.courseId!.trim(),
       );
 
-      debugPrint("Demo Video Created Successfully: $res");
+      debugPrint("Demo Video Created Successfully: ${res.id}");
 
       if (mounted) {
         Navigator.of(context).pop(true);
@@ -227,6 +240,32 @@ class _AddDemoVideoDialogState extends State<AddDemoVideoDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (widget.courseId != null && widget.courseId!.trim().isNotEmpty) ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryLight,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: AppColors.primaryBorder),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.school_outlined, size: 18, color: AppColors.primary),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Course ID: ${widget.courseId!.trim()}',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+
                         // 1. Title Input
                         _buildLabel("Video Title *", textColor),
                         TextFormField(

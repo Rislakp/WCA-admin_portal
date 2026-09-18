@@ -56,6 +56,9 @@ class ApiConstants {
   static String get studentResults => '$baseUrl/student/results';
   static String get studentExams => '$baseUrl/student/exams';
   static String get demoVideos => '$baseUrl/v1/demo-videos';
+  static String demoVideosForCourse(String courseId) => '$baseUrl/v1/demo-videos?courseId=${Uri.encodeComponent(courseId.trim())}';
+  static String courseDemoVideos(String courseId) => '$baseUrl/v1/courses/${courseId.trim()}/demo-videos';
+  static String courseDemoVideosAlt(String courseId) => '$baseUrl/courses/${courseId.trim()}/demo-videos';
   static String demoVideoById(String id) => '$baseUrl/v1/demo-videos/${id.trim()}';
 
   /// Student Endpoints

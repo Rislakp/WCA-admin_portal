@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -9,6 +8,13 @@ import 'package:path_provider/path_provider.dart';
 import '../core/constants/api_constants.dart';
 
 class DocumentViewerUtils {
+  /// Whether [url] is delivered directly by Cloudinary. Cloudinary assets are
+  /// public delivery URLs and must not receive application auth headers.
+  static bool isCloudinaryUrl(String url) {
+    final host = Uri.tryParse(url.trim())?.host.toLowerCase();
+    return host == 'res.cloudinary.com' || host?.endsWith('.cloudinary.com') == true;
+  }
+
   /// Safely resolves and URI-encodes the file URL so spaces and special characters
   /// are formatted as %20 for network requests.
   static String getSafeFileUrl(String url) {
@@ -123,8 +129,14 @@ class DocumentViewerUtils {
       return;
     }
 
-    final String fileUrl = getFileUrl(urlStr);
-    final String encodedUrl = Uri.encodeFull(fileUrl);
+    // Always use Cloudinary's attachment delivery flag when possible. This
+    // makes cross-origin downloads reliable even though browsers ignore an
+    // anchor's `download` attribute for many remote origins.
+    final String fileUrl = getSafeFileUrl(getDownloadUrl(urlStr));
+
+    // getSafeFileUrl already normalizes and encodes exactly once. Encoding it
+    // again turns `%20` into `%2520`, which makes otherwise valid files fail.
+    final String encodedUrl = fileUrl;
 
     final String resolvedFileName =
         (fileName != null && fileName.trim().isNotEmpty)
@@ -137,7 +149,6 @@ class DocumentViewerUtils {
     if (kIsWeb) {
       try {
         final anchor = html.AnchorElement(href: encodedUrl)
-          ..target = '_blank'
           ..download = resolvedFileName;
         html.document.body?.children.add(anchor);
         anchor.click();
@@ -181,7 +192,7 @@ class DocumentViewerUtils {
     // ── NATIVE (Mobile / Desktop) ────────────────────────────────────────────
     try {
       // Resolve the best save directory
-      Directory? saveDir;
+      dynamic saveDir;
       try {
         saveDir = await getDownloadsDirectory();
       } catch (_) {}
@@ -357,7 +368,7 @@ class DocumentViewerUtils {
       _showErrorSnackBar(context, "No URL available to open.");
       return;
     }
-    final String fileUrl = getFileUrl(urlStr);
+    final String fileUrl = getSafeFileUrl(urlStr);
 
     if (kIsWeb) {
       try {
@@ -418,8 +429,7 @@ Future<void> openDocumentUrl(
   BuildContext context,
   String? rawUrl, {
   String? title,
-}) =>
-    DocumentViewerUtils.launchDocumentUrl(context, rawUrl, title: title);
+}) => DocumentViewerUtils.launchDocumentUrl(context, rawUrl, title: title);
 
 /// Downloads a document with progress feedback.
 Future<void> downloadDocument(
@@ -427,10 +437,81 @@ Future<void> downloadDocument(
   String? rawUrl, {
   String? fileName,
   String? title,
-}) =>
-    DocumentViewerUtils.downloadFile(
-      context,
-      rawUrl,
-      fileName: fileName,
-      title: title,
-    );
+}) => DocumentViewerUtils.downloadFile(
+  context,
+  rawUrl,
+  fileName: fileName,
+  title: title,
+);
+
+// ─── Document URL helpers ─────────────────────────────────────────────────────
+
+/// Extracts the best available URL from a raw document/attachment map.
+///
+/// Priority order: `secure_url` → `secureUrl` → `url` → `fileUrl` → `path`
+///
+/// Returns the first non-empty value, or an empty string if none is found.
+String? getDocumentUrl(dynamic document) {
+  if (document == null) return '';
+  if (document is String) return document.trim();
+  if (document is Map) {
+    final candidates = [
+      document['secure_url'],
+      document['secureUrl'],
+      document['url'],
+      document['fileUrl'],
+      document['pdfUrl'],
+      document['path'],
+    ];
+    for (final v in candidates) {
+      if (v != null && v.toString().trim().isNotEmpty) {
+        return v.toString().trim();
+      }
+    }
+  }
+  return null;
+}
+
+/// Returns a backend-provided download URL when available, otherwise derives
+/// the Cloudinary attachment URL from the normal delivery URL.
+String getDocumentDownloadUrl(dynamic document) {
+  if (document is Map) {
+    final candidates = [document['download_url'], document['downloadUrl']];
+    for (final value in candidates) {
+      if (value != null && value.toString().trim().isNotEmpty) {
+        return getSafeFileUrl(value.toString().trim());
+      }
+    }
+  }
+  return getDownloadUrl(getDocumentUrl(document) ?? '');
+}
+
+/// Converts a Cloudinary URL to a force-download variant using the
+/// `fl_attachment` transformation flag.
+///
+/// For Cloudinary `raw/upload` URLs:
+///   `https://res.cloudinary.com/cloud/raw/upload/v.../file.pdf`
+///   → `https://res.cloudinary.com/cloud/raw/upload/fl_attachment/v.../file.pdf`
+///
+/// For non-Cloudinary or already-transformed URLs, returns the URL unchanged.
+String getDownloadUrl(String url) {
+  final u = url.trim();
+  if (u.isEmpty) return u;
+
+  // Only transform Cloudinary URLs
+  if (!u.contains('res.cloudinary.com')) return u;
+
+  // Already has fl_attachment — don't double-insert
+  if (u.contains('fl_attachment')) return u;
+
+  // Insert fl_attachment after the upload keyword
+  // Handles: /raw/upload/, /image/upload/, /video/upload/
+  final uploadPattern = RegExp(r'/(raw|image|video|auto)/upload/');
+  final match = uploadPattern.firstMatch(u);
+  if (match != null) {
+    final insertPoint = match.end;
+    return '${u.substring(0, insertPoint)}fl_attachment/${u.substring(insertPoint)}';
+  }
+
+  return u;
+}

@@ -6,7 +6,7 @@ import '../provider/course_provider.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'edit course_dialog.dart';
+import 'add_edit_course_dialog.dart';
 import '../screens/course_details_screen.dart';
 
 class CourseCard extends StatelessWidget {
@@ -73,7 +73,7 @@ class CourseCard extends StatelessWidget {
 
   Widget _buildFallbackBanner(CourseModel course) {
     final iconData = _getIconData(
-      course.image.isNotEmpty ? course.image : course.category,
+      course.image.isNotEmpty ? course.image : 'menu_book',
     );
     return Stack(
       alignment: Alignment.center,
@@ -105,6 +105,22 @@ class CourseCard extends StatelessWidget {
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,
+      loadingBuilder: (context, child, loadingProgress) {
+        if (loadingProgress == null) return child;
+        return Container(
+          color: const Color(0xFF881337),
+          child: const Center(
+            child: SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                valueColor: AlwaysStoppedAnimation<Color>(Colors.white70),
+              ),
+            ),
+          ),
+        );
+      },
       errorBuilder: (context, error, stackTrace) =>
           _buildFallbackBanner(course),
     );
@@ -418,7 +434,7 @@ class CourseCard extends StatelessWidget {
                               barrierDismissible: false,
                               builder: (_) => ChangeNotifierProvider.value(
                                 value: courseProvider,
-                                child: EditCourseDialog(course: course),
+                                child: AddEditCourseDialog(course: course),
                               ),
                             );
                           },

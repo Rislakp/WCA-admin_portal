@@ -217,10 +217,22 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
         final rawAttach = map['attachments'];
         if (rawAttach is List) {
           for (final a in rawAttach) {
+            final String url = (a is Map ? (a['url'] ?? a['secure_url'] ?? '') : a).toString();
+            final String publicId = (a is Map ? (a['public_id'] ?? a['publicId'] ?? '') : '').toString();
+            final isDuplicateOfPdfNote = _existingPdfNotes.any((pdf) {
+              final pdfUrl = (pdf['url'] ?? pdf['secure_url'] ?? '').toString();
+              final pdfPublicId = (pdf['public_id'] ?? pdf['publicId'] ?? '').toString();
+              if (url.isNotEmpty && pdfUrl.isNotEmpty && url == pdfUrl) return true;
+              if (publicId.isNotEmpty && pdfPublicId.isNotEmpty && publicId == pdfPublicId) return true;
+              return false;
+            });
+            if (isDuplicateOfPdfNote) continue;
+
             if (a is Map) {
               _existingAttachments.add({
-                'title': a['title']?.toString() ?? a['url']?.toString() ?? 'Attachment',
-                'url': a['url']?.toString() ?? '',
+                'title': a['title']?.toString() ?? a['name']?.toString() ?? url,
+                'url': url,
+                'public_id': publicId,
               });
             } else if (a is String && a.isNotEmpty) {
               _existingAttachments.add({'title': a, 'url': a});
@@ -386,7 +398,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           for (var file in result.files) {
             if (!existingNames.contains(file.name.toLowerCase())) {
               _pdfFiles.add(file);
-              _uploadPickedFile(file, 'homeopathy/lessons/notes', 'raw');
+              _uploadPickedFile(file, 'homeopathy/lessons/notes', 'image');
             }
           }
         });
@@ -560,7 +572,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
         };
       }),
     ];
-    final List<Map<String, dynamic>> allAttachments = [...pdfNotesList, ...assignmentList];
+    final List<Map<String, dynamic>> allAttachments = [...assignmentList];
 
     final bool hasVideo = videoParts.isNotEmpty;
     final bool hasPdfNotes = pdfNotesList.isNotEmpty;
@@ -604,14 +616,29 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
       "mediaUrlOrPath": primaryMedia,
     };
 
-    debugPrint('================ UPDATE CLASS CONTENT PAYLOAD DEBUG ================');
-    debugPrint('Primary lessonType: $normalizedLessonType');
-    debugPrint('Meeting URL: $meetingUrl');
-    debugPrint('Has Video: $hasVideo, Video Parts: $videoParts');
-    debugPrint('Has PDF Notes: $hasPdfNotes, PDF List: $pdfNotesList');
-    debugPrint('Has Assignment: $hasAssignment, Assignment List: $assignmentList');
-    debugPrint('JSON Body Payload: ${json.encode(body)}');
-    debugPrint('==================================================================');
+    debugPrint('========== RESOURCE CATEGORY DEBUG ==========');
+    debugPrint('PDF NOTES:');
+    if (pdfNotesList.isEmpty) {
+      debugPrint('  (none)');
+    } else {
+      for (var item in pdfNotesList) {
+        debugPrint('  - title: ${item['title']}');
+        debugPrint('    url: ${item['url']}');
+        debugPrint('    public_id: ${item['public_id']}');
+      }
+    }
+    debugPrint('ATTACHMENTS:');
+    if (assignmentList.isEmpty) {
+      debugPrint('  (none)');
+    } else {
+      for (var item in assignmentList) {
+        debugPrint('  - title: ${item['title']}');
+        debugPrint('    url: ${item['url']}');
+        debugPrint('    public_id: ${item['public_id']}');
+      }
+    }
+    debugPrint('=============================================');
+    debugPrint('EXACT PAYLOAD BEFORE SAVE: ${json.encode(body)}');
 
     isApiSuccess = false;
     apiErrorMessage = null;
@@ -2148,4 +2175,3 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
     );
   }
 }
-

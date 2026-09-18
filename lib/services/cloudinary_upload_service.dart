@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -163,6 +162,39 @@ class CloudinaryUploadService {
       }
     }
 
+    // 3. Array checks under 'files' or 'urls'
+    final filesList = map['files'];
+    if (filesList is List && filesList.isNotEmpty) {
+      for (final item in filesList) {
+        if (item is Map) {
+          for (final key in keys) {
+            final val = item[key]?.toString().trim();
+            if (val != null &&
+                val.isNotEmpty &&
+                (val.startsWith('http://') || val.startsWith('https://'))) {
+              return val.startsWith('http://res.cloudinary.com')
+                  ? val.replaceFirst('http://', 'https://')
+                  : val;
+            }
+          }
+        }
+      }
+    }
+
+    final urlsList = map['urls'];
+    if (urlsList is List && urlsList.isNotEmpty) {
+      for (final item in urlsList) {
+        final val = item?.toString().trim();
+        if (val != null &&
+            val.isNotEmpty &&
+            (val.startsWith('http://') || val.startsWith('https://'))) {
+          return val.startsWith('http://res.cloudinary.com')
+              ? val.replaceFirst('http://', 'https://')
+              : val;
+        }
+      }
+    }
+
     return null;
   }
 
@@ -195,7 +227,10 @@ class CloudinaryUploadService {
   }
 
   static Future<String?> _getToken() async {
-    String? token = await AuthService().getToken();
+    String? token;
+    try {
+      token = await AuthService().getToken();
+    } catch (_) {}
     if (token == null || token.trim().isEmpty) {
       try {
         final prefs = await SharedPreferences.getInstance();
@@ -261,15 +296,29 @@ class CloudinaryUploadService {
     final fileName = file.name;
     final ext = (fileName.contains('.') ? fileName.split('.').last : '').toLowerCase();
 
+    // Cloudinary accepts any bytes for a raw upload. Reject an incorrectly
+    // labelled PDF before it is persisted, otherwise the URL looks valid but
+    // every browser reports "Failed to load PDF document".
+    if (ext == 'pdf' && file.bytes != null && !_hasPdfSignature(file.bytes!)) {
+      throw Exception(
+        '"$fileName" is not a valid PDF file. Please select the original PDF again.',
+      );
+    }
+
     // Determine Cloudinary resource_type
     String resourceType = resourceTypeOverride ?? 'auto';
     if (resourceType == 'auto') {
       if (['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv', 'webm'].contains(ext)) {
         resourceType = 'video';
+      } else if (ext == 'pdf') {
+        // Cloudinary processes PDFs as image assets, which allows normal PDF
+        // delivery and inline viewing. Password-protected PDFs are the one
+        // exception and must be handled as raw files by a server-side flow.
+        resourceType = 'image';
       } else if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].contains(ext)) {
         resourceType = 'image';
       } else {
-        // PDF, DOC, DOCX, ZIP, etc.
+        // DOC, DOCX, ZIP, etc.
         resourceType = 'raw';
       }
     }
@@ -360,7 +409,7 @@ class CloudinaryUploadService {
 
         if (kIsWeb || file.bytes != null) {
           if (file.bytes == null) {
-            throw Exception('File bytes are missing for upload.');
+            throw Exception('File bytes are missing for upload on web.');
           }
           request.files.add(http.MultipartFile.fromBytes(
             'file',
@@ -374,7 +423,7 @@ class CloudinaryUploadService {
             filename: fileName,
           ));
         } else {
-          throw Exception('Neither file path nor bytes are available.');
+          throw Exception('Neither file path nor bytes are available for $fileName.');
         }
 
         final streamedResponse = await request.send();
@@ -434,3 +483,19 @@ class CloudinaryUploadService {
   }
 }
 
+bool _hasPdfSignature(Uint8List bytes) {
+  if (bytes.length < 5) return false;
+
+  // A PDF header may be preceded by a small byte-order marker or whitespace.
+  final limit = bytes.length < 1024 ? bytes.length - 4 : 1020;
+  for (var index = 0; index <= limit; index++) {
+    if (bytes[index] == 0x25 &&
+        bytes[index + 1] == 0x50 &&
+        bytes[index + 2] == 0x44 &&
+        bytes[index + 3] == 0x46 &&
+        bytes[index + 4] == 0x2D) {
+      return true;
+    }
+  }
+  return false;
+}

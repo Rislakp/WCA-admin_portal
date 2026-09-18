@@ -199,8 +199,13 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
     // 1. Stop MediaRecorder
     if (kIsWeb && session?.mediaRecorder != null && session!.mediaRecorder!.state != 'inactive') {
       try {
+        final stopCompleter = Completer<void>();
+        session.mediaRecorder!.addEventListener('stop', (_) {
+          if (!stopCompleter.isCompleted) stopCompleter.complete();
+        });
         session.mediaRecorder!.stop();
         session.mediaRecorder!.stream?.getTracks().forEach((track) => track.stop());
+        await stopCompleter.future.timeout(const Duration(seconds: 2));
       } catch (e) {
         debugPrint('[LiveRecords] MediaRecorder stop note: $e');
       }
@@ -210,15 +215,39 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
       _activeRecordings.remove(record.id);
     });
 
-    // 2. Compile resulting Blob
+    // 2. Compile the real browser recording. Never manufacture upload data.
+    if (session == null ||
+        (session.outputBlob == null && session.recordedChunks.isEmpty)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No recording data found to upload.'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+
     html.Blob blob;
-    if (session?.outputBlob != null) {
-      blob = session!.outputBlob!;
-    } else if (session != null && session.recordedChunks.isNotEmpty) {
-      blob = html.Blob(session.recordedChunks, 'video/mp4');
+    if (session.outputBlob != null) {
+      blob = session.outputBlob!;
     } else {
-      final int simulatedBytes = (finalDuration * 481280).clamp(2 * 1024 * 1024, 800 * 1024 * 1024);
-      blob = html.Blob([List<int>.filled(simulatedBytes, 0)], 'video/mp4');
+      blob = html.Blob(session.recordedChunks, 'video/mp4');
+    }
+
+    if (blob.size <= 0) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No recording data found to upload.'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
     }
 
     // 3. Calculate file size in MB and video duration length
@@ -260,6 +289,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
           const Duration(seconds: 30),
           onTimeout: () => [],
         );
+        if (bytes.isEmpty) {
+          throw StateError('No recording data found to upload');
+        }
 
         final remoteUrl = await _recordsService.uploadRecording(
           recordId: record.id,
@@ -277,8 +309,16 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
     }
 
     if (uploadedVideoUrl.isEmpty) {
-      uploadedVideoUrl =
-          'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4';
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Recording upload failed. No Cloudinary video URL was returned.'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
     }
 
     // 6. Dynamic UI Update: Upon successful upload response, replace the stream text box

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
-import 'package:homeopathy/services/course_api_service.dart';
+import 'package:homeopathy/models/demo_video_model.dart';
+import 'package:homeopathy/services/demo_video_api_service.dart';
 
 class EditDemoVideoDialog extends StatefulWidget {
   final String demoVideoId;
@@ -10,6 +11,8 @@ class EditDemoVideoDialog extends StatefulWidget {
   final String? initialDescription;
   final String? initialVideoUrl;
   final String? initialDuration;
+  final String? initialThumbnailUrl;
+  final String? initialThumbnail;
   final VoidCallback? onSuccess;
 
   const EditDemoVideoDialog({
@@ -20,6 +23,8 @@ class EditDemoVideoDialog extends StatefulWidget {
     this.initialDescription,
     this.initialVideoUrl,
     this.initialDuration,
+    this.initialThumbnailUrl,
+    this.initialThumbnail,
     this.onSuccess,
   });
 
@@ -31,6 +36,8 @@ class EditDemoVideoDialog extends StatefulWidget {
     String? initialDescription,
     String? initialVideoUrl,
     String? initialDuration,
+    String? initialThumbnailUrl,
+    String? initialThumbnail,
     VoidCallback? onSuccess,
   }) {
     return showDialog<bool>(
@@ -43,6 +50,8 @@ class EditDemoVideoDialog extends StatefulWidget {
         initialDescription: initialDescription,
         initialVideoUrl: initialVideoUrl,
         initialDuration: initialDuration,
+        initialThumbnailUrl: initialThumbnailUrl,
+        initialThumbnail: initialThumbnail,
         onSuccess: onSuccess,
       ),
     );
@@ -88,15 +97,23 @@ class _EditDemoVideoDialogState extends State<EditDemoVideoDialog> {
     });
 
     try {
-      final res = await CourseApiService().updateDemoVideo(
-        demoVideoId: widget.demoVideoId,
+      final newUrl = _urlController.text.trim();
+      final urlChanged = (widget.initialVideoUrl ?? '').trim() != newUrl;
+      final String? thumbToSend = urlChanged
+          ? generateCloudinaryThumbnail(newUrl)
+          : (widget.initialThumbnailUrl ?? widget.initialThumbnail);
+
+      final res = await DemoVideoApiService().updateDemoVideo(
+        widget.demoVideoId,
         title: _titleController.text.trim(),
         description: _descriptionController.text.trim(),
-        videoUrl: _urlController.text.trim(),
+        videoUrl: newUrl,
+        thumbnailUrl: thumbToSend,
         duration: _durationController.text.trim(),
+        courseId: widget.courseId,
       );
 
-      debugPrint("Demo Video Updated Successfully: $res");
+      debugPrint("Demo Video Updated Successfully: ${res.id}");
 
       if (mounted) {
         final Map<String, dynamic> resultData = {
@@ -104,7 +121,8 @@ class _EditDemoVideoDialogState extends State<EditDemoVideoDialog> {
           'duration': _durationController.text.trim(),
           'description': _descriptionController.text.trim(),
           'videoUrl': _urlController.text.trim(),
-          ...res,
+          'id': res.id,
+          ...res.toJson(),
         };
         Navigator.of(context).pop(resultData);
         widget.onSuccess?.call();

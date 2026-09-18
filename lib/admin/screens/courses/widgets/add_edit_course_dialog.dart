@@ -1,9 +1,11 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/models/course_model.dart';
 import 'package:homeopathy/services/cloudinary_upload_service.dart';
+import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:provider/provider.dart';
 import '../provider/course_provider.dart';
 
@@ -29,6 +31,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
   late TextEditingController _descriptionController;
 
   String? _bannerFileName;
+  Uint8List? _pickedBannerBytes;
   String _status = 'Published';
   bool _isSaving = false;
   bool _isUploadingBanner = false;
@@ -48,7 +51,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
       text: c != null && c.duration.isNotEmpty ? c.duration : '',
     );
     _descriptionController = TextEditingController(text: c?.description ?? '');
-    _bannerFileName = c?.courseBanner;
+    _bannerFileName = c?.courseBanner ?? c?.bannerUrl ?? c?.thumbnail;
     _status = c != null && c.status.isNotEmpty ? c.status : 'Published';
   }
 
@@ -167,11 +170,12 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
         withData: true,
       );
       if (result != null && result.files.isNotEmpty) {
-        final file = result.files.single;
+        final file = result.files.first;
         setState(() {
           _isUploadingBanner = true;
-          _bannerFileName = file.name;
+          _pickedBannerBytes = file.bytes;
         });
+
         try {
           final asset = await CloudinaryUploadService.uploadFile(
             file: file,
@@ -181,22 +185,43 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
           if (mounted) {
             setState(() {
               _bannerFileName = asset.secureUrl;
+              _isUploadingBanner = false;
             });
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text("Banner uploaded to Cloudinary: ${asset.publicId}"),
-                backgroundColor: AppColors.primary,
+                content: const Row(
+                  children: [
+                    Icon(Icons.check_circle, color: Colors.white, size: 18),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        "Course banner uploaded to Cloudinary successfully!",
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+                backgroundColor: Colors.green.shade700,
                 behavior: SnackBarBehavior.floating,
-                duration: const Duration(seconds: 2),
+                duration: const Duration(seconds: 3),
               ),
             );
           }
         } catch (uploadErr) {
           debugPrint("Banner upload error: $uploadErr");
-        } finally {
           if (mounted) {
-            setState(() => _isUploadingBanner = false);
-            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+            setState(() {
+              _isUploadingBanner = false;
+              _pickedBannerBytes = null;
+            });
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text("Failed to upload banner to Cloudinary: $uploadErr"),
+                backgroundColor: AppColors.danger,
+                behavior: SnackBarBehavior.floating,
+                duration: const Duration(seconds: 4),
+              ),
+            );
           }
         }
       }
@@ -206,6 +231,216 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
         setState(() => _isUploadingBanner = false);
       }
     }
+  }
+
+  Widget _buildBannerPickerAndPreview() {
+    final bool hasImage = (_pickedBannerBytes != null) ||
+        (_bannerFileName != null && _bannerFileName!.trim().isNotEmpty);
+
+    final String? bannerUrl = (_bannerFileName != null && _bannerFileName!.trim().isNotEmpty)
+        ? resolveUrl(_bannerFileName!.trim())
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Course Banner / Thumbnail Image',
+              style: AppTextStyles.labelMedium.copyWith(
+                color: Theme.of(context).colorScheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (hasImage && !_isUploadingBanner)
+              TextButton.icon(
+                onPressed: _isSaving ? null : _pickBannerImage,
+                icon: const Icon(Icons.change_circle_outlined, size: 16),
+                label: const Text('Change Image', style: TextStyle(fontSize: 12)),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Container(
+          height: 160,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: hasImage ? AppColors.primary.withValues(alpha: 0.5) : Theme.of(context).dividerColor,
+              width: hasImage ? 1.5 : 1.0,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (_pickedBannerBytes != null)
+                Image.memory(
+                  _pickedBannerBytes!,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: double.infinity,
+                )
+              else if (bannerUrl != null && bannerUrl.isNotEmpty)
+                Image.network(
+                  bannerUrl,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: double.infinity,
+                  loadingBuilder: (context, child, progress) {
+                    if (progress == null) return child;
+                    return Center(
+                      child: CircularProgressIndicator(
+                        value: progress.expectedTotalBytes != null
+                            ? progress.cumulativeBytesLoaded / progress.expectedTotalBytes!
+                            : null,
+                        strokeWidth: 2,
+                      ),
+                    );
+                  },
+                  errorBuilder: (context, error, stackTrace) => Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.broken_image_outlined, size: 36, color: Colors.grey),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Could not load preview',
+                          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                InkWell(
+                  onTap: (_isSaving || _isUploadingBanner) ? null : _pickBannerImage,
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: const BoxDecoration(
+                            color: AppColors.primaryLight,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.add_photo_alternate_rounded,
+                            size: 28,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'Choose & Upload Course Banner',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Supported: JPG, PNG, WEBP • Uploads directly to Cloudinary',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.6),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+              // Uploading overlay indicator
+              if (_isUploadingBanner)
+                Container(
+                  color: Colors.black.withValues(alpha: 0.65),
+                  child: const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 3,
+                        ),
+                        SizedBox(height: 12),
+                        Text(
+                          'Uploading Image to Cloudinary...',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+              // Floating Delete/Clear button when image is present
+              if (hasImage && !_isUploadingBanner && !_isSaving)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Colors.white, size: 18),
+                      tooltip: 'Remove banner image',
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      padding: const EdgeInsets.all(6),
+                      onPressed: () {
+                        setState(() {
+                          _bannerFileName = '';
+                          _pickedBannerBytes = null;
+                        });
+                      },
+                    ),
+                  ),
+                ),
+
+              // Cloudinary Badge pill at bottom-left when an image is uploaded
+              if (hasImage && !_isUploadingBanner)
+                Positioned(
+                  bottom: 8,
+                  left: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.cloud_done_rounded, color: Colors.greenAccent, size: 13),
+                        SizedBox(width: 4),
+                        Text(
+                          'Cloudinary Image',
+                          style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   @override
@@ -281,76 +516,8 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // 0. Course Banner / Thumbnail Upload
-                        Text(
-                          'Course Banner / Thumbnail',
-                          style: AppTextStyles.labelMedium.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        InkWell(
-                          onTap: _isSaving ? null : _pickBannerImage,
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 12),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).scaffoldBackgroundColor,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: Theme.of(context).dividerColor),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primaryLight,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      _isUploadingBanner
-                                          ? const SizedBox(
-                                              width: 16,
-                                              height: 16,
-                                              child: CircularProgressIndicator(strokeWidth: 2),
-                                            )
-                                          : const Icon(Icons.cloud_upload_rounded,
-                                              size: 16, color: AppColors.primary),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        _isUploadingBanner ? 'Uploading...' : 'Choose & Upload Banner',
-                                        style: const TextStyle(
-                                          color: AppColors.primary,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    _bannerFileName ??
-                                        'No image chosen (Default banner)',
-                                    style: AppTextStyles.bodyMedium.copyWith(
-                                      color: _bannerFileName == null
-                                          ? Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7)
-                                          : Theme.of(context).colorScheme.onSurface,
-                                      fontSize: 13,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                        // 0. Course Banner / Thumbnail Upload & Preview
+                        _buildBannerPickerAndPreview(),
 
                         const SizedBox(height: 18),
 

@@ -1,8 +1,8 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/course_provider.dart';
 import '../utils/app_colors.dart';
-import 'add_course_dialog.dart';
+import 'package:homeopathy/admin/screens/courses/widgets/add_edit_course_dialog.dart';
 
 class CourseSearchFilter extends StatefulWidget {
   const CourseSearchFilter({super.key});
@@ -131,7 +131,7 @@ class _CourseSearchFilterState extends State<CourseSearchFilter> {
             barrierDismissible: false,
             builder: (_) => ChangeNotifierProvider.value(
               value: courseProvider,
-              child: const AddCourseDialog(),
+              child: const AddEditCourseDialog(),
             ),
           );
         },
