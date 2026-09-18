@@ -1,5 +1,5 @@
-﻿import 'package:homeopathy/admin/screens/auth/login/widgets/custom_textfield.dart';
-import 'package:homeopathy/admin/screens/auth/login/widgets/footer_text.dart';
+import 'dart:ui';
+import 'package:homeopathy/admin/screens/auth/login/widgets/custom_textfield.dart';
 import 'package:homeopathy/admin/screens/auth/login/widgets/login_button.dart';
 import 'package:homeopathy/admin/screens/auth/login/widgets/remember_me.dart';
 import 'package:flutter/material.dart';
@@ -110,83 +110,75 @@ class _LoginFormState extends State<LoginForm> {
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Top Logo - ONLY shown on Mobile layout
-            if (isMobile) ...[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: brandColor,
-                      borderRadius: BorderRadius.circular(10),
-                      boxShadow: [
-                        BoxShadow(
-                          color: brandColor.withValues(alpha: 0.2),
-                          blurRadius: 8,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: const Center(
-                      child: Icon(
-                        Icons.medical_services_rounded,
-                        color: Colors.white,
-                        size: 22,
-                      ),
-                    ),
+            // Header (Logo & App Name)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.asset(
+                'assets/images/WCA_LOGO.jpg',
+                width: 64,
+                height: 64,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => const Icon(Icons.school_rounded, color: Colors.white, size: 64),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'White Coat Academy',
+              style: GoogleFonts.outfit(
+                fontSize: 28,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+                letterSpacing: -0.2,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Homeopathy E-Learning Platform',
+              style: GoogleFonts.inter(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: Colors.white.withValues(alpha: 0.8),
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Login Card View
+            ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 12.0, sigmaY: 12.0),
+                child: Container(
+                  padding: EdgeInsets.all(isMobile ? 20 : 32),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1.5),
                   ),
-                  const SizedBox(width: 12),
-                  Column(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'White Coat Academy',
-                        style: GoogleFonts.outfit(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: darkColor,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                      Text(
-                        'Homeopathy E-Learning Platform',
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: textGrey,
-                        ),
-                      ),
-                    ],
+                  // Heading & Subtitle
+                  Text(
+                    'Welcome back, Admin 👋',
+                    style: GoogleFonts.outfit(
+                      fontSize: isMobile ? 24 : 28,
+                      fontWeight: FontWeight.w700,
+                      color: darkColor,
+                      letterSpacing: -0.5,
+                    ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 48),
-            ],
-
-            // Heading & Subtitle
-            Text(
-              'Welcome back, Admin 👋',
-              style: GoogleFonts.outfit(
-                fontSize: isMobile ? 28 : 32,
-                fontWeight: FontWeight.w700,
-                color: darkColor,
-                letterSpacing: -0.5,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Sign in to manage your academy dashboard.',
-              style: GoogleFonts.inter(
-                fontSize: 17,
-                fontWeight: FontWeight.w400,
-                color: textGrey,
-              ),
-            ),
-            const SizedBox(height: 36),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Sign in to manage your academy dashboard.',
+                    style: GoogleFonts.inter(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w400,
+                      color: textGrey,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
 
             // API Error Message Banner (Inside layout for maximum visibility)
             if (authProvider.errorMessage != null) ...[
@@ -284,7 +276,7 @@ class _LoginFormState extends State<LoginForm> {
                 },
               ),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 24),
 
             // Login Button
             LoginButton(
@@ -292,10 +284,24 @@ class _LoginFormState extends State<LoginForm> {
               text: 'Login',
               isLoading: isLoading,
             ),
-            const SizedBox(height: 48),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
 
-            // Footer Text (Centered horizontally)
-            const Center(child: FooterText()),
+            // Footer Text
+            Text(
+              'Empowering the next generation of Homeopathy practitioners. Manage students, courses, live classes and payments—all from one beautifully organized admin workspace.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w400,
+                color: Colors.white.withValues(alpha: 0.8),
+                height: 1.5,
+              ),
+            ),
           ],
         ),
       ),

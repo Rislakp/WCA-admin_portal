@@ -4,6 +4,7 @@ import '../../models/admin_menu_item.dart';
 import '../../theme/admin_colors.dart';
 import '../../widgets/common/admin_breadcrumbs.dart';
 import '../../widgets/common/admin_stat_card.dart';
+import '../../widgets/common/shimmer_loading_widgets.dart';
 import '../../services/dashboard_service.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -185,11 +186,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               }
 
               if (isLoading) {
-                return const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(40.0),
-                    child: CircularProgressIndicator(),
-                  ),
+                return ShimmerStatGrid(
+                  crossAxisCount: crossAxisCount,
+                  childAspectRatio: childAspectRatio,
+                  itemCount: 2,
                 );
               }
 

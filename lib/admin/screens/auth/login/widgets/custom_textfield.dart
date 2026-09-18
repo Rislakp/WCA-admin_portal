@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 
@@ -57,6 +57,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
   @override
   Widget build(BuildContext context) {
     final Color primaryColor = AppColors.adminBlue;
+    const Color labelColor = Color(0xFF344054);
     const Color darkColor = Color(0xFF101828);
     const Color textGrey = Color(0xFF667085);
     final Color borderColor = widget.errorText != null ? Colors.red.shade400 : const Color(0xFFD0D5DD);
@@ -71,7 +72,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
           style: GoogleFonts.inter(
             fontSize: 16,
             fontWeight: FontWeight.w500,
-            color: darkColor,
+            color: labelColor,
           ),
         ),
         const SizedBox(height: 6),

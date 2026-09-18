@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/test_history/view_all_questions_screen.dart';
 import 'package:homeopathy/models/exam_summary_model.dart';
 import 'package:homeopathy/services/exam_service.dart';
+import '../../widgets/common/shimmer_loading_widgets.dart';
 
 /// Screen to display the history and list of all created Grand Mock exams.
 class TestHistoryScreen extends StatefulWidget {
@@ -109,11 +110,7 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
     // 1. Loading State
     // -------------------------------------------------------------
     if (_isLoading) {
-      return Center(
-        child: CircularProgressIndicator(
-          color: colorScheme.primary,
-        ),
-      );
+      return ShimmerListBlock(itemCount: 8);
     }
 
     // -------------------------------------------------------------

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
+import 'package:homeopathy/admin/widgets/common/shimmer_loading_widgets.dart';
 import 'package:provider/provider.dart';
 import 'package:homeopathy/responsive/extensions.dart';
 import 'provider/student_provider.dart';
@@ -204,38 +205,7 @@ class StudentBody extends StatelessWidget {
     final textHeadColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF111827);
 
     if (provider.isLoading && provider.students.isEmpty) {
-      return Center(
-        child: Container(
-          padding: const EdgeInsets.all(32),
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: borderColor),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(
-                width: 36,
-                height: 36,
-                child: CircularProgressIndicator(
-                  strokeWidth: 3,
-                  valueColor: AlwaysStoppedAnimation(AppColors.adminBlue),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Fetching students list...',
-                style: TextStyle(
-                  color: textMutedColor,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+      return ShimmerListBlock(itemCount: 8);
     }
 
     if (provider.errorMessage != null && provider.students.isEmpty) {
@@ -246,7 +216,7 @@ class StudentBody extends StatelessWidget {
           decoration: BoxDecoration(
             color: cardBg,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
+            border: Border.all(color: Color(0xFFEF4444).withValues(alpha: 0.3)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

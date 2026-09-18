@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/utils/app_colors.dart';
 
@@ -17,7 +17,7 @@ class RememberMeSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color primaryColor = AppColors.adminBlue;
-    const Color darkColor = Color(0xFF101828);
+    const Color textColor = Color(0xFF344054);
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -55,7 +55,7 @@ class RememberMeSection extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 16,
                     fontWeight: FontWeight.w500,
-                    color: darkColor,
+                    color: textColor,
                   ),
                 ),
               ],

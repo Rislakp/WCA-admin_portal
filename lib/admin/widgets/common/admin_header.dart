@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
-import '../../providers/theme_provider.dart';
 import '../../screens/notifications/notification_screen.dart';
 
 class AdminHeader extends StatelessWidget {
@@ -121,41 +120,7 @@ class AdminHeader extends StatelessWidget {
             ),
           ],
 
-          if (!isCompact) ...[
-            const SizedBox(width: 8),
-            // Theme toggle
-            Consumer<ThemeProvider>(
-              builder: (context, themeProvider, _) {
-                final isDark = themeProvider.isDarkMode;
-                return IconButton(
-                  onPressed: () => themeProvider.toggleTheme(),
-                  tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
-                  icon: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 250),
-                    transitionBuilder: (child, animation) => RotationTransition(
-                      turns: child.key == const ValueKey('sun')
-                          ? Tween<double>(begin: 0.75, end: 1.0).animate(animation)
-                          : Tween<double>(begin: 0.25, end: 0.0).animate(animation),
-                      child: FadeTransition(opacity: animation, child: child),
-                    ),
-                    child: isDark
-                        ? const Icon(
-                            Icons.wb_sunny_rounded,
-                            key: ValueKey('sun'),
-                            color: Color(0xFFF59E0B),
-                            size: 20,
-                          )
-                        : const Icon(
-                            Icons.dark_mode_outlined,
-                            key: ValueKey('moon'),
-                            color: AppColors.primary,
-                            size: 20,
-                          ),
-                  ),
-                );
-              },
-            ),
-          ],
+
 
           // Notifications
           IconButton(

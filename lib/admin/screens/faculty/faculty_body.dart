@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/common/shimmer_loading_widgets.dart';
 import '../../../admin/theme/admin_colors.dart';
 import '../../../responsive/extensions.dart';
 import 'provider/faculty_provider.dart';
@@ -161,38 +162,7 @@ class FacultyBody extends StatelessWidget {
     final textMutedColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280);
 
     if (provider.isLoading && provider.facultyList.isEmpty) {
-      return Center(
-        child: Container(
-          padding: const EdgeInsets.all(32),
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: borderColor),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(
-                width: 36,
-                height: 36,
-                child: CircularProgressIndicator(
-                  strokeWidth: 3,
-                  valueColor: AlwaysStoppedAnimation(AppColors.primary),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Loading faculty records...',
-                style: TextStyle(
-                  color: textMutedColor,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+      return ShimmerListBlock(itemCount: 8);
     }
 
     if (provider.errorMessage != null && provider.facultyList.isEmpty) {

@@ -3,6 +3,7 @@ import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/models/course_model.dart';
+import '../../widgets/common/shimmer_loading_widgets.dart';
 import 'package:provider/provider.dart';
 import 'provider/course_provider.dart';
 import 'widgets/add_edit_course_dialog.dart';
@@ -138,24 +139,21 @@ class _AdminCourseManagementScreenState
 
               // Main Course Display Area (Grid or Table View)
               provider.isLoading && provider.courses.isEmpty
-                  ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(vertical: 40),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            CircularProgressIndicator(color: AppColors.primary),
-                            SizedBox(height: 12),
-                            Text(
-                              'Loading course catalog...',
-                              style: TextStyle(
-                                color: AppColors.textMuted,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                  ? LayoutBuilder(
+                      builder: (context, constraints) {
+                        final double width = constraints.maxWidth;
+                        int crossAxisCount = 3;
+                        if (width < 680) {
+                          crossAxisCount = 1;
+                        } else if (width < 1200) {
+                          crossAxisCount = 2;
+                        }
+                        return ShimmerCourseGrid(
+                          crossAxisCount: crossAxisCount,
+                          childAspectRatio: 0.95,
+                          itemCount: crossAxisCount == 1 ? 3 : 6,
+                        );
+                      },
                     )
                   : provider.courses.isEmpty
                   ? _buildEmptyState(provider)
