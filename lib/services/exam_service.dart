@@ -46,17 +46,22 @@ class ExamService {
   /// Throws an [Exception] if token is missing, status is 401/403/non-200,
   /// or if a network error occurs.
   Future<List<ExamSummaryModel>> getGrandMockExams({String? testType}) async {
-    Uri url = Uri.parse(_grandMockBaseUrl);
-    if (testType != null &&
-        testType.isNotEmpty &&
-        testType != 'All Tests' &&
-        testType != 'All') {
-      final queryParam = (testType == 'Course Test' || testType == 'course_test')
-          ? 'course_test'
-          : (testType == 'Grand Mock Test' || testType == 'grand_mock')
-              ? 'grand_mock'
-              : testType;
-      url = url.replace(queryParameters: {'testType': queryParam});
+    final String cleanType = testType?.trim().toLowerCase() ?? '';
+    final bool isCourseQuery = cleanType == 'course_test' || cleanType == 'course test' || cleanType == 'course';
+    final bool isGrandMockQuery = cleanType == 'grand_mock' || cleanType == 'grand mock test' || cleanType == 'grand mock';
+
+    // Route dynamically:
+    // When querying all exams (admin test history overview) or course tests, target ApiConstants.exams (/api/exams).
+    // When explicitly querying grand mocks, target ApiConstants.grandMock (/api/exams/grand-mock).
+    final String targetEndpoint = isGrandMockQuery
+        ? ApiConstants.grandMock
+        : ApiConstants.exams;
+
+    Uri url = Uri.parse(targetEndpoint);
+    if (isCourseQuery) {
+      url = url.replace(queryParameters: {'testType': 'course_test'});
+    } else if (isGrandMockQuery) {
+      url = url.replace(queryParameters: {'testType': 'grand_mock'});
     }
 
     final Map<String, String> headers = await _getAuthHeaders();

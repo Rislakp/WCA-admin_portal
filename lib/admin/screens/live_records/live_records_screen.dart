@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'utils/screen_recorder_helper.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -108,6 +109,30 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
   // ── Recording Workflow Handlers ──────────────────────────────────────
 
   Future<void> _startRecording(LiveRecordModel record) async {
+    // 1. Initiate browser media recording (MediaRecorder) with Screen Share
+    html.MediaRecorder? recorder;
+    if (kIsWeb) {
+      try {
+        final stream = await getDisplayMediaStream();
+        if (stream != null) {
+          recorder = html.MediaRecorder(stream);
+        }
+      } catch (e) {
+        debugPrint('[LiveRecords] Browser MediaRecorder init note: $e');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Screen share was canceled or failed.'),
+              backgroundColor: Colors.orange,
+              behavior: SnackBarBehavior.floating,
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
+        return; // Abort recording state initialization
+      }
+    }
+
     final session = _RecordingSessionState()
       ..isRecording = true
       ..isPaused = false
@@ -127,29 +152,27 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
       }
     });
 
+    if (recorder != null) {
+      session.mediaRecorder = recorder;
+      recorder.addEventListener('dataavailable', (event) {
+        if (event is html.BlobEvent && event.data != null) {
+          session.recordedChunks.add(event.data!);
+        }
+      });
+      // Optionally handle user clicking "Stop sharing" on the browser native bar
+      recorder.stream?.getTracks().forEach((track) {
+        track.onEnded.listen((_) {
+          if (mounted && session.isRecording) {
+            _stopRecording(record);
+          }
+        });
+      });
+      recorder.start(1000);
+    }
+
     setState(() {
       _activeRecordings[record.id] = session;
     });
-
-    // 1. Initiate browser media recording (MediaRecorder)
-    if (kIsWeb) {
-      try {
-        final mediaDevices = html.window.navigator.mediaDevices;
-        if (mediaDevices != null) {
-          final stream = await mediaDevices.getUserMedia({'video': true, 'audio': true});
-          final recorder = html.MediaRecorder(stream);
-          session.mediaRecorder = recorder;
-          recorder.addEventListener('dataavailable', (event) {
-            if (event is html.BlobEvent && event.data != null) {
-              session.recordedChunks.add(event.data!);
-            }
-          });
-          recorder.start(1000);
-        }
-      } catch (e) {
-        debugPrint('[LiveRecords] Browser MediaRecorder init note: $e');
-      }
-    }
 
     // 2. Trigger PATCH /api/recordings/:id/status with status 'recording'
     try {
@@ -763,17 +786,17 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+            color: isDark ? const Color(0xFF1E293B) : AppColors.surface,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Theme.of(context).dividerColor),
+            border: Border.all(color: AppColors.border),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              const Icon(
                 Icons.folder_outlined,
                 size: 14,
-                color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                color: AppColors.textMuted,
               ),
               const SizedBox(width: 6),
               ConstrainedBox(
@@ -783,7 +806,7 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: Theme.of(context).colorScheme.onSurface,
+                    color: AppColors.textPrimary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -797,14 +820,14 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFEFF6FF),
+            color: isDark ? const Color(0xFF0F172A) : AppColors.surface,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFF3B82F6).withValues(alpha: 0.3)),
+            border: Border.all(color: AppColors.border),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.play_lesson_rounded, size: 14, color: Color(0xFF2563EB)),
+              const Icon(Icons.play_lesson_rounded, size: 14, color: AppColors.textPrimary),
               const SizedBox(width: 6),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 200),
@@ -813,7 +836,7 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF2563EB),
+                    color: AppColors.textPrimary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -828,21 +851,21 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF0FDF4),
+              color: isDark ? const Color(0xFF0F172A) : AppColors.successBg,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
+              border: Border.all(color: AppColors.success.withValues(alpha: 0.4)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.sd_storage_outlined, size: 13, color: Color(0xFF059669)),
+                const Icon(Icons.sd_storage_outlined, size: 13, color: AppColors.successText),
                 const SizedBox(width: 5),
                 Text(
                   record.formattedFileSize,
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF059669),
+                    color: AppColors.successText,
                   ),
                 ),
               ],
@@ -851,17 +874,17 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+              color: isDark ? const Color(0xFF0F172A) : AppColors.surface,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Theme.of(context).dividerColor),
+              border: Border.all(color: AppColors.border),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
+                const Icon(
                   Icons.timelapse_rounded,
                   size: 13,
-                  color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                  color: AppColors.textMuted,
                 ),
                 const SizedBox(width: 5),
                 Text(
@@ -869,7 +892,7 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
-                    color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.8),
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ],

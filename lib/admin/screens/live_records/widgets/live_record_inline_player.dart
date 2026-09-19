@@ -380,16 +380,20 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                     inactiveTrackColor: Colors.white24,
                     thumbColor: AppColors.primary,
                   ),
-                  child: Slider(
-                    value: _position.inMilliseconds
-                        .toDouble()
-                        .clamp(0.0, _duration.inMilliseconds.toDouble()),
-                    max: _duration.inMilliseconds.toDouble() > 0
-                        ? _duration.inMilliseconds.toDouble()
-                        : 1.0,
-                    onChanged: (val) {
-                      _controller?.seekTo(Duration(milliseconds: val.toInt()));
-                    },
+                  child: Builder(
+                    builder: (context) {
+                      final double maxDur = _duration.inMilliseconds.toDouble() > 0
+                          ? _duration.inMilliseconds.toDouble()
+                          : 1.0;
+                      final double currentVal = _position.inMilliseconds.toDouble().clamp(0.0, maxDur);
+                      return Slider(
+                        value: currentVal,
+                        max: maxDur,
+                        onChanged: (val) {
+                          _controller?.seekTo(Duration(milliseconds: val.toInt()));
+                        },
+                      );
+                    }
                   ),
                 ),
 

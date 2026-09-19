@@ -24,8 +24,7 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
     if (_selectedFilter == 'All Tests') return list;
     final isLookingForCourse = _selectedFilter == 'Course Test';
     return list.where((e) {
-      final isCourse = e.testType == 'course_test' || e.testType == 'Course Test';
-      return isLookingForCourse ? isCourse : !isCourse;
+      return isLookingForCourse ? e.isCourseTest : !e.isCourseTest;
     }).toList();
   }
 
@@ -278,9 +277,9 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
   Widget _buildFilterTabs(ThemeData theme, ColorScheme colorScheme) {
     final allCount = _exams?.length ?? 0;
     final grandMockCount =
-        _exams?.where((e) => e.testType != 'Course Test' && e.testType != 'course_test').length ?? 0;
+        _exams?.where((e) => !e.isCourseTest).length ?? 0;
     final courseTestCount =
-        _exams?.where((e) => e.testType == 'Course Test' || e.testType == 'course_test').length ?? 0;
+        _exams?.where((e) => e.isCourseTest).length ?? 0;
 
     final filters = [
       {'label': 'All Tests', 'count': allCount},
@@ -490,8 +489,16 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 () {
-                  final isCourseTest = exam.testType == 'course_test' || exam.testType == 'Course Test';
+                  final isCourseTest = exam.isCourseTest;
                   final displayType = isCourseTest ? 'Course Test' : 'Grand Mock Test';
+                  final isDark = Theme.of(context).brightness == Brightness.dark;
+                  final badgeBg = isDark
+                      ? const Color(0xFF5F0515)
+                      : colorScheme.primary.withValues(alpha: 0.08);
+                  final badgeBorder = colorScheme.primary.withValues(alpha: 0.25);
+                  final badgeTextColor = isDark
+                      ? const Color(0xFFFCA5A5)
+                      : colorScheme.primary;
 
                   return Container(
                     padding: const EdgeInsets.symmetric(
@@ -499,10 +506,10 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: colorScheme.secondaryContainer,
+                      color: badgeBg,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: colorScheme.secondary.withValues(alpha: 0.2),
+                        color: badgeBorder,
                       ),
                     ),
                     child: Row(
@@ -513,13 +520,13 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
                               ? Icons.menu_book_rounded
                               : Icons.school_rounded,
                           size: 15,
-                          color: colorScheme.onSecondaryContainer,
+                          color: badgeTextColor,
                         ),
                         const SizedBox(width: 6),
                         Text(
                           displayType,
                           style: theme.textTheme.labelMedium?.copyWith(
-                            color: colorScheme.onSecondaryContainer,
+                            color: badgeTextColor,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -527,6 +534,45 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
                     ),
                   );
                 }(),
+                if (exam.isCourseTest &&
+                    exam.courseName != null &&
+                    exam.courseName!.trim().isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: Theme.of(context).dividerColor,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.folder_outlined,
+                          size: 15,
+                          color: Color(0xFF64748B),
+                        ),
+                        const SizedBox(width: 6),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 180),
+                          child: Text(
+                            exam.courseName!.trim(),
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
 
                 // Rounded container / chip showing Total Questions
                 Container(

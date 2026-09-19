@@ -54,6 +54,7 @@ class ApiConstants {
   static String subscriptionById(String id) => '$baseUrl/subscriptions/$id';
   static String get extractMcqs => '$baseUrl/exams/extract-mcqs';
   static String get grandMock => '$baseUrl/exams/grand-mock';
+  static String get exams => '$baseUrl/exams';
   static String get testQuestions => '$baseUrl/test-questions';
   static String get studentResults => '$baseUrl/student/results';
   static String get studentExams => '$baseUrl/student/exams';

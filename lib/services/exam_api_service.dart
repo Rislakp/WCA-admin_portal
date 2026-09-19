@@ -213,7 +213,30 @@ class ExamApiService {
     String? courseId,
     String? moduleId,
   }) async {
-    final url = Uri.parse(ApiConstants.grandMock);
+    final double normalizedNegativeMark = negativeMarks.abs();
+    final String normalizedTestType =
+        (testType.trim().toLowerCase() == 'course_test' ||
+         testType.trim().toLowerCase() == 'course test' ||
+         testType.trim().toLowerCase() == 'course')
+            ? 'course_test'
+            : 'grand_mock';
+
+    if (normalizedTestType == 'course_test' &&
+        (courseId == null || courseId.trim().isEmpty)) {
+      throw Exception('A valid courseId is required when creating a Course Test.');
+    }
+
+    // Dynamic Endpoint Routing:
+    // Route to general exams endpoint (/api/exams) when testType is course_test or courseId is present.
+    // Route to /api/exams/grand-mock only when testType is grand_mock without courseId.
+    final bool isCourseExam = normalizedTestType == 'course_test' ||
+        (courseId != null && courseId.trim().isNotEmpty);
+
+    final String targetEndpoint = isCourseExam
+        ? ApiConstants.exams
+        : ApiConstants.grandMock;
+
+    final url = Uri.parse(targetEndpoint);
 
     final token = await _getToken();
     if (token == null || token.isEmpty) {
@@ -228,13 +251,7 @@ class ExamApiService {
       'Authorization': 'Bearer $token',
     };
 
-    final double normalizedNegativeMark = negativeMarks.abs();
-    final String normalizedTestType =
-        (testType == 'Course Test' || testType == 'course_test')
-            ? 'course_test'
-            : 'grand_mock';
-
-    final body = json.encode({
+    final Map<String, dynamic> payloadMap = {
       'title': title,
       'testType': normalizedTestType,
       'marksPerQuestion': marksPerQuestion,
@@ -243,11 +260,18 @@ class ExamApiService {
       'durationMinutes': durationMinutes,
       'totalQuestions': totalQuestions,
       'questions': questions,
-      if (courseId != null && courseId.isNotEmpty) 'courseId': courseId,
-      if (courseId != null && courseId.isNotEmpty) 'course': courseId,
-      if (moduleId != null && moduleId.isNotEmpty) 'moduleId': moduleId,
-      if (moduleId != null && moduleId.isNotEmpty) 'module': moduleId,
-    });
+    };
+
+    if (normalizedTestType == 'course_test' && courseId != null && courseId.trim().isNotEmpty) {
+      payloadMap['courseId'] = courseId.trim();
+      payloadMap['course'] = courseId.trim();
+      if (moduleId != null && moduleId.trim().isNotEmpty) {
+        payloadMap['moduleId'] = moduleId.trim();
+        payloadMap['module'] = moduleId.trim();
+      }
+    }
+
+    final body = json.encode(payloadMap);
 
     debugPrint('API URL (POST JSON): $url');
     debugPrint('BODY (POST JSON): $body');

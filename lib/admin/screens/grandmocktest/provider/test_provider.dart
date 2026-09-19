@@ -382,7 +382,7 @@ class GrandMockProvider extends ChangeNotifier {
         final urlCandidate = CloudinaryUploadService.extractCloudinaryUrl(asset.toMap()) ??
             (asset.secureUrl.isNotEmpty ? asset.secureUrl : asset.url);
 
-        if (urlCandidate == null || urlCandidate.trim().isEmpty) {
+        if (urlCandidate.trim().isEmpty) {
           throw Exception(
             'Image upload succeeded at HTTP level but backend returned no Cloudinary URL',
           );
@@ -452,6 +452,12 @@ class GrandMockProvider extends ChangeNotifier {
   Future<void> publishMockExam() async {
     if (title.trim().isEmpty) {
       throw Exception('Exam title cannot be empty.');
+    }
+    if ((testType == 'course_test' || testType == 'Course Test') &&
+        (selectedCourseId == null || selectedCourseId!.trim().isEmpty)) {
+      throw Exception(
+        'Please select a valid course for this Course Test before publishing.',
+      );
     }
     if (questions.isEmpty) {
       throw Exception(

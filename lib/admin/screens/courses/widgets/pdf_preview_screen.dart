@@ -1,8 +1,10 @@
-﻿import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import 'package:universal_html/html.dart' as html;
+import 'package:dio/dio.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../utils/document_viewer_utils.dart';
@@ -50,6 +52,17 @@ class PDFPreviewScreen extends StatefulWidget {
     );
     debugPrint('======================================');
 
+    if (resolved.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('PDF URL is empty or not available.'),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => PDFPreviewScreen(
@@ -70,43 +83,114 @@ class PDFPreviewScreen extends StatefulWidget {
 
 class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
   final GlobalKey<SfPdfViewerState> _pdfViewerKey = GlobalKey();
-  String? _authToken;
-  bool _isLoadingToken = true;
+  Uint8List? _pdfBytes;
+  bool _isLoading = true;
   bool _loadFailed = false;
   String _failureReason = '';
 
   @override
   void initState() {
     super.initState();
-    _loadAuthToken();
+    _fetchPdfBytes();
   }
 
-  Future<void> _loadAuthToken() async {
-    // A Cloudinary delivery URL is a different origin. Adding our admin token
-    // forces a CORS preflight which Cloudinary does not accept for PDF bytes.
-    if (DocumentViewerUtils.isCloudinaryUrl(widget.pdfUrl)) {
-      if (mounted) {
-        setState(() => _isLoadingToken = false);
+  Future<void> _fetchPdfBytes() async {
+    try {
+      // Determine if we need auth headers
+      Map<String, String>? headers;
+      if (!DocumentViewerUtils.isCloudinaryUrl(widget.pdfUrl)) {
+        final authService = AuthService();
+        final token =
+            await authService.getAdminToken() ?? await authService.getToken();
+        if (token != null && token.isNotEmpty) {
+          headers = {'Authorization': 'Bearer $token'};
+        }
       }
-      return;
-    }
 
-    final authService = AuthService();
-    final token =
-        await authService.getAdminToken() ?? await authService.getToken();
-    if (!mounted) return;
-    setState(() {
-      _authToken = token;
-      _isLoadingToken = false;
-    });
+      if (kIsWeb) {
+        // On Web: use HttpRequest to fetch bytes (handles CORS for Cloudinary public URLs)
+        final request = html.HttpRequest();
+        request.open('GET', widget.pdfUrl, async: true);
+        request.responseType = 'arraybuffer';
+        if (headers != null) {
+          headers.forEach((k, v) => request.setRequestHeader(k, v));
+        }
+
+        request.onLoad.listen((_) {
+          if (!mounted) return;
+          if (request.status == 200 || request.status == 0) {
+            final buffer = request.response;
+            if (buffer != null) {
+              final bytes = Uint8List.view(buffer as dynamic);
+              setState(() {
+                _pdfBytes = bytes;
+                _isLoading = false;
+              });
+            } else {
+              setState(() {
+                _loadFailed = true;
+                _failureReason = 'Empty response body from server.';
+                _isLoading = false;
+              });
+            }
+          } else {
+            setState(() {
+              _loadFailed = true;
+              _failureReason = 'HTTP ${request.status}: ${request.statusText}';
+              _isLoading = false;
+            });
+          }
+        });
+
+        request.onError.listen((_) {
+          if (!mounted) return;
+          setState(() {
+            _loadFailed = true;
+            _failureReason =
+                'Network error: Could not fetch PDF. The file may not be publicly accessible.';
+            _isLoading = false;
+          });
+        });
+
+        request.send();
+      } else {
+        // On Native: use Dio to fetch bytes
+        final dio = Dio();
+        final response = await dio.get<List<int>>(
+          widget.pdfUrl,
+          options: Options(
+            responseType: ResponseType.bytes,
+            headers: headers,
+          ),
+        );
+
+        if (!mounted) return;
+        if (response.statusCode == 200 && response.data != null) {
+          setState(() {
+            _pdfBytes = Uint8List.fromList(response.data!);
+            _isLoading = false;
+          });
+        } else {
+          setState(() {
+            _loadFailed = true;
+            _failureReason = 'HTTP ${response.statusCode}: Failed to fetch PDF.';
+            _isLoading = false;
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('[PDFPreview] Failed to fetch PDF bytes: $e');
+      if (!mounted) return;
+      setState(() {
+        _loadFailed = true;
+        _failureReason = e.toString();
+        _isLoading = false;
+      });
+    }
   }
 
-  void _onLoadFailed(PdfDocumentLoadFailedDetails details) {
-    debugPrint('[DocumentPreview] Load FAILED');
-    debugPrint('  title=${widget.title}');
-    debugPrint('  url=${widget.pdfUrl}');
-    debugPrint('  mimeType=${widget.mimeType}');
-    debugPrint('  resourceType=${widget.resourceType}');
+  void _onPdfViewerLoadFailed(PdfDocumentLoadFailedDetails details) {
+    debugPrint('[DocumentPreview] SfPdfViewer Load FAILED');
     debugPrint('  error=${details.error}');
     debugPrint('  description=${details.description}');
     if (mounted) {
@@ -129,13 +213,32 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
   }
 
   void _download() {
-    final fileName = widget.title.isNotEmpty ? widget.title : 'document.pdf';
+    final fileName = _resolveFileName();
     downloadDocument(
       context,
       widget.downloadUrl.isNotEmpty ? widget.downloadUrl : widget.pdfUrl,
       fileName: fileName,
       title: widget.title,
     );
+  }
+
+  String _resolveFileName() {
+    if (widget.title.isNotEmpty) {
+      final name = widget.title.trim();
+      return name.toLowerCase().endsWith('.pdf') ? name : '$name.pdf';
+    }
+    // Derive from URL
+    try {
+      final uri = Uri.parse(widget.pdfUrl);
+      final lastSegment = uri.pathSegments.isNotEmpty
+          ? uri.pathSegments.last
+          : 'document.pdf';
+      return lastSegment.toLowerCase().endsWith('.pdf')
+          ? lastSegment
+          : '$lastSegment.pdf';
+    } catch (_) {
+      return 'lesson_notes_${DateTime.now().millisecondsSinceEpoch}.pdf';
+    }
   }
 
   @override
@@ -155,7 +258,7 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
         elevation: 1,
         iconTheme: const IconThemeData(color: AppColors.textPrimary),
         actions: [
-          if (!_loadFailed)
+          if (!_loadFailed && _pdfBytes != null)
             IconButton(
               icon: const Icon(
                 Icons.bookmark_rounded,
@@ -182,22 +285,53 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
           ),
         ],
       ),
-      body: _isLoadingToken
-          ? const Center(child: CircularProgressIndicator())
+      body: _isLoading
+          ? _buildLoadingState()
           : _loadFailed
-          ? _buildErrorState()
-            : SfPdfViewer.network(
-              widget.pdfUrl,
-              headers: (DocumentViewerUtils.isCloudinaryUrl(widget.pdfUrl) ||
-                      _authToken == null ||
-                      _authToken!.isEmpty)
-                  ? null
-                  : {'Authorization': 'Bearer $_authToken'},
-              key: _pdfViewerKey,
-              canShowScrollHead: false,
-              canShowScrollStatus: false,
-              onDocumentLoadFailed: _onLoadFailed,
+              ? _buildErrorState()
+              : SfPdfViewer.memory(
+                  _pdfBytes!,
+                  key: _pdfViewerKey,
+                  canShowScrollHead: false,
+                  canShowScrollStatus: false,
+                  onDocumentLoadFailed: _onPdfViewerLoadFailed,
+                ),
+    );
+  }
+
+  Widget _buildLoadingState() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(
+            width: 40,
+            height: 40,
+            child: CircularProgressIndicator(
+              strokeWidth: 3,
+              valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
             ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Loading PDF...',
+            style: GoogleFonts.inter(
+              fontSize: 14,
+              color: AppColors.textMuted,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            widget.title,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: AppColors.textLight,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
     );
   }
 
@@ -317,14 +451,24 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              Text(
-                'Admin note: ensure PDF uploads use a public Cloudinary upload preset.',
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  color: AppColors.textMuted,
-                  fontStyle: FontStyle.italic,
+              TextButton.icon(
+                onPressed: () {
+                  setState(() {
+                    _loadFailed = false;
+                    _isLoading = true;
+                    _failureReason = '';
+                    _pdfBytes = null;
+                  });
+                  _fetchPdfBytes();
+                },
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: Text(
+                  'Retry',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w600),
                 ),
-                textAlign: TextAlign.center,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textMuted,
+                ),
               ),
             ],
           ),
@@ -400,8 +544,89 @@ class DocumentPreviewDialog extends StatefulWidget {
 
 class _DocumentPreviewDialogState extends State<DocumentPreviewDialog> {
   final GlobalKey<SfPdfViewerState> _pdfViewerKey = GlobalKey();
+  Uint8List? _pdfBytes;
+  bool _isLoading = true;
   bool _loadFailed = false;
   String _failureReason = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchPdfBytes();
+  }
+
+  Future<void> _fetchPdfBytes() async {
+    try {
+      if (kIsWeb) {
+        final request = html.HttpRequest();
+        request.open('GET', widget.url, async: true);
+        request.responseType = 'arraybuffer';
+
+        request.onLoad.listen((_) {
+          if (!mounted) return;
+          if (request.status == 200 || request.status == 0) {
+            final buffer = request.response;
+            if (buffer != null) {
+              setState(() {
+                _pdfBytes = Uint8List.view(buffer as dynamic);
+                _isLoading = false;
+              });
+            } else {
+              setState(() {
+                _loadFailed = true;
+                _failureReason = 'Empty response from server.';
+                _isLoading = false;
+              });
+            }
+          } else {
+            setState(() {
+              _loadFailed = true;
+              _failureReason = 'HTTP ${request.status}: ${request.statusText}';
+              _isLoading = false;
+            });
+          }
+        });
+
+        request.onError.listen((_) {
+          if (!mounted) return;
+          setState(() {
+            _loadFailed = true;
+            _failureReason = 'Network error fetching PDF.';
+            _isLoading = false;
+          });
+        });
+
+        request.send();
+      } else {
+        final dio = Dio();
+        final response = await dio.get<List<int>>(
+          widget.url,
+          options: Options(responseType: ResponseType.bytes),
+        );
+        if (!mounted) return;
+        if (response.statusCode == 200 && response.data != null) {
+          setState(() {
+            _pdfBytes = Uint8List.fromList(response.data!);
+            _isLoading = false;
+          });
+        } else {
+          setState(() {
+            _loadFailed = true;
+            _failureReason = 'HTTP ${response.statusCode}';
+            _isLoading = false;
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('[DocumentPreviewDialog] fetch error: $e');
+      if (!mounted) return;
+      setState(() {
+        _loadFailed = true;
+        _failureReason = e.toString();
+        _isLoading = false;
+      });
+    }
+  }
 
   void _onLoadFailed(PdfDocumentLoadFailedDetails details) {
     debugPrint('[DocumentPreview Dialog] FAILED: ${details.description}');
@@ -425,10 +650,12 @@ class _DocumentPreviewDialogState extends State<DocumentPreviewDialog> {
 
   void _download() {
     final fileName = widget.title.isNotEmpty ? widget.title : 'document.pdf';
+    final safeName =
+        fileName.toLowerCase().endsWith('.pdf') ? fileName : '$fileName.pdf';
     downloadDocument(
       context,
       widget.downloadUrl.isNotEmpty ? widget.downloadUrl : widget.url,
-      fileName: fileName,
+      fileName: safeName,
       title: widget.title,
     );
     Navigator.of(context).pop();
@@ -487,15 +714,23 @@ class _DocumentPreviewDialogState extends State<DocumentPreviewDialog> {
             ),
             // Body
             Expanded(
-              child: _loadFailed
-                  ? _buildErrorBody()
-                  : SfPdfViewer.network(
-                      widget.url,
-                      key: _pdfViewerKey,
-                      canShowScrollHead: false,
-                      canShowScrollStatus: false,
-                      onDocumentLoadFailed: _onLoadFailed,
-                    ),
+              child: _isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        strokeWidth: 3,
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(AppColors.primary),
+                      ),
+                    )
+                  : _loadFailed
+                      ? _buildErrorBody()
+                      : SfPdfViewer.memory(
+                          _pdfBytes!,
+                          key: _pdfViewerKey,
+                          canShowScrollHead: false,
+                          canShowScrollStatus: false,
+                          onDocumentLoadFailed: _onLoadFailed,
+                        ),
             ),
             // Footer
             Container(

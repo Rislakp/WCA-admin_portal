@@ -1108,6 +1108,16 @@ class _GrandMockPageState extends State<GrandMockPage> {
                         );
                         return;
                       }
+                      if ((provider.testType == 'course_test' || provider.testType == 'Course Test') &&
+                          (provider.selectedCourseId == null || provider.selectedCourseId!.trim().isEmpty)) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Please select a course for this Course Test.'),
+                            backgroundColor: dangerRed,
+                          ),
+                        );
+                        return;
+                      }
                       provider.nextStep();
                     },
                   );
@@ -1173,16 +1183,12 @@ class _GrandMockPageState extends State<GrandMockPage> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: provider.testType == 'course_test'
-                                    ? const Color(0xFFEFF6FF)
+                                color: Theme.of(context).brightness == Brightness.dark
+                                    ? const Color(0xFF5F0515)
                                     : lightBlue,
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
-                                  color: provider.testType == 'course_test'
-                                      ? const Color(
-                                          0xFF3B82F6,
-                                        ).withValues(alpha: 0.3)
-                                      : primaryBlue.withValues(alpha: 0.2),
+                                  color: primaryBlue.withValues(alpha: 0.2),
                                 ),
                               ),
                               child: Text(
@@ -1190,8 +1196,8 @@ class _GrandMockPageState extends State<GrandMockPage> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: provider.testType == 'course_test'
-                                      ? const Color(0xFF1D4ED8)
+                                  color: Theme.of(context).brightness == Brightness.dark
+                                      ? const Color(0xFFFCA5A5)
                                       : primaryBlue,
                                 ),
                               ),
@@ -1358,6 +1364,18 @@ class _GrandMockPageState extends State<GrandMockPage> {
                                 const SnackBar(
                                   content: Text(
                                     'Please provide an exam title.',
+                                  ),
+                                  backgroundColor: dangerRed,
+                                ),
+                              );
+                              return;
+                            }
+                            if ((provider.testType == 'course_test' || provider.testType == 'Course Test') &&
+                                (provider.selectedCourseId == null || provider.selectedCourseId!.trim().isEmpty)) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Please select a valid course for this Course Test before publishing.',
                                   ),
                                   backgroundColor: dangerRed,
                                 ),
@@ -1963,8 +1981,7 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
             );
             final uploadedUrl = CloudinaryUploadService.extractCloudinaryUrl(asset.toMap()) ??
                 (asset.secureUrl.isNotEmpty ? asset.secureUrl : asset.url);
-            if (uploadedUrl != null &&
-                uploadedUrl.isNotEmpty &&
+            if (uploadedUrl.isNotEmpty &&
                 (uploadedUrl.startsWith('http://') ||
                     uploadedUrl.startsWith('https://'))) {
               imageUrl = uploadedUrl;

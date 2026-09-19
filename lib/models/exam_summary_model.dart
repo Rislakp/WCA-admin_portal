@@ -4,6 +4,10 @@ class ExamSummaryModel {
   final String id;
   final String title;
   final String testType;
+  final String? courseId;
+  final String? courseName;
+  final String? moduleId;
+  final String? moduleName;
   final double marksPerQuestion;
   final int durationMinutes;
   final int totalQuestions;
@@ -16,6 +20,10 @@ class ExamSummaryModel {
     required this.id,
     required this.title,
     this.testType = 'grand_mock',
+    this.courseId,
+    this.courseName,
+    this.moduleId,
+    this.moduleName,
     required this.marksPerQuestion,
     required this.durationMinutes,
     required this.totalQuestions,
@@ -25,12 +33,55 @@ class ExamSummaryModel {
     this.v,
   });
 
+  /// Helper to check if the exam is a Course Test regardless of casing or formatting.
+  bool get isCourseTest {
+    final clean = testType.toLowerCase().trim().replaceAll('-', '_').replaceAll(' ', '_');
+    return clean == 'course_test' ||
+        clean == 'course' ||
+        (courseId != null && courseId!.trim().isNotEmpty);
+  }
+
   /// Factory constructor to create an [ExamSummaryModel] from JSON map.
   factory ExamSummaryModel.fromJson(Map<String, dynamic> json) {
+    final rawType = (json['testType'] ?? json['type'] ?? '').toString();
+    final cleanType = rawType.toLowerCase().trim().replaceAll('-', '_').replaceAll(' ', '_');
+
+    // Parse course safely if it's a string, Map (populated), or missing
+    String? extractedCourseId = json['courseId']?.toString();
+    String? extractedCourseName = json['courseName']?.toString();
+    final rawCourse = json['course'];
+    if (rawCourse is Map) {
+      extractedCourseId ??= rawCourse['_id']?.toString() ?? rawCourse['id']?.toString();
+      extractedCourseName ??= rawCourse['name']?.toString() ?? rawCourse['title']?.toString();
+    } else if (rawCourse is String && rawCourse.isNotEmpty) {
+      extractedCourseId ??= rawCourse;
+    }
+
+    // Parse module safely if it's a string, Map (populated), or missing
+    String? extractedModuleId = json['moduleId']?.toString();
+    String? extractedModuleName = json['moduleName']?.toString();
+    final rawModule = json['module'];
+    if (rawModule is Map) {
+      extractedModuleId ??= rawModule['_id']?.toString() ?? rawModule['id']?.toString();
+      extractedModuleName ??= rawModule['name']?.toString() ?? rawModule['title']?.toString();
+    } else if (rawModule is String && rawModule.isNotEmpty) {
+      extractedModuleId ??= rawModule;
+    }
+
+    final isCourse = cleanType == 'course_test' ||
+        cleanType == 'course' ||
+        (extractedCourseId != null && extractedCourseId.trim().isNotEmpty);
+
+    final normalizedType = isCourse ? 'course_test' : 'grand_mock';
+
     return ExamSummaryModel(
       id: json['_id'] as String? ?? json['id'] as String? ?? '',
       title: json['title'] as String? ?? '',
-      testType: json['testType'] as String? ?? 'grand_mock',
+      testType: normalizedType,
+      courseId: extractedCourseId,
+      courseName: extractedCourseName,
+      moduleId: extractedModuleId,
+      moduleName: extractedModuleName,
       marksPerQuestion: (json['marksPerQuestion'] as num?)?.toDouble() ?? 0.0,
       durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 0,
       totalQuestions: (json['totalQuestions'] as num?)?.toInt() ?? 0,
@@ -51,6 +102,10 @@ class ExamSummaryModel {
       '_id': id,
       'title': title,
       'testType': testType,
+      if (courseId != null) 'courseId': courseId,
+      if (courseName != null) 'courseName': courseName,
+      if (moduleId != null) 'moduleId': moduleId,
+      if (moduleName != null) 'moduleName': moduleName,
       'marksPerQuestion': marksPerQuestion,
       'durationMinutes': durationMinutes,
       'totalQuestions': totalQuestions,
@@ -63,6 +118,6 @@ class ExamSummaryModel {
 
   @override
   String toString() {
-    return 'ExamSummaryModel(id: $id, title: $title, testType: $testType, marksPerQuestion: $marksPerQuestion, durationMinutes: $durationMinutes, totalQuestions: $totalQuestions, studentsAttended: $studentsAttended, createdAt: $createdAt, updatedAt: $updatedAt, v: $v)';
+    return 'ExamSummaryModel(id: $id, title: $title, testType: $testType, courseId: $courseId, courseName: $courseName, moduleId: $moduleId, moduleName: $moduleName, marksPerQuestion: $marksPerQuestion, durationMinutes: $durationMinutes, totalQuestions: $totalQuestions, studentsAttended: $studentsAttended, createdAt: $createdAt, updatedAt: $updatedAt, v: $v)';
   }
 }

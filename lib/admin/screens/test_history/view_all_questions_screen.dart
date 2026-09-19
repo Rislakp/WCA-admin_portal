@@ -269,12 +269,8 @@ class _ViewAllQuestionsScreenState extends State<ViewAllQuestionsScreen> {
                     ? Icons.class_outlined
                     : Icons.verified_outlined,
                 label: exam.isCourseTest ? 'Course Test' : 'Grand Mock Test',
-                backgroundColor: exam.isCourseTest
-                    ? colorScheme.tertiaryContainer
-                    : colorScheme.primaryContainer,
-                textColor: exam.isCourseTest
-                    ? colorScheme.onTertiaryContainer
-                    : colorScheme.onPrimaryContainer,
+                backgroundColor: colorScheme.primary.withValues(alpha: 0.08),
+                textColor: colorScheme.primary,
               ),
 
               // Course Name Badge (rendered if Course Test and course data present)
