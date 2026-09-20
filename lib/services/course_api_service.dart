@@ -348,15 +348,24 @@ class CourseApiService {
       for (final vp in rawVideoParts) {
         if (vp is Map) {
           final vpMap = Map<String, dynamic>.from(vp);
-          final url = DocumentViewerUtils.resolveUrl(
-            (vpMap['secure_url'] ?? vpMap['secureUrl'] ?? vpMap['url'] ?? '')
-                .toString(),
-          );
+          final rawUrl = (vpMap['fileUrl'] ??
+                  vpMap['url'] ??
+                  vpMap['secure_url'] ??
+                  vpMap['secureUrl'] ??
+                  vpMap['documentUrl'] ??
+                  vpMap['document_url'] ??
+                  vpMap['videoUrl'] ??
+                  vpMap['path'] ??
+                  '')
+              .toString();
+          final url = DocumentViewerUtils.resolveUrl(rawUrl);
           final partTitle = (vpMap['title'] ?? vpMap['name'] ?? 'Video Part')
               .toString();
           cleanVideoParts.add({
+            ...vpMap,
             'title': partTitle,
             'url': url,
+            'fileUrl': url,
             'secure_url': url,
             'public_id': (vpMap['public_id'] ?? vpMap['publicId'] ?? '')
                 .toString(),
@@ -369,6 +378,7 @@ class CourseApiService {
           cleanVideoParts.add({
             'title': url.split('/').last,
             'url': url,
+            'fileUrl': url,
             'secure_url': url,
             'public_id': '',
             'resource_type': 'video',
@@ -386,10 +396,17 @@ class CourseApiService {
       for (final p in rawPdfNotes) {
         if (p is Map) {
           final pMap = Map<String, dynamic>.from(p);
-          final url = DocumentViewerUtils.resolveUrl(
-            (pMap['secure_url'] ?? pMap['secureUrl'] ?? pMap['url'] ?? '')
-                .toString(),
-          );
+          final rawUrl = (pMap['fileUrl'] ??
+                  pMap['url'] ??
+                  pMap['secure_url'] ??
+                  pMap['secureUrl'] ??
+                  pMap['documentUrl'] ??
+                  pMap['document_url'] ??
+                  pMap['pdfUrl'] ??
+                  pMap['path'] ??
+                  '')
+              .toString();
+          final url = DocumentViewerUtils.resolveUrl(rawUrl);
           final noteTitle = (pMap['title'] ?? pMap['name'] ?? 'PDF Note')
               .toString();
           cleanPdfNotes.add({
@@ -397,6 +414,8 @@ class CourseApiService {
             'title': noteTitle,
             'name': noteTitle,
             'url': url,
+            'fileUrl': url,
+            'documentUrl': url,
             'secure_url': url,
             'public_id': (pMap['public_id'] ?? pMap['publicId'] ?? '')
                 .toString(),
@@ -410,6 +429,8 @@ class CourseApiService {
             'title': url.split('/').last,
             'name': url.split('/').last,
             'url': url,
+            'fileUrl': url,
+            'documentUrl': url,
             'secure_url': url,
             'public_id': '',
             'resource_type': 'raw',
@@ -427,10 +448,16 @@ class CourseApiService {
       for (final a in rawAttachments) {
         if (a is Map) {
           final aMap = Map<String, dynamic>.from(a);
-          final url = DocumentViewerUtils.resolveUrl(
-            (aMap['secure_url'] ?? aMap['secureUrl'] ?? aMap['url'] ?? '')
-                .toString(),
-          );
+          final rawUrl = (aMap['fileUrl'] ??
+                  aMap['url'] ??
+                  aMap['secure_url'] ??
+                  aMap['secureUrl'] ??
+                  aMap['documentUrl'] ??
+                  aMap['document_url'] ??
+                  aMap['path'] ??
+                  '')
+              .toString();
+          final url = DocumentViewerUtils.resolveUrl(rawUrl);
           final attTitle = (aMap['title'] ?? aMap['name'] ?? 'Attachment')
               .toString();
           cleanAttachments.add({
@@ -438,6 +465,8 @@ class CourseApiService {
             'title': attTitle,
             'name': attTitle,
             'url': url,
+            'fileUrl': url,
+            'documentUrl': url,
             'secure_url': url,
             'public_id': (aMap['public_id'] ?? aMap['publicId'] ?? '')
                 .toString(),
@@ -451,6 +480,8 @@ class CourseApiService {
             'title': url.split('/').last,
             'name': url.split('/').last,
             'url': url,
+            'fileUrl': url,
+            'documentUrl': url,
             'secure_url': url,
             'public_id': '',
             'resource_type': 'raw',
@@ -468,13 +499,16 @@ class CourseApiService {
       for (final assignment in rawAssignments) {
         if (assignment is Map) {
           final assignmentMap = Map<String, dynamic>.from(assignment);
-          final url = DocumentViewerUtils.resolveUrl(
-            (assignmentMap['secure_url'] ??
-                    assignmentMap['secureUrl'] ??
-                    assignmentMap['url'] ??
-                    '')
-                .toString(),
-          );
+          final rawUrl = (assignmentMap['fileUrl'] ??
+                  assignmentMap['url'] ??
+                  assignmentMap['secure_url'] ??
+                  assignmentMap['secureUrl'] ??
+                  assignmentMap['documentUrl'] ??
+                  assignmentMap['document_url'] ??
+                  assignmentMap['path'] ??
+                  '')
+              .toString();
+          final url = DocumentViewerUtils.resolveUrl(rawUrl);
           final title =
               (assignmentMap['title'] ?? assignmentMap['name'] ?? 'Assignment')
                   .toString();
@@ -483,6 +517,8 @@ class CourseApiService {
             'title': title,
             'name': title,
             'url': url,
+            'fileUrl': url,
+            'documentUrl': url,
             'secure_url': url,
             'public_id':
                 (assignmentMap['public_id'] ?? assignmentMap['publicId'] ?? '')
@@ -500,6 +536,8 @@ class CourseApiService {
             'title': url.split('/').last,
             'name': url.split('/').last,
             'url': url,
+            'fileUrl': url,
+            'documentUrl': url,
             'secure_url': url,
             'public_id': '',
             'resource_type': 'raw',
@@ -511,14 +549,39 @@ class CourseApiService {
     sanitized['assignmentFiles'] = cleanAssignments;
     sanitized['assignments'] = cleanAssignments;
 
-    // 6. Video URL
-    final rawVideoUrl =
-        (raw['videoUrl'] ?? raw['mediaUrlOrPath'] ?? raw['mediaUrl'] ?? '')
-            .toString();
-    sanitized['videoUrl'] = rawVideoUrl.isNotEmpty
-        ? DocumentViewerUtils.resolveUrl(rawVideoUrl)
+    // 7. Canonical Lesson File / Media URLs
+    final rawFileUrl = (raw['fileUrl'] ??
+            raw['url'] ??
+            raw['secure_url'] ??
+            raw['secureUrl'] ??
+            raw['documentUrl'] ??
+            raw['document_url'] ??
+            raw['pdfUrl'] ??
+            raw['videoUrl'] ??
+            raw['mediaUrlOrPath'] ??
+            raw['mediaUrl'] ??
+            raw['fileOrLink'] ??
+            raw['path'] ??
+            '')
+        .toString();
+    final resolvedMedia = rawFileUrl.isNotEmpty
+        ? DocumentViewerUtils.resolveUrl(rawFileUrl)
         : '';
-    sanitized['mediaUrlOrPath'] = sanitized['videoUrl'];
+
+    sanitized['fileUrl'] = raw['fileUrl'] != null && raw['fileUrl'].toString().trim().isNotEmpty
+        ? DocumentViewerUtils.resolveUrl(raw['fileUrl'].toString().trim())
+        : resolvedMedia;
+    sanitized['documentUrl'] = raw['documentUrl'] != null && raw['documentUrl'].toString().trim().isNotEmpty
+        ? DocumentViewerUtils.resolveUrl(raw['documentUrl'].toString().trim())
+        : resolvedMedia;
+    sanitized['url'] = raw['url'] != null && raw['url'].toString().trim().isNotEmpty
+        ? DocumentViewerUtils.resolveUrl(raw['url'].toString().trim())
+        : resolvedMedia;
+    sanitized['videoUrl'] = raw['videoUrl'] != null && raw['videoUrl'].toString().trim().isNotEmpty
+        ? DocumentViewerUtils.resolveUrl(raw['videoUrl'].toString().trim())
+        : (cleanVideoParts.isNotEmpty ? cleanVideoParts.first['url'] : resolvedMedia);
+    sanitized['mediaUrlOrPath'] = resolvedMedia;
+    sanitized['fileOrLink'] = resolvedMedia;
 
     return sanitized;
   }

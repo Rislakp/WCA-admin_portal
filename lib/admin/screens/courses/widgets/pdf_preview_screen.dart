@@ -525,6 +525,17 @@ class DocumentPreviewDialog extends StatefulWidget {
     );
     debugPrint('===============================================');
 
+    if (resolved.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("No document URL available to preview '$title'"),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     showDialog(
       context: context,
       builder: (_) => DocumentPreviewDialog(

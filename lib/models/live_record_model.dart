@@ -119,14 +119,26 @@ class LiveRecordModel {
       final rMap = Map<String, dynamic>.from(json['recording']);
       recordingUrlVal = rMap['recordingFileUrl']?.toString() ??
           rMap['recordingUrl']?.toString() ??
-          rMap['videoUrl']?.toString() ??
+          rMap['fileUrl']?.toString() ??
           rMap['url']?.toString() ??
+          rMap['secure_url']?.toString() ??
+          rMap['secureUrl']?.toString() ??
+          rMap['documentUrl']?.toString() ??
+          rMap['document_url']?.toString() ??
+          rMap['videoUrl']?.toString() ??
+          rMap['path']?.toString() ??
           '';
     } else {
       recordingUrlVal = json['recordingFileUrl']?.toString() ??
           json['recordingUrl']?.toString() ??
-          json['videoUrl']?.toString() ??
+          json['fileUrl']?.toString() ??
           json['url']?.toString() ??
+          json['secure_url']?.toString() ??
+          json['secureUrl']?.toString() ??
+          json['documentUrl']?.toString() ??
+          json['document_url']?.toString() ??
+          json['videoUrl']?.toString() ??
+          json['path']?.toString() ??
           '';
     }
 

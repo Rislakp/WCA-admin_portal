@@ -121,6 +121,12 @@ class CourseModel {
       'course_image',
       'coverImage',
       'cover_image',
+      'fileUrl',
+      'url',
+      'secure_url',
+      'secureUrl',
+      'documentUrl',
+      'path',
       'image',  // last resort: some backends return URL in the image field
     ]) {
       final v = json[key];

@@ -130,9 +130,15 @@ class DemoVideo {
               '')
           .toString().trim(),
       videoUrl: (json['videoUrl'] ??
+              json['fileUrl'] ??
+              json['url'] ??
+              json['secure_url'] ??
+              json['secureUrl'] ??
+              json['documentUrl'] ??
+              json['document_url'] ??
               json['mediaUrl'] ??
               json['fileOrLink'] ??
-              json['url'] ??
+              json['path'] ??
               '')
           .toString().trim(),
       thumbnailUrl: resolvedThumbnailUrl,

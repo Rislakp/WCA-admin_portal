@@ -1568,7 +1568,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         constraints: const BoxConstraints(),
                         onPressed: () => openDocumentUrl(
                           context,
-                          vp['url']?.toString(),
+                          getDocumentUrl(vp),
                           title: vp['title']?.toString(),
                         ),
                         icon: const Icon(Icons.open_in_new_rounded, size: 18, color: Colors.blueAccent),
@@ -1581,7 +1581,9 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         constraints: const BoxConstraints(),
                         onPressed: () => downloadDocument(
                           context,
-                          vp['url']?.toString(),
+                          getDocumentDownloadUrl(vp).isNotEmpty
+                              ? getDocumentDownloadUrl(vp)
+                              : getDocumentUrl(vp),
                           title: vp['title']?.toString(),
                         ),
                         icon: const Icon(Icons.download_rounded, size: 18, color: _NeutralColors.darkSlate),
@@ -1807,7 +1809,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         constraints: const BoxConstraints(),
                         onPressed: () => openDocumentUrl(
                           context,
-                          pdf['url']?.toString(),
+                          getDocumentUrl(pdf),
                           title: pdf['title']?.toString(),
                         ),
                         icon: const Icon(Icons.visibility_outlined, size: 18, color: Colors.blue),
@@ -1820,7 +1822,9 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         constraints: const BoxConstraints(),
                         onPressed: () => downloadDocument(
                           context,
-                          pdf['url']?.toString(),
+                          getDocumentDownloadUrl(pdf).isNotEmpty
+                              ? getDocumentDownloadUrl(pdf)
+                              : getDocumentUrl(pdf),
                           title: pdf['title']?.toString(),
                         ),
                         icon: const Icon(Icons.download_rounded, size: 18, color: _NeutralColors.darkSlate),
@@ -2046,7 +2050,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         constraints: const BoxConstraints(),
                         onPressed: () => openDocumentUrl(
                           context,
-                          att['url']?.toString(),
+                          getDocumentUrl(att),
                           title: att['title']?.toString(),
                         ),
                         icon: const Icon(Icons.open_in_new_rounded, size: 18, color: Colors.orangeAccent),
@@ -2059,7 +2063,9 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         constraints: const BoxConstraints(),
                         onPressed: () => downloadDocument(
                           context,
-                          att['url']?.toString(),
+                          getDocumentDownloadUrl(att).isNotEmpty
+                              ? getDocumentDownloadUrl(att)
+                              : getDocumentUrl(att),
                           title: att['title']?.toString(),
                         ),
                         icon: const Icon(Icons.download_rounded, size: 18, color: _NeutralColors.darkSlate),

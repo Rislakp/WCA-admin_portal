@@ -425,10 +425,28 @@ class DocumentViewerUtils {
   }) async {
     final String urlStr = (rawUrl ?? '').trim();
     if (urlStr.isEmpty) {
-      _showErrorSnackBar(context, "No URL available to open.");
+      if (context.mounted) {
+        _showErrorSnackBar(
+          context,
+          title != null && title.trim().isNotEmpty
+              ? "No URL available to open '$title'."
+              : "No URL available to open.",
+        );
+      }
       return;
     }
     final String fileUrl = getSafeFileUrl(urlStr);
+    if (fileUrl.trim().isEmpty) {
+      if (context.mounted) {
+        _showErrorSnackBar(
+          context,
+          title != null && title.trim().isNotEmpty
+              ? "Invalid document URL for '$title'."
+              : "Invalid document URL.",
+        );
+      }
+      return;
+    }
 
     if (kIsWeb) {
       try {
@@ -506,22 +524,30 @@ Future<void> downloadDocument(
 
 // ─── Document URL helpers ─────────────────────────────────────────────────────
 
-/// Extracts the best available URL from a raw document/attachment map.
+/// Extracts the best available URL from a raw document/attachment map or object.
 ///
-/// Priority order: `secure_url` → `secureUrl` → `url` → `fileUrl` → `path`
+/// Priority order: `fileUrl` → `url` → `secure_url` → `secureUrl` → `documentUrl` → `document_url` → `pdfUrl` → `mediaUrlOrPath` → `mediaUrl` → `fileOrLink` → `videoUrl` → `path` → `file` → `uri`
 ///
 /// Returns the first non-empty value, or an empty string if none is found.
-String? getDocumentUrl(dynamic document) {
+String getDocumentUrl(dynamic document) {
   if (document == null) return '';
   if (document is String) return document.trim();
   if (document is Map) {
     final candidates = [
+      document['fileUrl'],
+      document['url'],
       document['secure_url'],
       document['secureUrl'],
-      document['url'],
-      document['fileUrl'],
+      document['documentUrl'],
+      document['document_url'],
       document['pdfUrl'],
+      document['mediaUrlOrPath'],
+      document['mediaUrl'],
+      document['fileOrLink'],
+      document['videoUrl'],
       document['path'],
+      document['file'],
+      document['uri'],
     ];
     for (final v in candidates) {
       if (v != null && v.toString().trim().isNotEmpty) {
@@ -529,21 +555,33 @@ String? getDocumentUrl(dynamic document) {
       }
     }
   }
-  return null;
+  return '';
 }
 
 /// Returns a backend-provided download URL when available, otherwise derives
 /// the Cloudinary attachment URL from the normal delivery URL.
 String getDocumentDownloadUrl(dynamic document) {
   if (document is Map) {
-    final candidates = [document['download_url'], document['downloadUrl']];
+    final candidates = [
+      document['download_url'],
+      document['downloadUrl'],
+      document['fileUrl'],
+      document['url'],
+      document['secure_url'],
+      document['secureUrl'],
+      document['documentUrl'],
+      document['document_url'],
+      document['pdfUrl'],
+      document['path'],
+    ];
     for (final value in candidates) {
       if (value != null && value.toString().trim().isNotEmpty) {
         return getSafeFileUrl(value.toString().trim());
       }
     }
   }
-  return getDownloadUrl(getDocumentUrl(document) ?? '');
+  final docUrl = getDocumentUrl(document);
+  return docUrl.isNotEmpty ? getDownloadUrl(docUrl) : '';
 }
 
 /// Converts a Cloudinary URL to a force-download variant using the

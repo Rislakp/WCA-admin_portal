@@ -12,10 +12,14 @@ import 'widgets/unified_lesson_action_modal.dart';
 // MODELS
 
 String _resolvedMediaUrl(Map<dynamic, dynamic> item) {
-  return (item['url'] ??
+  final docUrl = getDocumentUrl(item);
+  if (docUrl != null && docUrl.isNotEmpty) return docUrl;
+  return (item['fileUrl'] ??
+          item['url'] ??
+          item['documentUrl'] ??
+          item['document_url'] ??
           item['secure_url'] ??
           item['secureUrl'] ??
-          item['fileUrl'] ??
           item['videoUrl'] ??
           item['pdfUrl'] ??
           item['path'] ??
@@ -205,7 +209,14 @@ class CourseContentProvider extends ChangeNotifier {
             .toString();
     final status = (map['status'] ?? 'Published').toString();
     final isLocked = map['isLocked'] == true;
-    final mediaUrlOrPath = (map['mediaUrlOrPath'] ?? map['mediaUrl'] ?? '')
+    final mediaUrlOrPath = (map['mediaUrlOrPath'] ??
+            map['mediaUrl'] ??
+            map['fileUrl'] ??
+            map['documentUrl'] ??
+            map['document_url'] ??
+            map['url'] ??
+            map['secure_url'] ??
+            '')
         .toString();
     final fileOrLink = (map['fileOrLink'] ?? '').toString();
     final meetingUrl =
@@ -2346,9 +2357,19 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             isPdf: true,
             onPreview: () {
               final target = pdfUrl.isNotEmpty ? pdfUrl : lesson.mediaUrlOrPath;
+              final safeUrl = getSafeFileUrl(target);
+              if (safeUrl.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text("No PDF URL available for '$pdfTitle'"),
+                    backgroundColor: Colors.redAccent,
+                  ),
+                );
+                return;
+              }
               PDFPreviewScreen.show(
                 context,
-                pdfUrl: getSafeFileUrl(target),
+                pdfUrl: safeUrl,
                 title: pdfTitle,
                 mimeType: pdfMimeType,
                 resourceType: pdfResourceType,
@@ -2437,10 +2458,20 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               final target = asgnUrl.isNotEmpty
                   ? asgnUrl
                   : lesson.mediaUrlOrPath;
+              final safeUrl = getSafeFileUrl(target);
+              if (safeUrl.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text("No assignment URL available for '$asgnTitle'"),
+                    backgroundColor: Colors.redAccent,
+                  ),
+                );
+                return;
+              }
               if (isPdfAsgn) {
                 PDFPreviewScreen.show(
                   context,
-                  pdfUrl: getSafeFileUrl(target),
+                  pdfUrl: safeUrl,
                   title: asgnTitle,
                   mimeType: asgnMimeType,
                   resourceType: asgnResourceType,
@@ -2450,7 +2481,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               } else {
                 DocumentViewerUtils.launchDocumentUrl(
                   context,
-                  getSafeFileUrl(target),
+                  safeUrl,
                   title: asgnTitle,
                 );
               }
@@ -2533,22 +2564,38 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             secondaryTextColor: secondaryTextColor,
             borderColor: borderColor,
             isPdf: isPdfAtt,
-            onPreview: isPdfAtt
-                ? () {
-                    final target = attUrl.isNotEmpty
-                        ? attUrl
-                        : lesson.mediaUrlOrPath;
-                    PDFPreviewScreen.show(
-                      context,
-                      pdfUrl: getSafeFileUrl(target),
-                      title: attTitle,
-                      mimeType: attMimeType,
-                      resourceType: attResourceType,
-                      publicId: attPublicId,
-                      downloadUrl: attDownloadUrl,
-                    );
-                  }
-                : null,
+            onPreview: () {
+              final target = attUrl.isNotEmpty
+                  ? attUrl
+                  : lesson.mediaUrlOrPath;
+              final safeUrl = getSafeFileUrl(target);
+              if (safeUrl.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text("No attachment URL available for '$attTitle'"),
+                    backgroundColor: Colors.redAccent,
+                  ),
+                );
+                return;
+              }
+              if (isPdfAtt) {
+                PDFPreviewScreen.show(
+                  context,
+                  pdfUrl: safeUrl,
+                  title: attTitle,
+                  mimeType: attMimeType,
+                  resourceType: attResourceType,
+                  publicId: attPublicId,
+                  downloadUrl: attDownloadUrl,
+                );
+              } else {
+                DocumentViewerUtils.launchDocumentUrl(
+                  context,
+                  safeUrl,
+                  title: attTitle,
+                );
+              }
+            },
             onAction: () {
               final target = attUrl.isNotEmpty ? attUrl : lesson.mediaUrlOrPath;
               final downloadUrl = attDownloadUrl.isNotEmpty

@@ -1433,19 +1433,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                                           tooltip:
                                                               'Preview Lesson',
                                                           onPressed: () {
-                                                            ScaffoldMessenger.of(
+                                                            _previewLessonContent(
                                                               context,
-                                                            ).showSnackBar(
-                                                              SnackBar(
-                                                                content: Text(
-                                                                  'Previewing lesson: ${lesson['title']}',
-                                                                ),
-                                                                duration:
-                                                                    const Duration(
-                                                                      seconds:
-                                                                          2,
-                                                                    ),
-                                                              ),
+                                                              lesson,
                                                             );
                                                           },
                                                         ),
@@ -1533,8 +1523,16 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     final isVideoOrLive =
         rawType.toLowerCase().contains('video') ||
         rawType.toLowerCase().contains('live');
-    final mediaUrlOrPath =
-        (lesson['mediaUrlOrPath'] ?? lesson['mediaUrl'] ?? '').toString();
+    final mediaUrlOrPath = (lesson['mediaUrlOrPath'] ??
+            lesson['mediaUrl'] ??
+            lesson['fileUrl'] ??
+            lesson['documentUrl'] ??
+            lesson['document_url'] ??
+            lesson['url'] ??
+            lesson['secure_url'] ??
+            lesson['videoUrl'] ??
+            '')
+        .toString();
     final fileOrLink = (lesson['fileOrLink'] ?? '').toString();
     final lessonTitle = (lesson['lessonTitle'] ?? lesson['title'] ?? 'Lesson')
         .toString();
@@ -1599,10 +1597,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           final normalized = Map<String, dynamic>.from(pdf);
           normalized['url'] =
               (pdf['url'] ??
+                      pdf['fileUrl'] ??
+                      pdf['documentUrl'] ??
+                      pdf['document_url'] ??
                       pdf['secure_url'] ??
                       pdf['secureUrl'] ??
                       pdf['pdfUrl'] ??
-                      pdf['fileUrl'] ??
                       pdf['path'] ??
                       '')
                   .toString();
@@ -1622,9 +1622,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           final normalized = Map<String, dynamic>.from(att);
           final url =
               (att['url'] ??
+                      att['fileUrl'] ??
+                      att['documentUrl'] ??
+                      att['document_url'] ??
                       att['secure_url'] ??
                       att['secureUrl'] ??
-                      att['fileUrl'] ??
                       att['path'] ??
                       '')
                   .toString();
@@ -1635,7 +1637,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 
           // Prevent accidental duplicate if exact same URL or public_id exists in pdfNotes
           final isAccidentalPdfDuplicate = pdfNotes.any((p) {
-            final pUrl = (p['url'] ?? p['secure_url'] ?? '').toString();
+            final pUrl = getDocumentUrl(p);
             final pPublicId = (p['public_id'] ?? p['publicId'] ?? '')
                 .toString();
             if (url.isNotEmpty && pUrl.isNotEmpty && url == pUrl) return true;
@@ -1651,7 +1653,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           }
         } else if (att is String && att.isNotEmpty) {
           final isAccidentalPdfDuplicate = pdfNotes.any((p) {
-            final pUrl = (p['url'] ?? p['secure_url'] ?? '').toString();
+            final pUrl = getDocumentUrl(p);
             return pUrl.isNotEmpty && pUrl == att;
           });
           if (!isAccidentalPdfDuplicate) {
@@ -1671,9 +1673,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           final normalized = Map<String, dynamic>.from(asgn);
           final url =
               (asgn['url'] ??
+                      asgn['fileUrl'] ??
+                      asgn['documentUrl'] ??
+                      asgn['document_url'] ??
                       asgn['secure_url'] ??
                       asgn['secureUrl'] ??
-                      asgn['fileUrl'] ??
                       asgn['path'] ??
                       '')
                   .toString();
@@ -1683,7 +1687,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           if (publicId.isNotEmpty) normalized['public_id'] = publicId;
 
           final isDuplicateInPdf = pdfNotes.any((p) {
-            final pUrl = (p['url'] ?? p['secure_url'] ?? '').toString();
+            final pUrl = getDocumentUrl(p);
             final pPublicId = (p['public_id'] ?? p['publicId'] ?? '')
                 .toString();
             if (url.isNotEmpty && pUrl.isNotEmpty && url == pUrl) return true;
@@ -1695,7 +1699,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           });
 
           final isAlreadyInAttachments = attachments.any((a) {
-            final aUrl = (a['url'] ?? a['secure_url'] ?? '').toString();
+            final aUrl = getDocumentUrl(a);
             final aPublicId = (a['public_id'] ?? a['publicId'] ?? '')
                 .toString();
             if (url.isNotEmpty && aUrl.isNotEmpty && url == aUrl) return true;
@@ -2305,6 +2309,16 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                               ? urlStr
                               : mediaUrlOrPath;
                           final resolvedUrl = getSafeFileUrl(rawTarget);
+                          if (resolvedUrl.trim().isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Assignment file URL is empty or not available',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
                           final isPdf =
                               resolvedUrl.toLowerCase().contains('.pdf') ||
                               titleStr.toLowerCase().contains('.pdf') ||
@@ -3122,11 +3136,316 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     }
   }
 
+  // Preview Handler: Opens primary PDF, video, or attachment directly
+  void _previewLessonContent(
+    BuildContext context,
+    Map<String, dynamic> lesson,
+  ) {
+    final lessonTitle =
+        (lesson['title'] ?? lesson['lessonTitle'] ?? 'Lesson').toString();
+
+    // 1. Direct document / media URL on the lesson
+    final directDocUrl = getDocumentUrl(lesson);
+    final directMediaUrl = (lesson['mediaUrlOrPath'] ??
+            lesson['mediaUrl'] ??
+            lesson['fileUrl'] ??
+            lesson['documentUrl'] ??
+            lesson['document_url'] ??
+            lesson['url'] ??
+            lesson['videoUrl'] ??
+            '')
+        .toString()
+        .trim();
+    final primaryUrl = (directDocUrl != null && directDocUrl.isNotEmpty)
+        ? directDocUrl
+        : directMediaUrl;
+
+    if (primaryUrl.isNotEmpty) {
+      final safeUrl = getSafeFileUrl(primaryUrl);
+      final isPdf = safeUrl.toLowerCase().contains('.pdf') ||
+          (lesson['mimeType'] ?? lesson['mimetype'] ?? '')
+              .toString()
+              .contains('pdf');
+      final isVideo = safeUrl.toLowerCase().contains('.mp4') ||
+          safeUrl.toLowerCase().contains('.m3u8') ||
+          safeUrl.toLowerCase().contains('.webm') ||
+          (lesson['type'] ?? lesson['lessonType'] ?? '')
+              .toString()
+              .toLowerCase()
+              .contains('video');
+
+      if (isPdf) {
+        PDFPreviewScreen.show(
+          context,
+          pdfUrl: safeUrl,
+          title: lessonTitle,
+          mimeType: (lesson['mimeType'] ?? lesson['mimetype'] ?? '').toString(),
+          resourceType: (lesson['resource_type'] ??
+                  lesson['resourceType'] ??
+                  'raw')
+              .toString(),
+          publicId: (lesson['public_id'] ?? lesson['publicId'] ?? '').toString(),
+        );
+        return;
+      }
+      if (isVideo) {
+        VideoPlayerModal.show(
+          context,
+          videoUrl: DocumentViewerUtils.getFileUrl(safeUrl),
+          title: lessonTitle,
+        );
+        return;
+      }
+      DocumentViewerUtils.launchDocumentUrl(
+        context,
+        safeUrl,
+        title: lessonTitle,
+      );
+      return;
+    }
+
+    // 2. Check PDF Notes
+    final rawPdfList = lesson['pdfNotes'] ??
+        lesson['pdfFiles'] ??
+        lesson['pdfAttachments'];
+    if (rawPdfList is List && rawPdfList.isNotEmpty) {
+      final firstPdf = rawPdfList.first;
+      final pdfUrl = getDocumentUrl(firstPdf);
+      if (pdfUrl.isNotEmpty) {
+        final title = (firstPdf is Map
+                ? (firstPdf['name'] ?? firstPdf['title'])
+                : null)
+            ?.toString() ??
+            '$lessonTitle - Notes';
+        PDFPreviewScreen.show(
+          context,
+          pdfUrl: getSafeFileUrl(pdfUrl),
+          title: title,
+          mimeType: (firstPdf is Map
+                  ? (firstPdf['mimetype'] ?? firstPdf['mimeType'])
+                  : null)
+              ?.toString() ??
+              '',
+          resourceType: (firstPdf is Map
+                  ? (firstPdf['resource_type'] ?? firstPdf['resourceType'])
+                  : null)
+              ?.toString() ??
+              'raw',
+          publicId: (firstPdf is Map
+                  ? (firstPdf['public_id'] ?? firstPdf['publicId'])
+                  : null)
+              ?.toString() ??
+              '',
+        );
+        return;
+      }
+    }
+
+    // 3. Check Attachments
+    if (lesson['attachments'] is List &&
+        (lesson['attachments'] as List).isNotEmpty) {
+      final firstAtt = (lesson['attachments'] as List).first;
+      final attUrl = getDocumentUrl(firstAtt);
+      if (attUrl.isNotEmpty) {
+        final title = (firstAtt is Map
+                ? (firstAtt['name'] ?? firstAtt['title'])
+                : null)
+            ?.toString() ??
+            '$lessonTitle - Attachment';
+        final isPdf = attUrl.toLowerCase().contains('.pdf') ||
+            (firstAtt is Map &&
+                (firstAtt['mimeType'] ?? firstAtt['mimetype'] ?? '')
+                    .toString()
+                    .contains('pdf'));
+        if (isPdf) {
+          PDFPreviewScreen.show(
+            context,
+            pdfUrl: getSafeFileUrl(attUrl),
+            title: title,
+            mimeType: (firstAtt is Map
+                    ? (firstAtt['mimetype'] ?? firstAtt['mimeType'])
+                    : null)
+                ?.toString() ??
+                '',
+            resourceType: (firstAtt is Map
+                    ? (firstAtt['resource_type'] ?? firstAtt['resourceType'])
+                    : null)
+                ?.toString() ??
+                'raw',
+            publicId: (firstAtt is Map
+                    ? (firstAtt['public_id'] ?? firstAtt['publicId'])
+                    : null)
+                ?.toString() ??
+                '',
+          );
+        } else {
+          DocumentViewerUtils.launchDocumentUrl(
+            context,
+            getSafeFileUrl(attUrl),
+            title: title,
+          );
+        }
+        return;
+      }
+    }
+
+    // 3b. Check Assignment / Task Files
+    final rawAssList = lesson['assignmentFiles'] ??
+        lesson['assignments'] ??
+        lesson['taskFiles'];
+    if (rawAssList is List && rawAssList.isNotEmpty) {
+      final firstAss = rawAssList.first;
+      final assUrl = getDocumentUrl(firstAss);
+      if (assUrl.isNotEmpty) {
+        final title = (firstAss is Map
+                ? (firstAss['name'] ?? firstAss['title'])
+                : null)
+            ?.toString() ??
+            '$lessonTitle - Assignment';
+        final isPdf = assUrl.toLowerCase().contains('.pdf') ||
+            (firstAss is Map &&
+                (firstAss['mimeType'] ?? firstAss['mimetype'] ?? '')
+                    .toString()
+                    .contains('pdf'));
+        if (isPdf) {
+          PDFPreviewScreen.show(
+            context,
+            pdfUrl: getSafeFileUrl(assUrl),
+            title: title,
+            mimeType: (firstAss is Map
+                    ? (firstAss['mimetype'] ?? firstAss['mimeType'])
+                    : null)
+                ?.toString() ??
+                '',
+            resourceType: (firstAss is Map
+                    ? (firstAss['resource_type'] ?? firstAss['resourceType'])
+                    : null)
+                ?.toString() ??
+                'raw',
+            publicId: (firstAss is Map
+                    ? (firstAss['public_id'] ?? firstAss['publicId'])
+                    : null)
+                ?.toString() ??
+                '',
+          );
+        } else {
+          DocumentViewerUtils.launchDocumentUrl(
+            context,
+            getSafeFileUrl(assUrl),
+            title: title,
+          );
+        }
+        return;
+      }
+    }
+
+    // 4. Check Video Parts
+    if (lesson['videoParts'] is List &&
+        (lesson['videoParts'] as List).isNotEmpty) {
+      final firstVp = (lesson['videoParts'] as List).first;
+      final vpUrl = getDocumentUrl(firstVp);
+      if (vpUrl.isNotEmpty) {
+        final title = (firstVp is Map ? firstVp['title'] : null)?.toString() ??
+            '$lessonTitle - Video';
+        VideoPlayerModal.show(
+          context,
+          videoUrl: DocumentViewerUtils.getFileUrl(vpUrl),
+          title: title,
+        );
+        return;
+      }
+    }
+
+    // 5. Check Live Stream Link
+    final meetingUrl = (lesson['meetingUrl'] ??
+            lesson['liveLink'] ??
+            lesson['meetingLink'] ??
+            '')
+        .toString()
+        .trim();
+    if (meetingUrl.isNotEmpty) {
+      DocumentViewerUtils.launchDocumentUrl(
+        context,
+        meetingUrl,
+        title: '$lessonTitle - Live Stream',
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('No previewable media or document found for "$lessonTitle"'),
+        backgroundColor: Colors.orangeAccent,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   // Unified Action Handler 1: Detailed View Modal
   void _showLessonDetailsModal(
     BuildContext context,
     Map<String, dynamic> lesson,
   ) {
+    final List<Map<String, dynamic>> videos = [];
+    if (lesson['videoParts'] is List) {
+      for (var vp in (lesson['videoParts'] as List)) {
+        if (vp is Map<String, dynamic>) {
+          videos.add(vp);
+        } else if (vp is Map) {
+          videos.add(Map<String, dynamic>.from(vp));
+        }
+      }
+    }
+    final List<Map<String, dynamic>> pdfs = [];
+    final rawPdfList =
+        lesson['pdfNotes'] ?? lesson['pdfFiles'] ?? lesson['pdfAttachments'];
+    if (rawPdfList is List) {
+      for (var p in rawPdfList) {
+        if (p is Map<String, dynamic>) {
+          pdfs.add(p);
+        } else if (p is Map) {
+          pdfs.add(Map<String, dynamic>.from(p));
+        }
+      }
+    }
+    if (lesson['attachments'] is List) {
+      for (var a in (lesson['attachments'] as List)) {
+        if (a is Map<String, dynamic>) {
+          pdfs.add(a);
+        } else if (a is Map) {
+          pdfs.add(Map<String, dynamic>.from(a));
+        }
+      }
+    }
+    final List<Map<String, dynamic>> assignments = [];
+    final rawAssList =
+        lesson['assignmentFiles'] ??
+        lesson['assignments'] ??
+        lesson['taskFiles'];
+    if (rawAssList is List) {
+      for (var af in rawAssList) {
+        if (af is Map<String, dynamic>) {
+          assignments.add(af);
+        } else if (af is Map) {
+          assignments.add(Map<String, dynamic>.from(af));
+        }
+      }
+    }
+
+    final docUrl = getDocumentUrl(lesson);
+    if (pdfs.isEmpty && docUrl != null && docUrl.isNotEmpty) {
+      pdfs.add({
+        'title': lesson['title'] ?? 'Document Notes',
+        'url': docUrl,
+      });
+    }
+
+    final meetingUrl = (lesson['meetingUrl'] ??
+            lesson['liveLink'] ??
+            lesson['meetingLink'] ??
+            '')
+        .toString();
+
     UnifiedLessonActionModal.showViewModal(
       context: context,
       title: lesson['title']?.toString() ?? 'Lesson Title',
@@ -3135,6 +3454,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       status: lesson['status']?.toString() ?? 'Published',
       isLocked: lesson['isLocked'] == true,
       description: lesson['description']?.toString(),
+      meetingUrl: meetingUrl.isNotEmpty ? meetingUrl : null,
+      videos: videos,
+      pdfs: pdfs,
+      assignments: assignments,
       onEditPressed: () => _showEditLessonDialog(context, lesson),
       onDeletePressed: () =>
           _showDeleteLessonConfirmationDialog(context, lesson),
