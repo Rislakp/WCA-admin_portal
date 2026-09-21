@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:homeopathy/services/course_api_service.dart';
+import 'package:homeopathy/models/pdf_note_model.dart';
+import 'package:homeopathy/models/resource_model.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
 import '../widgets/pdf_preview_screen.dart';
@@ -2332,8 +2334,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
         final pdf = allPdfs[idx];
         final pdfTitle = (pdf['name'] ?? pdf['title'] ?? 'Notes ${idx + 1}')
             .toString();
-        final pdfSubtitle = (pdf['size'] ?? pdf['subtitle'] ?? 'PDF Document')
-            .toString();
+        final pdfSubtitle = formatResourceSize(
+          pdf['size'] ?? pdf['fileSize'] ?? pdf['bytes'] ?? pdf['subtitle'],
+          fallback: 'PDF Document',
+        );
         // Priority: secure_url → secureUrl → url → path
         final pdfUrl = getDocumentUrl(pdf) ?? '';
         final pdfDownloadUrl = getDocumentDownloadUrl(pdf);
@@ -2425,9 +2429,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
         final asgnTitle =
             (asgn['name'] ?? asgn['title'] ?? 'Assignment ${idx + 1}')
                 .toString();
-        final asgnSubtitle =
-            (asgn['size'] ?? asgn['subtitle'] ?? 'Assignment Worksheet')
-                .toString();
+        final asgnSubtitle = formatResourceSize(
+          asgn['size'] ?? asgn['fileSize'] ?? asgn['bytes'] ?? asgn['subtitle'],
+          fallback: 'Assignment Worksheet',
+        );
         // Priority: secure_url → secureUrl → url → path
         final asgnUrl = getDocumentUrl(asgn) ?? '';
         final asgnDownloadUrl = getDocumentDownloadUrl(asgn);
@@ -2537,8 +2542,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
         final att = uncategorised[idx];
         final attTitle =
             (att['name'] ?? att['title'] ?? 'Attachment ${idx + 1}').toString();
-        final attSubtitle =
-            (att['size'] ?? att['subtitle'] ?? 'File Attachment').toString();
+        final attSubtitle = formatResourceSize(
+          att['size'] ?? att['fileSize'] ?? att['bytes'] ?? att['subtitle'] ?? att['category'],
+          fallback: 'File Attachment',
+        );
         // Priority: secure_url → secureUrl → url → path
         final attUrl = getDocumentUrl(att) ?? '';
         final attDownloadUrl = getDocumentDownloadUrl(att);
@@ -2822,7 +2829,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       pdfsList.add({
         ...pdf,
         'title': (pdf['name'] ?? pdf['title'] ?? 'PDF Document').toString(),
-        'size': (pdf['size'] ?? pdf['subtitle'] ?? 'PDF Document').toString(),
+        'size': formatResourceSize(
+          pdf['size'] ?? pdf['fileSize'] ?? pdf['bytes'] ?? pdf['subtitle'],
+          fallback: 'PDF Document',
+        ),
         'url': (getDocumentUrl(pdf) ?? '').toString(),
       });
     }
@@ -2833,8 +2843,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
         ...asgn,
         'title': (asgn['name'] ?? asgn['title'] ?? 'Assignment Worksheet')
             .toString(),
-        'size': (asgn['size'] ?? asgn['subtitle'] ?? 'Assignment Worksheet')
-            .toString(),
+        'size': formatResourceSize(
+          asgn['size'] ?? asgn['fileSize'] ?? asgn['bytes'] ?? asgn['subtitle'],
+          fallback: 'Assignment Worksheet',
+        ),
         'url': (getDocumentUrl(asgn) ?? '').toString(),
       });
     }
@@ -2859,7 +2871,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
         assignmentsList.add({
           ...att,
           'title': name.isNotEmpty ? name : 'Attachment Document',
-          'size': (att['size'] ?? 'Attachment Document').toString(),
+          'size': formatResourceSize(
+            att['size'] ?? att['fileSize'] ?? att['bytes'] ?? att['subtitle'] ?? att['category'],
+            fallback: 'Attachment Document',
+          ),
           'url': (getDocumentUrl(att) ?? url).toString(),
         });
       }

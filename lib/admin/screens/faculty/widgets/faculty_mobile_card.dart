@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'dart:convert';
 import '../model/faculty_model.dart';
 import 'status_chip.dart';
 import 'faculty_row.dart';
@@ -38,17 +39,35 @@ class FacultyMobileCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: avatarColor.withValues(alpha: 0.12),
-                  child: Text(
-                    faculty.avatarText,
-                    style: TextStyle(
-                      color: avatarColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
+                Builder(
+                  builder: (_) {
+                    ImageProvider? imgProvider;
+                    if (faculty.profileImage != null && faculty.profileImage!.trim().isNotEmpty) {
+                      final imgStr = faculty.profileImage!.trim();
+                      if (imgStr.startsWith('data:image')) {
+                        try {
+                          imgProvider = MemoryImage(base64Decode(imgStr.split(',').last));
+                        } catch (_) {}
+                      } else if (imgStr.startsWith('http')) {
+                        imgProvider = NetworkImage(imgStr);
+                      }
+                    }
+                    return CircleAvatar(
+                      radius: 20,
+                      backgroundColor: avatarColor.withValues(alpha: 0.12),
+                      backgroundImage: imgProvider,
+                      child: imgProvider == null
+                          ? Text(
+                              faculty.avatarText,
+                              style: TextStyle(
+                                color: avatarColor,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            )
+                          : null,
+                    );
+                  },
                 ),
                 const SizedBox(width: 12),
                 Expanded(

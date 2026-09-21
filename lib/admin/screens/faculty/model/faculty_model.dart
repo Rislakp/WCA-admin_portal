@@ -58,7 +58,7 @@ class FacultyModel {
 
     return FacultyModel(
       id: json['id']?.toString() ?? json['_id']?.toString() ?? '',
-      name: json['name']?.toString() ?? '',
+      name: json['fullName']?.toString() ?? json['name']?.toString() ?? json['full_name']?.toString() ?? 'Unknown',
       email: json['email']?.toString() ?? '',
       phone: json['phone']?.toString() ?? json['contactNumber']?.toString() ?? json['phoneNumber']?.toString() ?? '',
       department: json['department']?.toString() ?? json['subject']?.toString() ?? 'Classical Homeopathy',
@@ -66,7 +66,7 @@ class FacultyModel {
       status: json['status']?.toString() ?? 'Active',
       qualification: json['qualification']?.toString(),
       dateOfBirth: parseDate(json['dateOfBirth'] ?? json['dob']),
-      profileImage: json['profileImage']?.toString() ?? json['avatar']?.toString() ?? json['photo']?.toString(),
+      profileImage: json['avatarUrl']?.toString() ?? json['profileImage']?.toString() ?? json['avatar']?.toString() ?? json['image']?.toString() ?? json['imageUrl']?.toString() ?? json['photo']?.toString(),
       joinedDate: parseDateTime(json['joinedDate'] ?? json['createdAt']),
       totalClasses: json['totalClasses'] is num ? (json['totalClasses'] as num).toInt() : 0,
     );
@@ -75,6 +75,7 @@ class FacultyModel {
   Map<String, dynamic> toJson() {
     return {
       'id': id,
+      'fullName': name,
       'name': name,
       'email': email,
       'phone': phone,
@@ -83,6 +84,7 @@ class FacultyModel {
       'status': status,
       if (qualification != null) 'qualification': qualification,
       if (dateOfBirth != null) 'dateOfBirth': dateOfBirth,
+      if (profileImage != null) 'avatarUrl': profileImage,
       if (profileImage != null) 'profileImage': profileImage,
       if (profileImage != null) 'avatar': profileImage,
       'joinedDate': joinedDate.toIso8601String(),

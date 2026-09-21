@@ -142,7 +142,10 @@ class FacultyProvider with ChangeNotifier {
         qualification: qualification,
         profileImage: profileImage,
       );
+      // Insert the newly created faculty and then refresh the full list to get complete data (including image URL)
       _allFacultyList.insert(0, created);
+      // Refresh from server to obtain any additional fields like image URL
+      await fetchFaculty(showLoading: false);
       _applyLocalFilters();
       return created;
     } catch (e) {
@@ -197,6 +200,8 @@ class FacultyProvider with ChangeNotifier {
       if (index != -1) {
         _allFacultyList[index] = updated;
       }
+      // Refresh from server to ensure profileImage URL is up‑to‑date
+      await fetchFaculty(showLoading: false);
       _applyLocalFilters();
       return updated;
     } catch (e) {

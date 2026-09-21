@@ -1059,8 +1059,12 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                           ],
 
                           // 4. ACTION BUTTONS (Save Draft, Publish Changes)
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.start,
+                          // 4. ACTION BUTTONS (Save Draft, Publish Changes) - Responsive Wrap
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 10,
+                            alignment: WrapAlignment.start,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               OutlinedButton.icon(
                                 onPressed: (_isSaving || _uploadingFileNames.isNotEmpty)
@@ -1078,8 +1082,6 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                                       borderRadius: BorderRadius.circular(10)),
                                 ),
                               ),
-
-                              const SizedBox(width: 14),
 
                               ElevatedButton.icon(
                                 onPressed: (_isSaving || _uploadingFileNames.isNotEmpty)

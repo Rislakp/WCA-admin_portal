@@ -3,6 +3,8 @@ import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/models/course_model.dart';
 import 'package:homeopathy/models/demo_video_model.dart';
+import 'package:homeopathy/models/pdf_note_model.dart';
+import 'package:homeopathy/models/resource_model.dart';
 import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/services/demo_video_api_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
@@ -732,34 +734,34 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Section Title Bar with "+ Add Lesson" Button on Top-Right
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
+        // Section Title Bar with "+ Add Module" Button (Responsive Wrap)
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 10,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Course Content',
-                    style: AppTextStyles.headlineSmall.copyWith(
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w800,
-                    ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Course Content',
+                  style: AppTextStyles.headlineSmall.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w800,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Manage modules, lessons, and media materials.',
-                    style: AppTextStyles.caption.copyWith(
-                      color: AppColors.textMuted,
-                      fontSize: 13,
-                    ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Manage modules, lessons, and media materials.',
+                  style: AppTextStyles.caption.copyWith(
+                    color: AppColors.textMuted,
+                    fontSize: 13,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
             ElevatedButton.icon(
               onPressed: () => _showAddModuleDialogHeader(),
               icon: const Icon(Icons.add_rounded, size: 18),
@@ -854,7 +856,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       shape: const Border(),
                       collapsedShape: const Border(),
                       tilePadding: const EdgeInsets.symmetric(
-                        horizontal: 20,
+                        horizontal: 16,
                         vertical: 8,
                       ),
                       title: Text(
@@ -872,76 +874,150 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                           fontSize: 12,
                         ),
                       ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          TextButton.icon(
-                            onPressed: () async {
-                              final success = await showDialog<bool>(
-                                context: context,
-                                builder: (context) => AddLessonDialog(
-                                  courseId: widget.course.id,
-                                  courseTitle: widget.course.title,
-                                  initialModuleId: mod['id'],
-                                  initialModuleTitle: mod['title'],
-                                ),
-                              );
-                              if (success == true) {
-                                await _fetchModules();
-                                if (mounted) setState(() {});
-                              }
-                            },
-                            icon: const Icon(
-                              Icons.add_rounded,
-                              size: 16,
-                              color: AppColors.primary,
-                            ),
-                            label: Text(
-                              'Add Lesson',
-                              style: AppTextStyles.caption.copyWith(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.bold,
+                      trailing: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final screenWidth = MediaQuery.of(context).size.width;
+                          final bool isCompact = screenWidth < 600;
+
+                          if (isCompact) {
+                            return Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.add_circle_outline_rounded,
+                                    size: 20,
+                                    color: AppColors.primary,
+                                  ),
+                                  tooltip: 'Add Lesson',
+                                  onPressed: () async {
+                                    final success = await showDialog<bool>(
+                                      context: context,
+                                      builder: (context) => AddLessonDialog(
+                                        courseId: widget.course.id,
+                                        courseTitle: widget.course.title,
+                                initialModuleId: mod['id'],
+                                initialModuleTitle: mod['title'],
                               ),
-                            ),
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              backgroundColor: AppColors.primary.withValues(
-                                alpha: 0.08,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.edit_outlined,
-                              size: 18,
-                              color: Color(0xFF4B5563),
-                            ),
-                            tooltip: 'Edit Module',
-                            onPressed: () => _showEditModuleDialog(mod),
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              size: 18,
-                              color: Color(0xFFEF4444),
-                            ),
-                            tooltip: 'Delete Module',
-                            onPressed: () => _showDeleteModuleDialog(mod),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.keyboard_arrow_down_rounded,
+                            );
+                            if (success == true) {
+                              await _fetchModules();
+                              if (mounted) setState(() {});
+                            }
+                          },
+                        ),
+                        PopupMenuButton<String>(
+                          icon: const Icon(
+                            Icons.more_vert_rounded,
+                            size: 20,
                             color: Color(0xFF4B5563),
-                            size: 22,
                           ),
-                        ],
+                          onSelected: (val) async {
+                            if (val == 'edit') {
+                              _showEditModuleDialog(mod);
+                            } else if (val == 'delete') {
+                              _showDeleteModuleDialog(mod);
+                            }
+                          },
+                          itemBuilder: (context) => [
+                            const PopupMenuItem(
+                              value: 'edit',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.edit_outlined, size: 16, color: Color(0xFF4B5563)),
+                                  SizedBox(width: 8),
+                                  Text('Edit Module', style: TextStyle(fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuItem(
+                              value: 'delete',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFEF4444)),
+                                  SizedBox(width: 8),
+                                  Text('Delete Module', style: TextStyle(fontSize: 13, color: Color(0xFFEF4444))),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    );
+                  }
+
+                          return Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton.icon(
+                                onPressed: () async {
+                                  final success = await showDialog<bool>(
+                                    context: context,
+                                    builder: (context) => AddLessonDialog(
+                                      courseId: widget.course.id,
+                                      courseTitle: widget.course.title,
+                                      initialModuleId: mod['id'],
+                                      initialModuleTitle: mod['title'],
+                                    ),
+                                  );
+                                  if (success == true) {
+                                    await _fetchModules();
+                                    if (mounted) setState(() {});
+                                  }
+                                },
+                                icon: const Icon(
+                                  Icons.add_rounded,
+                                  size: 16,
+                                  color: AppColors.primary,
+                                ),
+                                label: Text(
+                                  'Add Lesson',
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  backgroundColor: AppColors.primary.withValues(
+                                    alpha: 0.08,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.edit_outlined,
+                                  size: 18,
+                                  color: Color(0xFF4B5563),
+                                ),
+                                tooltip: 'Edit Module',
+                                onPressed: () => _showEditModuleDialog(mod),
+                              ),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 18,
+                                  color: Color(0xFFEF4444),
+                                ),
+                                tooltip: 'Delete Module',
+                                onPressed: () => _showDeleteModuleDialog(mod),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                color: Color(0xFF4B5563),
+                                size: 22,
+                              ),
+                            ],
+                          );
+                        },
                       ),
                       children: [
                         Padding(
@@ -2047,12 +2123,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               separatorBuilder: (context, idx) => const SizedBox(height: 6),
               itemBuilder: (context, idx) {
                 final pdf = pdfNotes[idx];
-                final titleStr =
-                    (pdf['name'] ?? pdf['title'] ?? 'Notes ${idx + 1}')
-                        .toString();
-                final subStr =
-                    (pdf['size'] ?? pdf['subtitle'] ?? 'PDF Document')
-                        .toString();
+                final pdfModel = PdfNoteModel.fromJson(pdf);
+                final titleStr = (pdf['name'] ?? pdf['title'] ?? (pdfModel.name.isNotEmpty ? pdfModel.name : 'Notes ${idx + 1}'))
+                    .toString();
+                final subStr = formatResourceSize(
+                  pdf['size'] ?? pdf['fileSize'] ?? pdf['bytes'] ?? pdf['subtitle'],
+                  fallback: 'PDF Document',
+                );
                 // Priority: secure_url → secureUrl → url → path
                 final urlStr = getDocumentUrl(pdf) ?? '';
                 final downloadUrl = getDocumentDownloadUrl(pdf);
@@ -2236,15 +2313,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               separatorBuilder: (context, idx) => const SizedBox(height: 6),
               itemBuilder: (context, idx) {
                 final att = attachments[idx];
-                final titleStr =
-                    (att['name'] ?? att['title'] ?? 'Attachment ${idx + 1}')
-                        .toString();
-                final subStr =
-                    (att['size'] ??
-                            att['subtitle'] ??
-                            att['category'] ??
-                            'Resource Document')
-                        .toString();
+                final resourceModel = ResourceModel.fromJson(att);
+                final titleStr = (att['name'] ?? att['title'] ?? (resourceModel.name.isNotEmpty ? resourceModel.name : 'Attachment ${idx + 1}'))
+                    .toString();
+                final subStr = formatResourceSize(
+                  att['size'] ?? att['fileSize'] ?? att['bytes'] ?? att['subtitle'] ?? att['category'],
+                  fallback: 'Resource Document',
+                );
                 // Priority: secure_url → secureUrl → url → path
                 final urlStr = getDocumentUrl(att) ?? '';
                 final downloadUrl = getDocumentDownloadUrl(att);

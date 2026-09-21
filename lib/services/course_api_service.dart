@@ -8,6 +8,8 @@ import '../core/constants/api_constants.dart';
 import '../models/course_model.dart';
 import '../models/demo_video_model.dart';
 import '../models/live_record_model.dart';
+import '../models/pdf_note_model.dart';
+import '../models/resource_model.dart';
 import '../utils/document_viewer_utils.dart';
 import 'auth_service.dart';
 
@@ -396,44 +398,20 @@ class CourseApiService {
       for (final p in rawPdfNotes) {
         if (p is Map) {
           final pMap = Map<String, dynamic>.from(p);
-          final rawUrl = (pMap['fileUrl'] ??
-                  pMap['url'] ??
-                  pMap['secure_url'] ??
-                  pMap['secureUrl'] ??
-                  pMap['documentUrl'] ??
-                  pMap['document_url'] ??
-                  pMap['pdfUrl'] ??
-                  pMap['path'] ??
-                  '')
-              .toString();
-          final url = DocumentViewerUtils.resolveUrl(rawUrl);
-          final noteTitle = (pMap['title'] ?? pMap['name'] ?? 'PDF Note')
-              .toString();
+          final model = PdfNoteModel.fromJson(pMap);
           cleanPdfNotes.add({
             ...pMap,
-            'title': noteTitle,
-            'name': noteTitle,
-            'url': url,
-            'fileUrl': url,
-            'documentUrl': url,
-            'secure_url': url,
-            'public_id': (pMap['public_id'] ?? pMap['publicId'] ?? '')
-                .toString(),
-            'resource_type':
-                (pMap['resource_type'] ?? pMap['resourceType'] ?? 'raw')
-                    .toString(),
+            ...model.toJson(),
+            'formattedSize': model.formattedSize,
+            'sizeStr': model.formattedSize,
           });
         } else if (p is String && p.trim().isNotEmpty) {
           final url = DocumentViewerUtils.resolveUrl(p.trim());
+          final model = PdfNoteModel.fromJson({'title': url.split('/').last, 'url': url});
           cleanPdfNotes.add({
-            'title': url.split('/').last,
-            'name': url.split('/').last,
-            'url': url,
-            'fileUrl': url,
-            'documentUrl': url,
-            'secure_url': url,
-            'public_id': '',
-            'resource_type': 'raw',
+            ...model.toJson(),
+            'formattedSize': model.formattedSize,
+            'sizeStr': model.formattedSize,
           });
         }
       }
@@ -448,43 +426,20 @@ class CourseApiService {
       for (final a in rawAttachments) {
         if (a is Map) {
           final aMap = Map<String, dynamic>.from(a);
-          final rawUrl = (aMap['fileUrl'] ??
-                  aMap['url'] ??
-                  aMap['secure_url'] ??
-                  aMap['secureUrl'] ??
-                  aMap['documentUrl'] ??
-                  aMap['document_url'] ??
-                  aMap['path'] ??
-                  '')
-              .toString();
-          final url = DocumentViewerUtils.resolveUrl(rawUrl);
-          final attTitle = (aMap['title'] ?? aMap['name'] ?? 'Attachment')
-              .toString();
+          final model = ResourceModel.fromJson(aMap);
           cleanAttachments.add({
             ...aMap,
-            'title': attTitle,
-            'name': attTitle,
-            'url': url,
-            'fileUrl': url,
-            'documentUrl': url,
-            'secure_url': url,
-            'public_id': (aMap['public_id'] ?? aMap['publicId'] ?? '')
-                .toString(),
-            'resource_type':
-                (aMap['resource_type'] ?? aMap['resourceType'] ?? 'raw')
-                    .toString(),
+            ...model.toJson(),
+            'formattedSize': model.formattedSize,
+            'sizeStr': model.formattedSize,
           });
         } else if (a is String && a.trim().isNotEmpty) {
           final url = DocumentViewerUtils.resolveUrl(a.trim());
+          final model = ResourceModel.fromJson({'title': url.split('/').last, 'url': url});
           cleanAttachments.add({
-            'title': url.split('/').last,
-            'name': url.split('/').last,
-            'url': url,
-            'fileUrl': url,
-            'documentUrl': url,
-            'secure_url': url,
-            'public_id': '',
-            'resource_type': 'raw',
+            ...model.toJson(),
+            'formattedSize': model.formattedSize,
+            'sizeStr': model.formattedSize,
           });
         }
       }

@@ -613,3 +613,41 @@ String getDownloadUrl(String url) {
 
   return u;
 }
+
+/// Utility to format raw bytes / numeric size into a human-readable file size string (KB/MB/GB).
+/// If rawSize is null, 0, "0", empty, or 0-byte, returns [fallback] (e.g. 'PDF Document').
+String formatResourceSize(dynamic rawSize, {String fallback = 'Document'}) {
+  if (rawSize == null) return fallback;
+
+  num? bytes;
+  if (rawSize is num) {
+    bytes = rawSize;
+  } else if (rawSize is String) {
+    final trimmed = rawSize.trim();
+    if (trimmed == '0' || trimmed == '0.0' || trimmed == '0 B' || trimmed == '0 MB' || trimmed.isEmpty) {
+      return fallback;
+    }
+    final parsed = num.tryParse(trimmed);
+    if (parsed != null) {
+      bytes = parsed;
+    } else {
+      // It's already a non-numeric formatted string (e.g., "1.5 MB", "12 Pages", "PDF Document")
+      return trimmed;
+    }
+  }
+
+  if (bytes == null || bytes <= 0) {
+    return fallback;
+  }
+
+  if (bytes < 1024) {
+    return '$bytes B';
+  } else if (bytes < 1024 * 1024) {
+    return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  } else if (bytes < 1024 * 1024 * 1024) {
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+  } else {
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
+}
+

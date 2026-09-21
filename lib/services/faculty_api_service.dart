@@ -96,6 +96,7 @@ class FacultyApiService {
       'role': role,
       'status': status,
       'qualification': qualification,
+      if (profileImage != null) 'avatarUrl': profileImage,
       if (profileImage != null) 'profileImage': profileImage,
       if (profileImage != null) 'avatar': profileImage,
     });
@@ -170,6 +171,7 @@ class FacultyApiService {
       'role': role,
       'status': status,
       'qualification': qualification,
+      if (profileImage != null) 'avatarUrl': profileImage,
       if (profileImage != null) 'profileImage': profileImage,
       if (profileImage != null) 'avatar': profileImage,
     });
