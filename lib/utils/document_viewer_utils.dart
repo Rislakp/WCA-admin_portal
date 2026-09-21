@@ -12,18 +12,80 @@ class DocumentViewerUtils {
   /// public delivery URLs and must not receive application auth headers.
   static bool isCloudinaryUrl(String url) {
     final host = Uri.tryParse(url.trim())?.host.toLowerCase();
-    return host == 'res.cloudinary.com' || host?.endsWith('.cloudinary.com') == true;
+    return host == 'res.cloudinary.com' ||
+        host?.endsWith('.cloudinary.com') == true;
   }
 
   /// Safely resolves and URI-encodes the file URL so spaces and special characters
   /// are formatted as %20 for network requests.
   static String getSafeFileUrl(String url) {
-    return normalizeAndResolveUrl(url);
+    return sanitizeDocumentUrl(url);
+  }
+
+  /// Sanitizes, cleans, and normalizes a document URL for safe viewing/download.
+  /// Resolves relative paths, ensures HTTPS for Cloudinary, avoids double encoding,
+  /// and appends Cloudinary attachment flags if [forceDownload] is true.
+  static String sanitizeDocumentUrl(
+    String rawUrl, {
+    bool forceDownload = false,
+  }) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return '';
+
+    String url = normalizeAndResolveUrl(trimmed);
+    if (url.isEmpty) return '';
+
+    if (isCloudinaryUrl(url) && url.startsWith('http://')) {
+      url = url.replaceFirst('http://', 'https://');
+    }
+
+    if (forceDownload) {
+      url = getDownloadUrl(url);
+    }
+
+    return url;
+  }
+
+  /// Returns Google Docs embedded preview URL for iframe rendering.
+  static String getGoogleDocsIframeUrl(String rawUrl) {
+    final sanitized = sanitizeDocumentUrl(rawUrl);
+    if (sanitized.isEmpty) return '';
+    return 'https://docs.google.com/gview?embedded=true&url=${Uri.encodeComponent(sanitized)}';
   }
 
   /// Prepend backend base URL and uploads route for relative paths, safely encoded
   static String getFileUrl(String path) {
     return getSafeFileUrl(path);
+  }
+
+  /// Opens a sanitized document directly in the browser or external viewer.
+  ///
+  /// Web uses the requested browser target without creating an in-app viewer;
+  /// native platforms delegate to the system URL handler.
+  static Future<void> openInNewWindow(
+    String rawUrl, {
+    String target = '_blank',
+  }) async {
+    final sanitizedUrl = sanitizeDocumentUrl(rawUrl);
+    if (sanitizedUrl.isEmpty) return;
+
+    if (kIsWeb) {
+      try {
+        html.window.open(sanitizedUrl, target);
+        return;
+      } catch (e) {
+        debugPrint('Web document preview error: $e');
+      }
+    }
+
+    final uri = Uri.tryParse(sanitizedUrl);
+    if (uri != null) {
+      try {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (e) {
+        debugPrint('External document preview error: $e');
+      }
+    }
   }
 
   /// Converts a backend-relative media path into an absolute URL.
@@ -182,7 +244,9 @@ class DocumentViewerUtils {
         // Helper: fallback to window.open with fl_attachment URL so the
         // browser's native download manager handles the save.
         void webFallbackDownload() {
-          debugPrint("Web download: falling back to window.open with fl_attachment URL");
+          debugPrint(
+            "Web download: falling back to window.open with fl_attachment URL",
+          );
           try {
             html.window.open(encodedUrl, '_blank');
           } catch (_) {}
@@ -192,8 +256,11 @@ class DocumentViewerUtils {
               SnackBar(
                 content: Row(
                   children: [
-                    const Icon(Icons.download_rounded,
-                        color: Colors.white, size: 18),
+                    const Icon(
+                      Icons.download_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -240,8 +307,11 @@ class DocumentViewerUtils {
                   SnackBar(
                     content: Row(
                       children: [
-                        const Icon(Icons.check_circle_rounded,
-                            color: Colors.white, size: 18),
+                        const Icon(
+                          Icons.check_circle_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -267,7 +337,8 @@ class DocumentViewerUtils {
             }
           } else {
             debugPrint(
-                "Web download HTTP error: ${request.status} ${request.statusText}");
+              "Web download HTTP error: ${request.status} ${request.statusText}",
+            );
             // HTTP error — fall back to window.open
             webFallbackDownload();
           }
@@ -292,8 +363,11 @@ class DocumentViewerUtils {
               SnackBar(
                 content: Row(
                   children: [
-                    const Icon(Icons.download_rounded,
-                        color: Colors.white, size: 18),
+                    const Icon(
+                      Icons.download_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -569,6 +643,14 @@ String normalizeAndResolveUrl(String url) =>
 /// Safely resolves and fully URI-encodes any file path / URL.
 String getSafeFileUrl(String url) => DocumentViewerUtils.getSafeFileUrl(url);
 
+/// Sanitizes, cleans, and normalizes a document URL for safe viewing/download.
+String sanitizeDocumentUrl(String url, {bool forceDownload = false}) =>
+    DocumentViewerUtils.sanitizeDocumentUrl(url, forceDownload: forceDownload);
+
+/// Returns Google Docs embedded preview URL for iframe rendering.
+String getGoogleDocsIframeUrl(String url) =>
+    DocumentViewerUtils.getGoogleDocsIframeUrl(url);
+
 /// Opens a document for **preview** (view-only, no force-download).
 /// On web: opens in a new browser tab via [html.window.open].
 /// On native: opens via [url_launcher] in an external app / browser.
@@ -693,7 +775,11 @@ String formatResourceSize(dynamic rawSize, {String fallback = 'Document'}) {
     bytes = rawSize;
   } else if (rawSize is String) {
     final trimmed = rawSize.trim();
-    if (trimmed == '0' || trimmed == '0.0' || trimmed == '0 B' || trimmed == '0 MB' || trimmed.isEmpty) {
+    if (trimmed == '0' ||
+        trimmed == '0.0' ||
+        trimmed == '0 B' ||
+        trimmed == '0 MB' ||
+        trimmed.isEmpty) {
       return fallback;
     }
     final parsed = num.tryParse(trimmed);
@@ -719,4 +805,3 @@ String formatResourceSize(dynamic rawSize, {String fallback = 'Document'}) {
     return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
   }
 }
-

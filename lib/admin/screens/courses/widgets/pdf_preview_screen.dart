@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -25,7 +24,7 @@ class PDFPreviewScreen extends StatefulWidget {
     this.resourceType = '',
     this.publicId = '',
     this.downloadUrl = '',
-  }) : pdfUrl = getSafeFileUrl(pdfUrl);
+  }) : pdfUrl = DocumentViewerUtils.sanitizeDocumentUrl(pdfUrl);
 
   static void show(
     BuildContext context, {
@@ -36,7 +35,7 @@ class PDFPreviewScreen extends StatefulWidget {
     String publicId = '',
     String downloadUrl = '',
   }) {
-    final resolved = getSafeFileUrl(pdfUrl);
+    final resolved = DocumentViewerUtils.sanitizeDocumentUrl(pdfUrl);
     debugPrint('');
     debugPrint('========== DOCUMENT PREVIEW ==========');
     debugPrint('Title        : $title');
@@ -63,18 +62,7 @@ class PDFPreviewScreen extends StatefulWidget {
       return;
     }
 
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => PDFPreviewScreen(
-          pdfUrl: resolved,
-          title: title,
-          mimeType: mimeType,
-          resourceType: resourceType,
-          publicId: publicId,
-          downloadUrl: downloadUrl,
-        ),
-      ),
-    );
+    DocumentViewerUtils.openInNewWindow(resolved, target: '_blank');
   }
 
   @override
@@ -86,12 +74,35 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
   Uint8List? _pdfBytes;
   bool _isLoading = true;
   bool _loadFailed = false;
+  bool _hasAutoRouted = false;
   String _failureReason = '';
 
   @override
   void initState() {
     super.initState();
     _fetchPdfBytes();
+  }
+
+  void _handleBypassAutoRoute(String reason) {
+    if (!mounted) return;
+    final sanitizedUrl = DocumentViewerUtils.sanitizeDocumentUrl(widget.pdfUrl);
+    setState(() {
+      _loadFailed = true;
+      _failureReason = reason;
+      _isLoading = false;
+    });
+
+    if (!_hasAutoRouted) {
+      _hasAutoRouted = true;
+      debugPrint(
+        '[PDFPreviewScreen] Auto-routing broken inline viewer to browser/download: $sanitizedUrl',
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          openDocumentUrl(context, sanitizedUrl, title: widget.title);
+        }
+      });
+    }
   }
 
   Future<void> _fetchPdfBytes() async {
@@ -127,29 +138,19 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
                 _isLoading = false;
               });
             } else {
-              setState(() {
-                _loadFailed = true;
-                _failureReason = 'Empty response body from server.';
-                _isLoading = false;
-              });
+              _handleBypassAutoRoute('Empty response body from server.');
             }
           } else {
-            setState(() {
-              _loadFailed = true;
-              _failureReason = 'HTTP ${request.status}: ${request.statusText}';
-              _isLoading = false;
-            });
+            _handleBypassAutoRoute(
+              'HTTP ${request.status}: ${request.statusText}',
+            );
           }
         });
 
         request.onError.listen((_) {
-          if (!mounted) return;
-          setState(() {
-            _loadFailed = true;
-            _failureReason =
-                'Network error: Could not fetch PDF. The file may not be publicly accessible.';
-            _isLoading = false;
-          });
+          _handleBypassAutoRoute(
+            'Network/CORS policy restriction. Inline byte retrieval blocked.',
+          );
         });
 
         request.send();
@@ -158,10 +159,7 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
         final dio = Dio();
         final response = await dio.get<List<int>>(
           widget.pdfUrl,
-          options: Options(
-            responseType: ResponseType.bytes,
-            headers: headers,
-          ),
+          options: Options(responseType: ResponseType.bytes, headers: headers),
         );
 
         if (!mounted) return;
@@ -171,21 +169,14 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
             _isLoading = false;
           });
         } else {
-          setState(() {
-            _loadFailed = true;
-            _failureReason = 'HTTP ${response.statusCode}: Failed to fetch PDF.';
-            _isLoading = false;
-          });
+          _handleBypassAutoRoute(
+            'HTTP ${response.statusCode}: Failed to fetch PDF.',
+          );
         }
       }
     } catch (e) {
       debugPrint('[PDFPreview] Failed to fetch PDF bytes: $e');
-      if (!mounted) return;
-      setState(() {
-        _loadFailed = true;
-        _failureReason = e.toString();
-        _isLoading = false;
-      });
+      _handleBypassAutoRoute(e.toString());
     }
   }
 
@@ -193,23 +184,16 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
     debugPrint('[DocumentPreview] SfPdfViewer Load FAILED');
     debugPrint('  error=${details.error}');
     debugPrint('  description=${details.description}');
-    if (mounted) {
-      setState(() {
-        _loadFailed = true;
-        _failureReason = details.description.isNotEmpty
-            ? details.description
-            : details.error.toString();
-      });
-    }
+    _handleBypassAutoRoute(
+      details.description.isNotEmpty
+          ? details.description
+          : details.error.toString(),
+    );
   }
 
   void _openInNewTab() {
-    final url = widget.pdfUrl;
-    if (kIsWeb) {
-      html.window.open(url, '_blank');
-    } else {
-      openDocumentUrl(context, url, title: widget.title);
-    }
+    final sanitized = DocumentViewerUtils.sanitizeDocumentUrl(widget.pdfUrl);
+    openDocumentUrl(context, sanitized, title: widget.title);
   }
 
   void _download() {
@@ -288,14 +272,14 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
       body: _isLoading
           ? _buildLoadingState()
           : _loadFailed
-              ? _buildErrorState()
-              : SfPdfViewer.memory(
-                  _pdfBytes!,
-                  key: _pdfViewerKey,
-                  canShowScrollHead: false,
-                  canShowScrollStatus: false,
-                  onDocumentLoadFailed: _onPdfViewerLoadFailed,
-                ),
+          ? _buildErrorState()
+          : SfPdfViewer.memory(
+              _pdfBytes!,
+              key: _pdfViewerKey,
+              canShowScrollHead: false,
+              canShowScrollStatus: false,
+              onDocumentLoadFailed: _onPdfViewerLoadFailed,
+            ),
     );
   }
 
@@ -324,10 +308,7 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
           const SizedBox(height: 6),
           Text(
             widget.title,
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              color: AppColors.textLight,
-            ),
+            style: GoogleFonts.inter(fontSize: 12, color: AppColors.textLight),
             textAlign: TextAlign.center,
           ),
         ],
@@ -338,7 +319,7 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
   Widget _buildErrorState() {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
+        constraints: const BoxConstraints(maxWidth: 520),
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(
@@ -348,20 +329,40 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
                 width: 72,
                 height: 72,
                 decoration: BoxDecoration(
-                  color: Colors.red.shade50,
+                  color: const Color(0xFFEFF6FF),
                   shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFBFDBFE)),
                 ),
-                child: Icon(
-                  Icons.picture_as_pdf_rounded,
+                child: const Icon(
+                  Icons.open_in_new_rounded,
                   size: 36,
-                  color: Colors.red.shade400,
+                  color: Color(0xFF2563EB),
                 ),
               ),
               const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDBEAFE),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  'Inline Bypass Active',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF1E40AF),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               Text(
-                'Unable to preview this document.',
+                'Document Viewer Auto-Routed',
                 style: GoogleFonts.inter(
-                  fontSize: 17,
+                  fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
                 ),
@@ -369,9 +370,8 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                'The document could not be loaded inline. It may require authentication '
-                'or the file may not be publicly accessible on Cloudinary.\n\n'
-                'You can still open it in a new browser tab or download it directly.',
+                'The inline viewer encountered a CORS or browser loading policy restriction. '
+                'The document was automatically sanitized and routed to open seamlessly in a browser tab or download manager.',
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   color: AppColors.textMuted,
@@ -380,23 +380,23 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
                 textAlign: TextAlign.center,
               ),
               if (_failureReason.isNotEmpty) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.red.shade50,
+                    color: const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: Colors.red.shade200),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.info_outline,
+                      const Icon(
+                        Icons.info_outline_rounded,
                         size: 14,
-                        color: Colors.red.shade400,
+                        color: Color(0xFF64748B),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -404,7 +404,7 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
                           _failureReason,
                           style: GoogleFonts.inter(
                             fontSize: 11,
-                            color: Colors.red.shade700,
+                            color: const Color(0xFF475569),
                           ),
                         ),
                       ),
@@ -428,8 +428,8 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
                         horizontal: 16,
                         vertical: 12,
                       ),
-                      side: const BorderSide(color: Color(0xFF6366F1)),
-                      foregroundColor: const Color(0xFF6366F1),
+                      side: const BorderSide(color: Color(0xFF2563EB)),
+                      foregroundColor: const Color(0xFF2563EB),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -437,7 +437,7 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
                     onPressed: _download,
                     icon: const Icon(Icons.download_rounded, size: 16),
                     label: Text(
-                      'Download',
+                      'Download PDF',
                       style: GoogleFonts.inter(fontWeight: FontWeight.w600),
                     ),
                     style: FilledButton.styleFrom(
@@ -445,7 +445,7 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
                         horizontal: 16,
                         vertical: 12,
                       ),
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: const Color(0xFF2563EB),
                     ),
                   ),
                 ],
@@ -456,6 +456,7 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
                   setState(() {
                     _loadFailed = false;
                     _isLoading = true;
+                    _hasAutoRouted = false;
                     _failureReason = '';
                     _pdfBytes = null;
                   });
@@ -463,7 +464,7 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
                 },
                 icon: const Icon(Icons.refresh_rounded, size: 16),
                 label: Text(
-                  'Retry',
+                  'Retry Inline View',
                   style: GoogleFonts.inter(fontWeight: FontWeight.w600),
                 ),
                 style: TextButton.styleFrom(
@@ -509,7 +510,7 @@ class DocumentPreviewDialog extends StatefulWidget {
     String publicId = '',
     String downloadUrl = '',
   }) {
-    final resolved = getSafeFileUrl(url);
+    final resolved = DocumentViewerUtils.sanitizeDocumentUrl(url);
     debugPrint('');
     debugPrint('========== DOCUMENT PREVIEW (Dialog) ==========');
     debugPrint('Title        : $title');
@@ -536,17 +537,7 @@ class DocumentPreviewDialog extends StatefulWidget {
       return;
     }
 
-    showDialog(
-      context: context,
-      builder: (_) => DocumentPreviewDialog(
-        url: resolved,
-        title: title,
-        mimeType: mimeType,
-        resourceType: resourceType,
-        publicId: publicId,
-        downloadUrl: downloadUrl,
-      ),
-    );
+    DocumentViewerUtils.openInNewWindow(resolved, target: '_blank');
   }
 
   @override
@@ -558,12 +549,35 @@ class _DocumentPreviewDialogState extends State<DocumentPreviewDialog> {
   Uint8List? _pdfBytes;
   bool _isLoading = true;
   bool _loadFailed = false;
+  bool _hasAutoRouted = false;
   String _failureReason = '';
 
   @override
   void initState() {
     super.initState();
     _fetchPdfBytes();
+  }
+
+  void _handleBypassAutoRoute(String reason) {
+    if (!mounted) return;
+    final sanitizedUrl = DocumentViewerUtils.sanitizeDocumentUrl(widget.url);
+    setState(() {
+      _loadFailed = true;
+      _failureReason = reason;
+      _isLoading = false;
+    });
+
+    if (!_hasAutoRouted) {
+      _hasAutoRouted = true;
+      debugPrint(
+        '[DocumentPreviewDialog] Auto-routing broken inline viewer to browser/download: $sanitizedUrl',
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          openDocumentUrl(context, sanitizedUrl, title: widget.title);
+        }
+      });
+    }
   }
 
   Future<void> _fetchPdfBytes() async {
@@ -583,28 +597,19 @@ class _DocumentPreviewDialogState extends State<DocumentPreviewDialog> {
                 _isLoading = false;
               });
             } else {
-              setState(() {
-                _loadFailed = true;
-                _failureReason = 'Empty response from server.';
-                _isLoading = false;
-              });
+              _handleBypassAutoRoute('Empty response body from server.');
             }
           } else {
-            setState(() {
-              _loadFailed = true;
-              _failureReason = 'HTTP ${request.status}: ${request.statusText}';
-              _isLoading = false;
-            });
+            _handleBypassAutoRoute(
+              'HTTP ${request.status}: ${request.statusText}',
+            );
           }
         });
 
         request.onError.listen((_) {
-          if (!mounted) return;
-          setState(() {
-            _loadFailed = true;
-            _failureReason = 'Network error fetching PDF.';
-            _isLoading = false;
-          });
+          _handleBypassAutoRoute(
+            'Network/CORS policy restriction. Inline byte retrieval blocked.',
+          );
         });
 
         request.send();
@@ -621,51 +626,41 @@ class _DocumentPreviewDialogState extends State<DocumentPreviewDialog> {
             _isLoading = false;
           });
         } else {
-          setState(() {
-            _loadFailed = true;
-            _failureReason = 'HTTP ${response.statusCode}';
-            _isLoading = false;
-          });
+          _handleBypassAutoRoute('HTTP ${response.statusCode}');
         }
       }
     } catch (e) {
       debugPrint('[DocumentPreviewDialog] fetch error: $e');
-      if (!mounted) return;
-      setState(() {
-        _loadFailed = true;
-        _failureReason = e.toString();
-        _isLoading = false;
-      });
+      _handleBypassAutoRoute(e.toString());
     }
   }
 
   void _onLoadFailed(PdfDocumentLoadFailedDetails details) {
     debugPrint('[DocumentPreview Dialog] FAILED: ${details.description}');
-    if (mounted) {
-      setState(() {
-        _loadFailed = true;
-        _failureReason = details.description.isNotEmpty
-            ? details.description
-            : details.error.toString();
-      });
-    }
+    _handleBypassAutoRoute(
+      details.description.isNotEmpty
+          ? details.description
+          : details.error.toString(),
+    );
   }
 
   void _openInNewTab() {
-    if (kIsWeb) {
-      html.window.open(widget.url, '_blank');
-    } else {
-      openDocumentUrl(context, widget.url, title: widget.title);
-    }
+    final sanitized = DocumentViewerUtils.sanitizeDocumentUrl(widget.url);
+    openDocumentUrl(context, sanitized, title: widget.title);
   }
 
   void _download() {
     final fileName = widget.title.isNotEmpty ? widget.title : 'document.pdf';
-    final safeName =
-        fileName.toLowerCase().endsWith('.pdf') ? fileName : '$fileName.pdf';
+    final safeName = fileName.toLowerCase().endsWith('.pdf')
+        ? fileName
+        : '$fileName.pdf';
+    final targetUrl = DocumentViewerUtils.sanitizeDocumentUrl(
+      widget.downloadUrl.isNotEmpty ? widget.downloadUrl : widget.url,
+      forceDownload: true,
+    );
     downloadDocument(
       context,
-      widget.downloadUrl.isNotEmpty ? widget.downloadUrl : widget.url,
+      targetUrl,
       fileName: safeName,
       title: widget.title,
     );
@@ -729,19 +724,20 @@ class _DocumentPreviewDialogState extends State<DocumentPreviewDialog> {
                   ? const Center(
                       child: CircularProgressIndicator(
                         strokeWidth: 3,
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(AppColors.primary),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColors.primary,
+                        ),
                       ),
                     )
                   : _loadFailed
-                      ? _buildErrorBody()
-                      : SfPdfViewer.memory(
-                          _pdfBytes!,
-                          key: _pdfViewerKey,
-                          canShowScrollHead: false,
-                          canShowScrollStatus: false,
-                          onDocumentLoadFailed: _onLoadFailed,
-                        ),
+                  ? _buildErrorBody()
+                  : SfPdfViewer.memory(
+                      _pdfBytes!,
+                      key: _pdfViewerKey,
+                      canShowScrollHead: false,
+                      canShowScrollStatus: false,
+                      onDocumentLoadFailed: _onLoadFailed,
+                    ),
             ),
             // Footer
             Container(
@@ -827,18 +823,35 @@ class _DocumentPreviewDialogState extends State<DocumentPreviewDialog> {
             width: 64,
             height: 64,
             decoration: BoxDecoration(
-              color: Colors.red.shade50,
+              color: const Color(0xFFEFF6FF),
               shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFFBFDBFE)),
             ),
-            child: Icon(
-              Icons.picture_as_pdf_rounded,
+            child: const Icon(
+              Icons.open_in_new_rounded,
               size: 30,
-              color: Colors.red.shade400,
+              color: Color(0xFF2563EB),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFDBEAFE),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              'Inline Bypass Active',
+              style: GoogleFonts.inter(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF1E40AF),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           Text(
-            'Unable to preview this document.',
+            'Document Viewer Auto-Routed',
             style: GoogleFonts.inter(
               fontSize: 16,
               fontWeight: FontWeight.w700,
@@ -848,7 +861,8 @@ class _DocumentPreviewDialogState extends State<DocumentPreviewDialog> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Use "Open in New Tab" or "Download" to access the file.',
+            'The inline PDF viewer bypassed a CORS or browser loading restriction. '
+            'The document was auto-routed to launch in a browser tab or download manager.',
             style: GoogleFonts.inter(
               fontSize: 12,
               color: AppColors.textMuted,
@@ -861,15 +875,15 @@ class _DocumentPreviewDialogState extends State<DocumentPreviewDialog> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: Colors.red.shade50,
+                color: const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: Colors.red.shade200),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: Text(
                 _failureReason,
                 style: GoogleFonts.inter(
                   fontSize: 11,
-                  color: Colors.red.shade700,
+                  color: const Color(0xFF475569),
                 ),
                 textAlign: TextAlign.center,
               ),
