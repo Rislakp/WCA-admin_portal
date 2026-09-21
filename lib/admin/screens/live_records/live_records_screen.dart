@@ -384,35 +384,29 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
   }
 
   void _handleDownload(LiveRecordModel record) {
-    if (record.recordingFileUrl.isEmpty) return;
-    final resolvedUrl = DocumentViewerUtils.resolveUrl(record.recordingFileUrl);
-
-    if (kIsWeb) {
-      try {
-        final filename =
-            '${record.lessonTitle.replaceAll(RegExp(r'[^\w\s-]'), '_')}_recording.mp4';
-        final anchor = html.AnchorElement(href: resolvedUrl)
-          ..setAttribute('download', filename)
-          ..setAttribute('target', '_blank');
-        html.document.body?.children.add(anchor);
-        anchor.click();
-        anchor.remove();
-      } catch (_) {
-        html.window.open(resolvedUrl, '_blank');
+    if (record.recordingFileUrl.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No recording file available to download.'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       }
-    } else {
-      launchUrl(
-        Uri.parse(resolvedUrl),
-        mode: LaunchMode.externalApplication,
-      );
+      return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Downloading recording for "${record.lessonTitle}"...'),
-        backgroundColor: AppColors.primary,
-        behavior: SnackBarBehavior.floating,
-      ),
+    final filename =
+        '${record.lessonTitle.replaceAll(RegExp(r'[^\w\s-]'), '_')}_recording.mp4';
+
+    // Use the centralised download utility which handles blob download,
+    // fl_attachment Cloudinary URLs, CORS fallback, and snackbar feedback.
+    DocumentViewerUtils.downloadFile(
+      context,
+      record.recordingFileUrl,
+      fileName: filename,
+      title: record.lessonTitle,
     );
   }
 

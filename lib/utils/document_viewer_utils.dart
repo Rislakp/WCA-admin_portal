@@ -179,73 +179,142 @@ class DocumentViewerUtils {
           );
         }
 
-        // Fetch bytes via XMLHttpRequest to bypass cross-origin anchor limitations
+        // Helper: fallback to window.open with fl_attachment URL so the
+        // browser's native download manager handles the save.
+        void webFallbackDownload() {
+          debugPrint("Web download: falling back to window.open with fl_attachment URL");
+          try {
+            html.window.open(encodedUrl, '_blank');
+          } catch (_) {}
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).clearSnackBars();
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Row(
+                  children: [
+                    const Icon(Icons.download_rounded,
+                        color: Colors.white, size: 18),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        "Download started for '$resolvedFileName'.",
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                backgroundColor: const Color(0xFF1E293B),
+                behavior: SnackBarBehavior.floating,
+                duration: const Duration(seconds: 3),
+              ),
+            );
+          }
+        }
+
+        // Fetch bytes via XMLHttpRequest to bypass cross-origin anchor limitations.
+        // If the XHR fails (common for CORS-restricted Cloudinary URLs), we
+        // automatically fall back to window.open with the fl_attachment URL.
         final request = html.HttpRequest();
         request.open('GET', encodedUrl, async: true);
         request.responseType = 'blob';
 
         request.onLoad.listen((_) {
           if (request.status == 200 || request.status == 0) {
-            final blob = request.response as html.Blob;
-            final blobUrl = html.Url.createObjectUrlFromBlob(blob);
-            final anchor = html.AnchorElement(href: blobUrl)
-              ..download = resolvedFileName;
-            html.document.body?.children.add(anchor);
-            anchor.click();
-            anchor.remove();
-            html.Url.revokeObjectUrl(blobUrl);
+            try {
+              final blob = request.response as html.Blob;
+              final blobUrl = html.Url.createObjectUrlFromBlob(blob);
+              final anchor = html.AnchorElement(href: blobUrl)
+                ..download = resolvedFileName;
+              html.document.body?.children.add(anchor);
+              anchor.click();
+              anchor.remove();
+              html.Url.revokeObjectUrl(blobUrl);
 
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).clearSnackBars();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Row(
-                    children: [
-                      const Icon(Icons.check_circle_rounded,
-                          color: Colors.white, size: 18),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          "'$resolvedFileName' downloaded!",
-                          style: GoogleFonts.inter(
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).clearSnackBars();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Row(
+                      children: [
+                        const Icon(Icons.check_circle_rounded,
+                            color: Colors.white, size: 18),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            "'$resolvedFileName' downloaded successfully!",
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          overflow: TextOverflow.ellipsis,
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                    backgroundColor: const Color(0xFF10B981),
+                    behavior: SnackBarBehavior.floating,
+                    duration: const Duration(seconds: 3),
                   ),
-                  backgroundColor: const Color(0xFF10B981),
-                  behavior: SnackBarBehavior.floating,
-                  duration: const Duration(seconds: 3),
-                ),
-              );
+                );
+              }
+            } catch (e) {
+              debugPrint("Web blob anchor error: $e");
+              webFallbackDownload();
             }
           } else {
             debugPrint(
                 "Web download HTTP error: ${request.status} ${request.statusText}");
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).clearSnackBars();
-              _showErrorSnackBar(context,
-                  "Download failed: HTTP ${request.status}. Try 'Open in New Tab' instead.");
-            }
+            // HTTP error — fall back to window.open
+            webFallbackDownload();
           }
         });
 
         request.onError.listen((_) {
-          debugPrint("Web download network error");
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).clearSnackBars();
-            _showErrorSnackBar(context,
-                "Download failed due to a network error. Try 'Open in New Tab' instead.");
-          }
+          debugPrint("Web download CORS/network error — using fallback");
+          // CORS or network error — fall back to window.open
+          webFallbackDownload();
         });
 
         request.send();
         return;
       } catch (e) {
         debugPrint("Web blob download error: $e");
+        // Top-level catch — try the window.open fallback
+        try {
+          html.window.open(encodedUrl, '_blank');
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).clearSnackBars();
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Row(
+                  children: [
+                    const Icon(Icons.download_rounded,
+                        color: Colors.white, size: 18),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        "Download started for '$resolvedFileName'.",
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                backgroundColor: const Color(0xFF1E293B),
+                behavior: SnackBarBehavior.floating,
+                duration: const Duration(seconds: 3),
+              ),
+            );
+          }
+          return;
+        } catch (_) {}
       }
     }
 

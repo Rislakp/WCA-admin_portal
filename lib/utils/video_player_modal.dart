@@ -107,23 +107,17 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
 
   Future<void> _downloadVideo() async {
     if (_resolvedUrl.isEmpty) return;
-    if (kIsWeb) {
-      try {
-        final fileName = _resolvedUrl.split('/').last.split('?').first;
-        final anchor = html.AnchorElement(href: _resolvedUrl)
-          ..target = '_blank'
-          ..download =
-              fileName.isNotEmpty ? fileName : '${widget.title}.mp4';
-        html.document.body?.children.add(anchor);
-        anchor.click();
-        anchor.remove();
-        return;
-      } catch (_) {}
-    }
-    final uri = Uri.tryParse(_resolvedUrl);
-    if (uri != null && await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
+    final fileName = _resolvedUrl.split('/').last.split('?').first;
+    final resolvedFileName =
+        fileName.isNotEmpty ? fileName : '${widget.title}.mp4';
+    // Use the centralised download utility which handles blob download,
+    // fl_attachment Cloudinary URLs, CORS fallback, and snackbar feedback.
+    await DocumentViewerUtils.downloadFile(
+      context,
+      _resolvedUrl,
+      fileName: resolvedFileName,
+      title: widget.title,
+    );
   }
 
   @override
@@ -366,7 +360,7 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
           // Play / Pause
           ValueListenableBuilder(
             valueListenable: controller,
-            builder: (_, VideoPlayerValue value, __) => IconButton(
+            builder: (context, VideoPlayerValue value, child) => IconButton(
               icon: Icon(
                 value.isPlaying
                     ? Icons.pause_rounded
@@ -396,7 +390,7 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
           // Timestamp
           ValueListenableBuilder(
             valueListenable: controller,
-            builder: (_, VideoPlayerValue value, __) => Text(
+            builder: (context, VideoPlayerValue value, child) => Text(
               '${_fmt(value.position)} / ${_fmt(value.duration)}',
               style: GoogleFonts.inter(color: Colors.white, fontSize: 12),
             ),
@@ -405,7 +399,7 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
           // Volume mute / unmute
           ValueListenableBuilder(
             valueListenable: controller,
-            builder: (_, VideoPlayerValue value, __) => IconButton(
+            builder: (context, VideoPlayerValue value, child) => IconButton(
               icon: Icon(
                 value.volume > 0
                     ? Icons.volume_up_rounded
