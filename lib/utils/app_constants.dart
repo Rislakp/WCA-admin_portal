@@ -19,7 +19,6 @@ class AppConstants {
   static const List<String> statuses = [
     'Active',
     'Inactive',
-    'Trial',
     'Expired',
   ];
 

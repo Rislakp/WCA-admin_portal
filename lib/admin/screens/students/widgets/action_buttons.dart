@@ -56,13 +56,6 @@ class ActionButtons extends StatelessWidget {
           ),
           const SizedBox(width: 6),
         ],
-        _buildActionButton(
-          context: context,
-          icon: Icons.visibility_outlined,
-          color: const Color(0xFF3B82F6), // Blue
-          tooltip: 'View Exam Scores',
-          onPressed: onViewPressed,
-        ),
         const SizedBox(width: 6),
         _buildActionButton(
           context: context,

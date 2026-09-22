@@ -25,7 +25,6 @@ class _StudentFiltersState extends State<StudentFilters> {
   final List<String> _statuses = [
     'Active',
     'Inactive',
-    'Trial',
     'Expired',
   ];
 

@@ -29,11 +29,6 @@ class StatusChip extends StatelessWidget {
         textColor = const Color(0xFFB91C1C); // Red 700
         dotColor = const Color(0xFFEF4444); // Red 500
         break;
-      case 'trial':
-        bgColor = const Color(0xFFEFF6FF); // Blue 50
-        textColor = const Color(0xFF1D4ED8); // Blue 700
-        dotColor = const Color(0xFF3B82F6); // Blue 500
-        break;
       case 'inactive':
       default:
         bgColor = const Color(0xFFF9FAFB); // Gray 50

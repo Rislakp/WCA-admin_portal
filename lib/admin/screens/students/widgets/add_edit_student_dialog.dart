@@ -42,10 +42,10 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     'Quarterly',
     'Half Yearly',
     'Yearly',
-    'Trial',
+   
   ];
 
-  final List<String> _statuses = ['Active', 'Trial', 'Expired', 'Inactive'];
+  final List<String> _statuses = ['Active', 'Expired', 'Inactive'];
 
   List<String> get _uniqueSubscriptions => _subscriptions.toSet().toList();
   List<String> get _uniqueStatuses => _statuses.toSet().toList();
