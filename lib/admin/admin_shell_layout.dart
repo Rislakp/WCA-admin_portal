@@ -10,7 +10,6 @@ import 'models/admin_menu_item.dart';
 import 'providers/drawer_provider.dart';
 import 'screens/dashboard/dashboard_screen.dart';
 import 'screens/grandmocktest/exams_screen.dart';
-import 'package:homeopathy/admin/screens/unani/unani_placeholder_screen.dart';
 import 'widgets/common/admin_header.dart';
 import 'widgets/drawer/app_drawer.dart';
 import 'widgets/responsive/responsive_layout.dart';
@@ -101,8 +100,6 @@ class AdminShellLayout extends StatelessWidget {
         return const AdminDashboardScreen();
 
       // Academics
-      // case AdminMenuItem.teachers:
-      //   return const TeachersScreen();
       case AdminMenuItem.students:
         return const StudentsScreen();
          case AdminMenuItem.faculty:
@@ -111,24 +108,7 @@ class AdminShellLayout extends StatelessWidget {
         return const CourseManagementPage();
       case AdminMenuItem.liveRecords:
         return const LiveRecordsScreen();
-     
-      // // return const CoursesScreen();
 
-      // case AdminMenuItem.categories:
-      //   return const CategoriesScreen();
-      // case AdminMenuItem.videos:
-      //   return const VideosScreen();
-      // case AdminMenuItem.demoVideos:
-      //   return const DemoVideosScreen();
-      // case AdminMenuItem.liveClasses:
-      //   return const LiveClassesScreen();
-      // case AdminMenuItem.recordedClasses:
-      //   return const RecordedClassesScreen();
-
-      // case AdminMenuItem.notes:
-      //   return const NotesScreen();
-      // case AdminMenuItem.questionBank:
-      //   return const QuestionBankScreen();
       case AdminMenuItem.grandmocktest:
         return const GrandMockPage();
       case AdminMenuItem.testHistory:
@@ -136,42 +116,20 @@ class AdminShellLayout extends StatelessWidget {
       case AdminMenuItem.subscriptions:
         return const SubscriptionPlansScreen();
 
-      // Unani (Pure UI / Mock Mode - No API integration)
-      case AdminMenuItem.unaniCourses:
-      case AdminMenuItem.unaniLiveRecords:
+      // Unani 
+     // case AdminMenuItem.unaniCourses:
+     // return const unaniCoursesScreen();
       case AdminMenuItem.unaniExams:
+     // return const unaniExamsScreen();
       case AdminMenuItem.unaniTestHistory:
-        return UnaniPlaceholderScreen(menuItem: menuItem);
+      //  return const unaniTestHistoryScreen();
+      case AdminMenuItem.unaniRankHistory:
+       // return const unaniRangeHistoryScreen();
+        return const SizedBox.shrink();
 
-      // // User Management
-      // case AdminMenuItem.admins:
-      //   return const AdminsScreen();
-      // case AdminMenuItem.roles:
-      //   return const RolesScreen();
+      default:
+        return const SizedBox.shrink();
 
-      // Settings
-      // case AdminMenuItem.generalSettings:
-      //   return const GeneralSettingsScreen();
-      // case AdminMenuItem.branding:
-      //   return const BrandingScreen();
-      // case AdminMenuItem.appSettings:
-      //   return const AppSettingsScreen();
-      // case AdminMenuItem.emailSettings:
-      //   return const EmailSettingsScreen();
-      // case AdminMenuItem.smsSettings:
-      //   return const SmsSettingsScreen();
-      // case AdminMenuItem.paymentGateway:
-      //   return const PaymentGatewayScreen();
-      // case AdminMenuItem.firebase:
-      //   return const FirebaseScreen();
-      // case AdminMenuItem.apiKeys:
-      //   return const ApiKeysScreen();
-      // case AdminMenuItem.backup:
-      //   return const BackupScreen();
-      // case AdminMenuItem.security:
-      //   return const SecurityScreen();
-      // case AdminMenuItem.logs:
-      //   return const LogsScreen();
     }
   }
 }
