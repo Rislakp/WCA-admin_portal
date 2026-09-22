@@ -27,7 +27,7 @@ enum AdminMenuItem {
   unaniTestHistory(AdminMenuSection.unani, 'Test History', Icons.history),
   unaniRankHistory(AdminMenuSection.unani, 'Rank ', Icons.history);
   
-  // unaniRange(AdminMenuSection.unani,'Range', 'Range', Icons.rank_rounded);
+  // unaniRange(AdminMenuSection.unani,'Rank', 'Rank', Icons.rank_rounded);
 
   final AdminMenuSection section;
   final String label;
