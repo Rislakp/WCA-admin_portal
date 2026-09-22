@@ -52,13 +52,36 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   late String _currentStatus;
   bool _isTogglingPublish = false;
 
+  // Version history state
+  final List<Map<String, dynamic>> _versionHistory = [];
+
+  void _addVersionLog({
+    required String action,
+    required IconData icon,
+    String? time,
+    String? author,
+  }) {
+    if (!mounted) return;
+    setState(() {
+      _versionHistory.insert(0, {
+        'action': action,
+        'icon': icon,
+        'time': time ?? 'Just now',
+        'author': author ?? 'Super Admin',
+      });
+      if (_versionHistory.length > 25) {
+        _versionHistory.removeRange(25, _versionHistory.length);
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
-    _fetchModules();
     _currentStatus = widget.course.status.isNotEmpty
         ? widget.course.status
         : 'Published';
+    _fetchModules();
     _fetchCourseDemoVideos();
   }
 
@@ -262,6 +285,36 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       }
       if (mounted) {
         _modules = loadedModules;
+        if (_versionHistory.isEmpty) {
+          int totalLessons = 0;
+          for (var m in loadedModules) {
+            if (m['lessons'] is List) {
+              totalLessons += (m['lessons'] as List).length;
+            }
+          }
+          _versionHistory.addAll([
+            {
+              'action': 'Curriculum loaded: ${loadedModules.length} module(s), $totalLessons lesson(s)',
+              'icon': Icons.account_tree_outlined,
+              'time': 'Just now',
+              'author': 'System',
+            },
+            {
+              'action': 'Course initialized with status "$_currentStatus"',
+              'icon': Icons.verified_outlined,
+              'time': 'Recent',
+              'author': widget.course.instructor.isNotEmpty
+                  ? widget.course.instructor
+                  : 'Super Admin',
+            },
+            {
+              'action': 'Initial course setup (${widget.course.title})',
+              'icon': Icons.auto_stories_outlined,
+              'time': 'Initial release',
+              'author': 'Super Admin',
+            },
+          ]);
+        }
       }
     } catch (e) {
       debugPrint('Error loading modules: $e');
@@ -299,6 +352,14 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         });
 
         final isLive = _currentStatus.toLowerCase() == 'published';
+        _addVersionLog(
+          action: isLive
+              ? 'Published course to Student Portal'
+              : 'Set course to Draft mode (Hidden from portal)',
+          icon: isLive
+              ? Icons.check_circle_outline_rounded
+              : Icons.visibility_off_outlined,
+        );
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
@@ -844,34 +905,43 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                     key: ValueKey(
                       mod['id'] ?? mod['title'] ?? mod.hashCode.toString(),
                     ),
-                    margin: const EdgeInsets.only(bottom: 12),
+                    margin: const EdgeInsets.only(bottom: 20),
                     decoration: BoxDecoration(
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFF1F5F9)),
-                      boxShadow: AppColors.softShadow,
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.03),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
                     ),
                     child: ExpansionTile(
                       initiallyExpanded: true,
                       shape: const Border(),
                       collapsedShape: const Border(),
                       tilePadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
+                        horizontal: 20,
+                        vertical: 12,
                       ),
                       title: Text(
                         mod['title'],
                         style: AppTextStyles.titleSmall.copyWith(
                           color: AppColors.textPrimary,
                           fontWeight: FontWeight.w700,
-                          fontSize: 15,
+                          fontSize: 16,
                         ),
                       ),
-                      subtitle: Text(
-                        mod['subtitle'],
-                        style: AppTextStyles.caption.copyWith(
-                          color: AppColors.textMuted,
-                          fontSize: 12,
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text(
+                          mod['subtitle'],
+                          style: AppTextStyles.caption.copyWith(
+                            color: AppColors.textMuted,
+                            fontSize: 12.5,
+                          ),
                         ),
                       ),
                       trailing: LayoutBuilder(
@@ -896,55 +966,59 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                       builder: (context) => AddLessonDialog(
                                         courseId: widget.course.id,
                                         courseTitle: widget.course.title,
-                                initialModuleId: mod['id'],
-                                initialModuleTitle: mod['title'],
-                              ),
+                                        initialModuleId: mod['id'],
+                                        initialModuleTitle: mod['title'],
+                                      ),
+                                    );
+                                    if (success == true) {
+                                      _addVersionLog(
+                                        action: 'Added new lesson to module "${mod['title']}"',
+                                        icon: Icons.post_add_rounded,
+                                      );
+                                      await _fetchModules();
+                                      if (mounted) setState(() {});
+                                    }
+                                  },
+                                ),
+                                PopupMenuButton<String>(
+                                  icon: const Icon(
+                                    Icons.more_vert_rounded,
+                                    size: 20,
+                                    color: Color(0xFF4B5563),
+                                  ),
+                                  onSelected: (val) async {
+                                    if (val == 'edit') {
+                                      _showEditModuleDialog(mod);
+                                    } else if (val == 'delete') {
+                                      _showDeleteModuleDialog(mod);
+                                    }
+                                  },
+                                  itemBuilder: (context) => [
+                                    const PopupMenuItem(
+                                      value: 'edit',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.edit_outlined, size: 16, color: Color(0xFF4B5563)),
+                                          SizedBox(width: 8),
+                                          Text('Edit Module', style: TextStyle(fontSize: 13)),
+                                        ],
+                                      ),
+                                    ),
+                                    const PopupMenuItem(
+                                      value: 'delete',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFEF4444)),
+                                          SizedBox(width: 8),
+                                          Text('Delete Module', style: TextStyle(fontSize: 13, color: Color(0xFFEF4444))),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             );
-                            if (success == true) {
-                              await _fetchModules();
-                              if (mounted) setState(() {});
-                            }
-                          },
-                        ),
-                        PopupMenuButton<String>(
-                          icon: const Icon(
-                            Icons.more_vert_rounded,
-                            size: 20,
-                            color: Color(0xFF4B5563),
-                          ),
-                          onSelected: (val) async {
-                            if (val == 'edit') {
-                              _showEditModuleDialog(mod);
-                            } else if (val == 'delete') {
-                              _showDeleteModuleDialog(mod);
-                            }
-                          },
-                          itemBuilder: (context) => [
-                            const PopupMenuItem(
-                              value: 'edit',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.edit_outlined, size: 16, color: Color(0xFF4B5563)),
-                                  SizedBox(width: 8),
-                                  Text('Edit Module', style: TextStyle(fontSize: 13)),
-                                ],
-                              ),
-                            ),
-                            const PopupMenuItem(
-                              value: 'delete',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFEF4444)),
-                                  SizedBox(width: 8),
-                                  Text('Delete Module', style: TextStyle(fontSize: 13, color: Color(0xFFEF4444))),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    );
-                  }
+                          }
 
                           return Row(
                             mainAxisSize: MainAxisSize.min,
@@ -961,6 +1035,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                     ),
                                   );
                                   if (success == true) {
+                                    _addVersionLog(
+                                      action: 'Added new lesson to module "${mod['title']}"',
+                                      icon: Icons.post_add_rounded,
+                                    );
                                     await _fetchModules();
                                     if (mounted) setState(() {});
                                   }
@@ -1021,16 +1099,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       ),
                       children: [
                         Padding(
-                          padding: const EdgeInsets.only(
-                            left: 16,
-                            right: 16,
-                            bottom: 16,
-                            top: 4,
-                          ),
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
                           child: filteredLessons.isEmpty
                               ? Container(
                                   padding: const EdgeInsets.symmetric(
-                                    vertical: 20,
+                                    vertical: 24,
                                   ),
                                   child: Center(
                                     child: Column(
@@ -1043,7 +1116,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                         ),
                                         const SizedBox(height: 8),
                                         Text(
-                                          'No lessons available',
+                                          'No lessons available in this module',
                                           style: AppTextStyles.caption.copyWith(
                                             color: AppColors.textMuted,
                                             fontWeight: FontWeight.w600,
@@ -1058,7 +1131,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                   physics: const NeverScrollableScrollPhysics(),
                                   itemCount: filteredLessons.length,
                                   separatorBuilder: (context, index) =>
-                                      const SizedBox(height: 10),
+                                      const SizedBox(height: 12),
                                   itemBuilder: (context, idx) {
                                     final lesson = filteredLessons[idx];
                                     final lessonId = lesson['id'] as String;
@@ -1071,17 +1144,29 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                     return Container(
                                       key: ValueKey(lessonId),
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 10,
+                                        horizontal: 16,
+                                        vertical: 14,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFF8FAFC),
-                                        borderRadius: BorderRadius.circular(12),
+                                        color: isExpanded
+                                            ? Colors.white
+                                            : const Color(0xFFF8FAFC),
+                                        borderRadius: BorderRadius.circular(14),
                                         border: Border.all(
                                           color: isExpanded
                                               ? AppColors.primary
-                                              : const Color(0xFFF1F5F9),
+                                              : const Color(0xFFE2E8F0),
+                                          width: isExpanded ? 1.5 : 1,
                                         ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withValues(
+                                              alpha: isExpanded ? 0.04 : 0.015,
+                                            ),
+                                            blurRadius: 6,
+                                            offset: const Offset(0, 2),
+                                          ),
+                                        ],
                                       ),
                                       child: Column(
                                         crossAxisAlignment:
@@ -2492,8 +2577,6 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 
   // Right Sidebar: Course Details Side Panel (Demo Video, Progress, Version History, Quick Actions, Course Code)
   Widget _buildVersionHistorySidebar() {
-    final List<Map<String, dynamic>> timeline = [];
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2515,39 +2598,63 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                children: const [
-                  Icon(
-                    Icons.history_rounded,
-                    color: AppColors.primary,
-                    size: 20,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: const [
+                      Icon(
+                        Icons.history_rounded,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                      SizedBox(width: 10),
+                      Text(
+                        'Version History',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ],
                   ),
-                  SizedBox(width: 10),
-                  Text(
-                    'Version History',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: AppColors.textPrimary,
+                  if (_versionHistory.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${_versionHistory.length} events',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primary,
+                        ),
+                      ),
                     ),
-                  ),
                 ],
               ),
               const SizedBox(height: 14),
               const Divider(height: 1, color: Color(0xFFF1F5F9)),
               const SizedBox(height: 16),
 
-              if (timeline.isEmpty)
+              if (_versionHistory.isEmpty)
                 Center(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 20),
                     child: Column(
-                      children: [
+                      children: const [
                         Icon(
                           Icons.history_toggle_off_rounded,
                           size: 32,
                           color: AppColors.textMuted,
                         ),
-                        const SizedBox(height: 8),
+                        SizedBox(height: 8),
                         Text(
                           'No recent activity',
                           style: TextStyle(
@@ -2562,46 +2669,84 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               else
                 // Timeline Items
                 Column(
-                  children: timeline.map((item) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
+                  children: _versionHistory.asMap().entries.map((entry) {
+                    final index = entry.key;
+                    final item = entry.value;
+                    final isLast = index == _versionHistory.length - 1;
+
+                    return IntrinsicHeight(
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: const BoxDecoration(
-                              color: AppColors.primaryLight,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              item['icon'] as IconData,
-                              size: 14,
-                              color: AppColors.primary,
-                            ),
+                          Column(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: const BoxDecoration(
+                                  color: AppColors.primaryLight,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  (item['icon'] as IconData?) ??
+                                      Icons.history_rounded,
+                                  size: 14,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                              if (!isLast)
+                                Expanded(
+                                  child: Container(
+                                    width: 2,
+                                    margin: const EdgeInsets.symmetric(
+                                      vertical: 3,
+                                    ),
+                                    color: const Color(0xFFE2E8F0),
+                                  ),
+                                ),
+                            ],
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item['action'] as String,
-                                  style: AppTextStyles.bodySmall.copyWith(
-                                    color: AppColors.textPrimary,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 12.5,
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                bottom: isLast ? 0 : 16,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item['action'] as String,
+                                    style: AppTextStyles.bodySmall.copyWith(
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  item['time'] as String,
-                                  style: AppTextStyles.caption.copyWith(
-                                    color: AppColors.textMuted,
-                                    fontSize: 11,
+                                  const SizedBox(height: 2),
+                                  Row(
+                                    children: [
+                                      Text(
+                                        item['time'] as String,
+                                        style: AppTextStyles.caption.copyWith(
+                                          color: AppColors.textMuted,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                      if (item['author'] != null) ...[
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          '•  ${item['author']}',
+                                          style: AppTextStyles.caption.copyWith(
+                                            color: AppColors.textMuted,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -3666,6 +3811,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     );
 
     if ((result == true || result != null) && mounted) {
+      _addVersionLog(
+        action: 'Updated lesson details: "${lesson['title']}"',
+        icon: Icons.edit_note_rounded,
+      );
       await _fetchModules();
       setState(() {});
     }
@@ -3704,6 +3853,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             if (mounted) {
               if (lessonId.isNotEmpty) _deletedLessonIds.add(lessonId);
               if (lessonTitle.isNotEmpty) _deletedLessonIds.add(lessonTitle);
+
+              _addVersionLog(
+                action: 'Deleted lesson "$lessonTitle"',
+                icon: Icons.delete_outline_rounded,
+              );
 
               setState(() {
                 for (var mod in _modules) {
@@ -3817,7 +3971,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                 try {
                   if (widget.course.id.isNotEmpty) {
                     await CourseApiService().updateModule(
-                      courseId: widget.course.id,
+                       courseId: widget.course.id,
                       moduleId: mod['id'] ?? '',
                       moduleName: newTitle,
                     );
@@ -3825,6 +3979,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                 } catch (e) {
                   debugPrint('Error updating module API: $e');
                 }
+
+                _addVersionLog(
+                  action: 'Updated module: "$newTitle"',
+                  icon: Icons.drive_file_rename_outline_rounded,
+                );
 
                 setState(() {
                   mod['title'] = newTitle;
@@ -3900,6 +4059,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                     );
                   }
                   if (success) {
+                    final deletedTitle = mod['title'] ?? 'Module';
+                    _addVersionLog(
+                      action: 'Deleted module "$deletedTitle"',
+                      icon: Icons.delete_outline_rounded,
+                    );
+
                     setState(() {
                       _modules.removeWhere((m) => m['id'] == mod['id']);
                     });
@@ -3991,6 +4156,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       courseId: widget.course.id,
                       moduleName: moduleName,
                     );
+
+                    _addVersionLog(
+                      action: 'Created module "$moduleName"',
+                      icon: Icons.create_new_folder_outlined,
+                    );
+
                     await _fetchModules();
 
                     if (!_modules.any((m) => m['id'] == createdModule.id)) {

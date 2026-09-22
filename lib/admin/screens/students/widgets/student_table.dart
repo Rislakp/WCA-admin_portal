@@ -9,7 +9,7 @@ import 'student_mobile_card.dart';
 
 class StudentTable extends StatelessWidget {
   final List<StudentModel> students;
-  final Function(StudentModel) onView;
+  final Function(StudentModel)? onView;
   final Function(StudentModel) onEdit;
   final Function(StudentModel) onDelete;
   final Function(StudentModel)? onApprove;
@@ -20,7 +20,7 @@ class StudentTable extends StatelessWidget {
   const StudentTable({
     super.key,
     required this.students,
-    required this.onView,
+    this.onView,
     required this.onEdit,
     required this.onDelete,
     this.onApprove,
@@ -48,7 +48,7 @@ class StudentTable extends StatelessWidget {
           final isApproving = studentProvider.isStudentApproving(student.id);
           return StudentMobileCard(
             student: student,
-            onView: () => onView(student),
+            onView: onView != null ? () => onView!(student) : null,
             onEdit: () => onEdit(student),
             onDelete: () => onDelete(student),
             onApprove: onApprove != null ? () => onApprove!(student) : null,
@@ -93,11 +93,11 @@ class StudentTable extends StatelessWidget {
               dataRowMinHeight: 60,
               dataRowMaxHeight: 64,
               headingRowHeight: 52,
-              horizontalMargin: 20,
+              horizontalMargin: 24,
               columnSpacing: context.responsiveValue<double>(
-                mobile: 12,
-                tablet: 18,
-                desktop: 24,
+                mobile: 16,
+                tablet: 24,
+                desktop: 32,
               ),
               dividerThickness: 1,
               border: TableBorder(
@@ -112,7 +112,6 @@ class StudentTable extends StatelessWidget {
                 DataColumn(label: Text('Email', style: headerStyle)),
                 DataColumn(label: Text('Phone', style: headerStyle)),
                 DataColumn(label: Text('Course', style: headerStyle)),
-                DataColumn(label: Text('Score', style: headerStyle)),
                 DataColumn(label: Text('Subscription', style: headerStyle)),
                 DataColumn(label: Text('Status', style: headerStyle)),
                 DataColumn(label: Text('Actions', style: headerStyle)),
@@ -122,7 +121,7 @@ class StudentTable extends StatelessWidget {
                 return StudentRow.buildDataRow(
                   context,
                   student,
-                  onView: () => onView(student),
+                  onView: onView != null ? () => onView!(student) : null,
                   onEdit: () => onEdit(student),
                   onDelete: () => onDelete(student),
                   onApprove: onApprove != null ? () => onApprove!(student) : null,
@@ -203,4 +202,3 @@ class StudentTable extends StatelessWidget {
     );
   }
 }
-

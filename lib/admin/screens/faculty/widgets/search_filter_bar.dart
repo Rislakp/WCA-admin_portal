@@ -71,22 +71,7 @@ class _FacultySearchFilterBarState extends State<FacultySearchFilterBar> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildSearchField(provider),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(child: _buildDepartmentDropdown(provider)),
-                const SizedBox(width: 8),
-                Expanded(child: _buildStatusDropdown(provider)),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(child: _buildExportButton()),
-                const SizedBox(width: 8),
-                Expanded(child: _buildAddFacultyButton()),
-              ],
-            ),
+      
           ],
         ),
       );
@@ -107,11 +92,6 @@ class _FacultySearchFilterBarState extends State<FacultySearchFilterBar> {
             const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(child: _buildDepartmentDropdown(provider)),
-                const SizedBox(width: 12),
-                Expanded(child: _buildStatusDropdown(provider)),
-                const SizedBox(width: 12),
-                _buildExportButton(),
                 const SizedBox(width: 12),
                 _buildAddFacultyButton(),
               ],
@@ -142,21 +122,7 @@ class _FacultySearchFilterBarState extends State<FacultySearchFilterBar> {
             flex: 4,
             child: _buildSearchField(provider),
           ),
-          const SizedBox(width: 12),
-          // Department Filter
-          SizedBox(
-            width: 200,
-            child: _buildDepartmentDropdown(provider),
-          ),
-          const SizedBox(width: 12),
-          // Status Filter
-          SizedBox(
-            width: 160,
-            child: _buildStatusDropdown(provider),
-          ),
-          const SizedBox(width: 12),
-          // Export Button
-          _buildExportButton(),
+        
           const SizedBox(width: 12),
           // Add Faculty Button
           _buildAddFacultyButton(),
@@ -205,132 +171,7 @@ class _FacultySearchFilterBarState extends State<FacultySearchFilterBar> {
     );
   }
 
-  Widget _buildDepartmentDropdown(FacultyProvider provider) {
-    return SizedBox(
-      height: 46,
-      child: DropdownButtonFormField<String>(
-        value: provider.selectedDepartment,
-        isExpanded: true,
-        decoration: InputDecoration(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-          filled: true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-          ),
-        ),
-        items: _departments.map((dept) {
-          return DropdownMenuItem<String>(
-            value: dept,
-            child: Text(
-              dept,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16, color: Color(0xFF374151)),
-            ),
-          );
-        }).toList(),
-        onChanged: (val) {
-          if (val != null) provider.filterDepartment(val);
-        },
-      ),
-    );
-  }
-
-  Widget _buildStatusDropdown(FacultyProvider provider) {
-    return SizedBox(
-      height: 46,
-      child: DropdownButtonFormField<String>(
-        value: provider.selectedStatus,
-        isExpanded: true,
-        decoration: InputDecoration(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-          filled: true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-          ),
-        ),
-        items: _statuses.map((status) {
-          Color? dotColor;
-          switch (status.toLowerCase()) {
-            case 'active':
-              dotColor = const Color(0xFF10B981);
-              break;
-            case 'on leave':
-              dotColor = const Color(0xFFF59E0B);
-              break;
-            case 'inactive':
-              dotColor = const Color(0xFF9CA3AF);
-              break;
-          }
-
-          return DropdownMenuItem<String>(
-            value: status,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (dotColor != null) ...[
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Text(
-                  status,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 16, color: Color(0xFF374151)),
-                ),
-              ],
-            ),
-          );
-        }).toList(),
-        onChanged: (val) {
-          if (val != null) provider.filterStatus(val);
-        },
-      ),
-    );
-  }
-
-  Widget _buildExportButton() {
-    return OutlinedButton.icon(
-      onPressed: widget.onExportPressed,
-      icon: const Icon(Icons.download_rounded, size: 18, color: Color(0xFF374151)),
-      label: const Text(
-        'Export',
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF374151)),
-      ),
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 46),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        side: const BorderSide(color: Color(0xFFD1D5DB)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        backgroundColor: Colors.white,
-      ),
-    );
-  }
-
+ 
   Widget _buildAddFacultyButton() {
     return ElevatedButton.icon(
       onPressed: widget.onAddFacultyPressed,

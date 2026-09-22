@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 class ActionButtons extends StatelessWidget {
-  final VoidCallback onViewPressed;
+  final VoidCallback? onViewPressed;
   final VoidCallback onEditPressed;
   final VoidCallback onDeletePressed;
   final VoidCallback? onApprovePressed;
@@ -10,7 +10,7 @@ class ActionButtons extends StatelessWidget {
 
   const ActionButtons({
     super.key,
-    required this.onViewPressed,
+    this.onViewPressed,
     required this.onEditPressed,
     required this.onDeletePressed,
     this.onApprovePressed,
@@ -56,7 +56,16 @@ class ActionButtons extends StatelessWidget {
           ),
           const SizedBox(width: 6),
         ],
-        const SizedBox(width: 6),
+        if (onViewPressed != null) ...[
+          _buildActionButton(
+            context: context,
+            icon: Icons.visibility_outlined,
+            color: const Color(0xFF3B82F6), // Blue
+            tooltip: 'View Details',
+            onPressed: onViewPressed!,
+          ),
+          const SizedBox(width: 6),
+        ],
         _buildActionButton(
           context: context,
           icon: Icons.edit_outlined,

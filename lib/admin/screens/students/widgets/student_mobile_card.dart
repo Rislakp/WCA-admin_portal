@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../model/student_model.dart';
 import 'status_chip.dart';
 import 'action_buttons.dart';
 import 'student_row.dart';
-import 'view_student_scores_dialog.dart';
 
 class StudentMobileCard extends StatelessWidget {
   final StudentModel student;
-  final VoidCallback onView;
+  final VoidCallback? onView;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback? onApprove;
@@ -17,13 +17,35 @@ class StudentMobileCard extends StatelessWidget {
   const StudentMobileCard({
     super.key,
     required this.student,
-    required this.onView,
+    this.onView,
     required this.onEdit,
     required this.onDelete,
     this.onApprove,
     this.onReject,
     this.isApproving = false,
   });
+
+  static void _copyToClipboard(BuildContext context, String text, String label) {
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.check_circle_outline_rounded, color: Colors.white, size: 18),
+            const SizedBox(width: 8),
+            Text('$label copied to clipboard'),
+          ],
+        ),
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF1E293B),
+        width: 320,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +90,7 @@ class StudentMobileCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      SelectableText(
                         student.name,
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
@@ -77,12 +99,37 @@ class StudentMobileCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        student.email,
-                        style: TextStyle(
-                          color: secondaryTextColor,
-                          fontSize: 14,
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: SelectableText(
+                              student.email,
+                              style: TextStyle(
+                                color: secondaryTextColor,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                          if (student.email.trim().isNotEmpty) ...[
+                            const SizedBox(width: 4),
+                            Tooltip(
+                              message: 'Copy Email',
+                              child: InkWell(
+                                onTap: () => _copyToClipboard(context, student.email, 'Email'),
+                                borderRadius: BorderRadius.circular(4),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4.0),
+                                  child: Icon(
+                                    Icons.copy_rounded,
+                                    size: 13,
+                                    color: secondaryTextColor.withValues(alpha: 0.7),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),
@@ -91,41 +138,9 @@ class StudentMobileCard extends StatelessWidget {
               ],
             ),
             Divider(height: 24, color: dividerColor),
-            _buildInfoRow(context, 'Phone', student.phone),
+            _buildCopyableInfoRow(context, 'Phone', student.phone),
             const SizedBox(height: 8),
             _buildInfoRow(context, 'Course', student.course, isHighlight: true),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Score',
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: secondaryTextColor,
-                  ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => ViewStudentScoresDialog.show(context, student),
-                  icon: const Icon(Icons.visibility_outlined, size: 14, color: Color(0xFF3B82F6)),
-                  label: const Text(
-                    'View Scores',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF3B82F6),
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    side: const BorderSide(color: Color(0xFF3B82F6)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                    minimumSize: const Size(60, 28),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                ),
-              ],
-            ),
             const SizedBox(height: 8),
             _buildInfoRow(context, 'Subscription', student.subscription, isBadge: true),
             Divider(height: 24, color: dividerColor),
@@ -141,7 +156,6 @@ class StudentMobileCard extends StatelessWidget {
                   ),
                 ),
                 ActionButtons(
-                  onViewPressed: onView,
                   onEditPressed: onEdit,
                   onDeletePressed: onDelete,
                   onApprovePressed: onApprove,
@@ -153,6 +167,55 @@ class StudentMobileCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildCopyableInfoRow(BuildContext context, String label, String value) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF4B5563);
+    final labelColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280);
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 15,
+            color: labelColor,
+          ),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SelectableText(
+              value,
+              style: TextStyle(
+                color: secondaryTextColor,
+                fontSize: 15,
+              ),
+            ),
+            if (value.trim().isNotEmpty) ...[
+              const SizedBox(width: 4),
+              Tooltip(
+                message: 'Copy $label',
+                child: InkWell(
+                  onTap: () => _copyToClipboard(context, value, label),
+                  borderRadius: BorderRadius.circular(4),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4.0),
+                    child: Icon(
+                      Icons.copy_rounded,
+                      size: 14,
+                      color: secondaryTextColor.withValues(alpha: 0.7),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
     );
   }
 
@@ -207,4 +270,3 @@ class StudentMobileCard extends StatelessWidget {
     );
   }
 }
-

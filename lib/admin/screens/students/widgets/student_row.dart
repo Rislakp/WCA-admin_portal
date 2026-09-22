@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../model/student_model.dart';
 import 'status_chip.dart';
 import 'action_buttons.dart';
-import 'view_student_scores_dialog.dart';
 
 class StudentRow {
   static Color getAvatarBgColor(String name) {
@@ -18,10 +18,32 @@ class StudentRow {
     return colors[hash.abs() % colors.length];
   }
 
+  static void _copyToClipboard(BuildContext context, String text, String label) {
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.check_circle_outline_rounded, color: Colors.white, size: 18),
+            const SizedBox(width: 8),
+            Text('$label copied to clipboard'),
+          ],
+        ),
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF1E293B),
+        width: 320,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+  }
+
   static DataRow buildDataRow(
     BuildContext context,
     StudentModel student, {
-    required VoidCallback onView,
+    VoidCallback? onView,
     required VoidCallback onEdit,
     required VoidCallback onDelete,
     VoidCallback? onApprove,
@@ -55,7 +77,7 @@ class StudentRow {
         ),
         // Name
         DataCell(
-          Text(
+          SelectableText(
             student.name,
             style: TextStyle(
               fontWeight: FontWeight.w600,
@@ -66,22 +88,68 @@ class StudentRow {
         ),
         // Email
         DataCell(
-          Text(
-            student.email,
-            style: TextStyle(
-              color: secondaryTextColor,
-              fontSize: 16,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SelectableText(
+                student.email,
+                style: TextStyle(
+                  color: secondaryTextColor,
+                  fontSize: 16,
+                ),
+              ),
+              if (student.email.trim().isNotEmpty) ...[
+                const SizedBox(width: 6),
+                Tooltip(
+                  message: 'Copy Email',
+                  child: InkWell(
+                    onTap: () => _copyToClipboard(context, student.email, 'Email'),
+                    borderRadius: BorderRadius.circular(4),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4.0),
+                      child: Icon(
+                        Icons.copy_rounded,
+                        size: 15,
+                        color: secondaryTextColor.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
         // Phone
         DataCell(
-          Text(
-            student.phone,
-            style: TextStyle(
-              color: secondaryTextColor,
-              fontSize: 16,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SelectableText(
+                student.phone,
+                style: TextStyle(
+                  color: secondaryTextColor,
+                  fontSize: 16,
+                ),
+              ),
+              if (student.phone.trim().isNotEmpty) ...[
+                const SizedBox(width: 6),
+                Tooltip(
+                  message: 'Copy Phone',
+                  child: InkWell(
+                    onTap: () => _copyToClipboard(context, student.phone, 'Phone number'),
+                    borderRadius: BorderRadius.circular(4),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4.0),
+                      child: Icon(
+                        Icons.copy_rounded,
+                        size: 15,
+                        color: secondaryTextColor.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
         // Course
@@ -92,35 +160,6 @@ class StudentRow {
               color: primaryTextColor,
               fontWeight: FontWeight.w500,
               fontSize: 16,
-            ),
-          ),
-        ),
-        // Score
-        DataCell(
-          OutlinedButton.icon(
-            onPressed: () => ViewStudentScoresDialog.show(context, student),
-            icon: const Icon(
-              Icons.visibility_outlined,
-              size: 14,
-              color: Color(0xFF3B82F6),
-            ),
-            label: const Text(
-              'View',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF3B82F6),
-              ),
-            ),
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              side: const BorderSide(color: Color(0xFF3B82F6), width: 1),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
-              ),
-              backgroundColor: const Color(0xFF3B82F6).withValues(alpha: 0.04),
-              minimumSize: const Size(64, 30),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
           ),
         ),
@@ -149,7 +188,6 @@ class StudentRow {
         // Actions
         DataCell(
           ActionButtons(
-            onViewPressed: onView,
             onEditPressed: onEdit,
             onDeletePressed: onDelete,
             onApprovePressed: onApprove,
@@ -161,4 +199,3 @@ class StudentRow {
     );
   }
 }
-
