@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../services/student_api_service.dart';
 import '../../../service/course/course_api_service.dart';
 
 class CourseProvider extends ChangeNotifier {
@@ -60,6 +61,34 @@ class CourseProvider extends ChangeNotifier {
     try {
       final response = await _apiService.getCourses();
       _allCourses = response;
+
+      // Sync real student counts from StudentApiService
+      try {
+        final students = await StudentApiService().fetchStudents();
+        if (students.isNotEmpty) {
+          final Map<String, int> counts = {};
+          for (final s in students) {
+            final courseName = s.course.trim().toLowerCase();
+            final courseId = s.enrolledCourse.id.trim().toLowerCase();
+            if (courseName.isNotEmpty) {
+              counts[courseName] = (counts[courseName] ?? 0) + 1;
+            }
+            if (courseId.isNotEmpty) {
+              counts[courseId] = (counts[courseId] ?? 0) + 1;
+            }
+          }
+
+          _allCourses = _allCourses.map((c) {
+            final countByName = counts[c.title.trim().toLowerCase()] ?? 0;
+            final countById = counts[c.id.trim().toLowerCase()] ?? 0;
+            final realCount = countByName > countById ? countByName : countById;
+            return c.copyWith(students: realCount > c.students ? realCount : c.students);
+          }).toList();
+        }
+      } catch (e) {
+        debugPrint('Note: Could not calculate student count from StudentApiService: $e');
+      }
+
       _applyFilters();
     } catch (e) {
       debugPrint('Error loading courses: $e');

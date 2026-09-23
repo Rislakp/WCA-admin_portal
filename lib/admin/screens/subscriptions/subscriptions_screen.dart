@@ -36,6 +36,7 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<SubscriptionPlanProvider>();
+    final messenger = ScaffoldMessenger.of(context);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF9F6F3), // warm cream section bg
@@ -56,7 +57,7 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
                   transitionBuilder: (child, animation) {
                     return FadeTransition(opacity: animation, child: child);
                   },
-                  child: _buildBody(provider),
+                  child: _buildBody(provider, messenger),
                 ),
               ),
             ],
@@ -66,7 +67,7 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
     );
   }
 
-  Widget _buildBody(SubscriptionPlanProvider provider) {
+  Widget _buildBody(SubscriptionPlanProvider provider, ScaffoldMessengerState messenger) {
     if (provider.isLoading) {
       return const LoadingWidget(
         key: ValueKey('loading'),
@@ -83,7 +84,7 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
             builder: (ctx) => AddSubscriptionDialog(
               onSave: (newPlan) {
                 _fetchSubscriptionPlans();
-                ScaffoldMessenger.of(context).showSnackBar(
+                messenger.showSnackBar(
                   SnackBar(
                     content: Text(
                       'Subscription plan "${newPlan.planName}" added successfully!',
@@ -118,15 +119,15 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: 24,
             mainAxisSpacing: 24,
-            mainAxisExtent: 490, // unified fixed height — all cards identical
+            mainAxisExtent: 530, // ample fixed height ensuring bottom action bar is fully visible
           ),
-          itemBuilder: (context, index) {
+          itemBuilder: (gridCtx, index) {
             final plan = provider.plans[index];
             return SubscriptionCard(
               plan: plan,
               onUpdate: (updated) {
                 provider.updatePlan(updated);
-                ScaffoldMessenger.of(context).showSnackBar(
+                messenger.showSnackBar(
                   SnackBar(
                     content: Text(
                       'Plan "${updated.planName}" updated successfully!',
@@ -140,32 +141,28 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
               onDelete: (deleted) async {
                 try {
                   await provider.deletePlanApi(deleted.id);
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Plan "${deleted.planName}" deleted successfully!',
-                          style: GoogleFonts.inter(),
-                        ),
-                        backgroundColor: const Color(0xFFEF4444),
-                        behavior: SnackBarBehavior.floating,
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Plan "${deleted.planName}" deleted successfully!',
+                        style: GoogleFonts.inter(),
                       ),
-                    );
-                  }
+                      backgroundColor: const Color(0xFFEF4444),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
                 } catch (e) {
-                  if (context.mounted) {
-                    final errorMsg = e.toString().replaceAll('Exception: ', '');
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Failed to delete plan: $errorMsg',
-                          style: GoogleFonts.inter(),
-                        ),
-                        backgroundColor: const Color(0xFFEF4444),
-                        behavior: SnackBarBehavior.floating,
+                  final errorMsg = e.toString().replaceAll('Exception: ', '');
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Failed to delete plan: $errorMsg',
+                        style: GoogleFonts.inter(),
                       ),
-                    );
-                  }
+                      backgroundColor: const Color(0xFFEF4444),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
                 }
               },
             );

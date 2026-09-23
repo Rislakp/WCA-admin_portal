@@ -34,6 +34,7 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
   late bool _isActive;
   bool _isSubmitting = false;
 
+  int? _editingFeatureIndex;
   final List<String> _features = [];
   static const List<String> _validFrequencies = [
     'Monthly',
@@ -102,18 +103,36 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
     });
   }
 
-  void _addFeature() {
+  void _startEditingFeature(int index) {
+    setState(() {
+      _editingFeatureIndex = index;
+      _featureInputController.text = _features[index];
+    });
+  }
+
+  void _addOrUpdateFeature() {
     final text = _featureInputController.text.trim();
-    if (text.isNotEmpty) {
-      setState(() {
+    if (text.isEmpty) return;
+
+    setState(() {
+      if (_editingFeatureIndex != null && _editingFeatureIndex! < _features.length) {
+        _features[_editingFeatureIndex!] = text;
+        _editingFeatureIndex = null;
+      } else {
         _features.add(text);
-        _featureInputController.clear();
-      });
-    }
+      }
+      _featureInputController.clear();
+    });
   }
 
   void _removeFeature(int index) {
     setState(() {
+      if (_editingFeatureIndex == index) {
+        _editingFeatureIndex = null;
+        _featureInputController.clear();
+      } else if (_editingFeatureIndex != null && _editingFeatureIndex! > index) {
+        _editingFeatureIndex = _editingFeatureIndex! - 1;
+      }
       _features.removeAt(index);
     });
   }
@@ -121,9 +140,12 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
   Future<void> _submit() async {
     if (_isSubmitting) return;
 
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+
     if (_formKey.currentState!.validate()) {
       if (_features.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(
             content: Text(
               'Please add at least one feature for this plan.',
@@ -138,7 +160,7 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
 
       final String planId = widget.plan.id.trim();
       if (planId.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(
             content: Text(
               'Invalid plan ID provided for update.',
@@ -155,8 +177,6 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
         _isSubmitting = true;
       });
 
-      // 1. Capture the dialog's navigator pop reference safely BEFORE any async gaps
-      final navigator = Navigator.of(context);
       final provider = context.read<SubscriptionPlanProvider>();
 
       // 2. Extract form values for the API payload
@@ -182,17 +202,29 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
         // 3. Perform the network request inside the try block
         final updatedPlan = await provider.updatePlanApi(planId, updatedData);
 
+        if (!mounted) return;
+
         // 4. Safely close the dialog using the captured navigator reference
         navigator.pop();
 
         // 5. Trigger screen's refresh method/callback
         widget.onUpdate(updatedPlan);
       } catch (e) {
-        // 6. Reset submitting state without showing misleading red error banners
+        // 6. Reset submitting state and show feedback
         if (mounted) {
           setState(() {
             _isSubmitting = false;
           });
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                'Failed to update subscription plan: ${e.toString().replaceAll('Exception: ', '')}',
+                style: GoogleFonts.inter(),
+              ),
+              backgroundColor: const Color(0xFFEF4444),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
         }
       }
     }
@@ -461,7 +493,7 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                       ),
                       const SizedBox(height: 8),
 
-                      // Feature Input & Add Button Row
+                      // Feature Input & Add/Update Button Row
                       Row(
                         children: [
                           Expanded(
@@ -473,15 +505,19 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                                 hint: 'e.g. Access to live webinars & recordings',
                                 icon: Icons.check_circle_outline_rounded,
                               ),
-                              onFieldSubmitted: (_) => _addFeature(),
+                              onFieldSubmitted: (_) => _addOrUpdateFeature(),
                             ),
                           ),
                           const SizedBox(width: 10),
                           ElevatedButton.icon(
-                            onPressed: _addFeature,
-                            icon: const Icon(Icons.add_rounded, size: 18, color: Colors.white),
+                            onPressed: _addOrUpdateFeature,
+                            icon: Icon(
+                              _editingFeatureIndex != null ? Icons.check_rounded : Icons.add_rounded,
+                              size: 18,
+                              color: Colors.white,
+                            ),
                             label: Text(
-                              'Add Feature',
+                              _editingFeatureIndex != null ? 'Update Feature' : 'Add Feature',
                               style: GoogleFonts.inter(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
@@ -489,7 +525,7 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                               ),
                             ),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
+                              backgroundColor: _editingFeatureIndex != null ? const Color(0xFF10B981) : AppColors.primary,
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
@@ -512,13 +548,19 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                           ),
                           child: Column(
                             children: List.generate(_features.length, (index) {
+                              final isCurrentlyEditing = _editingFeatureIndex == index;
                               return Container(
                                 margin: EdgeInsets.only(bottom: index == _features.length - 1 ? 0 : 8),
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                 decoration: BoxDecoration(
-                                  color: theme.cardColor,
+                                  color: isCurrentlyEditing
+                                      ? (isDark ? const Color(0xFF90CAF9).withValues(alpha: 0.15) : AppColors.primary.withValues(alpha: 0.08))
+                                      : theme.cardColor,
                                   borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: theme.dividerColor),
+                                  border: Border.all(
+                                    color: isCurrentlyEditing ? (isDark ? const Color(0xFF90CAF9) : AppColors.primary) : theme.dividerColor,
+                                    width: isCurrentlyEditing ? 1.4 : 1.0,
+                                  ),
                                 ),
                                 child: Row(
                                   children: [
@@ -534,10 +576,19 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
                                         style: GoogleFonts.inter(
                                           fontSize: 13.5,
                                           color: theme.colorScheme.onSurface,
-                                          fontWeight: FontWeight.w500,
+                                          fontWeight: isCurrentlyEditing ? FontWeight.w700 : FontWeight.w500,
                                         ),
                                       ),
                                     ),
+                                    IconButton(
+                                      onPressed: () => _startEditingFeature(index),
+                                      icon: const Icon(Icons.edit_outlined, size: 18),
+                                      color: isDark ? const Color(0xFF90CAF9) : AppColors.primary,
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(),
+                                      tooltip: 'Edit feature',
+                                    ),
+                                    const SizedBox(width: 10),
                                     IconButton(
                                       onPressed: () => _removeFeature(index),
                                       icon: const Icon(Icons.delete_outline_rounded, size: 18),

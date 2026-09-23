@@ -696,7 +696,7 @@ class CourseApiService {
     final headers = await _getAuthHeaders();
     final Map<String, dynamic> bodyData = {
       'courseTitle': title,
-      'instructor': instr,
+      if (instr.isNotEmpty) 'instructor': instr,
       'price': p,
       'duration': dur,
       'category': cat,

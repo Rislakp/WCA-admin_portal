@@ -136,6 +136,37 @@ class CourseModel {
       }
     }
 
+    int studentCount = 0;
+    for (final key in const [
+      'students',
+      'studentsCount',
+      'students_count',
+      'studentCount',
+      'student_count',
+      'enrolledStudents',
+      'enrolled_students',
+      'enrollmentCount',
+      'enrollment_count',
+      'enrollments',
+      'enrolledCount',
+      'enrolled_count',
+    ]) {
+      final val = json[key];
+      if (val is num) {
+        studentCount = val.toInt();
+        break;
+      } else if (val is List) {
+        studentCount = val.length;
+        break;
+      } else if (val is String) {
+        final parsed = int.tryParse(val.trim());
+        if (parsed != null) {
+          studentCount = parsed;
+          break;
+        }
+      }
+    }
+
     return CourseModel(
       id: (json['courseId'] ?? json['id'] ?? json['_id'] ?? '') as String,
       title: (json['courseTitle'] ?? json['title'] ?? json['name'] ?? '') as String,
@@ -143,7 +174,7 @@ class CourseModel {
       category: (json['category'] ?? '') as String,
       price: (json['price'] as num?)?.toDouble() ?? 0.0,
       duration: (json['duration'] ?? '') as String,
-      students: (json['students'] as num?)?.toInt() ?? 0,
+      students: studentCount,
       status: (json['status'] ?? '') as String,
       description: (json['description'] ?? '') as String,
       image: (json['image'] ?? '') as String,

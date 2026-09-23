@@ -231,15 +231,13 @@ class FacultyBody extends StatelessWidget {
       );
     }
 
-    return SingleChildScrollView(
-      child: FacultyTable(
-        facultyList: provider.facultyList,
-        onView: (faculty) => _showViewFacultyDialog(context, faculty),
-        onEdit: (faculty) => _showEditFacultyDialog(context, faculty),
-        onDelete: (faculty) => _showDeleteConfirmation(context, faculty),
-        onStatusTap: (faculty) => _showViewFacultyDialog(context, faculty),
-        onClearFilters: () => provider.resetFilters(),
-      ),
+    return FacultyTable(
+      facultyList: provider.facultyList,
+      onView: (faculty) => _showViewFacultyDialog(context, faculty),
+      onEdit: (faculty) => _showEditFacultyDialog(context, faculty),
+      onDelete: (faculty) => _showDeleteConfirmation(context, faculty),
+      onStatusTap: (faculty) => _showViewFacultyDialog(context, faculty),
+      onClearFilters: () => provider.resetFilters(),
     );
   }
 }

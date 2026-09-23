@@ -144,13 +144,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                         onSaved: (v) => _title = v ?? '',
                       ),
                       const SizedBox(height: 16),
-                      // Instructor
-                      TextFormField(
-                        decoration: const InputDecoration(labelText: 'Instructor Name', prefixIcon: Icon(Icons.person_outline, size: 18)),
-                        validator: (v) => v == null || v.trim().isEmpty ? 'Instructor Name is required' : null,
-                        onSaved: (v) => _instructor = v ?? '',
-                      ),
-                      const SizedBox(height: 16),
+
                       // Row of Category & Status
                       Row(
                         children: [

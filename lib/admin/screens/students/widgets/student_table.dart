@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
@@ -7,7 +8,19 @@ import '../provider/student_provider.dart';
 import 'student_row.dart';
 import 'student_mobile_card.dart';
 
-class StudentTable extends StatelessWidget {
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+      };
+}
+
+class StudentTable extends StatefulWidget {
   final List<StudentModel> students;
   final Function(StudentModel)? onView;
   final Function(StudentModel) onEdit;
@@ -30,8 +43,23 @@ class StudentTable extends StatelessWidget {
   });
 
   @override
+  State<StudentTable> createState() => _StudentTableState();
+}
+
+class _StudentTableState extends State<StudentTable> {
+  final ScrollController _horizontalScrollController = ScrollController();
+  final ScrollController _verticalScrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _horizontalScrollController.dispose();
+    _verticalScrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (students.isEmpty) {
+    if (widget.students.isEmpty) {
       return _buildEmptyState(context);
     }
 
@@ -42,17 +70,17 @@ class StudentTable extends StatelessWidget {
       return ListView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        itemCount: students.length,
+        itemCount: widget.students.length,
         itemBuilder: (context, index) {
-          final student = students[index];
+          final student = widget.students[index];
           final isApproving = studentProvider.isStudentApproving(student.id);
           return StudentMobileCard(
             student: student,
-            onView: onView != null ? () => onView!(student) : null,
-            onEdit: () => onEdit(student),
-            onDelete: () => onDelete(student),
-            onApprove: onApprove != null ? () => onApprove!(student) : null,
-            onReject: onReject != null ? () => onReject!(student) : null,
+            onView: widget.onView != null ? () => widget.onView!(student) : null,
+            onEdit: () => widget.onEdit(student),
+            onDelete: () => widget.onDelete(student),
+            onApprove: widget.onApprove != null ? () => widget.onApprove!(student) : null,
+            onReject: widget.onReject != null ? () => widget.onReject!(student) : null,
             isApproving: isApproving,
           );
         },
@@ -72,6 +100,7 @@ class StudentTable extends StatelessWidget {
 
       return Container(
         width: double.infinity,
+        height: double.infinity,
         decoration: BoxDecoration(
           color: cardBg,
           borderRadius: BorderRadius.circular(18),
@@ -86,49 +115,93 @@ class StudentTable extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(18),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-              headingRowColor: WidgetStateProperty.all(headerBg),
-              dataRowMinHeight: 60,
-              dataRowMaxHeight: 64,
-              headingRowHeight: 52,
-              horizontalMargin: 24,
-              columnSpacing: context.responsiveValue<double>(
-                mobile: 16,
-                tablet: 24,
-                desktop: 32,
+          child: ScrollConfiguration(
+            behavior: const AppScrollBehavior(),
+            child: ScrollbarTheme(
+              data: ScrollbarThemeData(
+                thumbColor: WidgetStateProperty.all(
+                  isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                ),
+                trackColor: WidgetStateProperty.all(
+                  isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                ),
+                trackBorderColor: WidgetStateProperty.all(Colors.transparent),
+                thickness: WidgetStateProperty.all(10),
+                radius: const Radius.circular(5),
+                thumbVisibility: WidgetStateProperty.all(true),
+                trackVisibility: WidgetStateProperty.all(true),
               ),
-              dividerThickness: 1,
-              border: TableBorder(
-                horizontalInside: BorderSide(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                  width: 1,
+              child: Scrollbar(
+                controller: _verticalScrollController,
+                thumbVisibility: true,
+                trackVisibility: true,
+                scrollbarOrientation: ScrollbarOrientation.right,
+                child: Scrollbar(
+                  controller: _horizontalScrollController,
+                  thumbVisibility: true,
+                  trackVisibility: true,
+                  scrollbarOrientation: ScrollbarOrientation.bottom,
+                  child: SingleChildScrollView(
+                    controller: _verticalScrollController,
+                    scrollDirection: Axis.vertical,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: SingleChildScrollView(
+                        controller: _horizontalScrollController,
+                        scrollDirection: Axis.horizontal,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minWidth: 1550),
+                          child: DataTable(
+                            headingRowColor: WidgetStateProperty.all(headerBg),
+                            dataRowMinHeight: 60,
+                            dataRowMaxHeight: 64,
+                            headingRowHeight: 52,
+                            horizontalMargin: 24,
+                            columnSpacing: context.responsiveValue<double>(
+                              mobile: 16,
+                              tablet: 24,
+                              desktop: 32,
+                            ),
+                            dividerThickness: 1,
+                            border: TableBorder(
+                              horizontalInside: BorderSide(
+                                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                                width: 1,
+                              ),
+                            ),
+                            columns: [
+                              DataColumn(label: SizedBox(width: 50, child: Text('Profile', style: headerStyle))),
+                              DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 160), child: Text('Name', style: headerStyle))),
+                              DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 260), child: Text('Email', style: headerStyle))),
+                              DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 150), child: Text('Phone', style: headerStyle))),
+                              DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 180), child: Text('Qualification', style: headerStyle))),
+                              DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 160), child: Text('Course', style: headerStyle))),
+                              DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 140), child: Text('Subscription', style: headerStyle))),
+                              DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 120), child: Text('Status', style: headerStyle))),
+                              DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 180), child: Text('Actions', style: headerStyle))),
+                            ],
+                            rows: widget.students.map((student) {
+                              final isApproving = studentProvider.isStudentApproving(student.id);
+                              return StudentRow.buildDataRow(
+                                context,
+                                student,
+                                onView: widget.onView != null ? () => widget.onView!(student) : null,
+                                onEdit: () => widget.onEdit(student),
+                                onDelete: () => widget.onDelete(student),
+                                onApprove: widget.onApprove != null ? () => widget.onApprove!(student) : null,
+                                onReject: widget.onReject != null ? () => widget.onReject!(student) : null,
+                                isApproving: isApproving,
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              columns: [
-                DataColumn(label: Text('Profile', style: headerStyle)),
-                DataColumn(label: Text('Name', style: headerStyle)),
-                DataColumn(label: Text('Email', style: headerStyle)),
-                DataColumn(label: Text('Phone', style: headerStyle)),
-                DataColumn(label: Text('Course', style: headerStyle)),
-                DataColumn(label: Text('Subscription', style: headerStyle)),
-                DataColumn(label: Text('Status', style: headerStyle)),
-                DataColumn(label: Text('Actions', style: headerStyle)),
-              ],
-              rows: students.map((student) {
-                final isApproving = studentProvider.isStudentApproving(student.id);
-                return StudentRow.buildDataRow(
-                  context,
-                  student,
-                  onView: onView != null ? () => onView!(student) : null,
-                  onEdit: () => onEdit(student),
-                  onDelete: () => onDelete(student),
-                  onApprove: onApprove != null ? () => onApprove!(student) : null,
-                  onReject: onReject != null ? () => onReject!(student) : null,
-                  isApproving: isApproving,
-                );
-              }).toList(),
             ),
           ),
         ),
@@ -185,7 +258,7 @@ class StudentTable extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           ElevatedButton(
-            onPressed: onClearFilters,
+            onPressed: widget.onClearFilters,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,

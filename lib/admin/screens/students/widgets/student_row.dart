@@ -152,6 +152,18 @@ class StudentRow {
             ],
           ),
         ),
+        // Qualification
+        DataCell(
+          Text(
+            (student.qualification != null && student.qualification!.trim().isNotEmpty)
+                ? student.qualification!.trim()
+                : '-',
+            style: TextStyle(
+              color: secondaryTextColor,
+              fontSize: 16,
+            ),
+          ),
+        ),
         // Course
         DataCell(
           Text(

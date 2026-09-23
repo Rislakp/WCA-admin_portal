@@ -560,7 +560,11 @@ class StudentModel {
       phone: phone,
       dateOfBirth:
           json['date_of_birth']?.toString() ?? json['dateOfBirth']?.toString(),
-      qualification: json['qualification']?.toString(),
+      qualification:
+          json['qualification']?.toString() ??
+          json['qualifications']?.toString() ??
+          json['degree']?.toString() ??
+          json['education']?.toString(),
       profileImage: profileImage,
       isApproved: parsedIsApproved,
       accountStatus: parsedAccountStatus,

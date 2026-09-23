@@ -270,16 +270,14 @@ class StudentBody extends StatelessWidget {
       );
     }
 
-    return SingleChildScrollView(
-      child: StudentTable(
-        students: provider.students,
-        onView: (student) => _viewStudentScores(context, student),
-        onEdit: (student) => _showEditStudentDialog(context, student),
-        onDelete: (student) => _showDeleteConfirmation(context, student),
-        onApprove: (student) => _approveStudent(context, student),
-        onReject: (student) => _rejectStudent(context, student),
-        onClearFilters: () => provider.resetFilters(),
-      ),
+    return StudentTable(
+      students: provider.students,
+      onView: (student) => _viewStudentScores(context, student),
+      onEdit: (student) => _showEditStudentDialog(context, student),
+      onDelete: (student) => _showDeleteConfirmation(context, student),
+      onApprove: (student) => _approveStudent(context, student),
+      onReject: (student) => _rejectStudent(context, student),
+      onClearFilters: () => provider.resetFilters(),
     );
   }
 }

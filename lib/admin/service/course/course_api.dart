@@ -30,7 +30,7 @@ class CourseApiService {
         },
         body: json.encode({
           'courseTitle': courseTitle,
-          'instructor': instructor,
+          if (instructor.isNotEmpty) 'instructor': instructor,
           'price': price,
           'duration': duration,
           'category': category,

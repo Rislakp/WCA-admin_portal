@@ -82,7 +82,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
 
     final title = _titleController.text.trim();
-    final instructor = _instructorController.text.trim();
+    final instructor = isEditing ? _instructorController.text.trim() : '';
     final price = double.tryParse(_priceController.text.trim()) ?? 0.0;
     final duration = _durationController.text.trim().isNotEmpty
         ? _durationController.text.trim()
@@ -674,60 +674,62 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                           },
                         ),
 
-                        const SizedBox(height: 18),
+                        if (isEditing) ...[
+                          const SizedBox(height: 18),
 
-                        // 2. Instructor
-                        Text(
-                          'Instructor',
-                          style: AppTextStyles.labelMedium.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface,
-                            fontWeight: FontWeight.w600,
+                          // 2. Instructor
+                          Text(
+                            'Instructor',
+                            style: AppTextStyles.labelMedium.copyWith(
+                              color: Theme.of(context).colorScheme.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 6),
-                        TextFormField(
-                          controller: _instructorController,
-                          enabled: !_isSaving,
-                          decoration: InputDecoration(
-                            hintText: 'e.g. Dr. A. K. Sharma',
-                            hintStyle: AppTextStyles.bodyMedium.copyWith(
-                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
-                              fontSize: 13,
-                            ),
-                            prefixIcon: Icon(
-                              Icons.person_outline_rounded,
-                              size: 18,
-                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
-                            ),
-                            filled: true,
-                            fillColor: Theme.of(context).scaffoldBackgroundColor,
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 12,
-                              horizontal: 14,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(
-                                color: AppColors.primary,
-                                width: 1.5,
+                          const SizedBox(height: 6),
+                          TextFormField(
+                            controller: _instructorController,
+                            enabled: !_isSaving,
+                            decoration: InputDecoration(
+                              hintText: 'e.g. Dr. A. K. Sharma',
+                              hintStyle: AppTextStyles.bodyMedium.copyWith(
+                                color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
+                                fontSize: 13,
+                              ),
+                              prefixIcon: Icon(
+                                Icons.person_outline_rounded,
+                                size: 18,
+                                color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
+                              ),
+                              filled: true,
+                              fillColor: Theme.of(context).scaffoldBackgroundColor,
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                                horizontal: 14,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(
+                                  color: AppColors.primary,
+                                  width: 1.5,
+                                ),
                               ),
                             ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Please enter instructor name';
+                              }
+                              return null;
+                            },
                           ),
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Please enter instructor name';
-                            }
-                            return null;
-                          },
-                        ),
+                        ],
 
                         const SizedBox(height: 18),
 

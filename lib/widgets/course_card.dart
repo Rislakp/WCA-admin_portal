@@ -121,9 +121,9 @@ class CourseCard extends StatelessWidget {
     final displayTitle = course.title.trim().isNotEmpty
         ? course.title.trim()
         : 'demo course';
-    final displayInstructor = course.instructor.trim().isNotEmpty
-        ? course.instructor.trim()
-        : 'Dr. Hari';
+    final rawInstructor = course.instructor.trim();
+    final bool showInstructor = rawInstructor.isNotEmpty &&
+        rawInstructor.toLowerCase() != 'unknown';
     final displayDuration = course.duration.trim().isNotEmpty
         ? course.duration.trim()
         : '~10 Months';
@@ -280,18 +280,19 @@ class CourseCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 6),
-                  // Instructor
-                  Text(
-                    'Instructor: $displayInstructor',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 13.5,
+                  if (showInstructor) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Instructor: $rawInstructor',
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 13.5,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
+                  ],
+                  const SizedBox(height: 6),
                   // Duration
                   Row(
                     children: [
@@ -322,7 +323,7 @@ class CourseCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        '${course.students > 0 ? course.students : 1240} Enrolled Students',
+                        '${course.students} Students Enrolled',
                         style: const TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 13,

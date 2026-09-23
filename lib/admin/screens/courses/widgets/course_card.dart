@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'add_edit_course_dialog.dart';
 import '../screens/course_details_screen.dart';
+import '../../students/students_screen.dart';
 
 class CourseCard extends StatelessWidget {
   final CourseModel course;
@@ -137,9 +138,9 @@ class CourseCard extends StatelessWidget {
     final displayTitle = course.title.trim().isNotEmpty
         ? course.title.trim()
         : 'demo course';
-    final displayInstructor = course.instructor.trim().isNotEmpty
-        ? course.instructor.trim()
-        : 'Dr. Hari';
+    final rawInstructor = course.instructor.trim();
+    final bool showInstructor = rawInstructor.isNotEmpty &&
+        rawInstructor.toLowerCase() != 'unknown';
     final displayDuration = course.duration.trim().isNotEmpty
         ? course.duration.trim()
         : '~10 Months';
@@ -338,18 +339,19 @@ class CourseCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 6),
-                  // Instructor
-                  Text(
-                    'Instructor: $displayInstructor',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 13.5,
+                  if (showInstructor) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Instructor: $rawInstructor',
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 13.5,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
+                  ],
+                  const SizedBox(height: 6),
                   // Duration
                   Row(
                     children: [
@@ -371,23 +373,36 @@ class CourseCard extends StatelessWidget {
                   ),
                   const Spacer(),
                   // Enrolled Student Count Row
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.people_outline_rounded,
-                        size: 16,
-                        color: AppColors.textLight,
+                  MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const StudentsScreen(),
+                          ),
+                        );
+                      },
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.people_outline_rounded,
+                            size: 16,
+                            color: AppColors.textLight,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${course.students} Students Enrolled',
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${course.students > 0 ? course.students : 1240} Enrolled Students',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                   const SizedBox(height: 12),
                   // Bottom Actions Row (View, Edit, Delete)

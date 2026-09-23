@@ -140,6 +140,14 @@ class StudentMobileCard extends StatelessWidget {
             Divider(height: 24, color: dividerColor),
             _buildCopyableInfoRow(context, 'Phone', student.phone),
             const SizedBox(height: 8),
+            _buildInfoRow(
+              context,
+              'Qualification',
+              (student.qualification != null && student.qualification!.trim().isNotEmpty)
+                  ? student.qualification!.trim()
+                  : '-',
+            ),
+            const SizedBox(height: 8),
             _buildInfoRow(context, 'Course', student.course, isHighlight: true),
             const SizedBox(height: 8),
             _buildInfoRow(context, 'Subscription', student.subscription, isBadge: true),
