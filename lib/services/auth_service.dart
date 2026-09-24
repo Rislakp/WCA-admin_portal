@@ -24,7 +24,6 @@ class AuthService {
     }
   }
 
-  /// Internal core login implementation
   Future<Map<String, dynamic>> _performLogin({
     required String endpointUrl,
     required String emailOrUsername,
@@ -32,14 +31,20 @@ class AuthService {
     String? expectedRole,
   }) async {
     final Uri url = Uri.parse(endpointUrl);
+    final headers = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+
+    debugPrint('[AUTH] LOGIN START');
+    debugPrint('[AUTH] URL: $url');
+    debugPrint('[AUTH] METHOD: POST');
+    debugPrint('[AUTH] REQUEST HEADERS: $headers');
 
     try {
       final response = await http.post(
         url,
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
+        headers: headers,
         body: json.encode({
           'email': emailOrUsername.trim(),
           'username': emailOrUsername.trim(),
@@ -56,6 +61,11 @@ class AuthService {
 
       final Map<String, dynamic> responseData =
           decoded is Map<String, dynamic> ? decoded : {};
+
+      final safeMessage = responseData['message'] ?? responseData['error'] ?? responseData['msg'] ?? 'No message in response';
+
+      debugPrint('[AUTH] RESPONSE STATUS: ${response.statusCode}');
+      debugPrint('[AUTH] RESPONSE MESSAGE: $safeMessage');
 
       final bool isSuccessStatus =
           response.statusCode == 200 || response.statusCode == 201;
@@ -148,11 +158,7 @@ class AuthService {
 
         if (role == 'admin' || role == 'superadmin') {
           await prefs.setString(_adminTokenKey, token);
-          debugPrint('================ [AUTH SERVICE] ADMIN LOGIN SUCCESS ================');
-          debugPrint('Admin Token: $token');
-          debugPrint('Admin Role: $role');
-          debugPrint('Admin User ID: $userId');
-          debugPrint('=====================================================================');
+          debugPrint('[AUTH] LOGIN SUCCESS: role=$role, userId=$userId');
         }
 
         if (userId != null && userId.isNotEmpty) {
