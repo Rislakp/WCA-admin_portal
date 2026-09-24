@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
 
 const Color unaniPrimaryColor = Color(0xFF5F0515);
-const Color unaniDangerRed = Color(0xFFEF4444);
 
 class UnaniTestCard extends StatelessWidget {
   final Map<String, dynamic> test;
   final VoidCallback onView;
   final VoidCallback onDelete;
+  final VoidCallback onRank;
 
   const UnaniTestCard({
     super.key,
     required this.test,
     required this.onView,
     required this.onDelete,
+    required this.onRank,
   });
 
   @override
@@ -46,83 +47,144 @@ class UnaniTestCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Top Row: Exam Title and Action Buttons (View & Delete)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: colorScheme.onSurface,
+            // Top Row: Exam Title on Left, Action Area (View/Delete + Rank below) on Right
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final bool isNarrow = constraints.maxWidth < 540;
+
+                final viewButton = OutlinedButton.icon(
+                  onPressed: onView,
+                  icon: const Icon(
+                    Icons.visibility_outlined,
+                    size: 16,
+                    color: unaniPrimaryColor,
+                  ),
+                  label: const Text(
+                    'View',
+                    style: TextStyle(
+                      color: unaniPrimaryColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: unaniPrimaryColor,
+                    side: const BorderSide(color: unaniPrimaryColor, width: 1.2),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                  ),
+                );
+
+                final deleteButton = OutlinedButton.icon(
+                  onPressed: onDelete,
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    size: 16,
+                    color: colorScheme.error,
+                  ),
+                  label: Text(
+                    'Delete',
+                    style: TextStyle(
+                      color: colorScheme.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colorScheme.error,
+                    side: BorderSide(color: colorScheme.error, width: 1.2),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                  ),
+                );
+
+                final rankButton = OutlinedButton.icon(
+                  onPressed: onRank,
+                  icon: const Icon(
+                    Icons.emoji_events_outlined,
+                    size: 16,
+                    color: unaniPrimaryColor,
+                  ),
+                  label: const Text(
+                    'Rank',
+                    style: TextStyle(
+                      color: unaniPrimaryColor,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    // View Button
-                    OutlinedButton.icon(
-                      onPressed: onView,
-                      icon: const Icon(
-                        Icons.visibility_outlined,
-                        size: 16,
-                        color: unaniPrimaryColor,
-                      ),
-                      label: const Text(
-                        'View',
-                        style: TextStyle(
-                          color: unaniPrimaryColor,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: unaniPrimaryColor,
-                        side: const BorderSide(color: unaniPrimaryColor, width: 1.2),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                      ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: unaniPrimaryColor,
+                    side: const BorderSide(color: unaniPrimaryColor, width: 1.5),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
                     ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 9,
+                    ),
+                  ),
+                );
 
-                    // Delete Button
-                    OutlinedButton.icon(
-                      onPressed: onDelete,
-                      icon: Icon(
-                        Icons.delete_outline_rounded,
-                        size: 16,
-                        color: colorScheme.error,
-                      ),
-                      label: Text(
-                        'Delete',
-                        style: TextStyle(
-                          color: colorScheme.error,
-                          fontWeight: FontWeight.w600,
+                // Action Column placing [ Rank ] directly BELOW [ View ] [ Delete ]
+                final actionColumn = Column(
+                  crossAxisAlignment: isNarrow ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        viewButton,
+                        const SizedBox(width: 8),
+                        deleteButton,
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    // Rank button placed BELOW View/Delete
+                    rankButton,
+                  ],
+                );
+
+                if (isNarrow) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: colorScheme.error,
-                        side: BorderSide(color: colorScheme.error, width: 1.2),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
+                      const SizedBox(height: 12),
+                      actionColumn,
+                    ],
+                  );
+                }
+
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
+                    const SizedBox(width: 16),
+                    actionColumn,
                   ],
-                ),
-              ],
+                );
+              },
             ),
             const SizedBox(height: 14),
 

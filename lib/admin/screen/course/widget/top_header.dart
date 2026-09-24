@@ -101,11 +101,7 @@ class CourseDetailsHeader extends StatelessWidget {
             ),
           ],
           const SizedBox(width: 16),
-          IconButton(
-            onPressed: () {},
-            tooltip: 'Toggle Theme',
-            icon: const Icon(Icons.dark_mode_outlined, color: Colors.teal, size: 20),
-          ),
+         
           IconButton(
             onPressed: () {
               Navigator.push(
@@ -129,14 +125,6 @@ class CourseDetailsHeader extends StatelessWidget {
                 const CircleAvatar(
                   radius: 15,
                   backgroundColor: Colors.teal,
-                  child: Text(
-                    'DR',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
                 ),
                 if (showProfileText) ...[
                   const SizedBox(width: 10),
@@ -144,14 +132,6 @@ class CourseDetailsHeader extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: const [
-                      Text(
-                        'Dr. Renu Sharma',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                          color: Color(0xFF0F172A),
-                        ),
-                      ),
                       SizedBox(height: 1),
                       Text(
                         'Super Admin',
@@ -162,12 +142,8 @@ class CourseDetailsHeader extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(width: 8),
-                  const Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: Color(0xFF64748B),
-                    size: 16,
-                  ),
+                 
+                  
                 ],
               ],
             ),

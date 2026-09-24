@@ -186,12 +186,8 @@ class AdminHeader extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    Icons.keyboard_arrow_down,
-                    color: secondaryTextColor,
-                    size: 18,
-                  ),
+                 
+                 
                 ],
               ],
             ),

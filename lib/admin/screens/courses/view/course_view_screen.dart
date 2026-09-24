@@ -630,12 +630,7 @@ class CourseViewScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(width: 6),
-                    Icon(
-                      Icons.keyboard_arrow_down,
-                      color: secondaryTextColor,
-                      size: 16,
-                    ),
+                   
                   ],
                 ),
               ),

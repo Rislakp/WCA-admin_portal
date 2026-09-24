@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'models/unani_rank_data_model.dart';
+import 'widgets/unani_rank_dialog.dart';
 import 'widgets/unani_test_card.dart';
 import 'widgets/unani_test_dialogs.dart';
 
@@ -36,8 +38,20 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
           'questions': 100,
           'duration': 120,
           'marks': 3,
-          'attended': 0,
+          'attended': 25,
           'date': '2026-09-20',
+          'rankStudents': [
+            {'studentId': 'S101', 'studentName': 'Student A', 'score': 285.0, 'totalMarks': 300.0},
+            {'studentId': 'S102', 'studentName': 'Student B', 'score': 270.0, 'totalMarks': 300.0},
+            {'studentId': 'S103', 'studentName': 'Student C', 'score': 255.0, 'totalMarks': 300.0},
+            {'studentId': 'S104', 'studentName': 'Student D', 'score': 240.0, 'totalMarks': 300.0},
+            {'studentId': 'S105', 'studentName': 'Student E', 'score': 225.0, 'totalMarks': 300.0},
+            {'studentId': 'S106', 'studentName': 'Student F', 'score': 210.0, 'totalMarks': 300.0},
+            {'studentId': 'S107', 'studentName': 'Student G', 'score': 195.0, 'totalMarks': 300.0},
+            {'studentId': 'S108', 'studentName': 'Student H', 'score': 180.0, 'totalMarks': 300.0},
+            {'studentId': 'S109', 'studentName': 'Student I', 'score': 165.0, 'totalMarks': 300.0},
+            {'studentId': 'S110', 'studentName': 'Student J', 'score': 150.0, 'totalMarks': 300.0},
+          ],
         },
         {
           'id': 'UNANI-102',
@@ -47,8 +61,18 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
           'questions': 50,
           'duration': 60,
           'marks': 2,
-          'attended': 0,
+          'attended': 15,
           'date': '2026-09-18',
+          'rankStudents': [
+            {'studentId': 'S201', 'studentName': 'Tariq Ahmad', 'score': 96.0, 'totalMarks': 100.0},
+            {'studentId': 'S202', 'studentName': 'Fatima Zahra', 'score': 92.0, 'totalMarks': 100.0},
+            {'studentId': 'S203', 'studentName': 'Bilal Khan', 'score': 88.0, 'totalMarks': 100.0},
+            {'studentId': 'S204', 'studentName': 'Aisha Siddiqui', 'score': 84.0, 'totalMarks': 100.0},
+            {'studentId': 'S205', 'studentName': 'Zainab Begum', 'score': 80.0, 'totalMarks': 100.0},
+            {'studentId': 'S206', 'studentName': 'Omar Farooq', 'score': 76.0, 'totalMarks': 100.0},
+            {'studentId': 'S207', 'studentName': 'Hamza Malik', 'score': 72.0, 'totalMarks': 100.0},
+            {'studentId': 'S208', 'studentName': 'Mariam Khan', 'score': 68.0, 'totalMarks': 100.0},
+          ],
         },
         {
           'id': 'UNANI-103',
@@ -60,6 +84,13 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
           'marks': 4,
           'attended': 25,
           'date': '2026-09-15',
+          'rankStudents': [
+            {'studentId': 'S301', 'studentName': 'Mohd Usman', 'score': 380.0, 'totalMarks': 400.0},
+            {'studentId': 'S302', 'studentName': 'Sana Parveen', 'score': 360.0, 'totalMarks': 400.0},
+            {'studentId': 'S303', 'studentName': 'Yusuf Raza', 'score': 340.0, 'totalMarks': 400.0},
+            {'studentId': 'S304', 'studentName': 'Nida Khan', 'score': 320.0, 'totalMarks': 400.0},
+            {'studentId': 'S305', 'studentName': 'Faisal Qureshi', 'score': 300.0, 'totalMarks': 400.0},
+          ],
         },
         {
           'id': 'UNANI-104',
@@ -71,6 +102,12 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
           'marks': 3,
           'attended': 12,
           'date': '2026-09-12',
+          'rankStudents': [
+            {'studentId': 'S401', 'studentName': 'Dr. Arshad Ali', 'score': 114.0, 'totalMarks': 120.0},
+            {'studentId': 'S402', 'studentName': 'Hina Kausar', 'score': 108.0, 'totalMarks': 120.0},
+            {'studentId': 'S403', 'studentName': 'Zaid Hassan', 'score': 102.0, 'totalMarks': 120.0},
+            {'studentId': 'S404', 'studentName': 'Rumana Anjum', 'score': 96.0, 'totalMarks': 120.0},
+          ],
         },
         {
           'id': 'UNANI-105',
@@ -82,6 +119,7 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
           'marks': 3,
           'attended': 0,
           'date': '2026-09-10',
+          'rankStudents': [],
         },
       ];
     });
@@ -117,6 +155,28 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
     }
   }
 
+  void _openRankDialog(Map<String, dynamic> test) {
+    final rawStudents = (test['rankStudents'] as List?) ?? [];
+    final double totalMarks = (test['questions'] ?? 0) * (test['marks'] ?? 1).toDouble();
+
+    final students = rawStudents
+        .map((s) => UnaniStudentRankModel.fromJson(s, defaultTotalMarks: totalMarks > 0 ? totalMarks : 300.0))
+        .toList();
+
+    final rankData = UnaniTestRankData(
+      testId: test['id'] ?? '',
+      testTitle: test['title'] ?? 'Unani Test',
+      totalQuestions: test['questions'] ?? 0,
+      totalMarks: totalMarks > 0 ? totalMarks : (test['marks'] ?? 1) * (test['questions'] ?? 1).toDouble(),
+      students: students,
+    );
+
+    showDialog(
+      context: context,
+      builder: (_) => UnaniRankDialog(rankData: rankData),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -125,35 +185,6 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-      //   backgroundColor: theme.scaffoldBackgroundColor,
-      //   elevation: 0,
-      //   scrolledUnderElevation: 0,
-      //   title: Text(
-      //     'Unani Test History',
-      //     style: theme.textTheme.titleLarge?.copyWith(
-      //       fontWeight: FontWeight.bold,
-      //       color: colorScheme.onSurface,
-      //     ),
-      //   ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: unaniPrimaryColor),
-            tooltip: 'Refresh Unani Tests',
-            onPressed: () {
-              _resetDataset();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Unani test history refreshed.'),
-                  backgroundColor: unaniPrimaryColor,
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            },
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
       body: Column(
         children: [
           _buildSearchBar(theme),
@@ -202,6 +233,7 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
                                 ),
                               );
                             },
+                            onRank: () => _openRankDialog(test),
                           );
                         },
                       ),

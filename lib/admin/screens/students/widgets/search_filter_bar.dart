@@ -21,28 +21,7 @@ class SearchFilterBar extends StatefulWidget {
 class _SearchFilterBarState extends State<SearchFilterBar> {
   late TextEditingController _searchController;
 
-  final List<String> _courses = [
-    'All Courses',
-    'Classical Homoeopathy',
-    'Materia Medica',
-    'Repertory',
-    'Organon',
-    'Pharmacy',
-    'Anatomy',
-    'Physiology',
-    'Pathology',
-    'PSC',
-    'UPSC',
-    'AIAPGET',
-    'PG',
-    'NTET',
-    'Exit Exam',
-    'UG Class',
-    'Clinical Session',
-    'Food Safety Officer',
-    'NHM or NAAM',
-    'MOH/DHA',
-  ];
+  
 
   final List<String> _statuses = [
     'All Status',
@@ -95,8 +74,6 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
             children: [
               _buildSearchField(provider),
               const SizedBox(height: 10),
-              _buildCourseDropdown(provider),
-              const SizedBox(height: 10),
               _buildStatusDropdown(provider),
               const SizedBox(height: 10),
               _buildAddButton(),
@@ -113,15 +90,8 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
             children: [
               _buildSearchField(provider),
 
-              const SizedBox(height: 12),
-
-              Row(
-                children: [
-                  Expanded(child: _buildCourseDropdown(provider)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _buildStatusDropdown(provider)),
-                ],
-              ),
+            
+              
 
               const SizedBox(height: 12),
 
@@ -145,10 +115,7 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
                 children: [
                   Expanded(flex: 2, child: _buildSearchField(provider)),
 
-                  const SizedBox(width: 8),
-
-                  Expanded(child: _buildCourseDropdown(provider)),
-
+                  
                   const SizedBox(width: 8),
 
                   Expanded(child: _buildStatusDropdown(provider)),
@@ -174,11 +141,6 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
           children: [
             // Search gets all remaining space
             Expanded(flex: 3, child: _buildSearchField(provider)),
-
-            const SizedBox(width: 12),
-
-            // Course
-            Flexible(flex: 2, child: _buildCourseDropdown(provider)),
 
             const SizedBox(width: 12),
 
@@ -258,55 +220,7 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
     );
   }
 
-  Widget _buildCourseDropdown(StudentProvider provider) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final inputBg = isDark ? theme.cardColor : Colors.white;
-    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E)) : const Color(0xFFE5E7EB);
-    final textColor = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF374151);
-
-    return SizedBox(
-      height: 46,
-      child: DropdownButtonFormField<String>(
-        initialValue: provider.selectedCourse,
-        isExpanded: true,
-        dropdownColor: inputBg,
-        decoration: InputDecoration(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-          filled: true,
-          fillColor: inputBg,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: borderColor),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: borderColor),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
-          ),
-        ),
-        items: _courses.map((course) {
-          return DropdownMenuItem<String>(
-            value: course,
-            child: Text(
-              course,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 16, color: textColor),
-            ),
-          );
-        }).toList(),
-        onChanged: (value) {
-          if (value != null) {
-            provider.filterCourse(value);
-          }
-        },
-      ),
-    );
-  }
+ 
 
   Widget _buildStatusDropdown(StudentProvider provider) {
     final theme = Theme.of(context);
