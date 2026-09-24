@@ -14,6 +14,10 @@ import 'widgets/common/admin_header.dart';
 import 'widgets/drawer/app_drawer.dart';
 import 'widgets/responsive/responsive_layout.dart';
 
+import 'screens/unani/exams/unani_exams_screen.dart';
+import 'screens/unani/rank/unani_rank_screen.dart';
+import 'screens/unani/test_history/unani_test_history_screen.dart';
+
 class AdminShellLayout extends StatelessWidget {
   const AdminShellLayout({super.key});
 
@@ -102,7 +106,7 @@ class AdminShellLayout extends StatelessWidget {
       // Academics
       case AdminMenuItem.students:
         return const StudentsScreen();
-         case AdminMenuItem.faculty:
+      case AdminMenuItem.faculty:
         return const FacultyScreen();
       case AdminMenuItem.courses:
         return const CourseManagementPage();
@@ -116,20 +120,13 @@ class AdminShellLayout extends StatelessWidget {
       case AdminMenuItem.subscriptions:
         return const SubscriptionPlansScreen();
 
-      // Unani 
-     // case AdminMenuItem.unaniCourses:
-     // return const unaniCoursesScreen();
+      // Unani
       case AdminMenuItem.unaniExams:
-     // return const unaniExamsScreen();
+        return const UnaniExamsScreen();
       case AdminMenuItem.unaniTestHistory:
-      //  return const unaniTestHistoryScreen();
-      case AdminMenuItem.unaniRankHistory:
-       // return const unaniRangeHistoryScreen();
-        return const SizedBox.shrink();
-
-      default:
-        return const SizedBox.shrink();
-
+        return const UnaniTestHistoryScreen();
+      case AdminMenuItem.unaniRank:
+        return const UnaniRankScreen();
     }
   }
 }
