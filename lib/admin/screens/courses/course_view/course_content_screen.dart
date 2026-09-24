@@ -211,15 +211,16 @@ class CourseContentProvider extends ChangeNotifier {
             .toString();
     final status = (map['status'] ?? 'Published').toString();
     final isLocked = map['isLocked'] == true;
-    final mediaUrlOrPath = (map['mediaUrlOrPath'] ??
-            map['mediaUrl'] ??
-            map['fileUrl'] ??
-            map['documentUrl'] ??
-            map['document_url'] ??
-            map['url'] ??
-            map['secure_url'] ??
-            '')
-        .toString();
+    final mediaUrlOrPath =
+        (map['mediaUrlOrPath'] ??
+                map['mediaUrl'] ??
+                map['fileUrl'] ??
+                map['documentUrl'] ??
+                map['document_url'] ??
+                map['url'] ??
+                map['secure_url'] ??
+                '')
+            .toString();
     final fileOrLink = (map['fileOrLink'] ?? '').toString();
     final meetingUrl =
         (map['meetingUrl'] ?? map['liveLink'] ?? map['meetingLink'] ?? '')
@@ -2467,7 +2468,9 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               if (safeUrl.trim().isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text("No assignment URL available for '$asgnTitle'"),
+                    content: Text(
+                      "No assignment URL available for '$asgnTitle'",
+                    ),
                     backgroundColor: Colors.redAccent,
                   ),
                 );
@@ -2543,7 +2546,11 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
         final attTitle =
             (att['name'] ?? att['title'] ?? 'Attachment ${idx + 1}').toString();
         final attSubtitle = formatResourceSize(
-          att['size'] ?? att['fileSize'] ?? att['bytes'] ?? att['subtitle'] ?? att['category'],
+          att['size'] ??
+              att['fileSize'] ??
+              att['bytes'] ??
+              att['subtitle'] ??
+              att['category'],
           fallback: 'File Attachment',
         );
         // Priority: secure_url → secureUrl → url → path
@@ -2572,14 +2579,14 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             borderColor: borderColor,
             isPdf: isPdfAtt,
             onPreview: () {
-              final target = attUrl.isNotEmpty
-                  ? attUrl
-                  : lesson.mediaUrlOrPath;
+              final target = attUrl.isNotEmpty ? attUrl : lesson.mediaUrlOrPath;
               final safeUrl = getSafeFileUrl(target);
               if (safeUrl.trim().isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text("No attachment URL available for '$attTitle'"),
+                    content: Text(
+                      "No attachment URL available for '$attTitle'",
+                    ),
                     backgroundColor: Colors.redAccent,
                   ),
                 );
@@ -2872,7 +2879,11 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
           ...att,
           'title': name.isNotEmpty ? name : 'Attachment Document',
           'size': formatResourceSize(
-            att['size'] ?? att['fileSize'] ?? att['bytes'] ?? att['subtitle'] ?? att['category'],
+            att['size'] ??
+                att['fileSize'] ??
+                att['bytes'] ??
+                att['subtitle'] ??
+                att['category'],
             fallback: 'Attachment Document',
           ),
           'url': (getDocumentUrl(att) ?? url).toString(),
