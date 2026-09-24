@@ -1,10 +1,118 @@
 import 'dart:convert';
+import 'dart:io' show File;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:homeopathy/core/constants/api_constants.dart';
 import 'package:homeopathy/services/auth_service.dart';
+
+/// Representation of signed upload parameters returned by backend /api/upload/video/signature
+class CloudinaryVideoSignature {
+  final int timestamp;
+  final String signature;
+  final String apiKey;
+  final String cloudName;
+  final String folder;
+  final String resourceType;
+  final String uploadUrl;
+
+  CloudinaryVideoSignature({
+    required this.timestamp,
+    required this.signature,
+    required this.apiKey,
+    required this.cloudName,
+    required this.folder,
+    required this.resourceType,
+    required this.uploadUrl,
+  });
+
+  factory CloudinaryVideoSignature.fromJson(Map<String, dynamic> json) {
+    dynamic data = json['data'] ?? json;
+    if (data is Map && data['data'] != null) {
+      data = data['data'];
+    }
+    final map = data is Map<String, dynamic>
+        ? data
+        : (data is Map ? Map<String, dynamic>.from(data) : json);
+
+    return CloudinaryVideoSignature(
+      timestamp: (map['timestamp'] ?? 0) is num ? (map['timestamp'] ?? 0).toInt() : 0,
+      signature: (map['signature'] ?? '').toString(),
+      apiKey: (map['apiKey'] ?? map['api_key'] ?? map['key'] ?? '').toString(),
+      cloudName: (map['cloudName'] ?? map['cloud_name'] ?? '').toString(),
+      folder: (map['folder'] ?? 'homeopathy-media/videos').toString(),
+      resourceType: (map['resourceType'] ?? map['resource_type'] ?? 'video').toString(),
+      uploadUrl: (map['uploadUrl'] ?? map['upload_url'] ?? '').toString(),
+    );
+  }
+}
+
+/// Metadata extracted from Cloudinary direct upload response
+class CloudinaryVideoMetadata {
+  final String videoUrl;
+  final String videoPublicId;
+  final String videoResourceType;
+  final int videoDuration;
+  final int videoWidth;
+  final int videoHeight;
+  final String videoFormat;
+  final int videoBytes;
+
+  CloudinaryVideoMetadata({
+    required this.videoUrl,
+    required this.videoPublicId,
+    this.videoResourceType = 'video',
+    this.videoDuration = 0,
+    this.videoWidth = 0,
+    this.videoHeight = 0,
+    this.videoFormat = 'mp4',
+    this.videoBytes = 0,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'videoUrl': videoUrl,
+        'videoPublicId': videoPublicId,
+        'videoResourceType': videoResourceType,
+        'videoDuration': videoDuration,
+        'videoWidth': videoWidth,
+        'videoHeight': videoHeight,
+        'videoFormat': videoFormat,
+        'videoBytes': videoBytes,
+      };
+}
+
+/// Token to allow cancelling an ongoing video upload
+class CloudinaryCancelToken {
+  bool _isCancelled = false;
+  http.Client? activeClient;
+
+  bool get isCancelled => _isCancelled;
+
+  void cancel() {
+    _isCancelled = true;
+    try {
+      activeClient?.close();
+    } catch (_) {}
+  }
+}
+
+/// Detailed real-time progress update for video upload
+class CloudinaryUploadProgress {
+  final double percent; // 0.0 to 100.0
+  final int bytesUploaded;
+  final int totalBytes;
+  final double speedBytesPerSec; // bytes per sec
+  final double etaSeconds;
+
+  CloudinaryUploadProgress({
+    required this.percent,
+    required this.bytesUploaded,
+    required this.totalBytes,
+    required this.speedBytesPerSec,
+    required this.etaSeconds,
+  });
+}
 
 /// Structured Cloudinary asset representation containing complete reference fields
 class CloudinaryAsset {
@@ -98,6 +206,229 @@ class CloudinaryUploadService {
   /// Default Cloudinary cloud name for direct unsigned uploads (can be configured)
   static String cloudName = 'vadgpisw'; // White Coat Academy or demo fallback
   static String uploadPreset = 'homeopathy_unsigned';
+
+  /// Request signed upload parameters from backend endpoint POST /api/upload/video/signature
+  static Future<CloudinaryVideoSignature> getVideoUploadSignature({
+    String folder = 'homeopathy-media/videos',
+  }) async {
+    final url = Uri.parse(ApiConstants.uploadVideoSignature);
+    final token = await _getToken();
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+
+    debugPrint('[CloudinaryUploadService] Requesting video signature from $url with folder "$folder"');
+
+    final response = await http.post(
+      url,
+      headers: headers,
+      body: json.encode({'folder': folder}),
+    );
+
+    debugPrint('[CloudinaryUploadService] Signature HTTP ${response.statusCode}: ${response.body}');
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final Map<String, dynamic> data = json.decode(response.body);
+      return CloudinaryVideoSignature.fromJson(data);
+    }
+
+    throw Exception(
+      'Failed to request upload signature (${response.statusCode}): ${response.body}',
+    );
+  }
+
+  /// Uploads a course video file DIRECTLY to Cloudinary using signed parameters returned by backend.
+  /// NO video bytes pass through the Node backend.
+  /// Supports chunked upload for large files (>10MB), real-time progress callbacks, and cancellation.
+  static Future<CloudinaryVideoMetadata> uploadVideoDirectSigned({
+    required PlatformFile file,
+    String folder = 'homeopathy-media/videos',
+    void Function(CloudinaryUploadProgress progress)? onProgress,
+    CloudinaryCancelToken? cancelToken,
+  }) async {
+    // 1. Obtain signature parameters from backend
+    final signature = await getVideoUploadSignature(folder: folder);
+
+    if (cancelToken?.isCancelled == true) {
+      throw Exception('Upload cancelled before Cloudinary upload started.');
+    }
+
+    final totalBytes = file.size;
+    final fileName = file.name;
+    final ext = (fileName.contains('.') ? fileName.split('.').last : 'mp4').toLowerCase();
+
+    // Determine target upload URL from signature response or fallback
+    Uri uploadUri;
+    if (signature.uploadUrl.isNotEmpty) {
+      uploadUri = Uri.parse(signature.uploadUrl);
+    } else {
+      uploadUri = Uri.parse('https://api.cloudinary.com/v1_1/${signature.cloudName}/video/upload');
+    }
+
+    Uint8List? fileBytes = file.bytes;
+    if (fileBytes == null && !kIsWeb && file.path != null && file.path!.isNotEmpty) {
+      try {
+        fileBytes = await File(file.path!).readAsBytes();
+      } catch (e) {
+        debugPrint('[CloudinaryUploadService] Error reading file bytes: $e');
+      }
+    }
+
+    if (fileBytes == null || fileBytes.isEmpty) {
+      throw Exception('Unable to access file content for video upload.');
+    }
+
+    // 2. Perform Direct Signed Upload to Cloudinary
+    const int chunkSize = 6 * 1024 * 1024; // 6MB chunk size
+    final uniqueId = 'wca_${DateTime.now().millisecondsSinceEpoch}_${totalBytes % 10000}';
+    final startTime = DateTime.now();
+    int bytesUploaded = 0;
+
+    Map<String, dynamic>? finalResponseMap;
+
+    if (totalBytes > chunkSize) {
+      // Large video: Chunked Direct Signed Upload
+      final totalChunks = (totalBytes / chunkSize).ceil();
+      for (int i = 0; i < totalChunks; i++) {
+        if (cancelToken?.isCancelled == true) {
+          throw Exception('Upload cancelled by user.');
+        }
+
+        final start = i * chunkSize;
+        final end = (start + chunkSize < totalBytes) ? start + chunkSize : totalBytes;
+        final chunkBytes = fileBytes.sublist(start, end);
+
+        final client = http.Client();
+        cancelToken?.activeClient = client;
+
+        try {
+          final request = http.MultipartRequest('POST', uploadUri);
+          request.headers['Content-Range'] = 'bytes $start-${end - 1}/$totalBytes';
+          request.headers['X-Unique-Upload-Id'] = uniqueId;
+
+          request.fields['api_key'] = signature.apiKey;
+          request.fields['timestamp'] = signature.timestamp.toString();
+          request.fields['signature'] = signature.signature;
+          request.fields['folder'] = signature.folder;
+          request.fields['resource_type'] = signature.resourceType;
+
+          request.files.add(http.MultipartFile.fromBytes(
+            'file',
+            chunkBytes,
+            filename: fileName,
+          ));
+
+          final streamedResponse = await client.send(request);
+          final response = await http.Response.fromStream(streamedResponse);
+
+          if (cancelToken?.isCancelled == true) {
+            throw Exception('Upload cancelled by user.');
+          }
+
+          if (response.statusCode != 200 && response.statusCode != 201) {
+            throw Exception('Cloudinary chunk upload failed (HTTP ${response.statusCode}): ${response.body}');
+          }
+
+          bytesUploaded = end;
+          final elapsedSeconds = DateTime.now().difference(startTime).inMilliseconds / 1000.0;
+          final speed = elapsedSeconds > 0 ? (bytesUploaded / elapsedSeconds) : 0.0;
+          final remainingBytes = totalBytes - bytesUploaded;
+          final eta = speed > 0 ? (remainingBytes / speed) : 0.0;
+          final percent = (bytesUploaded / totalBytes) * 100.0;
+
+          if (onProgress != null) {
+            onProgress(CloudinaryUploadProgress(
+              percent: percent.clamp(0.0, 100.0),
+              bytesUploaded: bytesUploaded,
+              totalBytes: totalBytes,
+              speedBytesPerSec: speed,
+              etaSeconds: eta,
+            ));
+          }
+
+          if (i == totalChunks - 1) {
+            finalResponseMap = json.decode(response.body);
+          }
+        } finally {
+          client.close();
+        }
+      }
+    } else {
+      // Single request Direct Signed Upload (<= 10MB)
+      final client = http.Client();
+      cancelToken?.activeClient = client;
+
+      try {
+        final request = http.MultipartRequest('POST', uploadUri);
+        request.fields['api_key'] = signature.apiKey;
+        request.fields['timestamp'] = signature.timestamp.toString();
+        request.fields['signature'] = signature.signature;
+        request.fields['folder'] = signature.folder;
+        request.fields['resource_type'] = signature.resourceType;
+
+        request.files.add(http.MultipartFile.fromBytes(
+          'file',
+          fileBytes,
+          filename: fileName,
+        ));
+
+        final streamedResponse = await client.send(request);
+        final response = await http.Response.fromStream(streamedResponse);
+
+        if (cancelToken?.isCancelled == true) {
+          throw Exception('Upload cancelled by user.');
+        }
+
+        if (response.statusCode == 200 || response.statusCode == 201) {
+          finalResponseMap = json.decode(response.body);
+          if (onProgress != null) {
+            onProgress(CloudinaryUploadProgress(
+              percent: 100.0,
+              bytesUploaded: totalBytes,
+              totalBytes: totalBytes,
+              speedBytesPerSec: 0.0,
+              etaSeconds: 0.0,
+            ));
+          }
+        } else {
+          throw Exception('Cloudinary direct video upload failed (HTTP ${response.statusCode}): ${response.body}');
+        }
+      } finally {
+        client.close();
+      }
+    }
+
+    if (finalResponseMap == null) {
+      throw Exception('Cloudinary upload completed but returned invalid response format.');
+    }
+
+    final rawSecureUrl = (finalResponseMap['secure_url'] ?? finalResponseMap['url'] ?? '').toString();
+    final secureUrl = rawSecureUrl.startsWith('http://res.cloudinary.com')
+        ? rawSecureUrl.replaceFirst('http://', 'https://')
+        : rawSecureUrl;
+
+    final publicId = (finalResponseMap['public_id'] ?? '').toString();
+    final resType = (finalResponseMap['resource_type'] ?? 'video').toString();
+    final durationNum = finalResponseMap['duration'];
+    final durationSec = durationNum is num ? durationNum.toDouble().round() : 0;
+    final width = (finalResponseMap['width'] is num) ? (finalResponseMap['width'] as num).toInt() : 0;
+    final height = (finalResponseMap['height'] is num) ? (finalResponseMap['height'] as num).toInt() : 0;
+    final format = (finalResponseMap['format'] ?? ext).toString();
+    final bytes = (finalResponseMap['bytes'] is num) ? (finalResponseMap['bytes'] as num).toInt() : totalBytes;
+
+    return CloudinaryVideoMetadata(
+      videoUrl: secureUrl,
+      videoPublicId: publicId,
+      videoResourceType: resType,
+      videoDuration: durationSec,
+      videoWidth: width,
+      videoHeight: height,
+      videoFormat: format,
+      videoBytes: bytes,
+    );
+  }
 
   /// Extracts the Cloudinary URL from a backend/Cloudinary response object.
   /// Checks in order:
@@ -217,7 +548,7 @@ class CloudinaryUploadService {
     final url = extractCloudinaryUrl(asset.toMap()) ??
         (asset.secureUrl.isNotEmpty ? asset.secureUrl : asset.url);
 
-    if (url == null || url.trim().isEmpty || (!url.startsWith('http://') && !url.startsWith('https://'))) {
+    if (url.trim().isEmpty || (!url.startsWith('http://') && !url.startsWith('https://'))) {
       throw Exception(
         'Image upload succeeded at HTTP level but backend returned no Cloudinary URL',
       );

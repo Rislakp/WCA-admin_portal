@@ -9,6 +9,7 @@ class CustomTextField extends StatefulWidget {
   final bool isPassword;
   final TextInputType keyboardType;
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final String? errorText;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
@@ -21,6 +22,7 @@ class CustomTextField extends StatefulWidget {
     this.isPassword = false,
     this.keyboardType = TextInputType.text,
     required this.controller,
+    this.focusNode,
     this.errorText,
     this.textInputAction,
     this.onSubmitted,
@@ -31,27 +33,44 @@ class CustomTextField extends StatefulWidget {
 }
 
 class _CustomTextFieldState extends State<CustomTextField> {
-  final FocusNode _focusNode = FocusNode();
+  FocusNode? _internalFocusNode;
+  FocusNode get _effectiveFocusNode => widget.focusNode ?? (_internalFocusNode ??= FocusNode());
   bool _isFocused = false;
   bool _obscureText = true;
 
   @override
   void initState() {
     super.initState();
-    _focusNode.addListener(_onFocusChange);
+    _effectiveFocusNode.addListener(_onFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(CustomTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.focusNode != oldWidget.focusNode) {
+      (oldWidget.focusNode ?? _internalFocusNode)?.removeListener(_onFocusChange);
+      _effectiveFocusNode.addListener(_onFocusChange);
+    }
   }
 
   @override
   void dispose() {
-    _focusNode.removeListener(_onFocusChange);
-    _focusNode.dispose();
+    (widget.focusNode ?? _internalFocusNode)?.removeListener(_onFocusChange);
+    if (_internalFocusNode != null) {
+      if (_internalFocusNode!.hasFocus) {
+        _internalFocusNode!.unfocus();
+      }
+      _internalFocusNode!.dispose();
+    }
     super.dispose();
   }
 
   void _onFocusChange() {
-    setState(() {
-      _isFocused = _focusNode.hasFocus;
-    });
+    if (mounted) {
+      setState(() {
+        _isFocused = _effectiveFocusNode.hasFocus;
+      });
+    }
   }
 
   @override
@@ -98,7 +117,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
           ),
           child: TextField(
             controller: widget.controller,
-            focusNode: _focusNode,
+            focusNode: _effectiveFocusNode,
             keyboardType: widget.keyboardType,
             obscureText: widget.isPassword && _obscureText,
             textInputAction: widget.textInputAction,

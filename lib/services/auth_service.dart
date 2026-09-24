@@ -142,7 +142,9 @@ class AuthService {
         // Save to SharedPreferences
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_authTokenKey, token);
+        await prefs.setString('token', token);
         await prefs.setString(_userRoleKey, role);
+        await prefs.setBool('isLoggedIn', true);
 
         if (role == 'admin' || role == 'superadmin') {
           await prefs.setString(_adminTokenKey, token);
@@ -448,7 +450,9 @@ class AuthService {
       }
 
       final prefs = await SharedPreferences.getInstance();
-      final prefToken = prefs.getString(_authTokenKey) ?? prefs.getString(_adminTokenKey);
+      final prefToken = prefs.getString(_adminTokenKey) ??
+          prefs.getString(_authTokenKey) ??
+          prefs.getString('token');
       if (prefToken != null && prefToken.isNotEmpty && prefToken != 'authenticated_session') {
         return prefToken;
       }
@@ -474,7 +478,7 @@ class AuthService {
         return token.trim();
       }
 
-      final prefToken = prefs.getString(_authTokenKey);
+      final prefToken = prefs.getString(_authTokenKey) ?? prefs.getString('token');
       if (prefToken != null && prefToken.trim().isNotEmpty && prefToken != 'authenticated_session') {
         return prefToken.trim();
       }

@@ -20,6 +20,8 @@ class LoginForm extends StatefulWidget {
 class _LoginFormState extends State<LoginForm> {
   final TextEditingController _emailController = TextEditingController(text: 'admin@whitecodeacademy.com');
   final TextEditingController _passwordController = TextEditingController(text: 'WhiteCode@Admin2026');
+  final FocusNode _emailFocusNode = FocusNode();
+  final FocusNode _passwordFocusNode = FocusNode();
   bool _rememberMe = true;
 
   String? _emailError;
@@ -27,12 +29,19 @@ class _LoginFormState extends State<LoginForm> {
 
   @override
   void dispose() {
+    _emailFocusNode.unfocus();
+    _passwordFocusNode.unfocus();
+    _emailFocusNode.dispose();
+    _passwordFocusNode.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
   void _handleLogin() async {
+    _emailFocusNode.unfocus();
+    _passwordFocusNode.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     FocusScope.of(context).unfocus();
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
@@ -225,6 +234,7 @@ class _LoginFormState extends State<LoginForm> {
                 prefixIcon: Icons.email_outlined,
                 keyboardType: TextInputType.emailAddress,
                 controller: _emailController,
+                focusNode: _emailFocusNode,
                 errorText: _emailError,
                 textInputAction: TextInputAction.next,
               ),
@@ -240,6 +250,7 @@ class _LoginFormState extends State<LoginForm> {
                 prefixIcon: Icons.lock_outline_rounded,
                 isPassword: true,
                 controller: _passwordController,
+                focusNode: _passwordFocusNode,
                 errorText: _passwordError,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => isLoading ? null : _handleLogin(),

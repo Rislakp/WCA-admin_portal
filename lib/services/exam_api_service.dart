@@ -115,7 +115,7 @@ class ExamApiService {
       } else {
         debugPrint('[ExamApiService] WARNING: No token found!');
         throw Exception(
-          'Authentication required. Bearer token missing. Please log in again.',
+          'Please log in first. Your session may have expired.',
         );
       }
 
@@ -241,7 +241,7 @@ class ExamApiService {
     final token = await _getToken();
     if (token == null || token.isEmpty) {
       throw Exception(
-        'Authentication required. Bearer token missing. Please log in again.',
+        'Please log in first. Your session may have expired.',
       );
     }
 
