@@ -67,9 +67,10 @@ class ExamService {
     final Map<String, String> headers = await _getAuthHeaders();
 
     if (!headers.containsKey('Authorization')) {
-      throw Exception(
-        'Authentication required. Bearer token missing. Please log in again.',
+      debugPrint(
+        '[ExamService] No auth token available. Returning empty list. User may need to log in.',
       );
+      return [];
     }
 
     try {
@@ -150,7 +151,7 @@ class ExamService {
 
     if (!headers.containsKey('Authorization')) {
       throw Exception(
-        'Authentication required. Bearer token missing. Please log in again.',
+        'Please log in first. Your session may have expired.',
       );
     }
 
@@ -237,7 +238,7 @@ class ExamService {
 
     if (!headers.containsKey('Authorization')) {
       throw Exception(
-        'Authentication required. Bearer token missing. Please log in again.',
+        'Please log in first. Your session may have expired.',
       );
     }
 

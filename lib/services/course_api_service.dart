@@ -815,7 +815,7 @@ class CourseApiService {
         if (data is Map<String, dynamic>) {
           return CourseModel.fromJson(data);
         }
-        return getCourseById(cleanId);
+        return await getCourseById(cleanId);
       } else {
         final errorMessage = _extractErrorMessage(
           response,
@@ -1144,6 +1144,14 @@ class CourseApiService {
     List<dynamic>? attachments,
     String? description,
     bool? recordSession,
+    String? videoUrl,
+    String? videoPublicId,
+    String? videoResourceType,
+    int? videoDuration,
+    int? videoWidth,
+    int? videoHeight,
+    String? videoFormat,
+    int? videoBytes,
   }) async {
     final cleanCourseId = courseId.trim();
     final cleanModuleId = moduleId.trim();
@@ -1177,6 +1185,14 @@ class CourseApiService {
       'status': status.trim().isNotEmpty ? status.trim() : 'Published',
       'mediaUrlOrPath': (mediaUrlOrPath ?? fileOrLink ?? '').trim(),
       'videoParts': remoteVideoParts,
+      if (videoUrl != null && videoUrl.trim().isNotEmpty) 'videoUrl': videoUrl.trim(),
+      if (videoPublicId != null && videoPublicId.trim().isNotEmpty) 'videoPublicId': videoPublicId.trim(),
+      if (videoResourceType != null && videoResourceType.trim().isNotEmpty) 'videoResourceType': videoResourceType.trim(),
+      if (videoDuration != null && videoDuration > 0) 'videoDuration': videoDuration,
+      if (videoWidth != null && videoWidth > 0) 'videoWidth': videoWidth,
+      if (videoHeight != null && videoHeight > 0) 'videoHeight': videoHeight,
+      if (videoFormat != null && videoFormat.trim().isNotEmpty) 'videoFormat': videoFormat.trim(),
+      if (videoBytes != null && videoBytes > 0) 'videoBytes': videoBytes,
       if (fileOrLink != null && fileOrLink.trim().isNotEmpty)
         'fileOrLink': fileOrLink.trim(),
       if (meetingUrl != null && meetingUrl.trim().isNotEmpty)
@@ -1294,6 +1310,14 @@ class CourseApiService {
     List<dynamic>? assignmentFiles,
     List<dynamic>? attachments,
     bool? recordSession,
+    String? videoUrl,
+    String? videoPublicId,
+    String? videoResourceType,
+    int? videoDuration,
+    int? videoWidth,
+    int? videoHeight,
+    String? videoFormat,
+    int? videoBytes,
   }) async {
     final cleanCourseId = courseId.trim();
     final cleanModuleId = moduleId.trim();
@@ -1318,6 +1342,30 @@ class CourseApiService {
       bodyData['status'] = status.trim();
     if (mediaUrlOrPath != null && mediaUrlOrPath.trim().isNotEmpty) {
       bodyData['mediaUrlOrPath'] = mediaUrlOrPath.trim();
+    }
+    if (videoUrl != null && videoUrl.trim().isNotEmpty) {
+      bodyData['videoUrl'] = videoUrl.trim();
+    }
+    if (videoPublicId != null && videoPublicId.trim().isNotEmpty) {
+      bodyData['videoPublicId'] = videoPublicId.trim();
+    }
+    if (videoResourceType != null && videoResourceType.trim().isNotEmpty) {
+      bodyData['videoResourceType'] = videoResourceType.trim();
+    }
+    if (videoDuration != null && videoDuration > 0) {
+      bodyData['videoDuration'] = videoDuration;
+    }
+    if (videoWidth != null && videoWidth > 0) {
+      bodyData['videoWidth'] = videoWidth;
+    }
+    if (videoHeight != null && videoHeight > 0) {
+      bodyData['videoHeight'] = videoHeight;
+    }
+    if (videoFormat != null && videoFormat.trim().isNotEmpty) {
+      bodyData['videoFormat'] = videoFormat.trim();
+    }
+    if (videoBytes != null && videoBytes > 0) {
+      bodyData['videoBytes'] = videoBytes;
     }
     if (instructor != null && instructor.trim().isNotEmpty) {
       bodyData['instructor'] = instructor.trim();

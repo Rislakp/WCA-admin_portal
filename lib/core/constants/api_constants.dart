@@ -36,6 +36,7 @@ class ApiConstants {
   static String userRoleUpdate(String userId) => '$baseUrl/v1/admin/users/$userId/role';
 
   /// Feature Endpoints
+  static String get uploadVideoSignature => '$baseUrl/upload/video/signature';
   static String get courses => '$baseUrl/courses';
   static String modules(String courseId) => '$baseUrl/courses/${courseId.trim()}/modules';
   static String moduleById(String courseId, String moduleId) => '$baseUrl/courses/${courseId.trim()}/modules/${moduleId.trim()}';
