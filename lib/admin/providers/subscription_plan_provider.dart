@@ -11,9 +11,8 @@ class SubscriptionPlanProvider extends ChangeNotifier {
 
   bool _isLoading = false;
   String _searchQuery = '';
-  String _billingFilter = 'All'; // 'All', 'Monthly', 'Quarterly', 'Half Yearly', 'Yearly', 'Lifetime'
-  String _statusFilter = 'All';   // 'All', 'Active', 'Inactive', 'Popular'
-
+  String _billingFilter = 'All'; 
+  String _statusFilter = 'All' ; 
   // Getters
   List<SubscriptionPlanModel> get plans => _filteredPlans;
   bool get isLoading => _isLoading;
@@ -47,7 +46,7 @@ class SubscriptionPlanProvider extends ChangeNotifier {
     await loadPlans();
   }
 
-  // Create plan via API POST request & update state
+  // Create plan via API POST request & auto-refresh via GET API
   Future<SubscriptionPlanModel> createPlan({
     required String title,
     required String frequency,
@@ -58,6 +57,9 @@ class SubscriptionPlanProvider extends ChangeNotifier {
     required String status,
     required List<String> features,
   }) async {
+    _isLoading = true;
+    notifyListeners();
+
     try {
       final newPlan = await _subscriptionService.createSubscriptionPlan(
         title: title,
@@ -70,11 +72,16 @@ class SubscriptionPlanProvider extends ChangeNotifier {
         features: features,
       );
 
-      addPlan(newPlan);
+      // Re-fetch live list from GET API for sync
+      _allPlans = await _subscriptionService.fetchPlans();
+      _applyFilters();
       return newPlan;
     } catch (e) {
       debugPrint('Error creating plan: $e');
       rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
   }
 
@@ -85,9 +92,12 @@ class SubscriptionPlanProvider extends ChangeNotifier {
     _applyFilters();
   }
 
-  // Update plan via PUT /api/subscriptions/:id and update state
+  // Update plan via PUT /api/subscriptions/:id and auto-refresh
   Future<SubscriptionPlanModel> updatePlanApi(
       String id, Map<String, dynamic> updateData) async {
+    _isLoading = true;
+    notifyListeners();
+
     try {
       final updated = await _subscriptionService.updateSubscriptionPlan(
         id: id,
@@ -97,28 +107,36 @@ class SubscriptionPlanProvider extends ChangeNotifier {
       final index = _allPlans.indexWhere((p) => p.id == updated.id || p.id == id);
       if (index != -1) {
         _allPlans[index] = updated;
-      } else {
-        _allPlans.insert(0, updated);
       }
       _applyFilters();
+      await loadPlans();
       return updated;
     } catch (e) {
       debugPrint('Error updating plan: $e');
       rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
   }
 
-  // Delete plan via DELETE /api/subscriptions/:id and update state
+  // Delete plan via DELETE /api/subscriptions/:id and auto-refresh
   Future<bool> deletePlanApi(String id) async {
+    _isLoading = true;
+    notifyListeners();
+
     try {
       final success = await _subscriptionService.deleteSubscriptionPlan(id: id);
       if (success) {
-        deletePlan(id);
+        await loadPlans();
       }
       return success;
     } catch (e) {
       debugPrint('Error deleting plan: $e');
       rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
   }
 

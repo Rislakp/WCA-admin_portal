@@ -94,11 +94,6 @@ class UnaniExamDetails extends StatelessWidget {
                     final bool isCompact = constraints.maxWidth < 450;
                     return Column(
                       children: [
-                        if (provider.testType == 'course_test' ||
-                            provider.testType == 'Course Test') ...[
-                          _UnaniCourseAndModuleDropdowns(provider: provider),
-                          const SizedBox(height: 18),
-                        ],
                         _input(
                           context,
                           label: 'Exam Title',
@@ -122,14 +117,14 @@ class UnaniExamDetails extends StatelessWidget {
                           const SizedBox(height: 18),
                           _input(
                             context,
-                            label: 'Negative Mark',
+                            label: 'Negative Marks',
                             initialValue: provider.negativeMarks.toString(),
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
                             onChanged: (val) {
                               provider.setNegativeMarks(
-                                double.tryParse(val)?.abs() ?? 0.0,
+                                double.tryParse(val) ?? 1.0,
                               );
                             },
                           ),
@@ -143,20 +138,6 @@ class UnaniExamDetails extends StatelessWidget {
                               provider.setDuration(int.tryParse(val) ?? 180);
                             },
                           ),
-                          const SizedBox(height: 18),
-                          _input(
-                            context,
-                            label: 'Total Questions Count',
-                            initialValue: provider.questions.isNotEmpty
-                                ? provider.questions.length.toString()
-                                : provider.numberOfQuestions.toString(),
-                            keyboardType: TextInputType.number,
-                            onChanged: (val) {
-                              provider.setQuestionCount(
-                                int.tryParse(val) ?? provider.questions.length,
-                              );
-                            },
-                          ),
                         ] else ...[
                           Row(
                             children: [
@@ -164,8 +145,8 @@ class UnaniExamDetails extends StatelessWidget {
                                 child: _input(
                                   context,
                                   label: 'Marks per Question',
-                                  initialValue: provider.marksPerQuestion
-                                      .toString(),
+                                  initialValue:
+                                      provider.marksPerQuestion.toString(),
                                   keyboardType:
                                       const TextInputType.numberWithOptions(
                                     decimal: true,
@@ -181,35 +162,16 @@ class UnaniExamDetails extends StatelessWidget {
                               Expanded(
                                 child: _input(
                                   context,
-                                  label: 'Negative Mark',
-                                  initialValue: provider.negativeMarks
-                                      .toString(),
+                                  label: 'Negative Marks',
+                                  initialValue:
+                                      provider.negativeMarks.toString(),
                                   keyboardType:
                                       const TextInputType.numberWithOptions(
                                     decimal: true,
                                   ),
                                   onChanged: (val) {
                                     provider.setNegativeMarks(
-                                      double.tryParse(val)?.abs() ?? 0.0,
-                                    );
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 18),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _input(
-                                  context,
-                                  label: 'Duration (Minutes)',
-                                  initialValue: provider.durationMinutes
-                                      .toString(),
-                                  keyboardType: TextInputType.number,
-                                  onChanged: (val) {
-                                    provider.setDuration(
-                                      int.tryParse(val) ?? 180,
+                                      double.tryParse(val) ?? 1.0,
                                     );
                                   },
                                 ),
@@ -218,15 +180,13 @@ class UnaniExamDetails extends StatelessWidget {
                               Expanded(
                                 child: _input(
                                   context,
-                                  label: 'Total Questions Count',
-                                  initialValue: provider.questions.isNotEmpty
-                                      ? provider.questions.length.toString()
-                                      : provider.numberOfQuestions.toString(),
+                                  label: 'Duration (Minutes)',
+                                  initialValue:
+                                      provider.durationMinutes.toString(),
                                   keyboardType: TextInputType.number,
                                   onChanged: (val) {
-                                    provider.setQuestionCount(
-                                      int.tryParse(val) ??
-                                          provider.questions.length,
+                                    provider.setDuration(
+                                      int.tryParse(val) ?? 180,
                                     );
                                   },
                                 ),
@@ -273,15 +233,28 @@ class UnaniExamDetails extends StatelessWidget {
                         );
                         return;
                       }
-                      if ((provider.testType == 'course_test' ||
-                              provider.testType == 'Course Test') &&
-                          (provider.selectedCourseId == null ||
-                              provider.selectedCourseId!.trim().isEmpty)) {
+                      if (provider.marksPerQuestion <= 0) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text(
-                              'Please select a course for this Course Test.',
-                            ),
+                            content: Text('Marks per question must be greater than 0.'),
+                            backgroundColor: unaniDangerRed,
+                          ),
+                        );
+                        return;
+                      }
+                      if (provider.durationMinutes <= 0) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Duration must be greater than 0 minutes.'),
+                            backgroundColor: unaniDangerRed,
+                          ),
+                        );
+                        return;
+                      }
+                      if (provider.negativeMarks < 0) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Negative marks cannot be negative.'),
                             backgroundColor: unaniDangerRed,
                           ),
                         );
@@ -359,114 +332,6 @@ class UnaniExamDetails extends StatelessWidget {
           borderSide: const BorderSide(color: unaniPrimaryColor, width: 1.5),
         ),
       ),
-    );
-  }
-}
-
-class _UnaniCourseAndModuleDropdowns extends StatelessWidget {
-  final UnaniExamProvider provider;
-
-  const _UnaniCourseAndModuleDropdowns({required this.provider});
-
-  InputDecoration _dropdownDecoration(
-    BuildContext context,
-    String label,
-    String hint,
-  ) {
-    final theme = Theme.of(context);
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      filled: true,
-      fillColor: theme.cardColor,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: theme.dividerColor),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: theme.dividerColor),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: unaniPrimaryColor, width: 1.5),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < 450;
-
-        final courseDropdown = DropdownButtonFormField<String>(
-          initialValue: provider.selectedCourseId,
-          isExpanded: true,
-          decoration: _dropdownDecoration(
-            context,
-            'Select Unani Course',
-            'Select a Course',
-          ),
-          items: provider.unaniCourses.map((course) {
-            return DropdownMenuItem<String>(
-              value: course['id'],
-              child: Text(
-                course['title']!,
-                overflow: TextOverflow.ellipsis,
-              ),
-            );
-          }).toList(),
-          onChanged: (val) {
-            provider.setSelectedCourseId(val);
-          },
-        );
-
-        final moduleDropdown = DropdownButtonFormField<String>(
-          initialValue: provider.selectedModuleId,
-          isExpanded: true,
-          decoration: _dropdownDecoration(
-            context,
-            'Select Unani Module',
-            provider.selectedCourseId == null
-                ? 'Select Course first'
-                : 'Select a Module',
-          ),
-          items: provider.availableModules.map((module) {
-            return DropdownMenuItem<String>(
-              value: module['id'],
-              child: Text(
-                module['title']!,
-                overflow: TextOverflow.ellipsis,
-              ),
-            );
-          }).toList(),
-          onChanged: provider.selectedCourseId == null
-              ? null
-              : (val) {
-                  provider.setSelectedModuleId(val);
-                },
-        );
-
-        if (isCompact) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              courseDropdown,
-              const SizedBox(height: 18),
-              moduleDropdown,
-            ],
-          );
-        }
-
-        return Row(
-          children: [
-            Expanded(child: courseDropdown),
-            const SizedBox(width: 16),
-            Expanded(child: moduleDropdown),
-          ],
-        );
-      },
     );
   }
 }

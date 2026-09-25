@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'models/unani_rank_data_model.dart';
+import '../../../services/unani_exam_service.dart';
+import 'models/unani_test_history_model.dart';
 import 'widgets/unani_rank_dialog.dart';
 import 'widgets/unani_test_card.dart';
 import 'widgets/unani_test_dialogs.dart';
@@ -14,166 +16,121 @@ class UnaniTestHistoryScreen extends StatefulWidget {
 }
 
 class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
-  String _searchQuery = '';
-  String _selectedFilter = 'All Unani Tests'; // 'All Unani Tests', 'Grand Mock Test', 'Subject / Module Test'
+  final UnaniExamService _service = UnaniExamService();
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _debounce;
 
-  // Default Mock Unani Test History Dataset
-  late List<Map<String, dynamic>> _tests;
+  String _searchQuery = '';
+  String _selectedFilter = 'All Unani Tests'; // 'All Unani Tests', 'Grand Mock Test'
+
+  bool _isLoading = true;
+  String? _errorMessage;
+  List<UnaniTestHistoryItem> _tests = [];
+  int _totalCount = 0;
+  int _currentPage = 1;
+  final int _limit = 10;
 
   @override
   void initState() {
     super.initState();
-    _resetDataset();
+    _fetchHistory();
   }
 
-  void _resetDataset() {
-    setState(() {
-      _searchQuery = '';
-      _tests = [
-        {
-          'id': 'UNANI-101',
-          'title': 'Unani Kulliyat Grand Mock 2026',
-          'category': 'Grand Mock Test',
-          'subject': 'Kulliyat (Fundamentals)',
-          'questions': 100,
-          'duration': 120,
-          'marks': 3,
-          'attended': 25,
-          'date': '2026-09-20',
-          'rankStudents': [
-            {'studentId': 'S101', 'studentName': 'Student A', 'score': 285.0, 'totalMarks': 300.0},
-            {'studentId': 'S102', 'studentName': 'Student B', 'score': 270.0, 'totalMarks': 300.0},
-            {'studentId': 'S103', 'studentName': 'Student C', 'score': 255.0, 'totalMarks': 300.0},
-            {'studentId': 'S104', 'studentName': 'Student D', 'score': 240.0, 'totalMarks': 300.0},
-            {'studentId': 'S105', 'studentName': 'Student E', 'score': 225.0, 'totalMarks': 300.0},
-            {'studentId': 'S106', 'studentName': 'Student F', 'score': 210.0, 'totalMarks': 300.0},
-            {'studentId': 'S107', 'studentName': 'Student G', 'score': 195.0, 'totalMarks': 300.0},
-            {'studentId': 'S108', 'studentName': 'Student H', 'score': 180.0, 'totalMarks': 300.0},
-            {'studentId': 'S109', 'studentName': 'Student I', 'score': 165.0, 'totalMarks': 300.0},
-            {'studentId': 'S110', 'studentName': 'Student J', 'score': 150.0, 'totalMarks': 300.0},
-          ],
-        },
-        {
-          'id': 'UNANI-102',
-          'title': 'Unani Tashreeh-ul-Badan Module Test',
-          'category': 'Subject / Module Test',
-          'subject': 'Tashreeh-ul-Badan (Anatomy)',
-          'questions': 50,
-          'duration': 60,
-          'marks': 2,
-          'attended': 15,
-          'date': '2026-09-18',
-          'rankStudents': [
-            {'studentId': 'S201', 'studentName': 'Tariq Ahmad', 'score': 96.0, 'totalMarks': 100.0},
-            {'studentId': 'S202', 'studentName': 'Fatima Zahra', 'score': 92.0, 'totalMarks': 100.0},
-            {'studentId': 'S203', 'studentName': 'Bilal Khan', 'score': 88.0, 'totalMarks': 100.0},
-            {'studentId': 'S204', 'studentName': 'Aisha Siddiqui', 'score': 84.0, 'totalMarks': 100.0},
-            {'studentId': 'S205', 'studentName': 'Zainab Begum', 'score': 80.0, 'totalMarks': 100.0},
-            {'studentId': 'S206', 'studentName': 'Omar Farooq', 'score': 76.0, 'totalMarks': 100.0},
-            {'studentId': 'S207', 'studentName': 'Hamza Malik', 'score': 72.0, 'totalMarks': 100.0},
-            {'studentId': 'S208', 'studentName': 'Mariam Khan', 'score': 68.0, 'totalMarks': 100.0},
-          ],
-        },
-        {
-          'id': 'UNANI-103',
-          'title': 'Unani Moalajat Grand Mock Series 2026',
-          'category': 'Grand Mock Test',
-          'subject': 'Moalajat (Medicine)',
-          'questions': 100,
-          'duration': 180,
-          'marks': 4,
-          'attended': 25,
-          'date': '2026-09-15',
-          'rankStudents': [
-            {'studentId': 'S301', 'studentName': 'Mohd Usman', 'score': 380.0, 'totalMarks': 400.0},
-            {'studentId': 'S302', 'studentName': 'Sana Parveen', 'score': 360.0, 'totalMarks': 400.0},
-            {'studentId': 'S303', 'studentName': 'Yusuf Raza', 'score': 340.0, 'totalMarks': 400.0},
-            {'studentId': 'S304', 'studentName': 'Nida Khan', 'score': 320.0, 'totalMarks': 400.0},
-            {'studentId': 'S305', 'studentName': 'Faisal Qureshi', 'score': 300.0, 'totalMarks': 400.0},
-          ],
-        },
-        {
-          'id': 'UNANI-104',
-          'title': 'Unani Ilmul Advia Pharmacognosy Module Test',
-          'category': 'Subject / Module Test',
-          'subject': 'Ilmul Advia (Pharmacology)',
-          'questions': 40,
-          'duration': 45,
-          'marks': 3,
-          'attended': 12,
-          'date': '2026-09-12',
-          'rankStudents': [
-            {'studentId': 'S401', 'studentName': 'Dr. Arshad Ali', 'score': 114.0, 'totalMarks': 120.0},
-            {'studentId': 'S402', 'studentName': 'Hina Kausar', 'score': 108.0, 'totalMarks': 120.0},
-            {'studentId': 'S403', 'studentName': 'Zaid Hassan', 'score': 102.0, 'totalMarks': 120.0},
-            {'studentId': 'S404', 'studentName': 'Rumana Anjum', 'score': 96.0, 'totalMarks': 120.0},
-          ],
-        },
-        {
-          'id': 'UNANI-105',
-          'title': 'Unani Amraz-e-Niswan Revision Test',
-          'category': 'Subject / Module Test',
-          'subject': 'Amraz-e-Niswan (Gynaecology)',
-          'questions': 60,
-          'duration': 60,
-          'marks': 3,
-          'attended': 0,
-          'date': '2026-09-10',
-          'rankStudents': [],
-        },
-      ];
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String query) {
+    if (_debounce?.isActive ?? false) _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 500), () {
+      setState(() {
+        _searchQuery = query.trim();
+        _currentPage = 1;
+      });
+      _fetchHistory();
     });
   }
 
-  List<Map<String, dynamic>> get _filteredTests {
-    return _tests.where((test) {
-      final title = (test['title'] ?? '').toString().toLowerCase();
-      final id = (test['id'] ?? '').toString().toLowerCase();
-      final query = _searchQuery.trim().toLowerCase();
-
-      final matchesSearch = query.isEmpty || title.contains(query) || id.contains(query);
-
-      if (_selectedFilter == 'All Unani Tests') {
-        return matchesSearch;
-      }
-      return matchesSearch && test['category'] == _selectedFilter;
-    }).toList();
-  }
-
-  void _deleteTest(Map<String, dynamic> test) {
+  Future<void> _fetchHistory({int? page}) async {
+    if (!mounted) return;
     setState(() {
-      _tests.removeWhere((t) => t['id'] == test['id']);
+      _isLoading = true;
+      _errorMessage = null;
+      if (page != null) _currentPage = page;
     });
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Test "${test['title']}" deleted successfully.'),
-          backgroundColor: unaniPrimaryColor,
-          behavior: SnackBarBehavior.floating,
-        ),
+
+    try {
+      final response = await _service.getUnaniExamHistory(
+        page: _currentPage,
+        limit: _limit,
+        search: _searchQuery.isNotEmpty ? _searchQuery : null,
       );
+
+      if (mounted) {
+        setState(() {
+          _tests = response.tests;
+          _totalCount = response.total;
+          _currentPage = response.page;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = e.toString();
+          _isLoading = false;
+        });
+      }
     }
   }
 
-  void _openRankDialog(Map<String, dynamic> test) {
-    final rawStudents = (test['rankStudents'] as List?) ?? [];
-    final double totalMarks = (test['questions'] ?? 0) * (test['marks'] ?? 1).toDouble();
+  Future<void> _deleteTest(UnaniTestHistoryItem test) async {
+    try {
+      final success = await _service.deleteUnaniExamHistory(test.id);
+      if (success && mounted) {
+        setState(() {
+          _tests.removeWhere((t) => t.id == test.id);
+          if (_totalCount > 0) _totalCount--;
+        });
 
-    final students = rawStudents
-        .map((s) => UnaniStudentRankModel.fromJson(s, defaultTotalMarks: totalMarks > 0 ? totalMarks : 300.0))
-        .toList();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Unani Grand Mock Test "${test.title}" deleted successfully.'),
+            backgroundColor: unaniPrimaryColor,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
 
-    final rankData = UnaniTestRankData(
-      testId: test['id'] ?? '',
-      testTitle: test['title'] ?? 'Unani Test',
-      totalQuestions: test['questions'] ?? 0,
-      totalMarks: totalMarks > 0 ? totalMarks : (test['marks'] ?? 1) * (test['questions'] ?? 1).toDouble(),
-      students: students,
-    );
+        // Refresh list to keep pagination consistent
+        _fetchHistory();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to delete test: $e'),
+            backgroundColor: Colors.red.shade800,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
 
+  void _openRankDialog(UnaniTestHistoryItem test) {
     showDialog(
       context: context,
-      builder: (_) => UnaniRankDialog(rankData: rankData),
+      builder: (_) => UnaniRankDialog(test: test),
+    );
+  }
+
+  void _openViewDialog(UnaniTestHistoryItem test) {
+    showDialog(
+      context: context,
+      builder: (_) => UnaniViewTestDialog(test: test),
     );
   }
 
@@ -181,7 +138,8 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final List<Map<String, dynamic>> filteredList = _filteredTests;
+
+    final int totalPages = (_totalCount / _limit).ceil().clamp(1, 9999);
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -191,54 +149,134 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
           _buildFilterTabs(theme, colorScheme),
           const Divider(height: 1),
           Expanded(
-            child: _tests.isEmpty
-                ? _buildEmptyState(
-                    icon: Icons.assignment_outlined,
-                    title: 'No Unani tests found',
-                    subtitle: 'There are no Unani test records available.',
-                  )
-                : filteredList.isEmpty
-                    ? _buildEmptyState(
-                        icon: Icons.filter_list_off_rounded,
-                        title: 'No matching tests found',
-                        subtitle: 'No tests match your current search or filter criteria.',
-                        actionLabel: 'Show All Unani Tests',
-                        onAction: () {
-                          setState(() {
-                            _selectedFilter = 'All Unani Tests';
-                            _searchQuery = '';
-                          });
-                        },
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.all(20),
-                        itemCount: filteredList.length,
-                        separatorBuilder: (context, index) => const SizedBox(height: 16),
-                        itemBuilder: (context, index) {
-                          final test = filteredList[index];
-                          return UnaniTestCard(
-                            test: test,
-                            onView: () {
-                              showDialog(
-                                context: context,
-                                builder: (_) => UnaniViewTestDialog(test: test),
-                              );
+            child: _isLoading
+                ? _buildLoadingState()
+                : _errorMessage != null
+                    ? _buildErrorState(colorScheme)
+                    : _tests.isEmpty
+                        ? _buildEmptyState(
+                            icon: Icons.quiz_outlined,
+                            title: 'No Unani grand mock tests found.',
+                            subtitle: _searchQuery.isNotEmpty
+                                ? 'No tests match your search query "$_searchQuery".'
+                                : 'There are no Unani Grand Mock Test records currently available.',
+                            actionLabel: _searchQuery.isNotEmpty ? 'Clear Search' : 'Refresh',
+                            onAction: () {
+                              if (_searchQuery.isNotEmpty) {
+                                _searchController.clear();
+                                setState(() {
+                                  _searchQuery = '';
+                                  _currentPage = 1;
+                                });
+                              }
+                              _fetchHistory();
                             },
-                            onDelete: () {
-                              showDialog(
-                                context: context,
-                                builder: (_) => UnaniDeleteTestDialog(
-                                  test: test,
-                                  onDeleteConfirmed: () => _deleteTest(test),
+                          )
+                        : Column(
+                            children: [
+                              Expanded(
+                                child: ListView.separated(
+                                  padding: const EdgeInsets.all(20),
+                                  itemCount: _tests.length,
+                                  separatorBuilder: (context, index) =>
+                                      const SizedBox(height: 16),
+                                  itemBuilder: (context, index) {
+                                    final test = _tests[index];
+                                    return UnaniTestCard(
+                                      test: test,
+                                      onView: () => _openViewDialog(test),
+                                      onDelete: () {
+                                        showDialog(
+                                          context: context,
+                                          builder: (_) => UnaniDeleteTestDialog(
+                                            test: test,
+                                            onDeleteConfirmed: () => _deleteTest(test),
+                                          ),
+                                        );
+                                      },
+                                      onRank: () => _openRankDialog(test),
+                                    );
+                                  },
                                 ),
-                              );
-                            },
-                            onRank: () => _openRankDialog(test),
-                          );
-                        },
-                      ),
+                              ),
+                              if (_totalCount > _limit)
+                                _buildPaginationBar(theme, colorScheme, totalPages),
+                            ],
+                          ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildLoadingState() {
+    return const Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: unaniPrimaryColor,
+          ),
+          SizedBox(height: 16),
+          Text(
+            'Loading Unani grand mock tests...',
+            style: TextStyle(
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF64748B),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorState(ColorScheme colorScheme) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.cloud_off_rounded,
+              size: 56,
+              color: colorScheme.error,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Failed to load Unani test history',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _errorMessage ?? 'An error occurred while fetching Unani grand mock tests.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              onPressed: () => _fetchHistory(),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Retry'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: unaniPrimaryColor,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -248,14 +286,22 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
       color: theme.cardColor,
       child: TextField(
-        onChanged: (val) => setState(() => _searchQuery = val),
+        controller: _searchController,
+        onChanged: _onSearchChanged,
         decoration: InputDecoration(
           hintText: 'Search Unani test title or ID...',
           prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF64748B)),
-          suffixIcon: _searchQuery.isNotEmpty
+          suffixIcon: _searchController.text.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.clear_rounded, size: 18),
-                  onPressed: () => setState(() => _searchQuery = ''),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() {
+                      _searchQuery = '';
+                      _currentPage = 1;
+                    });
+                    _fetchHistory();
+                  },
                 )
               : null,
           filled: true,
@@ -279,14 +325,10 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
   }
 
   Widget _buildFilterTabs(ThemeData theme, ColorScheme colorScheme) {
-    final allCount = _tests.length;
-    final grandMockCount = _tests.where((t) => t['category'] == 'Grand Mock Test').length;
-    final subjectTestCount = _tests.where((t) => t['category'] == 'Subject / Module Test').length;
-
+    // Only Grand Mock Tests are supported in Unani Test History
     final filters = [
-      {'label': 'All Unani Tests', 'count': allCount},
-      {'label': 'Grand Mock Test', 'count': grandMockCount},
-      {'label': 'Subject / Module Test', 'count': subjectTestCount},
+      {'label': 'All Unani Tests', 'count': _totalCount},
+      {'label': 'Grand Mock Test', 'count': _totalCount},
     ];
 
     return Container(
@@ -326,7 +368,7 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        '$count',
+                        _isLoading ? '...' : '$count',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -355,6 +397,59 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
             );
           }).toList(),
         ),
+      ),
+    );
+  }
+
+  Widget _buildPaginationBar(ThemeData theme, ColorScheme colorScheme, int totalPages) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        border: Border(top: BorderSide(color: theme.dividerColor)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            'Showing page $_currentPage of $totalPages ($_totalCount tests total)',
+            style: TextStyle(
+              fontSize: 13,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: _currentPage > 1
+                    ? () => _fetchHistory(page: _currentPage - 1)
+                    : null,
+                icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                label: const Text('Previous'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: _currentPage < totalPages
+                    ? () => _fetchHistory(page: _currentPage + 1)
+                    : null,
+                icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                label: const Text('Next'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

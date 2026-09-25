@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../models/unani_test_history_model.dart';
 
 const Color unaniPrimaryColor = Color(0xFF5F0515);
 
 class UnaniTestCard extends StatelessWidget {
-  final Map<String, dynamic> test;
+  final UnaniTestHistoryItem test;
   final VoidCallback onView;
   final VoidCallback onDelete;
   final VoidCallback onRank;
@@ -16,21 +18,34 @@ class UnaniTestCard extends StatelessWidget {
     required this.onRank,
   });
 
+  String _formatDate(DateTime? dt, String? raw) {
+    if (dt != null) {
+      return DateFormat('MMM dd, yyyy').format(dt);
+    }
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final parsed = DateTime.parse(raw);
+        return DateFormat('MMM dd, yyyy').format(parsed);
+      } catch (_) {
+        return raw;
+      }
+    }
+    return 'N/A';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
 
-    final String title = test['title'] ?? 'Untitled Unani Test';
-    final String category = test['category'] ?? 'Grand Mock Test';
-    final String? subject = test['subject'];
-    final int questions = test['questions'] ?? 0;
-    final int duration = test['duration'] ?? 0;
-    final dynamic marks = test['marks'] ?? 0;
-    final int attended = test['attended'] ?? 0;
-
-    final isSubjectTest = category.contains('Subject');
+    final String title = test.title;
+    const String category = 'Grand Mock Test';
+    final int questions = test.totalQuestions;
+    final int duration = test.duration;
+    final num marks = test.marksPerQuestion;
+    final int attended = test.attended;
+    final String dateString = _formatDate(test.createdAt, test.createdAtRaw);
 
     return Card(
       elevation: 0,
@@ -194,7 +209,7 @@ class UnaniTestCard extends StatelessWidget {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                // Category Chip
+                // Category Chip (Strictly Grand Mock Test)
                 () {
                   final badgeBg = isDark
                       ? const Color(0xFF5F0515)
@@ -220,9 +235,7 @@ class UnaniTestCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          isSubjectTest
-                              ? Icons.menu_book_rounded
-                              : Icons.school_rounded,
+                          Icons.school_rounded,
                           size: 15,
                           color: badgeTextColor,
                         ),
@@ -238,45 +251,6 @@ class UnaniTestCard extends StatelessWidget {
                     ),
                   );
                 }(),
-
-                // Subject / Module Chip
-                if (subject != null && subject.trim().isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF1E293B)
-                          : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: Theme.of(context).dividerColor,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.folder_outlined,
-                          size: 15,
-                          color: Color(0xFF64748B),
-                        ),
-                        const SizedBox(width: 6),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 180),
-                          child: Text(
-                            subject.trim(),
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
 
                 // Total Questions Chip
                 Container(
@@ -402,6 +376,37 @@ class UnaniTestCard extends StatelessWidget {
                     ],
                   ),
                 ),
+
+                // Created Date Chip
+                if (dateString != 'N/A')
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.calendar_today_outlined,
+                          size: 13,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          dateString,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ],

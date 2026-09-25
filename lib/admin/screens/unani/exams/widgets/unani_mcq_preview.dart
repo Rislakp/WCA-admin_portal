@@ -40,10 +40,10 @@ class UnaniMcqPreview extends StatelessWidget {
                                 provider.title.trim().isEmpty
                                     ? '${provider.testTypeDisplayName} MCQ Preview'
                                     : provider.title,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 24,
                                   fontWeight: FontWeight.w800,
-                                  color: unaniDarkText,
+                                  color: isDark ? Colors.white : unaniDarkText,
                                 ),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
@@ -86,44 +86,48 @@ class UnaniMcqPreview extends StatelessWidget {
                           children: [
                             Text(
                               '${provider.durationMinutes} mins',
-                              style: const TextStyle(
-                                color: unaniSecondaryText,
+                              style: TextStyle(
+                                color: isDark ? const Color(0xFF94A3B8) : unaniSecondaryText,
                                 fontSize: 15,
                               ),
                             ),
-                            const Text(
+                            Text(
                               '•',
-                              style: TextStyle(color: unaniSecondaryText),
+                              style: TextStyle(
+                                color: isDark ? const Color(0xFF94A3B8) : unaniSecondaryText,
+                              ),
                             ),
                             Text(
                               '${provider.marksPerQuestion} mark/question',
-                              style: const TextStyle(
-                                color: unaniSecondaryText,
+                              style: TextStyle(
+                                color: isDark ? const Color(0xFF94A3B8) : unaniSecondaryText,
                                 fontSize: 15,
                               ),
                             ),
-                            if (provider.negativeMarks.abs() > 0) ...[
-                              const Text(
-                                '•',
-                                style: TextStyle(color: unaniSecondaryText),
-                              ),
-                              Text(
-                                '-${provider.negativeMarks.abs()} negative/wrong',
-                                style: const TextStyle(
-                                  color: unaniDangerRed,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                            const Text(
+                            Text(
                               '•',
-                              style: TextStyle(color: unaniSecondaryText),
+                              style: TextStyle(
+                                color: isDark ? const Color(0xFF94A3B8) : unaniSecondaryText,
+                              ),
                             ),
                             Text(
-                              '${provider.questions.length} total questions',
+                              '-${provider.negativeMarks} negative mark',
+                              style: TextStyle(
+                                color: isDark ? const Color(0xFF94A3B8) : unaniSecondaryText,
+                                fontSize: 15,
+                              ),
+                            ),
+                            Text(
+                              '•',
+                              style: TextStyle(
+                                color: isDark ? const Color(0xFF94A3B8) : unaniSecondaryText,
+                              ),
+                            ),
+                            Text(
+                              '${provider.questions.length} questions parsed',
                               style: const TextStyle(
-                                color: unaniSecondaryText,
+                                color: unaniPrimaryColor,
+                                fontWeight: FontWeight.w700,
                                 fontSize: 15,
                               ),
                             ),
@@ -135,63 +139,65 @@ class UnaniMcqPreview extends StatelessWidget {
                 ],
               ),
             ),
-            const Divider(height: 1, color: unaniBorderColor),
+            Divider(height: 1, color: Theme.of(context).dividerColor),
 
-            // Questions List
+            // MCQ Question List
             Expanded(
               child: provider.questions.isEmpty
                   ? Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
-                        children: const [
+                        children: [
                           Icon(
                             Icons.quiz_outlined,
                             size: 64,
-                            color: unaniSecondaryText,
+                            color: unaniSecondaryText.withValues(alpha: 0.4),
                           ),
-                          SizedBox(height: 16),
-                          Text(
-                            'No Unani MCQ questions found.',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: unaniDarkText,
-                            ),
-                          ),
-                          SizedBox(height: 8),
-                          Text(
-                            'You can add questions manually or re-upload a file.',
+                          const SizedBox(height: 16),
+                          const Text(
+                            'No questions available to preview.',
                             style: TextStyle(
                               color: unaniSecondaryText,
-                              fontSize: 16,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          ElevatedButton.icon(
+                            onPressed: provider.previousStep,
+                            icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                            label: const Text('Go back to Upload Step'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: unaniPrimaryColor,
+                              foregroundColor: Colors.white,
                             ),
                           ),
                         ],
                       ),
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 16,
+                      ),
                       itemCount: provider.questions.length,
                       itemBuilder: (context, index) {
+                        final question = provider.questions[index];
                         return _buildQuestionCard(
                           context,
-                          index,
-                          provider.questions[index],
                           provider,
+                          question,
+                          index,
                         );
                       },
                     ),
             ),
 
-            // Bottom Action Bar
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                border: Border(
-                  top: BorderSide(color: Theme.of(context).dividerColor),
-                ),
-              ),
+            Divider(height: 1, color: Theme.of(context).dividerColor),
+
+            // Bottom Actions Bar
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final bool isNarrow = constraints.maxWidth < 480;
@@ -219,7 +225,14 @@ class UnaniMcqPreview extends StatelessWidget {
                       ? const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            CircularProgressIndicator(color: unaniPrimaryColor),
+                            SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: unaniPrimaryColor,
+                              ),
+                            ),
                             SizedBox(width: 14),
                             Text(
                               'Publishing Exam...',
@@ -235,23 +248,7 @@ class UnaniMcqPreview extends StatelessWidget {
                             if (provider.title.trim().isEmpty) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text(
-                                    'Please provide an exam title.',
-                                  ),
-                                  backgroundColor: unaniDangerRed,
-                                ),
-                              );
-                              return;
-                            }
-                            if ((provider.testType == 'course_test' ||
-                                    provider.testType == 'Course Test') &&
-                                (provider.selectedCourseId == null ||
-                                    provider.selectedCourseId!.trim().isEmpty)) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Please select a valid course for this Course Test before publishing.',
-                                  ),
+                                  content: Text('Please provide an exam title.'),
                                   backgroundColor: unaniDangerRed,
                                 ),
                               );
@@ -269,22 +266,32 @@ class UnaniMcqPreview extends StatelessWidget {
                               return;
                             }
 
-                            await provider.publishMockExam();
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    '${provider.testTypeDisplayName} published successfully!',
+                            try {
+                              await provider.publishMockExam();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      '${provider.testTypeDisplayName} published successfully!',
+                                    ),
+                                    backgroundColor: unaniSuccessGreen,
                                   ),
-                                  backgroundColor: unaniSuccessGreen,
-                                ),
-                              );
+                                );
+                              }
+                            } catch (error) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Failed to publish: ${error.toString().replaceFirst('Exception: ', '')}',
+                                    ),
+                                    backgroundColor: unaniDangerRed,
+                                  ),
+                                );
+                              }
                             }
                           },
-                          icon: const Icon(
-                            Icons.check_circle_outline,
-                            size: 18,
-                          ),
+                          icon: const Icon(Icons.check_circle_outline, size: 18),
                           label: Text(
                             'Publish ${provider.testTypeDisplayName}',
                             style: const TextStyle(fontWeight: FontWeight.w700),
@@ -329,19 +336,19 @@ class UnaniMcqPreview extends StatelessWidget {
 
   Widget _buildQuestionCard(
     BuildContext context,
-    int index,
-    UnaniMCQQuestion question,
     UnaniExamProvider provider,
+    UnaniMCQQuestion question,
+    int index,
   ) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: theme.cardColor,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: theme.dividerColor),
         boxShadow: [
           BoxShadow(
@@ -354,80 +361,77 @@ class UnaniMcqPreview extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header: Question Number, Marks, Delete action
+          // Question Header
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? unaniPrimaryColor.withValues(alpha: 0.2)
-                      : unaniLightBg,
+                      ? const Color(0xFF5F0515)
+                      : unaniPrimaryColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   'Q${index + 1}',
-                  style: const TextStyle(
-                    color: unaniPrimaryColor,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
+                  style: TextStyle(
+                    color: isDark ? const Color(0xFFFCA5A5) : unaniPrimaryColor,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              Text(
-                '${question.marks} ${question.marks == 1.0 ? 'Mark' : 'Marks'}',
-                style: TextStyle(
-                  color: theme.textTheme.bodyMedium?.color?.withValues(
-                        alpha: 0.7,
-                      ) ??
-                      unaniSecondaryText,
-                  fontSize: 15,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  question.question,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface,
+                    height: 1.35,
+                  ),
                 ),
               ),
-              const Spacer(),
               IconButton(
                 icon: const Icon(
-                  Icons.delete_outline_rounded,
-                  size: 18,
-                  color: unaniDangerRed,
+                  Icons.edit_outlined,
+                  color: unaniPrimaryColor,
+                  size: 20,
                 ),
-                onPressed: () => _confirmDelete(context, provider, index),
+                tooltip: 'Edit Question',
+                onPressed: () => _openEditDialog(context, provider, question, index),
+              ),
+              IconButton(
+                icon: const Icon(
+                  Icons.delete_outline,
+                  color: unaniDangerRed,
+                  size: 20,
+                ),
                 tooltip: 'Delete Question',
+                onPressed: () => _confirmDelete(context, provider, index),
               ),
             ],
           ),
-          const SizedBox(height: 12),
 
+          // Optional Question Image
           if (question.imageBytes != null ||
               (question.imageUrl != null &&
                   question.imageUrl!.trim().isNotEmpty)) ...[
+            const SizedBox(height: 12),
             ClipRRect(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(8),
               child: _buildQuestionImage(
                 bytes: question.imageBytes,
                 url: question.imageUrl,
               ),
             ),
-            const SizedBox(height: 16),
           ],
 
-          // Question Text
-          Text(
-            question.question,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: theme.colorScheme.onSurface,
-              height: 1.4,
-            ),
-          ),
           const SizedBox(height: 16),
 
-          // Options A, B, C, D
+          // Options List
           ...question.options.asMap().entries.map((entry) {
             final int optIdx = entry.key;
             final String optText = entry.value;
@@ -639,12 +643,28 @@ class UnaniMcqPreview extends StatelessWidget {
             ),
           ),
           ElevatedButton(
-            onPressed: () {
-              provider.deleteQuestion(index);
+            onPressed: () async {
               Navigator.of(dialogCtx).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Question deleted.')),
-              );
+              try {
+                await provider.deleteQuestion(index);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Question deleted successfully.'),
+                      backgroundColor: unaniSuccessGreen,
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to delete question: $e'),
+                      backgroundColor: unaniDangerRed,
+                    ),
+                  );
+                }
+              }
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: unaniDangerRed,
@@ -653,6 +673,169 @@ class UnaniMcqPreview extends StatelessWidget {
             child: const Text('Delete'),
           ),
         ],
+      ),
+    );
+  }
+
+  void _openEditDialog(
+    BuildContext context,
+    UnaniExamProvider provider,
+    UnaniMCQQuestion question,
+    int index,
+  ) {
+    final qController = TextEditingController(text: question.question);
+    final explController = TextEditingController(text: question.explanation ?? '');
+    final optControllers = question.options
+        .map((opt) => TextEditingController(text: opt))
+        .toList();
+    while (optControllers.length < 4) {
+      optControllers.add(TextEditingController());
+    }
+    int selectedCorrect = question.correctAnswer;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final theme = Theme.of(ctx);
+          return Dialog(
+            backgroundColor: theme.cardColor,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Container(
+              width: 580,
+              padding: const EdgeInsets.all(22),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Edit Question ${index + 1}',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: unaniPrimaryColor,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: qController,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'Question Statement',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Options & Correct Answer:',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    ...optControllers.asMap().entries.map((entry) {
+                      final i = entry.key;
+                      final ctrl = entry.value;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            InkWell(
+                              onTap: () => setModalState(() => selectedCorrect = i),
+                              child: Padding(
+                                padding: const EdgeInsets.all(4.0),
+                                child: Icon(
+                                  selectedCorrect == i
+                                      ? Icons.radio_button_checked
+                                      : Icons.radio_button_off,
+                                  color: selectedCorrect == i
+                                      ? unaniPrimaryColor
+                                      : theme.disabledColor,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${String.fromCharCode(65 + i)}: ',
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            Expanded(
+                              child: TextField(
+                                controller: ctrl,
+                                decoration: InputDecoration(
+                                  hintText: 'Option ${String.fromCharCode(65 + i)}',
+                                  isDense: true,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: explController,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Explanation (Optional)',
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.of(dialogCtx).pop(),
+                          child: const Text('Cancel'),
+                        ),
+                        const SizedBox(width: 12),
+                        ElevatedButton(
+                          onPressed: () async {
+                            final updatedQ = question.copyWith(
+                              question: qController.text.trim(),
+                              options: optControllers.map((c) => c.text.trim()).toList(),
+                              correctAnswer: selectedCorrect,
+                              explanation: explController.text.trim().isNotEmpty
+                                  ? explController.text.trim()
+                                  : null,
+                            );
+
+                            Navigator.of(dialogCtx).pop();
+
+                            try {
+                              await provider.updateQuestion(index, updatedQ);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Question updated successfully!'),
+                                    backgroundColor: unaniSuccessGreen,
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Failed to update question: $e'),
+                                    backgroundColor: unaniDangerRed,
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: unaniPrimaryColor,
+                            foregroundColor: Colors.white,
+                          ),
+                          child: const Text('Save Changes'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

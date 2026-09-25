@@ -52,6 +52,7 @@ class ApiConstants {
 
   static String get subscriptions => '$baseUrl/subscriptions';
   static String subscriptionById(String id) => '$baseUrl/subscriptions/$id';
+  
   static String get extractMcqs => '$baseUrl/exams/extract-mcqs';
   static String get grandMock => '$baseUrl/exams/grand-mock';
   static String get exams => '$baseUrl/exams';
@@ -70,4 +71,16 @@ class ApiConstants {
   static String studentById(String id) => '$baseUrl/v1/students/$id';
   static String adminStudentById(String id) => '$baseUrl/admin/students/$id';
   static String adminStudentApprove(String id) => '$baseUrl/v1/admin/students/${id.trim()}/approve';
+
+  /// Unani Exam Endpoints
+  static String get unaniExams => '$baseUrl/unani-exams';
+  static String unaniExamById(String id) => '$baseUrl/unani-exams/${id.trim()}';
+  static String get unaniExamHistory => '$baseUrl/unani-exams/history';
+  static String unaniExamHistoryById(String id) => '$baseUrl/unani-exams/history/${id.trim()}';
+  static String unaniExamRank(String examId) => '$baseUrl/unani-exams/${examId.trim()}/rank';
+  static String unaniExamQuestions(String examId) => '$baseUrl/unani-exams/${examId.trim()}/questions';
+  static String unaniExamBulkQuestions(String examId) => '$baseUrl/unani-exams/${examId.trim()}/questions/bulk';
+  static String unaniExamQuestionById(String examId, String questionId) => '$baseUrl/unani-exams/${examId.trim()}/questions/${questionId.trim()}';
+  static String unaniExamStart(String id) => '$baseUrl/unani-exams/${id.trim()}/start';
 }
+

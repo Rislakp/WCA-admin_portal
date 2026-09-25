@@ -15,7 +15,6 @@ import 'widgets/drawer/app_drawer.dart';
 import 'widgets/responsive/responsive_layout.dart';
 
 import 'screens/unani/exams/unani_exams_screen.dart';
-import 'screens/unani/rank/unani_rank_screen.dart';
 import 'screens/unani/test_history/unani_test_history_screen.dart';
 
 class AdminShellLayout extends StatelessWidget {
@@ -125,8 +124,9 @@ class AdminShellLayout extends StatelessWidget {
         return const UnaniExamsScreen();
       case AdminMenuItem.unaniTestHistory:
         return const UnaniTestHistoryScreen();
-      case AdminMenuItem.unaniRank:
-        return const UnaniRankScreen();
+      
     }
+
+    
   }
 }

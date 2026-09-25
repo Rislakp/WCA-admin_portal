@@ -1,0 +1,685 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:homeopathy/core/constants/api_constants.dart';
+import 'package:homeopathy/services/auth_service.dart';
+import 'package:homeopathy/admin/screens/unani/test_history/models/unani_test_history_model.dart';
+import 'package:homeopathy/admin/screens/unani/test_history/models/unani_test_detail_model.dart';
+import 'package:homeopathy/admin/screens/unani/test_history/models/unani_rank_model.dart';
+
+class UnaniExamServiceException implements Exception {
+  final String message;
+  final int? statusCode;
+  final dynamic responseData;
+
+  const UnaniExamServiceException(
+    this.message, {
+    this.statusCode,
+    this.responseData,
+  });
+
+  @override
+  String toString() => message;
+}
+
+class UnaniExamService {
+  static const Duration _timeout = Duration(seconds: 50);
+  static String? _authTokenOverride;
+
+  /// Optional override for testing or manual token provisioning
+  static void setAuthToken(String? token) {
+    _authTokenOverride = token;
+  }
+
+  /// Retrieves authorization headers with Bearer token.
+  Future<Map<String, String>> _getAuthHeaders() async {
+    String? token = _authTokenOverride;
+    if (token != null && token.trim().isNotEmpty) {
+      return {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'Authorization': 'Bearer ${token.trim()}',
+      };
+    }
+
+    try {
+      token = await AuthService().getToken();
+    } catch (e) {
+      debugPrint('[UnaniExamService] Token lookup note: $e');
+    }
+
+    if (token == null || token.trim().isEmpty) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        token = prefs.getString('admin_token') ??
+            prefs.getString('auth_token') ??
+            prefs.getString('token');
+      } catch (e) {
+        debugPrint('[UnaniExamService] Fallback token note: $e');
+      }
+    }
+
+    final String? cleanToken =
+        (token != null && token.trim().isNotEmpty) ? token.trim() : null;
+
+    return {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      if (cleanToken != null) 'Authorization': 'Bearer $cleanToken',
+    };
+  }
+
+  /// Handles common HTTP status codes and parses errors into [UnaniExamServiceException].
+  void _handleHttpError(http.Response response, String actionDescription) {
+    dynamic decoded;
+    try {
+      decoded = json.decode(response.body);
+    } catch (_) {
+      decoded = null;
+    }
+
+    final String? serverMsg = (decoded is Map)
+        ? (decoded['message'] ?? decoded['error'] ?? decoded['msg'])?.toString()
+        : null;
+
+    switch (response.statusCode) {
+      case 401:
+        throw UnaniExamServiceException(
+          serverMsg ?? 'Unauthorized (401): Session expired or invalid token. Please log in again.',
+          statusCode: 401,
+          responseData: decoded,
+        );
+      case 403:
+        throw UnaniExamServiceException(
+          serverMsg ?? 'Forbidden (403): You do not have permission to perform this action.',
+          statusCode: 403,
+          responseData: decoded,
+        );
+      case 404:
+        throw UnaniExamServiceException(
+          serverMsg ?? 'Not Found (404): The requested Unani exam resource was not found.',
+          statusCode: 404,
+          responseData: decoded,
+        );
+      case 422:
+        throw UnaniExamServiceException(
+          serverMsg ?? 'Validation Error (422): Please check your submitted Unani exam data.',
+          statusCode: 422,
+          responseData: decoded,
+        );
+      case 500:
+        throw UnaniExamServiceException(
+          serverMsg ?? 'Internal Server Error (500): Failed to $actionDescription on server.',
+          statusCode: 500,
+          responseData: decoded,
+        );
+      default:
+        throw UnaniExamServiceException(
+          serverMsg ?? 'Failed to $actionDescription (Status ${response.statusCode}).',
+          statusCode: response.statusCode,
+          responseData: decoded,
+        );
+    }
+  }
+
+  /// GET /api/unani-exams
+  /// Fetches all Unani exams (Grand Mock Tests) for courseId: "unani".
+  Future<List<Map<String, dynamic>>> getUnaniExams() async {
+    final Uri url = Uri.parse(ApiConstants.unaniExams);
+    debugPrint('[UnaniExamService] GET: $url');
+
+    try {
+      final headers = await _getAuthHeaders();
+      final response = await http.get(url, headers: headers).timeout(_timeout);
+
+      debugPrint('[UnaniExamService] GET response ${response.statusCode}');
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          final rawData = decoded['data'] ?? decoded['exams'];
+          if (rawData is List) {
+            return rawData.whereType<Map<String, dynamic>>().toList();
+          }
+        } else if (decoded is List) {
+          return decoded.whereType<Map<String, dynamic>>().toList();
+        }
+        return [];
+      } else {
+        _handleHttpError(response, 'fetch Unani exams');
+        return [];
+      }
+    } on SocketException {
+      throw const UnaniExamServiceException(
+        'Unable to connect to server. Please check your internet connection.',
+      );
+    } on TimeoutException {
+      throw const UnaniExamServiceException(
+        'Request timed out. The server may be starting up, please try again.',
+      );
+    } on http.ClientException catch (e) {
+      throw UnaniExamServiceException('Network error: ${e.message}');
+    } catch (e) {
+      if (e is UnaniExamServiceException) rethrow;
+      throw UnaniExamServiceException('Unexpected error fetching Unani exams: $e');
+    }
+  }
+
+  /// GET /api/unani-exams/:id
+  /// Fetches details of a single Unani exam including full question list.
+  Future<Map<String, dynamic>> getUnaniExamById(String id) async {
+    final Uri url = Uri.parse(ApiConstants.unaniExamById(id));
+    debugPrint('[UnaniExamService] GET by ID: $url');
+
+    try {
+      final headers = await _getAuthHeaders();
+      final response = await http.get(url, headers: headers).timeout(_timeout);
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          if (decoded['data'] is Map<String, dynamic>) {
+            return decoded['data'] as Map<String, dynamic>;
+          }
+          return decoded;
+        }
+        return {};
+      } else {
+        _handleHttpError(response, 'fetch Unani exam details');
+        return {};
+      }
+    } on SocketException {
+      throw const UnaniExamServiceException(
+        'Unable to connect to server. Please check your internet connection.',
+      );
+    } on TimeoutException {
+      throw const UnaniExamServiceException('Request timed out. Please try again.');
+    } catch (e) {
+      if (e is UnaniExamServiceException) rethrow;
+      throw UnaniExamServiceException('Error fetching Unani exam details: $e');
+    }
+  }
+
+  /// POST /api/unani-exams
+  /// Creates a new Unani Exam with questions.
+  /// Always forces courseId: "unani" and examType: "grand_mock_test".
+  Future<Map<String, dynamic>> createUnaniExam(Map<String, dynamic> examData) async {
+    final Uri url = Uri.parse(ApiConstants.unaniExams);
+    debugPrint('[UnaniExamService] POST: $url');
+
+    final payload = Map<String, dynamic>.from(examData);
+    payload['courseId'] = 'unani';
+    payload['examType'] = 'grand_mock_test';
+
+    try {
+      final headers = await _getAuthHeaders();
+      final bodyStr = json.encode(payload);
+      final response = await http
+          .post(url, headers: headers, body: bodyStr)
+          .timeout(_timeout);
+
+      debugPrint('[UnaniExamService] POST response ${response.statusCode}: ${response.body}');
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          if (decoded['data'] is Map<String, dynamic>) {
+            return decoded['data'] as Map<String, dynamic>;
+          }
+          return decoded;
+        }
+        return {};
+      } else {
+        _handleHttpError(response, 'create Unani exam');
+        return {};
+      }
+    } on SocketException {
+      throw const UnaniExamServiceException(
+        'Unable to connect to server. Please check your internet connection.',
+      );
+    } on TimeoutException {
+      throw const UnaniExamServiceException('Request timed out. Please try again.');
+    } catch (e) {
+      if (e is UnaniExamServiceException) rethrow;
+      throw UnaniExamServiceException('Failed to create Unani exam: $e');
+    }
+  }
+
+  /// PUT /api/unani-exams/:id
+  /// Updates an existing Unani exam details.
+  Future<Map<String, dynamic>> updateUnaniExam(
+    String id,
+    Map<String, dynamic> examData,
+  ) async {
+    final Uri url = Uri.parse(ApiConstants.unaniExamById(id));
+    debugPrint('[UnaniExamService] PUT: $url');
+
+    final payload = Map<String, dynamic>.from(examData);
+    payload['courseId'] = 'unani';
+    payload['examType'] = 'grand_mock_test';
+
+    try {
+      final headers = await _getAuthHeaders();
+      final bodyStr = json.encode(payload);
+      final response = await http
+          .put(url, headers: headers, body: bodyStr)
+          .timeout(_timeout);
+
+      debugPrint('[UnaniExamService] PUT response ${response.statusCode}: ${response.body}');
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          if (decoded['data'] is Map<String, dynamic>) {
+            return decoded['data'] as Map<String, dynamic>;
+          }
+          return decoded;
+        }
+        return {};
+      } else {
+        _handleHttpError(response, 'update Unani exam');
+        return {};
+      }
+    } on SocketException {
+      throw const UnaniExamServiceException(
+        'Unable to connect to server. Please check your internet connection.',
+      );
+    } on TimeoutException {
+      throw const UnaniExamServiceException('Request timed out. Please try again.');
+    } catch (e) {
+      if (e is UnaniExamServiceException) rethrow;
+      throw UnaniExamServiceException('Failed to update Unani exam: $e');
+    }
+  }
+
+  /// DELETE /api/unani-exams/:id
+  /// Deletes a Unani exam by ID.
+  Future<bool> deleteUnaniExam(String id) async {
+    final Uri url = Uri.parse(ApiConstants.unaniExamById(id));
+    debugPrint('[UnaniExamService] DELETE: $url');
+
+    try {
+      final headers = await _getAuthHeaders();
+      final response = await http.delete(url, headers: headers).timeout(_timeout);
+
+      debugPrint('[UnaniExamService] DELETE response ${response.statusCode}');
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return true;
+      } else {
+        _handleHttpError(response, 'delete Unani exam');
+        return false;
+      }
+    } on SocketException {
+      throw const UnaniExamServiceException(
+        'Unable to connect to server. Please check your internet connection.',
+      );
+    } on TimeoutException {
+      throw const UnaniExamServiceException('Request timed out. Please try again.');
+    } catch (e) {
+      if (e is UnaniExamServiceException) rethrow;
+      throw UnaniExamServiceException('Failed to delete Unani exam: $e');
+    }
+  }
+
+  /// POST /api/unani-exams/:id/start
+  /// Starts or previews a Unani exam (if required for admin testing).
+  Future<Map<String, dynamic>> startUnaniExam(String id) async {
+    final Uri url = Uri.parse(ApiConstants.unaniExamStart(id));
+    debugPrint('[UnaniExamService] POST start: $url');
+
+    try {
+      final headers = await _getAuthHeaders();
+      final response = await http.post(url, headers: headers).timeout(_timeout);
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          return (decoded['data'] is Map<String, dynamic>)
+              ? decoded['data'] as Map<String, dynamic>
+              : decoded;
+        }
+        return {};
+      } else {
+        _handleHttpError(response, 'start Unani exam');
+        return {};
+      }
+    } on SocketException {
+      throw const UnaniExamServiceException(
+        'Unable to connect to server. Please check your internet connection.',
+      );
+    } on TimeoutException {
+      throw const UnaniExamServiceException('Request timed out. Please try again.');
+    } catch (e) {
+      if (e is UnaniExamServiceException) rethrow;
+      throw UnaniExamServiceException('Failed to start Unani exam: $e');
+    }
+  }
+
+  /// POST /api/unani-exams/:examId/questions
+  /// Adds a single question to an existing Unani exam.
+  Future<Map<String, dynamic>> addQuestion(
+    String examId,
+    Map<String, dynamic> questionData,
+  ) async {
+    final Uri url = Uri.parse(ApiConstants.unaniExamQuestions(examId));
+    debugPrint('[UnaniExamService] POST add question: $url');
+
+    try {
+      final headers = await _getAuthHeaders();
+      final response = await http
+          .post(url, headers: headers, body: json.encode(questionData))
+          .timeout(_timeout);
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          return (decoded['data'] is Map<String, dynamic>)
+              ? decoded['data'] as Map<String, dynamic>
+              : decoded;
+        }
+        return {};
+      } else {
+        _handleHttpError(response, 'add question');
+        return {};
+      }
+    } on SocketException {
+      throw const UnaniExamServiceException(
+        'Unable to connect to server. Please check your internet connection.',
+      );
+    } on TimeoutException {
+      throw const UnaniExamServiceException('Request timed out. Please try again.');
+    } catch (e) {
+      if (e is UnaniExamServiceException) rethrow;
+      throw UnaniExamServiceException('Failed to add question: $e');
+    }
+  }
+
+  /// POST /api/unani-exams/:examId/questions/bulk
+  /// Adds multiple questions in bulk to an existing Unani exam.
+  Future<Map<String, dynamic>> bulkAddQuestions(
+    String examId,
+    List<Map<String, dynamic>> questions,
+  ) async {
+    final Uri url = Uri.parse(ApiConstants.unaniExamBulkQuestions(examId));
+    debugPrint('[UnaniExamService] POST bulk questions: $url (count: ${questions.length})');
+
+    try {
+      final headers = await _getAuthHeaders();
+      final response = await http
+          .post(
+            url,
+            headers: headers,
+            body: json.encode({'questions': questions}),
+          )
+          .timeout(_timeout);
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          return (decoded['data'] is Map<String, dynamic>)
+              ? decoded['data'] as Map<String, dynamic>
+              : decoded;
+        }
+        return {};
+      } else {
+        _handleHttpError(response, 'bulk add questions');
+        return {};
+      }
+    } on SocketException {
+      throw const UnaniExamServiceException(
+        'Unable to connect to server. Please check your internet connection.',
+      );
+    } on TimeoutException {
+      throw const UnaniExamServiceException('Request timed out. Please try again.');
+    } catch (e) {
+      if (e is UnaniExamServiceException) rethrow;
+      throw UnaniExamServiceException('Failed to bulk add questions: $e');
+    }
+  }
+
+  /// PUT /api/unani-exams/:examId/questions/:questionId
+  /// Updates a specific question in an existing Unani exam.
+  Future<Map<String, dynamic>> updateQuestion(
+    String examId,
+    String questionId,
+    Map<String, dynamic> questionData,
+  ) async {
+    final Uri url = Uri.parse(
+      ApiConstants.unaniExamQuestionById(examId, questionId),
+    );
+    debugPrint('[UnaniExamService] PUT update question: $url');
+
+    try {
+      final headers = await _getAuthHeaders();
+      final response = await http
+          .put(url, headers: headers, body: json.encode(questionData))
+          .timeout(_timeout);
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          return (decoded['data'] is Map<String, dynamic>)
+              ? decoded['data'] as Map<String, dynamic>
+              : decoded;
+        }
+        return {};
+      } else {
+        _handleHttpError(response, 'update question');
+        return {};
+      }
+    } on SocketException {
+      throw const UnaniExamServiceException(
+        'Unable to connect to server. Please check your internet connection.',
+      );
+    } on TimeoutException {
+      throw const UnaniExamServiceException('Request timed out. Please try again.');
+    } catch (e) {
+      if (e is UnaniExamServiceException) rethrow;
+      throw UnaniExamServiceException('Failed to update question: $e');
+    }
+  }
+
+  /// DELETE /api/unani-exams/:examId/questions/:questionId
+  /// Deletes a specific question from an existing Unani exam.
+  Future<bool> deleteQuestion(String examId, String questionId) async {
+    final Uri url = Uri.parse(
+      ApiConstants.unaniExamQuestionById(examId, questionId),
+    );
+    debugPrint('[UnaniExamService] DELETE question: $url');
+
+    try {
+      final headers = await _getAuthHeaders();
+      final response = await http.delete(url, headers: headers).timeout(_timeout);
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return true;
+      } else {
+        _handleHttpError(response, 'delete question');
+        return false;
+      }
+    } on SocketException {
+      throw const UnaniExamServiceException(
+        'Unable to connect to server. Please check your internet connection.',
+      );
+    } on TimeoutException {
+      throw const UnaniExamServiceException('Request timed out. Please try again.');
+    } catch (e) {
+      if (e is UnaniExamServiceException) rethrow;
+      throw UnaniExamServiceException('Failed to delete question: $e');
+    }
+  }
+
+  /// GET /api/unani-exams/history
+  /// Fetches paginated Unani Grand Mock Exam history with optional search query.
+  /// Strict check: Only courseId == "unani" and examType == "grand_mock_test" are returned.
+  Future<UnaniTestHistoryResponse> getUnaniExamHistory({
+    int page = 1,
+    int limit = 10,
+    String? search,
+  }) async {
+    final queryParams = <String, String>{
+      'page': page.toString(),
+      'limit': limit.toString(),
+    };
+    if (search != null && search.trim().isNotEmpty) {
+      queryParams['search'] = search.trim();
+    }
+
+    final baseUri = Uri.parse(ApiConstants.unaniExamHistory);
+    final url = baseUri.replace(queryParameters: queryParams);
+    debugPrint('[UnaniExamService] GET history: $url');
+
+    try {
+      final headers = await _getAuthHeaders();
+      final response = await http.get(url, headers: headers).timeout(_timeout);
+
+      debugPrint('[UnaniExamService] GET history response ${response.statusCode}');
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          return UnaniTestHistoryResponse.fromJson(decoded);
+        } else if (decoded is List) {
+          return UnaniTestHistoryResponse.fromJson({'success': true, 'data': decoded});
+        }
+        return UnaniTestHistoryResponse(
+          success: true,
+          tests: [],
+          total: 0,
+          page: page,
+          limit: limit,
+        );
+      } else {
+        _handleHttpError(response, 'fetch Unani test history');
+        return UnaniTestHistoryResponse(
+          success: false,
+          tests: [],
+          total: 0,
+          page: page,
+          limit: limit,
+        );
+      }
+    } on SocketException {
+      throw const UnaniExamServiceException(
+        'Unable to connect to server. Please check your internet connection.',
+      );
+    } on TimeoutException {
+      throw const UnaniExamServiceException(
+        'Request timed out. The server may be starting up, please try again.',
+      );
+    } on http.ClientException catch (e) {
+      throw UnaniExamServiceException('Network error: ${e.message}');
+    } catch (e) {
+      if (e is UnaniExamServiceException) rethrow;
+      throw UnaniExamServiceException('Unexpected error fetching Unani test history: $e');
+    }
+  }
+
+  /// GET /api/unani-exams/history/:examId
+  /// Fetches single Unani Grand Mock Exam details with questions.
+  Future<UnaniTestDetailModel> getUnaniExamHistoryById(String examId) async {
+    final Uri url = Uri.parse(ApiConstants.unaniExamHistoryById(examId));
+    debugPrint('[UNANI VIEW] URL: $url');
+
+    try {
+      final headers = await _getAuthHeaders();
+      final response = await http.get(url, headers: headers).timeout(_timeout);
+
+      debugPrint('[UNANI VIEW] STATUS: ${response.statusCode}');
+      debugPrint('[UNANI VIEW] RESPONSE TYPE: ${response.body.runtimeType}');
+      debugPrint('[UNANI VIEW] RESPONSE BODY: ${response.body}');
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = json.decode(response.body);
+        if (decoded is! Map<String, dynamic>) {
+          throw const UnaniExamServiceException('Invalid Unani test detail response');
+        }
+
+        final rawData = decoded['data'];
+        if (rawData is Map<String, dynamic>) {
+          return UnaniTestDetailModel.fromJson(rawData);
+        } else if (rawData is Map) {
+          return UnaniTestDetailModel.fromJson(Map<String, dynamic>.from(rawData));
+        } else {
+          return UnaniTestDetailModel.fromJson(decoded);
+        }
+      } else {
+        _handleHttpError(response, 'fetch Unani test details');
+        throw UnaniExamServiceException('Failed to fetch Unani test details (Status: ${response.statusCode})');
+      }
+    } on SocketException {
+      throw const UnaniExamServiceException(
+        'Unable to connect to server. Please check your internet connection.',
+      );
+    } on TimeoutException {
+      throw const UnaniExamServiceException('Request timed out. Please try again.');
+    } catch (e) {
+      if (e is UnaniExamServiceException) rethrow;
+      throw UnaniExamServiceException('Error fetching Unani test details: $e');
+    }
+  }
+
+  /// GET /api/unani-exams/:examId/rank
+  /// Fetches student ranking list for a specific Unani exam.
+  Future<UnaniExamRankResponse> getUnaniExamRank(String examId) async {
+    final Uri url = Uri.parse(ApiConstants.unaniExamRank(examId));
+    debugPrint('[UnaniExamService] GET rank: $url');
+
+    try {
+      final headers = await _getAuthHeaders();
+      final response = await http.get(url, headers: headers).timeout(_timeout);
+
+      debugPrint('[UnaniExamService] GET rank response ${response.statusCode}');
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          return UnaniExamRankResponse.fromJson(decoded);
+        }
+        return UnaniExamRankResponse(success: true, rankings: []);
+      } else {
+        _handleHttpError(response, 'fetch Unani exam rankings');
+        return UnaniExamRankResponse(success: false, rankings: []);
+      }
+    } on SocketException {
+      throw const UnaniExamServiceException(
+        'Unable to connect to server. Please check your internet connection.',
+      );
+    } on TimeoutException {
+      throw const UnaniExamServiceException('Request timed out. Please try again.');
+    } catch (e) {
+      if (e is UnaniExamServiceException) rethrow;
+      throw UnaniExamServiceException('Error fetching Unani exam rankings: $e');
+    }
+  }
+
+  /// DELETE /api/unani-exams/history/:examId
+  /// Deletes a Unani exam history record.
+  Future<bool> deleteUnaniExamHistory(String examId) async {
+    final Uri url = Uri.parse(ApiConstants.unaniExamHistoryById(examId));
+    debugPrint('[UnaniExamService] DELETE history: $url');
+
+    try {
+      final headers = await _getAuthHeaders();
+      final response = await http.delete(url, headers: headers).timeout(_timeout);
+
+      debugPrint('[UnaniExamService] DELETE history response ${response.statusCode}');
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return true;
+      } else {
+        _handleHttpError(response, 'delete Unani test history');
+        return false;
+      }
+    } on SocketException {
+      throw const UnaniExamServiceException(
+        'Unable to connect to server. Please check your internet connection.',
+      );
+    } on TimeoutException {
+      throw const UnaniExamServiceException('Request timed out. Please try again.');
+    } catch (e) {
+      if (e is UnaniExamServiceException) rethrow;
+      throw UnaniExamServiceException('Failed to delete Unani test: $e');
+    }
+  }
+}

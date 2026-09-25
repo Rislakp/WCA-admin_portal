@@ -107,16 +107,6 @@ class WhiteCoatAdminPortal extends StatelessWidget {
                   child: AdminShellLayout(),
                 );
               },
-              '/unani/rank': (context) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  context.read<DrawerProvider>().selectMenu(AdminMenuItem.unaniRank);
-                });
-                return const RoleGuard(
-                  requiredRole: 'admin',
-                  fallback: AdminLoginScreen(),
-                  child: AdminShellLayout(),
-                );
-              },
             },
           );
         },

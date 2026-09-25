@@ -24,7 +24,7 @@ class UnaniExamHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Radio buttons right above "Unani Grand Mock Test Builder" header
+          // Radio button for "Grand Mock Test" (Unani has Grand Mock Test only)
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -37,27 +37,15 @@ class UnaniExamHeader extends StatelessWidget {
                   if (val != null) provider.setTestType(val);
                 },
               ),
-              const SizedBox(width: 28),
-              _buildRadioOption(
-                context,
-                label: 'Course Test',
-                value: 'course_test',
-                groupValue: provider.testType,
-                onChanged: (val) {
-                  if (val != null) provider.setTestType(val);
-                },
-              ),
             ],
           ),
           const SizedBox(height: 10),
-          // Builder Header (dynamically updates based on active radio selection)
+          // Builder Header
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Text(
-                provider.testType == 'course_test'
-                    ? 'Unani Course Test Builder'
-                    : 'Unani Grand Mock Test Builder',
+                'Unani Grand Mock Test Builder',
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurface,
                   fontWeight: FontWeight.bold,
@@ -101,7 +89,7 @@ class UnaniExamHeader extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      provider.testTypeDisplayName,
+                      'Unani Grand Mock Test',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,

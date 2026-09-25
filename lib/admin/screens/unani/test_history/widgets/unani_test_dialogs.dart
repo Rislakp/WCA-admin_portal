@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../../../../services/unani_exam_service.dart';
+import '../models/unani_test_detail_model.dart';
+import '../models/unani_test_history_model.dart';
 
 const Color unaniPrimaryColor = Color(0xFF5F0515);
 const Color unaniAccentGold = Color(0xFFBD851E);
@@ -6,7 +10,7 @@ const Color unaniDangerRed = Color(0xFFEF4444);
 
 /// Confirmation Dialog displayed before deleting a Unani Test entry.
 class UnaniDeleteTestDialog extends StatelessWidget {
-  final Map<String, dynamic> test;
+  final UnaniTestHistoryItem test;
   final VoidCallback onDeleteConfirmed;
 
   const UnaniDeleteTestDialog({
@@ -19,7 +23,7 @@ class UnaniDeleteTestDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final String title = test['title'] ?? 'Unani Test';
+    final String title = test.title;
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -60,7 +64,7 @@ class UnaniDeleteTestDialog extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Are you sure you want to delete the test "$title"? This will permanently remove the Unani test entry.',
+              'Are you sure you want to delete the Unani Grand Mock Test "$title"? This action cannot be undone.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
                 height: 1.5,
@@ -90,8 +94,8 @@ class UnaniDeleteTestDialog extends StatelessWidget {
                 const SizedBox(width: 12),
                 ElevatedButton(
                   onPressed: () {
-                    onDeleteConfirmed();
                     Navigator.of(context).pop(true);
+                    onDeleteConfirmed();
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: unaniDangerRed,
@@ -116,9 +120,9 @@ class UnaniDeleteTestDialog extends StatelessWidget {
   }
 }
 
-/// View Dialog displaying detailed info for a selected Unani Test.
-class UnaniViewTestDialog extends StatelessWidget {
-  final Map<String, dynamic> test;
+/// View Dialog displaying detailed info and questions for a selected Unani Test.
+class UnaniViewTestDialog extends StatefulWidget {
+  final UnaniTestHistoryItem test;
 
   const UnaniViewTestDialog({
     super.key,
@@ -126,17 +130,76 @@ class UnaniViewTestDialog extends StatelessWidget {
   });
 
   @override
+  State<UnaniViewTestDialog> createState() => _UnaniViewTestDialogState();
+}
+
+class _UnaniViewTestDialogState extends State<UnaniViewTestDialog> {
+  final UnaniExamService _service = UnaniExamService();
+  bool _isLoading = true;
+  String? _errorMessage;
+  UnaniTestDetailModel? _detail;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTestDetails();
+  }
+
+  Future<void> _loadTestDetails() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final detail = await _service.getUnaniExamHistoryById(widget.test.id);
+      if (mounted) {
+        setState(() {
+          _detail = detail;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = e.toString();
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  String _formatDate(DateTime? dt, String? raw) {
+    if (dt != null) {
+      return DateFormat('MMM dd, yyyy - hh:mm a').format(dt);
+    }
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final parsed = DateTime.parse(raw);
+        return DateFormat('MMM dd, yyyy - hh:mm a').format(parsed);
+      } catch (_) {
+        return raw;
+      }
+    }
+    return 'N/A';
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
+
+    final testItem = widget.test;
+    final detail = _detail;
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: colorScheme.surface,
       surfaceTintColor: Colors.transparent,
       child: Container(
-        width: 520,
+        width: 620,
+        constraints: const BoxConstraints(maxHeight: 720),
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -165,14 +228,19 @@ class UnaniViewTestDialog extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        test['title'] ?? 'Unani Test Details',
+                        (detail != null && detail.title.trim().isNotEmpty)
+                            ? detail.title
+                            : testItem.title,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurface,
                         ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
+                      const SizedBox(height: 2),
                       Text(
-                        'ID: ${test['id'] ?? 'N/A'}',
+                        'ID: ${testItem.id}',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
@@ -186,25 +254,263 @@ class UnaniViewTestDialog extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             const Divider(height: 1),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
-            // Metadata Grid
-            Wrap(
-              spacing: 16,
-              runSpacing: 16,
-              children: [
-                _buildInfoTile(theme, 'Test Category', test['category'] ?? 'Grand Mock Test', Icons.school_rounded),
-                _buildInfoTile(theme, 'Subject / Module', test['subject'] ?? 'General Unani', Icons.menu_book_rounded),
-                _buildInfoTile(theme, 'Total Questions', '${test['questions'] ?? 0}', Icons.quiz_outlined),
-                _buildInfoTile(theme, 'Duration', '${test['duration'] ?? 0} mins', Icons.timer_outlined),
-                _buildInfoTile(theme, 'Marks per Question', '${test['marks'] ?? 0} marks/Q', Icons.grade_outlined),
-                _buildInfoTile(theme, 'Students Attended', '${test['attended'] ?? 0}', Icons.people_alt_outlined),
-                _buildInfoTile(theme, 'Date Created', test['date'] ?? 'N/A', Icons.calendar_today_outlined),
-              ],
+            // Content Area
+            Expanded(
+              child: _isLoading
+                  ? const Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: unaniPrimaryColor,
+                          ),
+                          SizedBox(height: 16),
+                          Text('Loading test details...'),
+                        ],
+                      ),
+                    )
+                  : _errorMessage != null
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.error_outline_rounded,
+                                size: 40,
+                                color: colorScheme.error,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Unable to load test details.',
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: colorScheme.error,
+                                ),
+                              ),
+                              if (_errorMessage != null) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  _errorMessage!,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 14),
+                              ElevatedButton.icon(
+                                onPressed: _loadTestDetails,
+                                icon: const Icon(Icons.refresh, size: 16),
+                                label: const Text('Retry'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: unaniPrimaryColor,
+                                  foregroundColor: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Metadata Grid
+                              Wrap(
+                                spacing: 16,
+                                runSpacing: 16,
+                                children: [
+                                  _buildInfoTile(
+                                    theme,
+                                    'Exam Type',
+                                    'Grand Mock Test',
+                                    Icons.school_rounded,
+                                  ),
+                                  _buildInfoTile(
+                                    theme,
+                                    'Course ID',
+                                    'unani',
+                                    Icons.category_outlined,
+                                  ),
+                                  _buildInfoTile(
+                                    theme,
+                                    'Total Questions',
+                                    '${detail?.totalQuestions ?? testItem.totalQuestions}',
+                                    Icons.quiz_outlined,
+                                  ),
+                                  _buildInfoTile(
+                                    theme,
+                                    'Duration',
+                                    '${detail?.duration ?? testItem.duration} mins',
+                                    Icons.timer_outlined,
+                                  ),
+                                  _buildInfoTile(
+                                    theme,
+                                    'Marks / Question',
+                                    '${detail?.marksPerQuestion ?? testItem.marksPerQuestion} marks',
+                                    Icons.grade_outlined,
+                                  ),
+                                  _buildInfoTile(
+                                    theme,
+                                    'Students Attended',
+                                    '${testItem.attended}',
+                                    Icons.people_alt_outlined,
+                                  ),
+                                  _buildInfoTile(
+                                    theme,
+                                    'Date Created',
+                                    _formatDate(testItem.createdAt, testItem.createdAtRaw),
+                                    Icons.calendar_today_outlined,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 24),
+
+                              // Questions List (if available)
+                              if (detail != null && detail.questions.isNotEmpty) ...[
+                                Text(
+                                  'Questions (${detail.questions.length})',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: unaniPrimaryColor,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                ListView.separated(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  itemCount: detail.questions.length,
+                                  separatorBuilder: (context, index) => const SizedBox(height: 12),
+                                  itemBuilder: (context, index) {
+                                    final q = detail.questions[index];
+                                    return Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: colorScheme.surfaceContainerLowest,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: colorScheme.outlineVariant),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          // Question Image (Rendered ABOVE question text)
+                                          if (q.imageUrl != null && q.imageUrl!.trim().isNotEmpty) ...[
+                                            Container(
+                                              constraints: const BoxConstraints(maxHeight: 220),
+                                              width: double.infinity,
+                                              margin: const EdgeInsets.only(bottom: 10),
+                                              decoration: BoxDecoration(
+                                                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                                                borderRadius: BorderRadius.circular(8),
+                                                border: Border.all(color: colorScheme.outlineVariant),
+                                              ),
+                                              child: ClipRRect(
+                                                borderRadius: BorderRadius.circular(8),
+                                                child: Image.network(
+                                                  q.imageUrl!.trim(),
+                                                  fit: BoxFit.contain,
+                                                  loadingBuilder: (context, child, loadingProgress) {
+                                                    if (loadingProgress == null) return child;
+                                                    return Container(
+                                                      height: 140,
+                                                      alignment: Alignment.center,
+                                                      child: const CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                        color: unaniPrimaryColor,
+                                                      ),
+                                                    );
+                                                  },
+                                                  errorBuilder: (context, error, stackTrace) {
+                                                    return Container(
+                                                      height: 80,
+                                                      alignment: Alignment.center,
+                                                      padding: const EdgeInsets.all(8),
+                                                      child: Row(
+                                                        mainAxisAlignment: MainAxisAlignment.center,
+                                                        children: [
+                                                          Icon(
+                                                            Icons.broken_image_outlined,
+                                                            size: 20,
+                                                            color: colorScheme.onSurfaceVariant,
+                                                          ),
+                                                          const SizedBox(width: 8),
+                                                          Text(
+                                                            'Unable to load question image',
+                                                            style: TextStyle(
+                                                              fontSize: 12,
+                                                              color: colorScheme.onSurfaceVariant,
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    );
+                                                  },
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                          Text(
+                                            'Q${index + 1}. ${q.questionText}',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 13.5,
+                                            ),
+                                          ),
+                                          if (q.options.isNotEmpty) ...[
+                                            const SizedBox(height: 8),
+                                            ...q.options.map((opt) {
+                                              return Padding(
+                                                padding: const EdgeInsets.only(left: 12, bottom: 4),
+                                                child: Text(
+                                                  '• ${opt.displayText}',
+                                                  style: TextStyle(
+                                                    fontSize: 12.5,
+                                                    color: colorScheme.onSurfaceVariant,
+                                                  ),
+                                                ),
+                                              );
+                                            }),
+                                          ],
+                                          if (q.correctAnswer != null) ...[
+                                            const SizedBox(height: 6),
+                                            Text(
+                                              'Correct Answer: ${q.correctAnswer}',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.green,
+                                              ),
+                                            ),
+                                          ],
+                                          if (q.explanation != null && q.explanation!.trim().isNotEmpty) ...[
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              'Explanation: ${q.explanation}',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontStyle: FontStyle.italic,
+                                                color: colorScheme.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
             ),
-            const SizedBox(height: 24),
+
+            const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -231,7 +537,7 @@ class UnaniViewTestDialog extends StatelessWidget {
   Widget _buildInfoTile(ThemeData theme, String label, String value, IconData icon) {
     final colorScheme = theme.colorScheme;
     return SizedBox(
-      width: 220,
+      width: 250,
       child: Row(
         children: [
           Icon(icon, size: 18, color: unaniPrimaryColor),
@@ -253,6 +559,7 @@ class UnaniViewTestDialog extends StatelessWidget {
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
                   ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),

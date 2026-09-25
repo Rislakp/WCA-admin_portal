@@ -176,6 +176,7 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
     for (final draft in _drafts) {
       draft.dispose();
     }
+    context.read<UnaniExamProvider>().clearAll();
     setState(() {
       _drafts
         ..clear()

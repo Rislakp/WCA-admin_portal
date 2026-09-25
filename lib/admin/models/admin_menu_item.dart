@@ -24,8 +24,7 @@ enum AdminMenuItem {
 
   // UNANI
   unaniExams(AdminMenuSection.unani, 'Exams', Icons.assignment_outlined),
-  unaniTestHistory(AdminMenuSection.unani, 'Test History', Icons.history_rounded),
-  unaniRank(AdminMenuSection.unani, 'Rank', Icons.emoji_events_outlined);
+  unaniTestHistory(AdminMenuSection.unani, 'Test History', Icons.history_rounded);
 
   final AdminMenuSection section;
   final String label;
