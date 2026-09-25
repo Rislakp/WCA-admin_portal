@@ -136,33 +136,6 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
   final _platformController = TextEditingController();
   bool _recordSession = false;
 
-  final List<Map<String, dynamic>> _categoryCardOptions = [
-    {
-      'id': 'Live Class',
-      'title': 'Live Class',
-      'subtitle': 'Real-time session',
-      'icon': Icons.sensors_rounded,
-    },
-    {
-      'id': 'Recorded Video',
-      'title': 'Recorded Video',
-      'subtitle': 'Pre-recorded parts',
-      'icon': Icons.play_circle_fill_rounded,
-    },
-    {
-      'id': 'PDF Notes',
-      'title': 'PDF Notes',
-      'subtitle': 'Document & notes',
-      'icon': Icons.picture_as_pdf_rounded,
-    },
-    {
-      'id': 'Assignment',
-      'title': 'Assignment',
-      'subtitle': 'Homework & tasks',
-      'icon': Icons.assignment_turned_in_rounded,
-    },
-  ];
-
   final List<LessonAttachmentItem> _attachments = [];
   final List<LessonAttachmentItem> _videoAttachments = [];
   final List<LessonAttachmentItem> _pdfAttachments = [];
@@ -188,12 +161,14 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     );
 
     if (pickedDate != null && mounted) {
+      if (!context.mounted) return;
       final pickedTime = await showTimePicker(
         context: context,
         initialTime: TimeOfDay.now(),
       );
 
       if (pickedTime != null && mounted) {
+        if (!context.mounted) return;
         final formattedTime = pickedTime.format(context);
         final dateStr =
             "${pickedDate.day}/${pickedDate.month}/${pickedDate.year}";
@@ -212,11 +187,13 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         str == 'pdf' ||
         str.contains('pdf') ||
         str.contains('note') ||
-        str.contains('doc'))
+        str.contains('doc')) {
       return 'PDF Notes';
+    }
     if (str == 'assignment' || str.contains('assign')) return 'Assignment';
-    if (str == 'video' || str.contains('video') || str.contains('recorded'))
+    if (str == 'video' || str.contains('video') || str.contains('recorded')) {
       return 'Recorded Video';
+    }
     return 'Recorded Video';
   }
 
@@ -533,29 +510,47 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       );
 
       if (mounted) {
+        // State 1: Uploaded (Cloudinary received all bytes)
         setState(() {
-          item.videoMetadata = metadata;
-          item.publicId = metadata.videoPublicId;
-          item.secureUrl = metadata.videoUrl;
-          item.resourceType = metadata.videoResourceType;
-          item.isUploaded = true;
-          item.isUploading = false;
-          item.localPath = null;
-          item.bytes = null;
-          item.uploadState = VideoUploadState.ready;
-          _isUploading = _attachments.any((a) => a.isUploading) ||
-              _videoAttachments.any((a) => a.isUploading) ||
-              _pdfAttachments.any((a) => a.isUploading) ||
-              _assignmentAttachments.any((a) => a.isUploading);
+          item.uploadPercent = 100.0;
+          item.uploadState = VideoUploadState.uploaded;
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Video uploaded directly to Cloudinary: ${item.name}'),
-            backgroundColor: Colors.green,
-            duration: const Duration(seconds: 2),
-          ),
-        );
+        // State 2: Processing
+        await Future.delayed(const Duration(milliseconds: 500));
+        if (mounted && !cancelToken.isCancelled) {
+          setState(() {
+            item.uploadState = VideoUploadState.processing;
+          });
+          await Future.delayed(const Duration(milliseconds: 500));
+        }
+
+        // State 3: Ready
+        if (mounted && !cancelToken.isCancelled) {
+          setState(() {
+            item.videoMetadata = metadata;
+            item.publicId = metadata.videoPublicId;
+            item.secureUrl = metadata.videoUrl;
+            item.resourceType = metadata.videoResourceType;
+            item.isUploaded = true;
+            item.isUploading = false;
+            item.localPath = null;
+            item.bytes = null;
+            item.uploadState = VideoUploadState.ready;
+            _isUploading = _attachments.any((a) => a.isUploading) ||
+                _videoAttachments.any((a) => a.isUploading) ||
+                _pdfAttachments.any((a) => a.isUploading) ||
+                _assignmentAttachments.any((a) => a.isUploading);
+          });
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Video ready: ${item.name}'),
+              backgroundColor: Colors.green,
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
       }
       debugPrint('[AddLessonDialog] Direct signed upload completed: ${metadata.videoUrl}');
     } catch (e) {
@@ -596,6 +591,11 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
 
   void _retryVideoUpload(LessonAttachmentItem item) {
     if (item.originalFile != null) {
+      setState(() {
+        item.errorMessage = null;
+        item.uploadPercent = 0.0;
+        item.uploadState = VideoUploadState.uploading;
+      });
       _uploadVideoDirectSignedAsync(item, item.originalFile!);
     }
   }
@@ -684,6 +684,18 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         final newItems = <LessonAttachmentItem>[];
         final uploadTasks = <({LessonAttachmentItem item, PlatformFile file})>[];
         for (var file in result.files) {
+          if (file.size > 500 * 1024 * 1024) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Video is too large. Maximum allowed size is 500 MB.'),
+                  backgroundColor: Colors.redAccent,
+                  duration: Duration(seconds: 4),
+                ),
+              );
+            }
+            continue;
+          }
           String? filePath;
           try {
             if (!kIsWeb) {
@@ -886,6 +898,18 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
 
       if (result != null && result.files.isNotEmpty) {
         final picked = result.files.single;
+        if (_selectedCategory == 'Recorded Video' && picked.size > 500 * 1024 * 1024) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Video is too large. Maximum allowed size is 500 MB.'),
+                backgroundColor: Colors.redAccent,
+                duration: Duration(seconds: 4),
+              ),
+            );
+          }
+          return;
+        }
         String? filePath;
         try {
           if (!kIsWeb) {
@@ -998,6 +1022,18 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       );
       if (result != null && result.files.isNotEmpty) {
         final picked = result.files.first;
+        if (picked.size > 500 * 1024 * 1024) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Video is too large. Maximum allowed size is 500 MB.'),
+                backgroundColor: Colors.redAccent,
+                duration: Duration(seconds: 4),
+              ),
+            );
+          }
+          return;
+        }
         String? filePath;
         try {
           if (!kIsWeb) {
@@ -1683,43 +1719,63 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     VideoPlayerController? controller,
   ) {
     final state = item.uploadState;
-    final isUploading = state == VideoUploadState.uploading || item.isUploading;
+    final isUploading = state == VideoUploadState.uploading;
+    final isUploaded = state == VideoUploadState.uploaded;
+    final isProcessing = state == VideoUploadState.processing;
+    final isReady = state == VideoUploadState.ready || (item.isUploaded && !isUploading && !isUploaded && !isProcessing);
     final isError = state == VideoUploadState.error;
     final isCancelled = state == VideoUploadState.cancelled;
-    final isReady = state == VideoUploadState.ready || (item.isUploaded && !isUploading);
     final is4k = (controller != null && controller.value.isInitialized && controller.value.size.height >= 2160);
-    final isLargeFile = item.sizeInBytes > 100 * 1024 * 1024 || is4k;
+    final isOver100Mb = item.sizeInBytes > 100 * 1024 * 1024;
 
     Color badgeBg;
     Color badgeText;
     String badgeTitle;
     IconData badgeIcon;
+    String statusTitle;
 
     if (isUploading) {
       badgeBg = const Color(0xFF0284C7).withValues(alpha: 0.2);
       badgeText = const Color(0xFF38BDF8);
       badgeTitle = 'UPLOADING';
       badgeIcon = Icons.cloud_upload_rounded;
+      statusTitle = 'Uploading video...';
+    } else if (isUploaded) {
+      badgeBg = const Color(0xFF059669).withValues(alpha: 0.2);
+      badgeText = const Color(0xFF34D399);
+      badgeTitle = 'UPLOADED';
+      badgeIcon = Icons.done_all_rounded;
+      statusTitle = '✓ Upload completed';
+    } else if (isProcessing) {
+      badgeBg = const Color(0xFFD97706).withValues(alpha: 0.2);
+      badgeText = const Color(0xFFFBBF24);
+      badgeTitle = 'PROCESSING';
+      badgeIcon = Icons.hourglass_top_rounded;
+      statusTitle = 'Processing video...';
     } else if (isReady) {
       badgeBg = const Color(0xFF16A34A).withValues(alpha: 0.2);
       badgeText = const Color(0xFF4ADE80);
       badgeTitle = 'READY';
       badgeIcon = Icons.check_circle_rounded;
+      statusTitle = '✓ Video ready';
     } else if (isError) {
       badgeBg = const Color(0xFFDC2626).withValues(alpha: 0.2);
       badgeText = const Color(0xFFF87171);
       badgeTitle = 'ERROR';
       badgeIcon = Icons.error_outline_rounded;
+      statusTitle = 'Upload failed';
     } else if (isCancelled) {
       badgeBg = const Color(0xFFD97706).withValues(alpha: 0.2);
       badgeText = const Color(0xFFFBBF24);
       badgeTitle = 'CANCELLED';
       badgeIcon = Icons.cancel_outlined;
+      statusTitle = 'Upload cancelled';
     } else {
       badgeBg = const Color(0xFF475569).withValues(alpha: 0.2);
       badgeText = const Color(0xFF94A3B8);
       badgeTitle = 'SELECTED';
       badgeIcon = Icons.movie_outlined;
+      statusTitle = 'Video selected for upload';
     }
 
     final double uploadedMb = item.bytesUploaded / (1024 * 1024);
@@ -1737,7 +1793,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
               ? const Color(0xFF0284C7).withValues(alpha: 0.4)
               : isError
                   ? const Color(0xFFDC2626).withValues(alpha: 0.4)
-                  : const Color(0xFF334155),
+                  : isReady
+                      ? const Color(0xFF16A34A).withValues(alpha: 0.4)
+                      : const Color(0xFF334155),
         ),
       ),
       child: Column(
@@ -1771,15 +1829,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  isUploading
-                      ? 'Uploading video directly to Cloudinary...'
-                      : isReady
-                          ? 'Direct Cloudinary Upload Completed'
-                          : isError
-                              ? 'Upload failed'
-                              : isCancelled
-                                  ? 'Upload cancelled'
-                                  : 'Video selected for upload',
+                  statusTitle,
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -1818,10 +1868,11 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                   '${uploadedMb.toStringAsFixed(1)} MB / ${totalMb.toStringAsFixed(1)} MB',
                   style: GoogleFonts.inter(fontSize: 11, color: Colors.white70),
                 ),
-                Text(
-                  '${speedMb.toStringAsFixed(1)} MB/s • ~${item.etaSeconds.round()}s remaining',
-                  style: GoogleFonts.inter(fontSize: 11, color: Colors.white70),
-                ),
+                if (speedMb > 0)
+                  Text(
+                    'Upload speed: ${speedMb.toStringAsFixed(1)} MB/s • Estimated remaining: ${item.etaSeconds.round()}s',
+                    style: GoogleFonts.inter(fontSize: 11, color: Colors.white70),
+                  ),
                 TextButton(
                   onPressed: () => _cancelVideoUpload(item),
                   style: TextButton.styleFrom(
@@ -1839,6 +1890,17 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                   ),
                 ),
               ],
+            ),
+          ],
+          if (isProcessing) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: const LinearProgressIndicator(
+                backgroundColor: Color(0xFF0F172A),
+                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFFBBF24)),
+                minHeight: 4,
+              ),
             ),
           ],
           if (isError) ...[
@@ -1874,7 +1936,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
               children: [
                 Expanded(
                   child: Text(
-                    'Upload was cancelled. Click Retry to upload directly to Cloudinary.',
+                    item.errorMessage ?? 'Upload was cancelled. Click Retry to upload directly to Cloudinary.',
                     style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFFFBBF24)),
                   ),
                 ),
@@ -1895,7 +1957,34 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
               ],
             ),
           ],
-          if (isLargeFile) ...[
+          if (isOver100Mb) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: const Color(0xFF0284C7).withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.cloud_sync_rounded, color: Color(0xFF38BDF8), size: 16),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Large video detected. Uploading using chunked upload.',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: const Color(0xFFBAE6FD),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (is4k) ...[
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.all(8),
@@ -1911,7 +2000,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'This video is ${totalMb.toStringAsFixed(1)} MB${is4k ? ' and 4K resolution' : ''}. 1080p is recommended for faster upload and student playback.',
+                      'This video is ${totalMb.toStringAsFixed(1)} MB and 4K resolution. 1080p is recommended for faster upload and student playback.',
                       style: GoogleFonts.inter(fontSize: 11, color: Colors.amber.shade200, height: 1.3),
                     ),
                   ),
@@ -2338,8 +2427,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                           "Select schedule date & time (e.g. Today, 10:00 AM)",
                                     ),
                                 onTap: () {
-                                  if (_scheduleTimeController.text.isEmpty)
+                                  if (_scheduleTimeController.text.isEmpty) {
                                     _selectDateTime(context);
+                                  }
                                 },
                               ),
                               const SizedBox(height: 12),
@@ -2972,8 +3062,11 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                               isUploading ||
                               _videoAttachments.any((a) =>
                                   a.uploadState == VideoUploadState.uploading ||
+                                  a.uploadState == VideoUploadState.uploaded ||
                                   a.uploadState == VideoUploadState.processing ||
-                                  a.uploadState == VideoUploadState.error) ||
+                                  a.uploadState == VideoUploadState.error ||
+                                  a.uploadState == VideoUploadState.cancelled ||
+                                  (!a.isUploaded && a.uploadState != VideoUploadState.ready)) ||
                               _titleController.text.trim().isEmpty)
                           ? null
                           : () async {

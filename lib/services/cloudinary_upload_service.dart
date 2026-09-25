@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show File;
+import 'dart:math';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:homeopathy/core/constants/api_constants.dart';
 import 'package:homeopathy/services/auth_service.dart';
+import 'package:universal_html/html.dart' as html;
 
 /// Representation of signed upload parameters returned by backend /api/upload/video/signature
 class CloudinaryVideoSignature {
@@ -86,6 +89,7 @@ class CloudinaryVideoMetadata {
 class CloudinaryCancelToken {
   bool _isCancelled = false;
   http.Client? activeClient;
+  VoidCallback? onCancel;
 
   bool get isCancelled => _isCancelled;
 
@@ -93,6 +97,9 @@ class CloudinaryCancelToken {
     _isCancelled = true;
     try {
       activeClient?.close();
+    } catch (_) {}
+    try {
+      onCancel?.call();
     } catch (_) {}
   }
 }
@@ -239,25 +246,318 @@ class CloudinaryUploadService {
     );
   }
 
+  static String _generateUploadId() {
+    final rand = Random();
+    final timeHex = DateTime.now().millisecondsSinceEpoch.toRadixString(16);
+    final randomHex = List.generate(8, (_) => rand.nextInt(16).toRadixString(16)).join();
+    return 'cld_${timeHex}_$randomHex';
+  }
+
+  /// Web implementation of chunk upload using HttpRequest and FormData
+  static Future<Map<String, dynamic>> _uploadChunkWeb({
+    required Uri uploadUri,
+    required Uint8List chunkBytes,
+    required String fileName,
+    required int start,
+    required int end,
+    required int totalBytes,
+    required String uniqueId,
+    required CloudinaryVideoSignature signature,
+    required void Function(int bytesInChunk) onChunkProgress,
+    CloudinaryCancelToken? cancelToken,
+  }) async {
+    final completer = Completer<Map<String, dynamic>>();
+    final xhr = html.HttpRequest();
+
+    if (cancelToken != null) {
+      cancelToken.onCancel = () {
+        try {
+          xhr.abort();
+        } catch (_) {}
+      };
+    }
+
+    xhr.open('POST', uploadUri.toString(), async: true);
+    xhr.setRequestHeader('X-Unique-Upload-Id', uniqueId);
+    xhr.setRequestHeader('Content-Range', 'bytes $start-${end - 1}/$totalBytes');
+
+    xhr.upload.onProgress.listen((html.ProgressEvent event) {
+      if (event.loaded != null) {
+        onChunkProgress(event.loaded!);
+      }
+    });
+
+    xhr.onLoad.listen((_) {
+      if (cancelToken?.isCancelled == true) {
+        if (!completer.isCompleted) {
+          completer.completeError(Exception('Upload cancelled by user.'));
+        }
+        return;
+      }
+
+      final status = xhr.status ?? 0;
+      debugPrint('[CloudinaryUploadService] CLOUDINARY RESPONSE STATUS: $status');
+      if (status == 200 || status == 201) {
+        try {
+          final resText = xhr.responseText ?? '{}';
+          final Map<String, dynamic> data = json.decode(resText);
+          if (!completer.isCompleted) {
+            completer.complete(data);
+          }
+        } catch (e) {
+          if (!completer.isCompleted) {
+            completer.complete({});
+          }
+        }
+      } else {
+        if (!completer.isCompleted) {
+          completer.completeError(
+            Exception('Cloudinary chunk upload failed (HTTP $status): ${xhr.responseText}'),
+          );
+        }
+      }
+    });
+
+    xhr.onError.listen((_) {
+      if (!completer.isCompleted) {
+        completer.completeError(Exception('Network error during Cloudinary chunk upload.'));
+      }
+    });
+
+    xhr.onAbort.listen((_) {
+      if (!completer.isCompleted) {
+        completer.completeError(Exception('Upload cancelled by user.'));
+      }
+    });
+
+    final formData = html.FormData();
+    formData.append('api_key', signature.apiKey);
+    formData.append('timestamp', signature.timestamp.toString());
+    formData.append('signature', signature.signature);
+    formData.append('folder', signature.folder);
+    formData.append('resource_type', signature.resourceType);
+
+    final blob = html.Blob([chunkBytes]);
+    formData.appendBlob('file', blob, fileName);
+
+    xhr.send(formData);
+
+    return completer.future;
+  }
+
+  /// IO implementation of chunk upload using http.MultipartRequest
+  static Future<Map<String, dynamic>> _uploadChunkIO({
+    required Uri uploadUri,
+    required Uint8List chunkBytes,
+    required String fileName,
+    required int start,
+    required int end,
+    required int totalBytes,
+    required String uniqueId,
+    required CloudinaryVideoSignature signature,
+    CloudinaryCancelToken? cancelToken,
+  }) async {
+    final client = http.Client();
+    cancelToken?.activeClient = client;
+
+    try {
+      final request = http.MultipartRequest('POST', uploadUri);
+      request.headers['Content-Range'] = 'bytes $start-${end - 1}/$totalBytes';
+      request.headers['X-Unique-Upload-Id'] = uniqueId;
+
+      request.fields['api_key'] = signature.apiKey;
+      request.fields['timestamp'] = signature.timestamp.toString();
+      request.fields['signature'] = signature.signature;
+      request.fields['folder'] = signature.folder;
+      request.fields['resource_type'] = signature.resourceType;
+
+      request.files.add(http.MultipartFile.fromBytes(
+        'file',
+        chunkBytes,
+        filename: fileName,
+      ));
+
+      final streamedResponse = await client.send(request);
+      final response = await http.Response.fromStream(streamedResponse);
+
+      if (cancelToken?.isCancelled == true) {
+        throw Exception('Upload cancelled by user.');
+      }
+
+      debugPrint('[CloudinaryUploadService] CLOUDINARY RESPONSE STATUS: ${response.statusCode}');
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        try {
+          return json.decode(response.body);
+        } catch (_) {
+          return {};
+        }
+      } else {
+        throw Exception('Cloudinary chunk upload failed (HTTP ${response.statusCode}): ${response.body}');
+      }
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Web implementation of single file upload with granular progress
+  static Future<Map<String, dynamic>> _uploadSingleWeb({
+    required Uri uploadUri,
+    required Uint8List fileBytes,
+    required String fileName,
+    required CloudinaryVideoSignature signature,
+    required void Function(int loaded, int total) onProgress,
+    CloudinaryCancelToken? cancelToken,
+  }) async {
+    final completer = Completer<Map<String, dynamic>>();
+    final xhr = html.HttpRequest();
+
+    if (cancelToken != null) {
+      cancelToken.onCancel = () {
+        try {
+          xhr.abort();
+        } catch (_) {}
+      };
+    }
+
+    xhr.open('POST', uploadUri.toString(), async: true);
+
+    xhr.upload.onProgress.listen((html.ProgressEvent event) {
+      if (event.loaded != null && event.total != null) {
+        onProgress(event.loaded!, event.total!);
+      }
+    });
+
+    xhr.onLoad.listen((_) {
+      if (cancelToken?.isCancelled == true) {
+        if (!completer.isCompleted) {
+          completer.completeError(Exception('Upload cancelled by user.'));
+        }
+        return;
+      }
+
+      final status = xhr.status ?? 0;
+      debugPrint('[CloudinaryUploadService] CLOUDINARY RESPONSE STATUS: $status');
+      if (status == 200 || status == 201) {
+        try {
+          final resText = xhr.responseText ?? '{}';
+          final Map<String, dynamic> data = json.decode(resText);
+          if (!completer.isCompleted) {
+            completer.complete(data);
+          }
+        } catch (e) {
+          if (!completer.isCompleted) {
+            completer.complete({});
+          }
+        }
+      } else {
+        if (!completer.isCompleted) {
+          completer.completeError(
+            Exception('Cloudinary direct video upload failed (HTTP $status): ${xhr.responseText}'),
+          );
+        }
+      }
+    });
+
+    xhr.onError.listen((_) {
+      if (!completer.isCompleted) {
+        completer.completeError(Exception('Network error during video upload.'));
+      }
+    });
+
+    xhr.onAbort.listen((_) {
+      if (!completer.isCompleted) {
+        completer.completeError(Exception('Upload cancelled by user.'));
+      }
+    });
+
+    final formData = html.FormData();
+    formData.append('api_key', signature.apiKey);
+    formData.append('timestamp', signature.timestamp.toString());
+    formData.append('signature', signature.signature);
+    formData.append('folder', signature.folder);
+    formData.append('resource_type', signature.resourceType);
+
+    final blob = html.Blob([fileBytes]);
+    formData.appendBlob('file', blob, fileName);
+
+    xhr.send(formData);
+
+    return completer.future;
+  }
+
+  /// IO implementation of single file upload
+  static Future<Map<String, dynamic>> _uploadSingleIO({
+    required Uri uploadUri,
+    required Uint8List fileBytes,
+    required String fileName,
+    required CloudinaryVideoSignature signature,
+    CloudinaryCancelToken? cancelToken,
+  }) async {
+    final client = http.Client();
+    cancelToken?.activeClient = client;
+
+    try {
+      final request = http.MultipartRequest('POST', uploadUri);
+      request.fields['api_key'] = signature.apiKey;
+      request.fields['timestamp'] = signature.timestamp.toString();
+      request.fields['signature'] = signature.signature;
+      request.fields['folder'] = signature.folder;
+      request.fields['resource_type'] = signature.resourceType;
+
+      request.files.add(http.MultipartFile.fromBytes(
+        'file',
+        fileBytes,
+        filename: fileName,
+      ));
+
+      final streamedResponse = await client.send(request);
+      final response = await http.Response.fromStream(streamedResponse);
+
+      if (cancelToken?.isCancelled == true) {
+        throw Exception('Upload cancelled by user.');
+      }
+
+      debugPrint('[CloudinaryUploadService] CLOUDINARY RESPONSE STATUS: ${response.statusCode}');
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return json.decode(response.body);
+      } else {
+        throw Exception('Cloudinary direct video upload failed (HTTP ${response.statusCode}): ${response.body}');
+      }
+    } finally {
+      client.close();
+    }
+  }
+
   /// Uploads a course video file DIRECTLY to Cloudinary using signed parameters returned by backend.
   /// NO video bytes pass through the Node backend.
-  /// Supports chunked upload for large files (>10MB), real-time progress callbacks, and cancellation.
+  /// Supports chunked upload for large files up to 500 MB, continuous progress callbacks, and cancellation.
   static Future<CloudinaryVideoMetadata> uploadVideoDirectSigned({
     required PlatformFile file,
     String folder = 'homeopathy-media/videos',
     void Function(CloudinaryUploadProgress progress)? onProgress,
     CloudinaryCancelToken? cancelToken,
   }) async {
-    // 1. Obtain signature parameters from backend
+    final totalBytes = file.size;
+    final fileName = file.name;
+    final ext = (fileName.contains('.') ? fileName.split('.').last : 'mp4').toLowerCase();
+
+    // 1. File size validation: Reject files larger than 500 MB before uploading
+    if (totalBytes > 500 * 1024 * 1024) {
+      throw Exception('Video is too large. Maximum allowed size is 500 MB.');
+    }
+
+    if (totalBytes <= 0) {
+      throw Exception('Selected video file is empty (0 bytes).');
+    }
+
+    // 2. Obtain signature parameters from backend (POST /api/upload/video/signature)
     final signature = await getVideoUploadSignature(folder: folder);
 
     if (cancelToken?.isCancelled == true) {
       throw Exception('Upload cancelled before Cloudinary upload started.');
     }
-
-    final totalBytes = file.size;
-    final fileName = file.name;
-    final ext = (fileName.contains('.') ? fileName.split('.').last : 'mp4').toLowerCase();
 
     // Determine target upload URL from signature response or fallback
     Uri uploadUri;
@@ -280,17 +580,27 @@ class CloudinaryUploadService {
       throw Exception('Unable to access file content for video upload.');
     }
 
-    // 2. Perform Direct Signed Upload to Cloudinary
-    const int chunkSize = 6 * 1024 * 1024; // 6MB chunk size
-    final uniqueId = 'wca_${DateTime.now().millisecondsSinceEpoch}_${totalBytes % 10000}';
+    // 3. Perform Direct Signed Upload:
+    // Files <= 20 MB use single request; files > 20 MB (up to 500 MB) use Cloudinary chunked upload.
+    const int normalUploadThreshold = 20 * 1024 * 1024; // 20 MB
+    const int chunkSize = 10 * 1024 * 1024; // 10 MB per chunk (well above Cloudinary's 5MB minimum)
     final startTime = DateTime.now();
-    int bytesUploaded = 0;
 
     Map<String, dynamic>? finalResponseMap;
 
-    if (totalBytes > chunkSize) {
-      // Large video: Chunked Direct Signed Upload
+    if (totalBytes > normalUploadThreshold) {
+      // Large video: Cloudinary Chunked / Resumable Signed Upload
+      final uniqueId = _generateUploadId();
       final totalChunks = (totalBytes / chunkSize).ceil();
+      debugPrint('[CloudinaryUploadService] UPLOAD MODE: CHUNKED');
+      debugPrint('[CloudinaryUploadService] FILE SIZE: $totalBytes');
+      debugPrint('[CloudinaryUploadService] CHUNK SIZE: $chunkSize');
+      debugPrint('[CloudinaryUploadService] TOTAL CHUNKS: $totalChunks');
+      debugPrint('[CloudinaryUploadService] UNIQUE UPLOAD ID: $uniqueId');
+
+      int currentChunkProgressBytes = 0;
+      int completedChunksBytes = 0;
+
       for (int i = 0; i < totalChunks; i++) {
         if (cancelToken?.isCancelled == true) {
           throw Exception('Upload cancelled by user.');
@@ -299,104 +609,146 @@ class CloudinaryUploadService {
         final start = i * chunkSize;
         final end = (start + chunkSize < totalBytes) ? start + chunkSize : totalBytes;
         final chunkBytes = fileBytes.sublist(start, end);
+        final rangeHeader = 'bytes $start-${end - 1}/$totalBytes';
+        currentChunkProgressBytes = 0;
 
-        final client = http.Client();
-        cancelToken?.activeClient = client;
+        debugPrint('[CloudinaryUploadService] CURRENT CHUNK: ${i + 1}/$totalChunks');
+        debugPrint('[CloudinaryUploadService] CONTENT RANGE: $rangeHeader');
 
-        try {
-          final request = http.MultipartRequest('POST', uploadUri);
-          request.headers['Content-Range'] = 'bytes $start-${end - 1}/$totalBytes';
-          request.headers['X-Unique-Upload-Id'] = uniqueId;
-
-          request.fields['api_key'] = signature.apiKey;
-          request.fields['timestamp'] = signature.timestamp.toString();
-          request.fields['signature'] = signature.signature;
-          request.fields['folder'] = signature.folder;
-          request.fields['resource_type'] = signature.resourceType;
-
-          request.files.add(http.MultipartFile.fromBytes(
-            'file',
-            chunkBytes,
-            filename: fileName,
-          ));
-
-          final streamedResponse = await client.send(request);
-          final response = await http.Response.fromStream(streamedResponse);
-
-          if (cancelToken?.isCancelled == true) {
-            throw Exception('Upload cancelled by user.');
-          }
-
-          if (response.statusCode != 200 && response.statusCode != 201) {
-            throw Exception('Cloudinary chunk upload failed (HTTP ${response.statusCode}): ${response.body}');
-          }
-
-          bytesUploaded = end;
+        void updateProgress(int bytesInChunk) {
+          currentChunkProgressBytes = bytesInChunk;
+          final uploadedTotal = (completedChunksBytes + currentChunkProgressBytes).clamp(0, totalBytes);
           final elapsedSeconds = DateTime.now().difference(startTime).inMilliseconds / 1000.0;
-          final speed = elapsedSeconds > 0 ? (bytesUploaded / elapsedSeconds) : 0.0;
-          final remainingBytes = totalBytes - bytesUploaded;
+          final speed = elapsedSeconds > 0 ? (uploadedTotal / elapsedSeconds) : 0.0;
+          final remainingBytes = totalBytes - uploadedTotal;
           final eta = speed > 0 ? (remainingBytes / speed) : 0.0;
-          final percent = (bytesUploaded / totalBytes) * 100.0;
+          final percent = (uploadedTotal / totalBytes) * 100.0;
 
-          if (onProgress != null) {
-            onProgress(CloudinaryUploadProgress(
-              percent: percent.clamp(0.0, 100.0),
-              bytesUploaded: bytesUploaded,
-              totalBytes: totalBytes,
-              speedBytesPerSec: speed,
-              etaSeconds: eta,
-            ));
-          }
+          onProgress?.call(CloudinaryUploadProgress(
+            percent: percent.clamp(0.0, 100.0),
+            bytesUploaded: uploadedTotal,
+            totalBytes: totalBytes,
+            speedBytesPerSec: speed,
+            etaSeconds: eta,
+          ));
+        }
 
-          if (i == totalChunks - 1) {
-            finalResponseMap = json.decode(response.body);
+        // Retry loop for transient failures on individual chunk (up to 3 attempts)
+        Map<String, dynamic>? chunkResponse;
+        int chunkAttempts = 0;
+        const int maxChunkAttempts = 3;
+
+        while (chunkAttempts < maxChunkAttempts) {
+          chunkAttempts++;
+          try {
+            if (kIsWeb) {
+              chunkResponse = await _uploadChunkWeb(
+                uploadUri: uploadUri,
+                chunkBytes: chunkBytes,
+                fileName: fileName,
+                start: start,
+                end: end,
+                totalBytes: totalBytes,
+                uniqueId: uniqueId,
+                signature: signature,
+                onChunkProgress: updateProgress,
+                cancelToken: cancelToken,
+              );
+            } else {
+              chunkResponse = await _uploadChunkIO(
+                uploadUri: uploadUri,
+                chunkBytes: chunkBytes,
+                fileName: fileName,
+                start: start,
+                end: end,
+                totalBytes: totalBytes,
+                uniqueId: uniqueId,
+                signature: signature,
+                cancelToken: cancelToken,
+              );
+            }
+            break; // Success, proceed to next chunk
+          } catch (e) {
+            if (cancelToken?.isCancelled == true) {
+              rethrow;
+            }
+            debugPrint('[CloudinaryUploadService] Chunk ${i + 1}/$totalChunks attempt $chunkAttempts failed: $e');
+            if (chunkAttempts >= maxChunkAttempts) {
+              rethrow;
+            }
+            final backoffMs = 500 * (1 << (chunkAttempts - 1));
+            debugPrint('[CloudinaryUploadService] Retrying chunk ${i + 1}/$totalChunks in ${backoffMs}ms...');
+            await Future.delayed(Duration(milliseconds: backoffMs));
           }
-        } finally {
-          client.close();
+        }
+
+        completedChunksBytes += (end - start);
+
+        // Notify complete progress for this chunk
+        final elapsedSeconds = DateTime.now().difference(startTime).inMilliseconds / 1000.0;
+        final speed = elapsedSeconds > 0 ? (completedChunksBytes / elapsedSeconds) : 0.0;
+        final remainingBytes = totalBytes - completedChunksBytes;
+        final eta = speed > 0 ? (remainingBytes / speed) : 0.0;
+        final percent = (completedChunksBytes / totalBytes) * 100.0;
+
+        onProgress?.call(CloudinaryUploadProgress(
+          percent: percent.clamp(0.0, 100.0),
+          bytesUploaded: completedChunksBytes,
+          totalBytes: totalBytes,
+          speedBytesPerSec: speed,
+          etaSeconds: eta,
+        ));
+
+        if (i == totalChunks - 1) {
+          finalResponseMap = chunkResponse;
         }
       }
     } else {
-      // Single request Direct Signed Upload (<= 10MB)
-      final client = http.Client();
-      cancelToken?.activeClient = client;
+      // Normal single upload (<= 20 MB)
+      debugPrint('[CloudinaryUploadService] UPLOAD MODE: SINGLE');
+      debugPrint('[CloudinaryUploadService] FILE SIZE: $totalBytes');
+      debugPrint('[CloudinaryUploadService] CHUNK SIZE: $totalBytes');
+      debugPrint('[CloudinaryUploadService] TOTAL CHUNKS: 1');
+      debugPrint('[CloudinaryUploadService] CURRENT CHUNK: 1/1');
+      debugPrint('[CloudinaryUploadService] Starting single request upload for $fileName ($totalBytes bytes)');
+      if (kIsWeb) {
+        finalResponseMap = await _uploadSingleWeb(
+          uploadUri: uploadUri,
+          fileBytes: fileBytes,
+          fileName: fileName,
+          signature: signature,
+          onProgress: (loaded, total) {
+            final elapsedSeconds = DateTime.now().difference(startTime).inMilliseconds / 1000.0;
+            final speed = elapsedSeconds > 0 ? (loaded / elapsedSeconds) : 0.0;
+            final remainingBytes = total - loaded;
+            final eta = speed > 0 ? (remainingBytes / speed) : 0.0;
+            final percent = (loaded / total) * 100.0;
 
-      try {
-        final request = http.MultipartRequest('POST', uploadUri);
-        request.fields['api_key'] = signature.apiKey;
-        request.fields['timestamp'] = signature.timestamp.toString();
-        request.fields['signature'] = signature.signature;
-        request.fields['folder'] = signature.folder;
-        request.fields['resource_type'] = signature.resourceType;
-
-        request.files.add(http.MultipartFile.fromBytes(
-          'file',
-          fileBytes,
-          filename: fileName,
-        ));
-
-        final streamedResponse = await client.send(request);
-        final response = await http.Response.fromStream(streamedResponse);
-
-        if (cancelToken?.isCancelled == true) {
-          throw Exception('Upload cancelled by user.');
-        }
-
-        if (response.statusCode == 200 || response.statusCode == 201) {
-          finalResponseMap = json.decode(response.body);
-          if (onProgress != null) {
-            onProgress(CloudinaryUploadProgress(
-              percent: 100.0,
-              bytesUploaded: totalBytes,
-              totalBytes: totalBytes,
-              speedBytesPerSec: 0.0,
-              etaSeconds: 0.0,
+            onProgress?.call(CloudinaryUploadProgress(
+              percent: percent.clamp(0.0, 100.0),
+              bytesUploaded: loaded,
+              totalBytes: total,
+              speedBytesPerSec: speed,
+              etaSeconds: eta,
             ));
-          }
-        } else {
-          throw Exception('Cloudinary direct video upload failed (HTTP ${response.statusCode}): ${response.body}');
-        }
-      } finally {
-        client.close();
+          },
+          cancelToken: cancelToken,
+        );
+      } else {
+        finalResponseMap = await _uploadSingleIO(
+          uploadUri: uploadUri,
+          fileBytes: fileBytes,
+          fileName: fileName,
+          signature: signature,
+          cancelToken: cancelToken,
+        );
+        onProgress?.call(CloudinaryUploadProgress(
+          percent: 100.0,
+          bytesUploaded: totalBytes,
+          totalBytes: totalBytes,
+          speedBytesPerSec: 0.0,
+          etaSeconds: 0.0,
+        ));
       }
     }
 
