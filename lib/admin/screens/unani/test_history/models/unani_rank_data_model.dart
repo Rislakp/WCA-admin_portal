@@ -4,12 +4,14 @@ class UnaniStudentRankModel {
   final String studentName;
   final double score;
   final double totalMarks;
+  final String? profileImage;
 
   UnaniStudentRankModel({
     required this.studentId,
     required this.studentName,
     required this.score,
     required this.totalMarks,
+    this.profileImage,
   });
 
   /// Calculates percentage score rounded to nearest whole percentage or 1 decimal.
@@ -22,11 +24,13 @@ class UnaniStudentRankModel {
   factory UnaniStudentRankModel.fromJson(Map<String, dynamic> json, {double defaultTotalMarks = 300.0}) {
     final double sc = double.tryParse(json['score']?.toString() ?? '0') ?? 0.0;
     final double tm = double.tryParse(json['totalMarks']?.toString() ?? '$defaultTotalMarks') ?? defaultTotalMarks;
+    final rawImg = json['profileImage'] ?? json['profile_image'] ?? json['avatarUrl'] ?? json['avatar'];
     return UnaniStudentRankModel(
       studentId: json['studentId']?.toString() ?? '',
       studentName: json['studentName']?.toString() ?? 'Anonymous Student',
       score: sc,
       totalMarks: tm,
+      profileImage: rawImg?.toString(),
     );
   }
 
@@ -37,6 +41,7 @@ class UnaniStudentRankModel {
       'score': score,
       'totalMarks': totalMarks,
       'percentage': percentage,
+      if (profileImage != null) 'profileImage': profileImage,
     };
   }
 }

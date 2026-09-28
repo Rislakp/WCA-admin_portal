@@ -71,6 +71,7 @@ class ApiConstants {
   static String get students => '$baseUrl/v1/students';
   static String studentById(String id) => '$baseUrl/v1/students/$id';
   static String adminStudentById(String id) => '$baseUrl/admin/students/$id';
+  static String adminStudentAvatar(String id) => '$baseUrl/admin/students/${id.trim()}/avatar';
   static String adminStudentApprove(String id) => '$baseUrl/v1/admin/students/${id.trim()}/approve';
 
   /// Unani Exam Endpoints
@@ -79,6 +80,9 @@ class ApiConstants {
   static String get unaniExamHistory => '$baseUrl/unani-exams/history';
   static String unaniExamHistoryById(String id) => '$baseUrl/unani-exams/history/${id.trim()}';
   static String unaniExamRank(String examId) => '$baseUrl/unani-exams/${examId.trim()}/rank';
+  static String unaniExamRankImage(String examId) => '$baseUrl/unani-exams/${examId.trim()}/rank-image';
+  static String get uploadQuestionImage => '$baseUrl/upload/question-image';
+  static String get uploadGenericImage => '$baseUrl/upload';
   static String unaniExamQuestions(String examId) => '$baseUrl/unani-exams/${examId.trim()}/questions';
   static String unaniExamBulkQuestions(String examId) => '$baseUrl/unani-exams/${examId.trim()}/questions/bulk';
   static String unaniExamQuestionById(String examId, String questionId) => '$baseUrl/unani-exams/${examId.trim()}/questions/${questionId.trim()}';

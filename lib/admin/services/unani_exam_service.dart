@@ -9,6 +9,7 @@ import 'package:homeopathy/services/auth_service.dart';
 import 'package:homeopathy/admin/screens/unani/test_history/models/unani_test_history_model.dart';
 import 'package:homeopathy/admin/screens/unani/test_history/models/unani_test_detail_model.dart';
 import 'package:homeopathy/admin/screens/unani/test_history/models/unani_rank_model.dart';
+import 'package:homeopathy/services/cloudinary_upload_service.dart';
 
 class UnaniExamServiceException implements Exception {
   final String message;
@@ -681,5 +682,138 @@ class UnaniExamService {
       if (e is UnaniExamServiceException) rethrow;
       throw UnaniExamServiceException('Failed to delete Unani test: $e');
     }
+  }
+
+  /// Uploads a student's profile image to storage and returns the secure URL.
+  Future<String> uploadStudentProfileImageBytes({
+    required String studentId,
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    try {
+      final String uploadedUrl = await CloudinaryUploadService.uploadQuestionImage(
+        bytes: bytes,
+        fileName: 'student_${studentId}_$fileName',
+        folder: 'student_profiles',
+      );
+      return uploadedUrl;
+    } catch (e) {
+      debugPrint('[UnaniExamService] Cloudinary direct upload error: $e');
+      rethrow;
+    }
+  }
+
+  /// Updates a student's profile image URL on the backend database.
+  Future<bool> updateStudentProfileImage({
+    required String studentId,
+    required String imageUrl,
+    String? examId,
+  }) async {
+    final cleanId = studentId.trim();
+    if (cleanId.isEmpty) return false;
+
+    final headers = await _getAuthHeaders();
+    final body = json.encode({
+      'studentId': cleanId,
+      'profileImage': imageUrl,
+      'imageUrl': imageUrl,
+      'avatar': imageUrl,
+    });
+
+    // 1. Dedicated Unani Exam Rank Image endpoint if examId provided: PUT /api/unani-exams/:examId/rank-image
+    if (examId != null && examId.trim().isNotEmpty) {
+      try {
+        final rankImageUrl = Uri.parse(ApiConstants.unaniExamRankImage(examId.trim()));
+        debugPrint('[UnaniExamService] PUT unani rank-image: $rankImageUrl');
+        final response = await http.put(rankImageUrl, headers: headers, body: body).timeout(_timeout);
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          return true;
+        }
+      } catch (e) {
+        debugPrint('[UnaniExamService] PUT rank-image note: $e');
+      }
+    }
+
+    // 2. Try dedicated avatar route: PUT /api/admin/students/:id/avatar
+    try {
+      final avatarUrl = Uri.parse(ApiConstants.adminStudentAvatar(cleanId));
+      debugPrint('[UnaniExamService] PUT avatar: $avatarUrl');
+      final response = await http.put(avatarUrl, headers: headers, body: body).timeout(_timeout);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return true;
+      }
+    } catch (e) {
+      debugPrint('[UnaniExamService] PUT avatar note: $e');
+    }
+
+    // 3. Fallback to standard admin student update route: PUT /api/admin/students/:id
+    try {
+      final fallbackUrl = Uri.parse(ApiConstants.adminStudentById(cleanId));
+      debugPrint('[UnaniExamService] PUT student fallback: $fallbackUrl');
+      final response = await http.put(fallbackUrl, headers: headers, body: body).timeout(_timeout);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return true;
+      }
+    } catch (e) {
+      debugPrint('[UnaniExamService] PUT student fallback error: $e');
+    }
+
+    return false;
+  }
+
+  /// Removes a student's profile image on the backend database.
+  Future<bool> deleteStudentProfileImage(String studentId, {String? examId}) async {
+    final cleanId = studentId.trim();
+    if (cleanId.isEmpty) return false;
+
+    final headers = await _getAuthHeaders();
+
+    // 1. Dedicated Unani Exam Rank Image endpoint if examId provided: DELETE /api/unani-exams/:examId/rank-image
+    if (examId != null && examId.trim().isNotEmpty) {
+      try {
+        final rankImageUrl = Uri.parse(ApiConstants.unaniExamRankImage(examId.trim()));
+        debugPrint('[UnaniExamService] DELETE unani rank-image: $rankImageUrl');
+        final req = http.Request('DELETE', rankImageUrl);
+        req.headers.addAll(headers);
+        req.body = json.encode({'studentId': cleanId});
+        final streamed = await req.send().timeout(_timeout);
+        final response = await http.Response.fromStream(streamed);
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          return true;
+        }
+      } catch (e) {
+        debugPrint('[UnaniExamService] DELETE rank-image note: $e');
+      }
+    }
+
+    // 2. Try dedicated avatar DELETE route: DELETE /api/admin/students/:id/avatar
+    try {
+      final avatarUrl = Uri.parse(ApiConstants.adminStudentAvatar(cleanId));
+      debugPrint('[UnaniExamService] DELETE avatar: $avatarUrl');
+      final response = await http.delete(avatarUrl, headers: headers).timeout(_timeout);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return true;
+      }
+    } catch (e) {
+      debugPrint('[UnaniExamService] DELETE avatar note: $e');
+    }
+
+    // 3. Fallback to PUT with empty profileImage
+    try {
+      final fallbackUrl = Uri.parse(ApiConstants.adminStudentById(cleanId));
+      final body = json.encode({
+        'profileImage': '',
+        'avatar': '',
+      });
+      debugPrint('[UnaniExamService] DELETE fallback via PUT: $fallbackUrl');
+      final response = await http.put(fallbackUrl, headers: headers, body: body).timeout(_timeout);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return true;
+      }
+    } catch (e) {
+      debugPrint('[UnaniExamService] DELETE fallback error: $e');
+    }
+
+    return false;
   }
 }
