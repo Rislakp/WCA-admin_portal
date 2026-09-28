@@ -28,8 +28,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Future<void> _loadData() async {
     try {
-      final data = await DashboardService.fetchDashboardStats();
-      final acts = await DashboardService.fetchRecentActivities();
+      final results = await Future.wait([
+        DashboardService.fetchDashboardStats(),
+        DashboardService.fetchRecentActivities(),
+      ]);
+      final data = results[0] as Map<String, dynamic>;
+      final acts = results[1] as List<dynamic>;
       if (mounted) {
         setState(() {
           statsData = data;
@@ -472,4 +476,5 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 }
+
 
