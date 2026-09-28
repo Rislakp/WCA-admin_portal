@@ -129,7 +129,9 @@ class UnaniExamService {
   /// GET /api/unani-exams
   /// Fetches all Unani exams (Grand Mock Tests) for courseId: "unani".
   Future<List<Map<String, dynamic>>> getUnaniExams() async {
-    final Uri url = Uri.parse(ApiConstants.unaniExams);
+    final Uri url = Uri.parse(ApiConstants.unaniExams).replace(
+      queryParameters: {'page': '1', 'limit': '20'},
+    );
     debugPrint('[UnaniExamService] GET: $url');
 
     try {
