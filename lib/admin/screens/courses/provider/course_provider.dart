@@ -93,7 +93,7 @@ class CourseProvider extends ChangeNotifier {
     _safeNotifyListeners();
 
     try {
-      final response = await _apiService.getCourses(forceRefresh: forceRefresh);
+      final response = await _apiService.getCourses();
       if (_isDisposed) return;
       _allCourses = response;
       _applyFilters();
@@ -109,42 +109,7 @@ class CourseProvider extends ChangeNotifier {
       }
     }
 
-    if (!_isDisposed) {
-      // Sync student counts in background without blocking course UI
-      _syncStudentCountsInBackground();
-    }
-  }
-
-  Future<void> _syncStudentCountsInBackground() async {
-    try {
-      final res = await StudentApiService().fetchStudents(page: 1, limit: 100);
-      if (_isDisposed) return;
-      if (res.data.isNotEmpty) {
-        final Map<String, int> counts = {};
-        for (final s in res.data) {
-          final courseName = s.course.trim().toLowerCase();
-          final courseId = s.enrolledCourse.id.trim().toLowerCase();
-          if (courseName.isNotEmpty) {
-            counts[courseName] = (counts[courseName] ?? 0) + 1;
-          }
-          if (courseId.isNotEmpty) {
-            counts[courseId] = (counts[courseId] ?? 0) + 1;
-          }
-        }
-
-        if (_isDisposed) return;
-        _allCourses = _allCourses.map((c) {
-          final countByName = counts[c.title.trim().toLowerCase()] ?? 0;
-          final countById = counts[c.id.trim().toLowerCase()] ?? 0;
-          final realCount = countByName > countById ? countByName : countById;
-          return c.copyWith(students: realCount > c.students ? realCount : c.students);
-        }).toList();
-        _applyFilters();
-        _safeNotifyListeners();
-      }
-    } catch (e) {
-      debugPrint('Note: Background student count sync: $e');
-    }
+    // Courses render immediately with their enrolled student counts.
   }
 
   Future<void> loadCourses() => fetchCourses();

@@ -2,7 +2,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../../../../services/unani_exam_service.dart';
+import '../../../../service/unani_exam_service.dart';
 import '../models/unani_rank_model.dart';
 import '../models/unani_test_history_model.dart';
 
@@ -14,10 +14,7 @@ const Color unaniSecondaryText = Color(0xFF4B5563);
 class UnaniRankDialog extends StatefulWidget {
   final UnaniTestHistoryItem test;
 
-  const UnaniRankDialog({
-    super.key,
-    required this.test,
-  });
+  const UnaniRankDialog({super.key, required this.test});
 
   @override
   State<UnaniRankDialog> createState() => _UnaniRankDialogState();
@@ -81,10 +78,14 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
   }
 
   /// Opens the View Screen (Section 7) showing student profile, avatar, rank, and score
-  void _showStudentProfileModal(BuildContext context, UnaniRankingStudent student) {
+  void _showStudentProfileModal(
+    BuildContext context,
+    UnaniRankingStudent student,
+  ) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final hasImage = student.profileImage != null && student.profileImage!.trim().isNotEmpty;
+    final hasImage =
+        student.profileImage != null && student.profileImage!.trim().isNotEmpty;
 
     showDialog(
       context: context,
@@ -142,7 +143,8 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
                             width: 90,
                             height: 90,
                             fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => _buildDefaultAvatar(context, size: 44),
+                            errorBuilder: (context, error, stackTrace) =>
+                                _buildDefaultAvatar(context, size: 44),
                             loadingBuilder: (context, child, progress) {
                               if (progress == null) return child;
                               return const Center(
@@ -194,24 +196,42 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
                 ),
                 child: Column(
                   children: [
-                    _buildProfileInfoRow('Rank:', '#${student.rank}', isHighlight: true),
+                    _buildProfileInfoRow(
+                      'Rank:',
+                      '#${student.rank}',
+                      isHighlight: true,
+                    ),
                     const Divider(height: 16),
-                    _buildProfileInfoRow('Score:', '${student.score}', isHighlight: true),
+                    _buildProfileInfoRow(
+                      'Score:',
+                      '${student.score}',
+                      isHighlight: true,
+                    ),
                     const Divider(height: 16),
-                    _buildProfileInfoRow('Percentage:', student.formattedPercentage),
+                    _buildProfileInfoRow(
+                      'Percentage:',
+                      student.formattedPercentage,
+                    ),
                     const Divider(height: 16),
                     _buildProfileInfoRow(
                       'C / W / U:',
                       '${student.correct} / ${student.wrong} / ${student.unanswered}',
                     ),
                     const Divider(height: 16),
-                    _buildProfileInfoRow('Time Taken:', student.formattedTimeTaken),
+                    _buildProfileInfoRow(
+                      'Time Taken:',
+                      student.formattedTimeTaken,
+                    ),
                     if (student.submittedAt != null ||
-                        (student.submittedAtRaw != null && student.submittedAtRaw!.isNotEmpty)) ...[
+                        (student.submittedAtRaw != null &&
+                            student.submittedAtRaw!.isNotEmpty)) ...[
                       const Divider(height: 16),
                       _buildProfileInfoRow(
                         'Submitted At:',
-                        _formatDateTime(student.submittedAt, student.submittedAtRaw),
+                        _formatDateTime(
+                          student.submittedAt,
+                          student.submittedAtRaw,
+                        ),
                       ),
                     ],
                   ],
@@ -230,7 +250,9 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: unaniPrimaryColor,
                       side: const BorderSide(color: unaniPrimaryColor),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                     child: Text(hasImage ? 'Change Image' : 'Upload Image'),
                   ),
@@ -240,7 +262,9 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: unaniPrimaryColor,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                     child: const Text('Close'),
                   ),
@@ -253,7 +277,11 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
     );
   }
 
-  Widget _buildProfileInfoRow(String label, String value, {bool isHighlight = false}) {
+  Widget _buildProfileInfoRow(
+    String label,
+    String value, {
+    bool isHighlight = false,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -279,7 +307,10 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
 
   /// Opens the Edit Screen / Modal (Section 8) containing:
   /// Student Image, [ current image / default avatar ], [ Change Image / Upload Image ], [ Save ], [ Cancel ]
-  void _showEditStudentImageModal(BuildContext context, UnaniRankingStudent student) {
+  void _showEditStudentImageModal(
+    BuildContext context,
+    UnaniRankingStudent student,
+  ) {
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -294,7 +325,11 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
               SnackBar(
                 content: Row(
                   children: [
-                    const Icon(Icons.check_circle_outline, color: Colors.white, size: 18),
+                    const Icon(
+                      Icons.check_circle_outline,
+                      color: Colors.white,
+                      size: 18,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -341,7 +376,9 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red.shade700,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             child: const Text('Remove Image'),
           ),
@@ -390,7 +427,9 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
   Widget _buildDefaultAvatar(BuildContext context, {double size = 20}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      color: isDark ? const Color(0xFF374151) : unaniPrimaryColor.withValues(alpha: 0.1),
+      color: isDark
+          ? const Color(0xFF374151)
+          : unaniPrimaryColor.withValues(alpha: 0.1),
       child: Center(
         child: Icon(
           Icons.person_rounded,
@@ -401,9 +440,13 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
     );
   }
 
-  Widget _buildStudentAvatarCell(BuildContext context, UnaniRankingStudent student) {
+  Widget _buildStudentAvatarCell(
+    BuildContext context,
+    UnaniRankingStudent student,
+  ) {
     final colorScheme = Theme.of(context).colorScheme;
-    final hasImage = student.profileImage != null && student.profileImage!.trim().isNotEmpty;
+    final hasImage =
+        student.profileImage != null && student.profileImage!.trim().isNotEmpty;
 
     return Row(
       children: [
@@ -488,7 +531,9 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
                         ],
                       ),
                       child: Icon(
-                        hasImage ? Icons.edit_rounded : Icons.camera_alt_rounded,
+                        hasImage
+                            ? Icons.edit_rounded
+                            : Icons.camera_alt_rounded,
                         size: 9,
                         color: Colors.white,
                       ),
@@ -514,7 +559,9 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
                 Text(
                   student.studentName,
                   style: TextStyle(
-                    fontWeight: student.rank <= 3 ? FontWeight.w700 : FontWeight.w600,
+                    fontWeight: student.rank <= 3
+                        ? FontWeight.w700
+                        : FontWeight.w600,
                     fontSize: 13.5,
                     color: colorScheme.onSurface,
                   ),
@@ -559,7 +606,8 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
     final isDark = theme.brightness == Brightness.dark;
 
     final examTitle = _rankResponse?.exam?.title ?? widget.test.title;
-    final totalQuestions = _rankResponse?.exam?.totalQuestions ?? widget.test.totalQuestions;
+    final totalQuestions =
+        _rankResponse?.exam?.totalQuestions ?? widget.test.totalQuestions;
     final duration = _rankResponse?.exam?.duration ?? widget.test.duration;
     final rankings = _rankResponse?.rankings ?? [];
 
@@ -678,405 +726,492 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
                       ),
                     )
                   : _errorMessage != null
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.error_outline_rounded,
-                                size: 44,
-                                color: colorScheme.error,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                _errorMessage!,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: colorScheme.error),
-                              ),
-                              const SizedBox(height: 14),
-                              ElevatedButton.icon(
-                                onPressed: _fetchRankings,
-                                icon: const Icon(Icons.refresh, size: 16),
-                                label: const Text('Retry'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: unaniPrimaryColor,
-                                  foregroundColor: Colors.white,
-                                ),
-                              ),
-                            ],
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.error_outline_rounded,
+                            size: 44,
+                            color: colorScheme.error,
                           ),
-                        )
-                      : Container(
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerLowest,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: colorScheme.outlineVariant),
+                          const SizedBox(height: 12),
+                          Text(
+                            _errorMessage!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: colorScheme.error),
                           ),
-                          child: rankings.isEmpty
-                              ? Center(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        Icons.people_outline,
-                                        size: 44,
-                                        color: unaniSecondaryText,
-                                      ),
-                                      const SizedBox(height: 10),
-                                      Text(
-                                        'No student attempts recorded yet',
-                                        style: theme.textTheme.titleMedium?.copyWith(
+                          const SizedBox(height: 14),
+                          ElevatedButton.icon(
+                            onPressed: _fetchRankings,
+                            icon: const Icon(Icons.refresh, size: 16),
+                            label: const Text('Retry'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: unaniPrimaryColor,
+                              foregroundColor: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : Container(
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerLowest,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: colorScheme.outlineVariant),
+                      ),
+                      child: rankings.isEmpty
+                          ? Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.people_outline,
+                                    size: 44,
+                                    color: unaniSecondaryText,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    'No student attempts recorded yet',
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(
                                           color: colorScheme.onSurface,
                                           fontWeight: FontWeight.w600,
                                         ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        'Student scores will appear here once students submit this test.',
-                                        style: theme.textTheme.bodySmall?.copyWith(
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
                                   ),
-                                )
-                              : ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Column(
-                                    children: [
-                                      // Table Header Row
-                                      Container(
-                                        color: isDark
-                                            ? const Color(0xFF262C36)
-                                            : unaniPrimaryColor.withValues(alpha: 0.06),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 12,
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Student scores will appear here once students submit this test.',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Column(
+                                children: [
+                                  // Table Header Row
+                                  Container(
+                                    color: isDark
+                                        ? const Color(0xFF262C36)
+                                        : unaniPrimaryColor.withValues(
+                                            alpha: 0.06,
+                                          ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 12,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        SizedBox(
+                                          width: 55,
+                                          child: Text(
+                                            'Rank',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 12.5,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : unaniPrimaryColor,
+                                            ),
+                                          ),
                                         ),
-                                        child: Row(
-                                          children: [
-                                            SizedBox(
-                                              width: 55,
-                                              child: Text(
-                                                'Rank',
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 12.5,
-                                                  color: isDark ? Colors.white : unaniPrimaryColor,
-                                                ),
-                                              ),
+                                        Expanded(
+                                          flex: 3,
+                                          child: Text(
+                                            'Student',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 12.5,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : unaniPrimaryColor,
                                             ),
-                                            Expanded(
-                                              flex: 3,
-                                              child: Text(
-                                                'Student',
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 12.5,
-                                                  color: isDark ? Colors.white : unaniPrimaryColor,
-                                                ),
-                                              ),
-                                            ),
-                                            Expanded(
-                                              flex: 1,
-                                              child: Text(
-                                                'Score',
-                                                textAlign: TextAlign.center,
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 12.5,
-                                                  color: isDark ? Colors.white : unaniPrimaryColor,
-                                                ),
-                                              ),
-                                            ),
-                                            Expanded(
-                                              flex: 2,
-                                              child: Text(
-                                                'C / W / U',
-                                                textAlign: TextAlign.center,
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 12.5,
-                                                  color: isDark ? Colors.white : unaniPrimaryColor,
-                                                ),
-                                              ),
-                                            ),
-                                            Expanded(
-                                              flex: 1,
-                                              child: Text(
-                                                'Percentage',
-                                                textAlign: TextAlign.center,
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 12.5,
-                                                  color: isDark ? Colors.white : unaniPrimaryColor,
-                                                ),
-                                              ),
-                                            ),
-                                            Expanded(
-                                              flex: 2,
-                                              child: Text(
-                                                'Time Taken',
-                                                textAlign: TextAlign.center,
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 12.5,
-                                                  color: isDark ? Colors.white : unaniPrimaryColor,
-                                                ),
-                                              ),
-                                            ),
-                                            Expanded(
-                                              flex: 2,
-                                              child: Text(
-                                                'Submitted',
-                                                textAlign: TextAlign.center,
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 12.5,
-                                                  color: isDark ? Colors.white : unaniPrimaryColor,
-                                                ),
-                                              ),
-                                            ),
-                                            SizedBox(
-                                              width: 140,
-                                              child: Text(
-                                                'Actions',
-                                                textAlign: TextAlign.center,
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 12.5,
-                                                  color: isDark ? Colors.white : unaniPrimaryColor,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
+                                          ),
                                         ),
-                                      ),
-                                      const Divider(height: 1),
+                                        Expanded(
+                                          flex: 1,
+                                          child: Text(
+                                            'Score',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 12.5,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : unaniPrimaryColor,
+                                            ),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          flex: 2,
+                                          child: Text(
+                                            'C / W / U',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 12.5,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : unaniPrimaryColor,
+                                            ),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          flex: 1,
+                                          child: Text(
+                                            'Percentage',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 12.5,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : unaniPrimaryColor,
+                                            ),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          flex: 2,
+                                          child: Text(
+                                            'Time Taken',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 12.5,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : unaniPrimaryColor,
+                                            ),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          flex: 2,
+                                          child: Text(
+                                            'Submitted',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 12.5,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : unaniPrimaryColor,
+                                            ),
+                                          ),
+                                        ),
+                                        SizedBox(
+                                          width: 140,
+                                          child: Text(
+                                            'Actions',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 12.5,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : unaniPrimaryColor,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const Divider(height: 1),
 
-                                      // Scrollable Ranking Rows
-                                      Expanded(
-                                        child: ListView.separated(
-                                          itemCount: rankings.length,
-                                          separatorBuilder: (context, index) =>
-                                              const Divider(height: 1),
-                                          itemBuilder: (context, index) {
-                                            final student = rankings[index];
-                                            final rank = student.rank;
-                                            final hasImage = student.profileImage != null &&
-                                                student.profileImage!.trim().isNotEmpty;
+                                  // Scrollable Ranking Rows
+                                  Expanded(
+                                    child: ListView.separated(
+                                      itemCount: rankings.length,
+                                      separatorBuilder: (context, index) =>
+                                          const Divider(height: 1),
+                                      itemBuilder: (context, index) {
+                                        final student = rankings[index];
+                                        final rank = student.rank;
+                                        final hasImage =
+                                            student.profileImage != null &&
+                                            student.profileImage!
+                                                .trim()
+                                                .isNotEmpty;
 
-                                            return Padding(
-                                              padding: const EdgeInsets.symmetric(
-                                                horizontal: 16,
-                                                vertical: 10,
+                                        return Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 10,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              // Rank badge
+                                              SizedBox(
+                                                width: 55,
+                                                child: Row(
+                                                  children: [
+                                                    _buildRankBadge(rank),
+                                                  ],
+                                                ),
                                               ),
-                                              child: Row(
-                                                children: [
-                                                  // Rank badge
-                                                  SizedBox(
-                                                    width: 55,
-                                                    child: Row(
-                                                      children: [
-                                                        _buildRankBadge(rank),
-                                                      ],
-                                                    ),
-                                                  ),
 
-                                                  // Student Avatar + Name & ID
-                                                  Expanded(
-                                                    flex: 3,
-                                                    child: _buildStudentAvatarCell(context, student),
-                                                  ),
+                                              // Student Avatar + Name & ID
+                                              Expanded(
+                                                flex: 3,
+                                                child: _buildStudentAvatarCell(
+                                                  context,
+                                                  student,
+                                                ),
+                                              ),
 
-                                                  // Score
-                                                  Expanded(
-                                                    flex: 1,
-                                                    child: Text(
-                                                      '${student.score}',
-                                                      textAlign: TextAlign.center,
-                                                      style: TextStyle(
-                                                        fontWeight: FontWeight.w700,
-                                                        fontSize: 13.5,
-                                                        color: colorScheme.onSurface,
-                                                      ),
-                                                    ),
+                                              // Score
+                                              Expanded(
+                                                flex: 1,
+                                                child: Text(
+                                                  '${student.score}',
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                    fontSize: 13.5,
+                                                    color:
+                                                        colorScheme.onSurface,
                                                   ),
+                                                ),
+                                              ),
 
-                                                  // Correct / Wrong / Unanswered
-                                                  Expanded(
-                                                    flex: 2,
-                                                    child: Text(
-                                                      '${student.correct} / ${student.wrong} / ${student.unanswered}',
-                                                      textAlign: TextAlign.center,
-                                                      style: TextStyle(
-                                                        fontWeight: FontWeight.w500,
-                                                        fontSize: 12,
-                                                        color: colorScheme.onSurfaceVariant,
-                                                      ),
-                                                    ),
+                                              // Correct / Wrong / Unanswered
+                                              Expanded(
+                                                flex: 2,
+                                                child: Text(
+                                                  '${student.correct} / ${student.wrong} / ${student.unanswered}',
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.w500,
+                                                    fontSize: 12,
+                                                    color: colorScheme
+                                                        .onSurfaceVariant,
                                                   ),
+                                                ),
+                                              ),
 
-                                                  // Percentage
-                                                  Expanded(
-                                                    flex: 1,
-                                                    child: Text(
-                                                      student.formattedPercentage,
-                                                      textAlign: TextAlign.center,
-                                                      style: TextStyle(
-                                                        fontWeight: FontWeight.w700,
-                                                        fontSize: 13,
-                                                        color: rank <= 3
-                                                            ? unaniPrimaryColor
-                                                            : colorScheme.onSurfaceVariant,
-                                                      ),
-                                                    ),
+                                              // Percentage
+                                              Expanded(
+                                                flex: 1,
+                                                child: Text(
+                                                  student.formattedPercentage,
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                    fontSize: 13,
+                                                    color: rank <= 3
+                                                        ? unaniPrimaryColor
+                                                        : colorScheme
+                                                              .onSurfaceVariant,
                                                   ),
+                                                ),
+                                              ),
 
-                                                  // Time Taken
-                                                  Expanded(
-                                                    flex: 2,
-                                                    child: Text(
-                                                      student.formattedTimeTaken,
-                                                      textAlign: TextAlign.center,
-                                                      style: TextStyle(
-                                                        fontSize: 12,
-                                                        color: colorScheme.onSurfaceVariant,
-                                                      ),
-                                                    ),
+                                              // Time Taken
+                                              Expanded(
+                                                flex: 2,
+                                                child: Text(
+                                                  student.formattedTimeTaken,
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: colorScheme
+                                                        .onSurfaceVariant,
                                                   ),
+                                                ),
+                                              ),
 
-                                                  // Submitted At
-                                                  Expanded(
-                                                    flex: 2,
-                                                    child: Text(
-                                                      _formatDateTime(
-                                                        student.submittedAt,
-                                                        student.submittedAtRaw,
-                                                      ),
-                                                      textAlign: TextAlign.center,
-                                                      style: TextStyle(
-                                                        fontSize: 11,
-                                                        color: colorScheme.onSurfaceVariant,
-                                                      ),
-                                                    ),
+                                              // Submitted At
+                                              Expanded(
+                                                flex: 2,
+                                                child: Text(
+                                                  _formatDateTime(
+                                                    student.submittedAt,
+                                                    student.submittedAtRaw,
                                                   ),
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: colorScheme
+                                                        .onSurfaceVariant,
+                                                  ),
+                                                ),
+                                              ),
 
-                                                  // Actions Column: [View], [Edit], [Delete Image]
-                                                  SizedBox(
-                                                    width: 140,
-                                                    child: Row(
-                                                      mainAxisAlignment: MainAxisAlignment.center,
-                                                      children: [
-                                                        // View Profile button
-                                                        Tooltip(
-                                                          message: 'View Student Profile',
-                                                          child: InkWell(
-                                                            onTap: () => _showStudentProfileModal(
+                                              // Actions Column: [View], [Edit], [Delete Image]
+                                              SizedBox(
+                                                width: 140,
+                                                child: Row(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment.center,
+                                                  children: [
+                                                    // View Profile button
+                                                    Tooltip(
+                                                      message:
+                                                          'View Student Profile',
+                                                      child: InkWell(
+                                                        onTap: () =>
+                                                            _showStudentProfileModal(
                                                               context,
                                                               student,
                                                             ),
-                                                            borderRadius: BorderRadius.circular(6),
-                                                            child: Container(
-                                                              padding: const EdgeInsets.symmetric(
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              6,
+                                                            ),
+                                                        child: Container(
+                                                          padding:
+                                                              const EdgeInsets.symmetric(
                                                                 horizontal: 7,
                                                                 vertical: 5,
                                                               ),
-                                                              decoration: BoxDecoration(
-                                                                border: Border.all(
-                                                                  color: unaniPrimaryColor.withValues(alpha: 0.5),
-                                                                ),
-                                                                borderRadius: BorderRadius.circular(6),
-                                                              ),
-                                                              child: const Row(
-                                                                mainAxisSize: MainAxisSize.min,
-                                                                children: [
-                                                                  Icon(
-                                                                    Icons.visibility_outlined,
-                                                                    size: 13,
-                                                                    color: unaniPrimaryColor,
-                                                                  ),
-                                                                  SizedBox(width: 4),
-                                                                  Text(
-                                                                    'View',
-                                                                    style: TextStyle(
-                                                                      fontSize: 11,
-                                                                      fontWeight: FontWeight.w600,
-                                                                      color: unaniPrimaryColor,
-                                                                    ),
-                                                                  ),
-                                                                ],
-                                                              ),
+                                                          decoration: BoxDecoration(
+                                                            border: Border.all(
+                                                              color:
+                                                                  unaniPrimaryColor
+                                                                      .withValues(
+                                                                        alpha:
+                                                                            0.5,
+                                                                      ),
                                                             ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  6,
+                                                                ),
+                                                          ),
+                                                          child: const Row(
+                                                            mainAxisSize:
+                                                                MainAxisSize
+                                                                    .min,
+                                                            children: [
+                                                              Icon(
+                                                                Icons
+                                                                    .visibility_outlined,
+                                                                size: 13,
+                                                                color:
+                                                                    unaniPrimaryColor,
+                                                              ),
+                                                              SizedBox(
+                                                                width: 4,
+                                                              ),
+                                                              Text(
+                                                                'View',
+                                                                style: TextStyle(
+                                                                  fontSize: 11,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w600,
+                                                                  color:
+                                                                      unaniPrimaryColor,
+                                                                ),
+                                                              ),
+                                                            ],
                                                           ),
                                                         ),
-                                                        const SizedBox(width: 6),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 6),
 
-                                                        // Edit Image button
-                                                        Tooltip(
-                                                          message: hasImage ? 'Change Image' : 'Upload Image',
-                                                          child: InkWell(
-                                                            onTap: () => _showEditStudentImageModal(
+                                                    // Edit Image button
+                                                    Tooltip(
+                                                      message: hasImage
+                                                          ? 'Change Image'
+                                                          : 'Upload Image',
+                                                      child: InkWell(
+                                                        onTap: () =>
+                                                            _showEditStudentImageModal(
                                                               context,
                                                               student,
                                                             ),
-                                                            borderRadius: BorderRadius.circular(6),
-                                                            child: Container(
-                                                              padding: const EdgeInsets.all(5),
-                                                              decoration: BoxDecoration(
-                                                                border: Border.all(
-                                                                  color: colorScheme.outlineVariant,
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              6,
+                                                            ),
+                                                        child: Container(
+                                                          padding:
+                                                              const EdgeInsets.all(
+                                                                5,
+                                                              ),
+                                                          decoration: BoxDecoration(
+                                                            border: Border.all(
+                                                              color: colorScheme
+                                                                  .outlineVariant,
+                                                            ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  6,
                                                                 ),
-                                                                borderRadius: BorderRadius.circular(6),
+                                                          ),
+                                                          child: Icon(
+                                                            hasImage
+                                                                ? Icons
+                                                                      .edit_outlined
+                                                                : Icons
+                                                                      .add_a_photo_outlined,
+                                                            size: 14,
+                                                            color: colorScheme
+                                                                .onSurfaceVariant,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 4),
+
+                                                    // Delete Image button
+                                                    if (hasImage)
+                                                      Tooltip(
+                                                        message: 'Remove Image',
+                                                        child: InkWell(
+                                                          onTap: () =>
+                                                              _confirmDeleteImage(
+                                                                student,
                                                               ),
-                                                              child: Icon(
-                                                                hasImage
-                                                                    ? Icons.edit_outlined
-                                                                    : Icons.add_a_photo_outlined,
-                                                                size: 14,
-                                                                color: colorScheme.onSurfaceVariant,
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                6,
                                                               ),
+                                                          child: Container(
+                                                            padding:
+                                                                const EdgeInsets.all(
+                                                                  5,
+                                                                ),
+                                                            decoration: BoxDecoration(
+                                                              border: Border.all(
+                                                                color: Colors
+                                                                    .red
+                                                                    .shade200,
+                                                              ),
+                                                              borderRadius:
+                                                                  BorderRadius.circular(
+                                                                    6,
+                                                                  ),
+                                                            ),
+                                                            child: Icon(
+                                                              Icons
+                                                                  .delete_outline_rounded,
+                                                              size: 14,
+                                                              color: Colors
+                                                                  .red
+                                                                  .shade600,
                                                             ),
                                                           ),
                                                         ),
-                                                        const SizedBox(width: 4),
-
-                                                        // Delete Image button
-                                                        if (hasImage)
-                                                          Tooltip(
-                                                            message: 'Remove Image',
-                                                            child: InkWell(
-                                                              onTap: () => _confirmDeleteImage(student),
-                                                              borderRadius: BorderRadius.circular(6),
-                                                              child: Container(
-                                                                padding: const EdgeInsets.all(5),
-                                                                decoration: BoxDecoration(
-                                                                  border: Border.all(
-                                                                    color: Colors.red.shade200,
-                                                                  ),
-                                                                  borderRadius: BorderRadius.circular(6),
-                                                                ),
-                                                                child: Icon(
-                                                                  Icons.delete_outline_rounded,
-                                                                  size: 14,
-                                                                  color: Colors.red.shade600,
-                                                                ),
-                                                              ),
-                                                            ),
-                                                          ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ],
+                                                      ),
+                                                  ],
+                                                ),
                                               ),
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                    ],
+                                            ],
+                                          ),
+                                        );
+                                      },
+                                    ),
                                   ),
-                                ),
-                        ),
+                                ],
+                              ),
+                            ),
+                    ),
             ),
 
             const SizedBox(height: 16),
@@ -1095,7 +1230,10 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                child: const Text('Done', style: TextStyle(fontWeight: FontWeight.bold)),
+                child: const Text(
+                  'Done',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
               ),
             ),
           ],
@@ -1115,7 +1253,9 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
     final isDark = theme.brightness == Brightness.dark;
 
     final bg = isHighlight
-        ? (isDark ? const Color(0xFF5F0515) : unaniPrimaryColor.withValues(alpha: 0.1))
+        ? (isDark
+              ? const Color(0xFF5F0515)
+              : unaniPrimaryColor.withValues(alpha: 0.1))
         : theme.colorScheme.surfaceContainerHighest;
 
     final textColor = isHighlight
@@ -1280,7 +1420,8 @@ class _EditStudentImageModalState extends State<_EditStudentImageModal> {
 
       if (file.bytes == null || file.bytes!.isEmpty) {
         setState(() {
-          _errorMessage = 'Could not read image file bytes. Please try another file.';
+          _errorMessage =
+              'Could not read image file bytes. Please try another file.';
         });
         return;
       }
@@ -1350,7 +1491,8 @@ class _EditStudentImageModalState extends State<_EditStudentImageModal> {
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
 
-    final hasExistingImage = widget.student.profileImage != null &&
+    final hasExistingImage =
+        widget.student.profileImage != null &&
         widget.student.profileImage!.trim().isNotEmpty;
     final hasNewSelected = _selectedBytes != null;
 
@@ -1420,10 +1562,7 @@ class _EditStudentImageModalState extends State<_EditStudentImageModal> {
                     height: 110,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: unaniPrimaryColor,
-                        width: 2.5,
-                      ),
+                      border: Border.all(color: unaniPrimaryColor, width: 2.5),
                       boxShadow: [
                         BoxShadow(
                           color: unaniPrimaryColor.withValues(alpha: 0.15),
@@ -1441,15 +1580,15 @@ class _EditStudentImageModalState extends State<_EditStudentImageModal> {
                               fit: BoxFit.cover,
                             )
                           : hasExistingImage
-                              ? Image.network(
-                                  widget.student.profileImage!.trim(),
-                                  width: 110,
-                                  height: 110,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      _buildPlaceholder(isDark),
-                                )
-                              : _buildPlaceholder(isDark),
+                          ? Image.network(
+                              widget.student.profileImage!.trim(),
+                              width: 110,
+                              height: 110,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  _buildPlaceholder(isDark),
+                            )
+                          : _buildPlaceholder(isDark),
                     ),
                   ),
                   if (_isUploading)
@@ -1476,7 +1615,10 @@ class _EditStudentImageModalState extends State<_EditStudentImageModal> {
             if (hasNewSelected)
               Center(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(20),
@@ -1484,20 +1626,30 @@ class _EditStudentImageModalState extends State<_EditStudentImageModal> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.image_outlined, size: 14, color: unaniSecondaryText),
+                      const Icon(
+                        Icons.image_outlined,
+                        size: 14,
+                        color: unaniSecondaryText,
+                      ),
                       const SizedBox(width: 6),
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 180),
                         child: Text(
                           _selectedFileName ?? '',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       const SizedBox(width: 6),
                       Text(
                         '•  ${_formatSize(_selectedFileSize ?? 0)}',
-                        style: const TextStyle(fontSize: 12, color: unaniSecondaryText),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: unaniSecondaryText,
+                        ),
                       ),
                     ],
                   ),
@@ -1518,7 +1670,9 @@ class _EditStudentImageModalState extends State<_EditStudentImageModal> {
                   color: unaniPrimaryColor,
                 ),
                 label: Text(
-                  (hasExistingImage || hasNewSelected) ? 'Change Image' : 'Upload Image',
+                  (hasExistingImage || hasNewSelected)
+                      ? 'Change Image'
+                      : 'Upload Image',
                   style: const TextStyle(
                     color: unaniPrimaryColor,
                     fontWeight: FontWeight.w600,
@@ -1526,8 +1680,13 @@ class _EditStudentImageModalState extends State<_EditStudentImageModal> {
                 ),
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(color: unaniPrimaryColor),
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 10,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
               ),
             ),
@@ -1543,12 +1702,19 @@ class _EditStudentImageModalState extends State<_EditStudentImageModal> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline_rounded, color: Colors.red, size: 18),
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: Colors.red,
+                      size: 18,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: TextStyle(color: Colors.red.shade800, fontSize: 12),
+                        style: TextStyle(
+                          color: Colors.red.shade800,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ],
@@ -1563,12 +1729,16 @@ class _EditStudentImageModalState extends State<_EditStudentImageModal> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 TextButton(
-                  onPressed: _isUploading ? null : () => Navigator.of(context).pop(),
+                  onPressed: _isUploading
+                      ? null
+                      : () => Navigator.of(context).pop(),
                   child: const Text('Cancel'),
                 ),
                 const SizedBox(width: 12),
                 ElevatedButton.icon(
-                  onPressed: (_isUploading || !hasNewSelected) ? null : _handleSave,
+                  onPressed: (_isUploading || !hasNewSelected)
+                      ? null
+                      : _handleSave,
                   icon: _isUploading
                       ? const SizedBox(
                           width: 16,
@@ -1583,8 +1753,13 @@ class _EditStudentImageModalState extends State<_EditStudentImageModal> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: unaniPrimaryColor,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                 ),
               ],
@@ -1597,7 +1772,9 @@ class _EditStudentImageModalState extends State<_EditStudentImageModal> {
 
   Widget _buildPlaceholder(bool isDark) {
     return Container(
-      color: isDark ? const Color(0xFF374151) : unaniPrimaryColor.withValues(alpha: 0.1),
+      color: isDark
+          ? const Color(0xFF374151)
+          : unaniPrimaryColor.withValues(alpha: 0.1),
       child: Center(
         child: Icon(
           Icons.person_rounded,

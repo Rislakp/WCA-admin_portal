@@ -16,7 +16,6 @@ import 'auth_service.dart';
 /// Centralized API Service for Course, Module, Lesson, Demo Video, and Live Recording management.
 class CourseApiService {
   static const Duration _timeout = Duration(seconds: 20);
-  static const Duration _uploadTimeout = Duration(seconds: 60);
 
   static String get _baseUrl => ApiConstants.courses;
 

@@ -1,10 +1,9 @@
 import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
-import 'package:homeopathy/admin/services/unani_exam_service.dart';
+import 'package:homeopathy/admin/service/unani_exam_service.dart';
 import 'package:homeopathy/services/cloudinary_upload_service.dart';
 import 'package:homeopathy/services/exam_api_service.dart';
-
 
 class UnaniMCQQuestion {
   String? id;
@@ -98,15 +97,13 @@ class UnaniMCQQuestion {
         ? rawMarks.toDouble()
         : (double.tryParse(rawMarks.toString()) ?? defaultMarks);
 
-    final expl =
-        (json['explanation'] ?? json['explain'] ?? json['solution'])
-            ?.toString()
-            .trim();
+    final expl = (json['explanation'] ?? json['explain'] ?? json['solution'])
+        ?.toString()
+        .trim();
 
-    final imgUrl =
-        (json['imageUrl'] ?? json['image_url'] ?? json['image'])
-            ?.toString()
-            .trim();
+    final imgUrl = (json['imageUrl'] ?? json['image_url'] ?? json['image'])
+        ?.toString()
+        .trim();
 
     return UnaniMCQQuestion(
       id: idVal,
@@ -128,17 +125,24 @@ class UnaniMCQQuestion {
       optsMap[key] = options[i].trim();
     }
 
-    final charCode = 65 + (correctAnswer >= 0 && correctAnswer < 26 ? correctAnswer : 0);
+    final charCode =
+        65 + (correctAnswer >= 0 && correctAnswer < 26 ? correctAnswer : 0);
     final correctOptStr = String.fromCharCode(charCode);
 
     return {
       if (id != null && id!.trim().isNotEmpty) 'id': id!.trim(),
       'questionText': question.trim(),
-      'passage': (passage != null && passage!.trim().isNotEmpty) ? passage!.trim() : null,
-      'imageUrl': (imageUrl != null && imageUrl!.trim().isNotEmpty) ? imageUrl!.trim() : null,
+      'passage': (passage != null && passage!.trim().isNotEmpty)
+          ? passage!.trim()
+          : null,
+      'imageUrl': (imageUrl != null && imageUrl!.trim().isNotEmpty)
+          ? imageUrl!.trim()
+          : null,
       'options': optsMap,
       'correctOption': correctOptStr,
-      'explanation': (explanation != null && explanation!.trim().isNotEmpty) ? explanation!.trim() : null,
+      'explanation': (explanation != null && explanation!.trim().isNotEmpty)
+          ? explanation!.trim()
+          : null,
     };
   }
 
@@ -216,7 +220,8 @@ class UnaniExamModel {
     final rawQuestions = json['questions'];
     List<UnaniMCQQuestion> parsedQuestions = [];
     final double marksPerQ =
-        (json['marksPerQuestion'] ?? json['marks_per_question'] ?? 4.0).toDouble();
+        (json['marksPerQuestion'] ?? json['marks_per_question'] ?? 4.0)
+            .toDouble();
 
     if (rawQuestions is List) {
       parsedQuestions = rawQuestions
@@ -226,13 +231,33 @@ class UnaniExamModel {
     }
 
     final double negMark =
-        (json['negativeMark'] ?? json['negative_mark'] ?? json['negativeMarks'] ?? 1.0).toDouble();
-    final int duration = (json['durationMinutes'] ?? json['duration'] ?? 120) is int
+        (json['negativeMark'] ??
+                json['negative_mark'] ??
+                json['negativeMarks'] ??
+                1.0)
+            .toDouble();
+    final int duration =
+        (json['durationMinutes'] ?? json['duration'] ?? 120) is int
         ? (json['durationMinutes'] ?? json['duration'] ?? 120)
-        : int.tryParse((json['durationMinutes'] ?? json['duration'] ?? 120).toString()) ?? 120;
-    final int totalQ = (json['totalQuestions'] ?? json['total_questions'] ?? parsedQuestions.length) is int
-        ? (json['totalQuestions'] ?? json['total_questions'] ?? parsedQuestions.length)
-        : int.tryParse((json['totalQuestions'] ?? json['total_questions'] ?? parsedQuestions.length).toString()) ?? parsedQuestions.length;
+        : int.tryParse(
+                (json['durationMinutes'] ?? json['duration'] ?? 120).toString(),
+              ) ??
+              120;
+    final int totalQ =
+        (json['totalQuestions'] ??
+                json['total_questions'] ??
+                parsedQuestions.length)
+            is int
+        ? (json['totalQuestions'] ??
+              json['total_questions'] ??
+              parsedQuestions.length)
+        : int.tryParse(
+                (json['totalQuestions'] ??
+                        json['total_questions'] ??
+                        parsedQuestions.length)
+                    .toString(),
+              ) ??
+              parsedQuestions.length;
 
     return UnaniExamModel(
       id: (json['id'] ?? json['_id'] ?? '').toString(),
@@ -413,8 +438,9 @@ class UnaniExamProvider extends ChangeNotifier {
     try {
       final response = await _examApiService.extractMcqs(_selectedPdf!);
       final dynamic rawQuestions = response['questions'] ?? response['data'];
-      final List<dynamic> extractedList =
-          (rawQuestions is List) ? rawQuestions : [];
+      final List<dynamic> extractedList = (rawQuestions is List)
+          ? rawQuestions
+          : [];
 
       _questions.clear();
       for (final q in extractedList) {
@@ -448,8 +474,6 @@ class UnaniExamProvider extends ChangeNotifier {
     }
   }
 
-
-
   /// Fetches the existing list of Unani Grand Mock Tests from GET /api/unani-exams
   Future<void> loadUnaniExams() async {
     _isLoadingExams = true;
@@ -477,16 +501,24 @@ class UnaniExamProvider extends ChangeNotifier {
       throw const UnaniExamServiceException('Exam title is required.');
     }
     if (_marksPerQuestion <= 0) {
-      throw const UnaniExamServiceException('Marks per question must be greater than 0.');
+      throw const UnaniExamServiceException(
+        'Marks per question must be greater than 0.',
+      );
     }
     if (_durationMinutes <= 0) {
-      throw const UnaniExamServiceException('Duration must be greater than 0 minutes.');
+      throw const UnaniExamServiceException(
+        'Duration must be greater than 0 minutes.',
+      );
     }
     if (_negativeMarks < 0) {
-      throw const UnaniExamServiceException('Negative marks cannot be negative.');
+      throw const UnaniExamServiceException(
+        'Negative marks cannot be negative.',
+      );
     }
     if (_questions.isEmpty) {
-      throw const UnaniExamServiceException('At least one question is required.');
+      throw const UnaniExamServiceException(
+        'At least one question is required.',
+      );
     }
 
     _isPublishing = true;
@@ -500,16 +532,19 @@ class UnaniExamProvider extends ChangeNotifier {
         if (q.imageUrl == null || q.imageUrl!.trim().isEmpty) {
           if (q.imageBytes != null && q.imageBytes!.isNotEmpty) {
             try {
-              final uploadedUrl = await CloudinaryUploadService.uploadQuestionImage(
-                bytes: q.imageBytes!,
-                fileName: 'unani_q_${i + 1}.png',
-                folder: 'unani_exam_questions',
-              );
+              final uploadedUrl =
+                  await CloudinaryUploadService.uploadQuestionImage(
+                    bytes: q.imageBytes!,
+                    fileName: 'unani_q_${i + 1}.png',
+                    folder: 'unani_exam_questions',
+                  );
               if (uploadedUrl.isNotEmpty) {
                 _questions[i].imageUrl = uploadedUrl;
               }
             } catch (imgErr) {
-              debugPrint('[UnaniExamProvider] Image upload warning for Q${i + 1}: $imgErr');
+              debugPrint(
+                '[UnaniExamProvider] Image upload warning for Q${i + 1}: $imgErr',
+              );
             }
           }
         }
@@ -530,7 +565,10 @@ class UnaniExamProvider extends ChangeNotifier {
 
       Map<String, dynamic> responseData;
       if (_activeExamId != null && _activeExamId!.isNotEmpty) {
-        responseData = await _unaniExamService.updateUnaniExam(_activeExamId!, payload);
+        responseData = await _unaniExamService.updateUnaniExam(
+          _activeExamId!,
+          payload,
+        );
       } else {
         responseData = await _unaniExamService.createUnaniExam(payload);
       }
@@ -573,9 +611,14 @@ class UnaniExamProvider extends ChangeNotifier {
   }
 
   /// Updates a specific question in local state and through PUT /api/unani-exams/:examId/questions/:questionId if published
-  Future<void> updateQuestion(int index, UnaniMCQQuestion updatedQuestion) async {
+  Future<void> updateQuestion(
+    int index,
+    UnaniMCQQuestion updatedQuestion,
+  ) async {
     if (index >= 0 && index < _questions.length) {
-      if (_activeExamId != null && updatedQuestion.id != null && updatedQuestion.id!.isNotEmpty) {
+      if (_activeExamId != null &&
+          updatedQuestion.id != null &&
+          updatedQuestion.id!.isNotEmpty) {
         try {
           await _unaniExamService.updateQuestion(
             _activeExamId!,

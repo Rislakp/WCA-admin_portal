@@ -30,13 +30,6 @@ class AdminStatCard extends StatelessWidget {
         ? (theme.textTheme.titleLarge?.color ?? const Color(0xFFF8FAFC))
         : AppColors.textPrimary;
 
-    final badgeBg = item.isPositive
-        ? (isDark ? const Color(0xFF064E3B).withValues(alpha: 0.4) : AppColors.successBg)
-        : (isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.4) : AppColors.dangerBg);
-    final badgeColor = item.isPositive
-        ? (isDark ? const Color(0xFF34D399) : AppColors.success)
-        : (isDark ? const Color(0xFFF87171) : AppColors.danger);
-
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(

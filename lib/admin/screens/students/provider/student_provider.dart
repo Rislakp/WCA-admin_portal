@@ -47,19 +47,55 @@ class StudentProvider extends ChangeNotifier {
   /// Checks whether a specific student is currently undergoing approval API request.
   bool isStudentApproving(String id) => _approvingStudentIds.contains(id);
 
+  bool _disposed = false;
+  int _searchRequestId = 0;
+  Future<void>? _inFlightFetch;
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) {
+      super.notifyListeners();
+    }
+  }
+
   StudentProvider() {
     fetchStudents();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _debounceTimer?.cancel();
     super.dispose();
   }
 
-  /// Fetches students from backend using current filter parameters.
-  Future<void> fetchStudents({bool showLoading = true, int? page}) async {
+  /// Fetches students from backend using current filter parameters with in-flight deduplication.
+  Future<void> fetchStudents({bool showLoading = true, int? page, bool force = false}) {
+    if (_disposed) return Future.value();
+    if (!force && _students.isNotEmpty && page == null && _inFlightFetch == null) {
+      return Future.value();
+    }
+    if (_inFlightFetch != null) {
+      debugPrint('[StudentProvider] Deduplicating in-flight fetchStudents request');
+      return _inFlightFetch!;
+    }
+    _inFlightFetch = _fetchStudentsInternal(
+      showLoading: showLoading,
+      page: page,
+      force: force,
+    ).whenComplete(() {
+      _inFlightFetch = null;
+    });
+    return _inFlightFetch!;
+  }
+
+  Future<void> _fetchStudentsInternal({
+    bool showLoading = true,
+    int? page,
+    bool force = false,
+  }) async {
     if (page != null) _currentPage = page;
+    final int currentReqId = ++_searchRequestId;
 
     if (showLoading) {
       _isLoading = true;
@@ -78,7 +114,12 @@ class StudentProvider extends ChangeNotifier {
         search: searchParam,
         course: courseParam,
         status: statusParam,
+        forceRefresh: force,
       );
+
+      if (_disposed || currentReqId != _searchRequestId) {
+        return; // Stale search response ignored
+      }
 
       _students = res.data;
       _currentPage = res.pagination.page;
@@ -87,11 +128,14 @@ class StudentProvider extends ChangeNotifier {
       _totalPages = res.pagination.totalPages > 0 ? res.pagination.totalPages : 1;
       _errorMessage = null;
     } catch (e) {
+      if (_disposed || currentReqId != _searchRequestId) return;
       debugPrint('Error fetching students: $e');
       _errorMessage = e.toString().replaceAll('Exception: ', '');
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (!_disposed && currentReqId == _searchRequestId) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 

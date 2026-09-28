@@ -163,6 +163,21 @@ class AdminMCQQuestion {
 typedef MCQQuestion = AdminMCQQuestion;
 
 class GrandMockProvider extends ChangeNotifier {
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) {
+      super.notifyListeners();
+    }
+  }
+
   int currentStep = 0;
 
   String title = '';
@@ -406,6 +421,7 @@ class GrandMockProvider extends ChangeNotifier {
 
 
   Future<void> extractQuestionsFromPdf() async {
+    if (isParsing) return;
     if (selectedPdf == null) {
       throw Exception('No file selected. Please choose a file first.');
     }
@@ -450,6 +466,7 @@ class GrandMockProvider extends ChangeNotifier {
   }
 
   Future<void> publishMockExam() async {
+    if (isPublishing) return;
     if (title.trim().isEmpty) {
       throw Exception('Exam title cannot be empty.');
     }

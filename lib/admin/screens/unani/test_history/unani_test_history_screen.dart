@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../../services/unani_exam_service.dart';
+import '../../../service/unani_exam_service.dart';
 import 'models/unani_test_history_model.dart';
 import 'widgets/unani_rank_dialog.dart';
 import 'widgets/unani_test_card.dart';
@@ -21,7 +21,8 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
   Timer? _debounce;
 
   String _searchQuery = '';
-  String _selectedFilter = 'All Unani Tests'; // 'All Unani Tests', 'Grand Mock Test'
+  String _selectedFilter =
+      'All Unani Tests'; // 'All Unani Tests', 'Grand Mock Test'
 
   bool _isLoading = true;
   String? _errorMessage;
@@ -98,7 +99,9 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Unani Grand Mock Test "${test.title}" deleted successfully.'),
+            content: Text(
+              'Unani Grand Mock Test "${test.title}" deleted successfully.',
+            ),
             backgroundColor: unaniPrimaryColor,
             behavior: SnackBarBehavior.floating,
           ),
@@ -152,57 +155,59 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
             child: _isLoading
                 ? _buildLoadingState()
                 : _errorMessage != null
-                    ? _buildErrorState(colorScheme)
-                    : _tests.isEmpty
-                        ? _buildEmptyState(
-                            icon: Icons.quiz_outlined,
-                            title: 'No Unani grand mock tests found.',
-                            subtitle: _searchQuery.isNotEmpty
-                                ? 'No tests match your search query "$_searchQuery".'
-                                : 'There are no Unani Grand Mock Test records currently available.',
-                            actionLabel: _searchQuery.isNotEmpty ? 'Clear Search' : 'Refresh',
-                            onAction: () {
-                              if (_searchQuery.isNotEmpty) {
-                                _searchController.clear();
-                                setState(() {
-                                  _searchQuery = '';
-                                  _currentPage = 1;
-                                });
-                              }
-                              _fetchHistory();
-                            },
-                          )
-                        : Column(
-                            children: [
-                              Expanded(
-                                child: ListView.separated(
-                                  padding: const EdgeInsets.all(20),
-                                  itemCount: _tests.length,
-                                  separatorBuilder: (context, index) =>
-                                      const SizedBox(height: 16),
-                                  itemBuilder: (context, index) {
-                                    final test = _tests[index];
-                                    return UnaniTestCard(
-                                      test: test,
-                                      onView: () => _openViewDialog(test),
-                                      onDelete: () {
-                                        showDialog(
-                                          context: context,
-                                          builder: (_) => UnaniDeleteTestDialog(
-                                            test: test,
-                                            onDeleteConfirmed: () => _deleteTest(test),
-                                          ),
-                                        );
-                                      },
-                                      onRank: () => _openRankDialog(test),
-                                    );
-                                  },
-                                ),
-                              ),
-                              if (_totalCount > _limit)
-                                _buildPaginationBar(theme, colorScheme, totalPages),
-                            ],
-                          ),
+                ? _buildErrorState(colorScheme)
+                : _tests.isEmpty
+                ? _buildEmptyState(
+                    icon: Icons.quiz_outlined,
+                    title: 'No Unani grand mock tests found.',
+                    subtitle: _searchQuery.isNotEmpty
+                        ? 'No tests match your search query "$_searchQuery".'
+                        : 'There are no Unani Grand Mock Test records currently available.',
+                    actionLabel: _searchQuery.isNotEmpty
+                        ? 'Clear Search'
+                        : 'Refresh',
+                    onAction: () {
+                      if (_searchQuery.isNotEmpty) {
+                        _searchController.clear();
+                        setState(() {
+                          _searchQuery = '';
+                          _currentPage = 1;
+                        });
+                      }
+                      _fetchHistory();
+                    },
+                  )
+                : Column(
+                    children: [
+                      Expanded(
+                        child: ListView.separated(
+                          padding: const EdgeInsets.all(20),
+                          itemCount: _tests.length,
+                          separatorBuilder: (context, index) =>
+                              const SizedBox(height: 16),
+                          itemBuilder: (context, index) {
+                            final test = _tests[index];
+                            return UnaniTestCard(
+                              test: test,
+                              onView: () => _openViewDialog(test),
+                              onDelete: () {
+                                showDialog(
+                                  context: context,
+                                  builder: (_) => UnaniDeleteTestDialog(
+                                    test: test,
+                                    onDeleteConfirmed: () => _deleteTest(test),
+                                  ),
+                                );
+                              },
+                              onRank: () => _openRankDialog(test),
+                            );
+                          },
+                        ),
+                      ),
+                      if (_totalCount > _limit)
+                        _buildPaginationBar(theme, colorScheme, totalPages),
+                    ],
+                  ),
           ),
         ],
       ),
@@ -214,10 +219,7 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          CircularProgressIndicator(
-            strokeWidth: 2.5,
-            color: unaniPrimaryColor,
-          ),
+          CircularProgressIndicator(strokeWidth: 2.5, color: unaniPrimaryColor),
           SizedBox(height: 16),
           Text(
             'Loading Unani grand mock tests...',
@@ -238,11 +240,7 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.cloud_off_rounded,
-              size: 56,
-              color: colorScheme.error,
-            ),
+            Icon(Icons.cloud_off_rounded, size: 56, color: colorScheme.error),
             const SizedBox(height: 16),
             Text(
               'Failed to load Unani test history',
@@ -254,7 +252,8 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              _errorMessage ?? 'An error occurred while fetching Unani grand mock tests.',
+              _errorMessage ??
+                  'An error occurred while fetching Unani grand mock tests.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
@@ -269,7 +268,10 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: unaniPrimaryColor,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -290,7 +292,10 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
         onChanged: _onSearchChanged,
         decoration: InputDecoration(
           hintText: 'Search Unani test title or ID...',
-          prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF64748B)),
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            color: Color(0xFF64748B),
+          ),
           suffixIcon: _searchController.text.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.clear_rounded, size: 18),
@@ -306,7 +311,10 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
               : null,
           filled: true,
           fillColor: theme.scaffoldBackgroundColor,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 12,
+          ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide(color: theme.dividerColor),
@@ -354,13 +362,20 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
                     Text(
                       label,
                       style: TextStyle(
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                        color: isSelected ? Colors.white : colorScheme.onSurfaceVariant,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: isSelected
+                            ? Colors.white
+                            : colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(width: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: isSelected
                             ? Colors.white.withValues(alpha: 0.25)
@@ -372,7 +387,9 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: isSelected ? Colors.white : colorScheme.onSurfaceVariant,
+                          color: isSelected
+                              ? Colors.white
+                              : colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
@@ -381,7 +398,9 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
                 selectedColor: unaniPrimaryColor,
                 backgroundColor: colorScheme.surfaceContainerLow,
                 side: BorderSide(
-                  color: isSelected ? unaniPrimaryColor : colorScheme.outlineVariant,
+                  color: isSelected
+                      ? unaniPrimaryColor
+                      : colorScheme.outlineVariant,
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
@@ -401,7 +420,11 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
     );
   }
 
-  Widget _buildPaginationBar(ThemeData theme, ColorScheme colorScheme, int totalPages) {
+  Widget _buildPaginationBar(
+    ThemeData theme,
+    ColorScheme colorScheme,
+    int totalPages,
+  ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: BoxDecoration(
@@ -413,10 +436,7 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
         children: [
           Text(
             'Showing page $_currentPage of $totalPages ($_totalCount tests total)',
-            style: TextStyle(
-              fontSize: 13,
-              color: colorScheme.onSurfaceVariant,
-            ),
+            style: TextStyle(fontSize: 13, color: colorScheme.onSurfaceVariant),
           ),
           Row(
             children: [
@@ -427,7 +447,10 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
                 icon: const Icon(Icons.chevron_left_rounded, size: 18),
                 label: const Text('Previous'),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -441,7 +464,10 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
                 icon: const Icon(Icons.chevron_right_rounded, size: 18),
                 label: const Text('Next'),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -470,11 +496,7 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 56,
-              color: colorScheme.onSurfaceVariant,
-            ),
+            Icon(icon, size: 56, color: colorScheme.onSurfaceVariant),
             const SizedBox(height: 16),
             Text(
               title,
@@ -494,10 +516,7 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
             ),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 16),
-              ActionChip(
-                label: Text(actionLabel),
-                onPressed: onAction,
-              ),
+              ActionChip(label: Text(actionLabel), onPressed: onAction),
             ],
           ],
         ),

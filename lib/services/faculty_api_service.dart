@@ -20,16 +20,34 @@ class FacultyApiService {
   }
 
   static final Map<String, Future<PaginatedResponse<FacultyModel>>> _inFlightFetch = {};
+  static final Map<String, PaginatedResponse<FacultyModel>> _cache = {};
+  static final Map<String, DateTime> _cacheTime = {};
 
-  /// Fetches a list of faculty members.
+  /// Invalidates all cached faculty responses
+  static void invalidateCache() {
+    _cache.clear();
+    _cacheTime.clear();
+  }
+
+  /// Fetches a list of faculty members with in-flight deduplication and caching.
   Future<PaginatedResponse<FacultyModel>> fetchFaculty({
     int page = 1,
     int limit = 20,
     String? search,
     String? department,
     String? status,
+    bool forceRefresh = false,
   }) async {
     final cacheKey = '$page|$limit|${search ?? ''}|${department ?? ''}|${status ?? ''}';
+
+    if (!forceRefresh && _cache.containsKey(cacheKey)) {
+      final cacheTimestamp = _cacheTime[cacheKey];
+      if (cacheTimestamp != null &&
+          DateTime.now().difference(cacheTimestamp).inSeconds < 60) {
+        return _cache[cacheKey]!;
+      }
+    }
+
     if (_inFlightFetch.containsKey(cacheKey)) {
       debugPrint('[FacultyApiService] Deduplicating in-flight fetchFaculty request: $cacheKey');
       return _inFlightFetch[cacheKey]!;
@@ -46,6 +64,8 @@ class FacultyApiService {
     _inFlightFetch[cacheKey] = future;
     try {
       final result = await future;
+      _cache[cacheKey] = result;
+      _cacheTime[cacheKey] = DateTime.now();
       return result;
     } finally {
       _inFlightFetch.remove(cacheKey);
@@ -165,6 +185,7 @@ class FacultyApiService {
     final response = await http.post(url, headers: headers, body: body);
 
     if (response.statusCode == 201 || response.statusCode == 200) {
+      invalidateCache();
       final decoded = json.decode(response.body);
       final item = decoded['data'] ?? decoded['faculty'] ?? decoded;
       if (item is Map<String, dynamic>) {
@@ -240,6 +261,7 @@ class FacultyApiService {
     final response = await http.put(url, headers: headers, body: body);
 
     if (response.statusCode == 200 || response.statusCode == 201) {
+      invalidateCache();
       final decoded = json.decode(response.body);
       final item = decoded['data'] ?? decoded['faculty'] ?? decoded;
       if (item is Map<String, dynamic>) {
@@ -291,6 +313,7 @@ class FacultyApiService {
       final headers = await _getHeaders();
       final response = await http.delete(url, headers: headers);
       if (response.statusCode == 200 || response.statusCode == 204) {
+        invalidateCache();
         return true;
       } else {
         String errorMessage = 'Failed to delete faculty member (${response.statusCode})';

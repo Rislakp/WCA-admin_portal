@@ -14,6 +14,7 @@ import 'package:homeopathy/models/live_record_model.dart';
 import 'package:homeopathy/admin/service/course/live_records_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'widgets/live_record_inline_player.dart';
+import '../../widgets/common/admin_pagination.dart';
 
 /// State model to track live interactive recording sessions per record card
 class _RecordingSessionState {
@@ -38,10 +39,16 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
   final LiveRecordsService _recordsService = LiveRecordsService.instance;
 
   bool _isLoading = true;
+  bool _isFetching = false;
   String? _errorMessage;
   List<LiveRecordModel> _allRecords = [];
   List<LiveRecordModel> _filteredRecords = [];
   final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounceTimer;
+
+  // Pagination State
+  int _currentPage = 1;
+  int _pageSize = 20;
 
   // Active recording sessions keyed by record ID
   final Map<String, _RecordingSessionState> _activeRecordings = {};
@@ -58,11 +65,26 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
     for (final session in _activeRecordings.values) {
       session.timer?.cancel();
     }
+    _searchDebounceTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _fetchLiveRecords() async {
+  void _onSearchChanged(String query) {
+    _searchDebounceTimer?.cancel();
+    _searchDebounceTimer = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) {
+        setState(() {
+          _applyFilter(query);
+          _currentPage = 1;
+        });
+      }
+    });
+  }
+
+  Future<void> _fetchLiveRecords({bool force = false}) async {
+    if (_isFetching) return;
+    _isFetching = true;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -70,7 +92,7 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
 
     try {
       debugPrint('[LiveRecordsScreen] Fetching combined live records...');
-      final records = await _recordsService.getLiveRecords();
+      final records = await _recordsService.getLiveRecords(forceRefresh: force);
       debugPrint('[LiveRecordsScreen] Loaded ${records.length} records.');
 
       if (mounted) {
@@ -88,6 +110,8 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
           _isLoading = false;
         });
       }
+    } finally {
+      _isFetching = false;
     }
   }
 
@@ -526,6 +550,8 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _buildHeader(),
+              const SizedBox(height: 16),
               Expanded(child: _buildBody()),
             ],
           ),
@@ -534,6 +560,61 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
     );
   }
 
+  Widget _buildHeader() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Row(
+      children: [
+        Expanded(
+          child: Container(
+            height: 44,
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+              ),
+            ),
+            child: TextField(
+              controller: _searchController,
+              onChanged: _onSearchChanged,
+              decoration: InputDecoration(
+                hintText: 'Search by course, lesson, module, category...',
+                hintStyle: TextStyle(
+                  fontSize: 13,
+                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                ),
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          _searchController.clear();
+                          _applyFilter('');
+                          setState(() => _currentPage = 1);
+                        },
+                      )
+                    : null,
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        ElevatedButton.icon(
+          onPressed: () => _fetchLiveRecords(force: true),
+          icon: const Icon(Icons.refresh_rounded, size: 18),
+          label: const Text('Refresh'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            minimumSize: const Size(0, 44),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _buildBody() {
     if (_isLoading) {
@@ -578,7 +659,7 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
               ),
               const SizedBox(height: 16),
               ElevatedButton.icon(
-                onPressed: _fetchLiveRecords,
+                onPressed: () => _fetchLiveRecords(force: true),
                 icon: const Icon(Icons.refresh_rounded, size: 18),
                 label: const Text('Try Again'),
                 style: ElevatedButton.styleFrom(
@@ -635,9 +716,10 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
                       _searchController.clear();
                       setState(() {
                         _applyFilter('');
+                        _currentPage = 1;
                       });
                     }
-                  : _fetchLiveRecords,
+                  : () => _fetchLiveRecords(force: true),
               icon: Icon(
                 isSearching ? Icons.clear_rounded : Icons.refresh_rounded,
                 size: 18,
@@ -656,17 +738,49 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
       );
     }
 
+    final totalRows = _filteredRecords.length;
+    final totalPages = totalRows == 0 ? 1 : (totalRows / _pageSize).ceil();
+    final validPage = _currentPage.clamp(1, totalPages);
+    final startIndex = (validPage - 1) * _pageSize;
+    final endIndex = (startIndex + _pageSize).clamp(0, totalRows);
+    final pageItems = totalRows > 0 ? _filteredRecords.sublist(startIndex, endIndex) : <LiveRecordModel>[];
+
     return RefreshIndicator(
-      onRefresh: _fetchLiveRecords,
+      onRefresh: () => _fetchLiveRecords(force: true),
       color: AppColors.primary,
-      child: ListView.separated(
-        physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: _filteredRecords.length,
-        separatorBuilder: (context, index) => const SizedBox(height: 18),
-        itemBuilder: (context, index) {
-          final record = _filteredRecords[index];
-          return _buildRecordCard(record);
-        },
+      child: Column(
+        children: [
+          Expanded(
+            child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: pageItems.length,
+              separatorBuilder: (context, index) => const SizedBox(height: 18),
+              itemBuilder: (context, index) {
+                final record = pageItems[index];
+                return _buildRecordCard(record);
+              },
+            ),
+          ),
+          if (totalRows > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: AdminPagination(
+                currentPage: validPage,
+                totalPages: totalPages,
+                totalRows: totalRows,
+                rowsPerPage: _pageSize,
+                onPageChanged: (page) {
+                  setState(() => _currentPage = page);
+                },
+                onRowsPerPageChanged: (size) {
+                  setState(() {
+                    _pageSize = size;
+                    _currentPage = 1;
+                  });
+                },
+              ),
+            ),
+        ],
       ),
     );
   }

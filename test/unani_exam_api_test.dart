@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:homeopathy/core/constants/api_constants.dart';
-import 'package:homeopathy/admin/services/unani_exam_service.dart';
+import 'package:homeopathy/admin/service/unani_exam_service.dart';
 import 'package:homeopathy/admin/screens/unani/exams/provider/unani_exam_provider.dart';
 
 void main() {
@@ -27,12 +27,30 @@ void main() {
 
   group('Unani Exam API & Provider Isolation Tests', () {
     test('1. Endpoints & Constants Verification', () {
-      expect(ApiConstants.unaniExams, equals('${ApiConstants.baseUrl}/unani-exams'));
-      expect(ApiConstants.unaniExamById('123'), equals('${ApiConstants.baseUrl}/unani-exams/123'));
-      expect(ApiConstants.unaniExamQuestions('123'), equals('${ApiConstants.baseUrl}/unani-exams/123/questions'));
-      expect(ApiConstants.unaniExamBulkQuestions('123'), equals('${ApiConstants.baseUrl}/unani-exams/123/questions/bulk'));
-      expect(ApiConstants.unaniExamQuestionById('123', 'q1'), equals('${ApiConstants.baseUrl}/unani-exams/123/questions/q1'));
-      expect(ApiConstants.unaniExamStart('123'), equals('${ApiConstants.baseUrl}/unani-exams/123/start'));
+      expect(
+        ApiConstants.unaniExams,
+        equals('${ApiConstants.baseUrl}/unani-exams'),
+      );
+      expect(
+        ApiConstants.unaniExamById('123'),
+        equals('${ApiConstants.baseUrl}/unani-exams/123'),
+      );
+      expect(
+        ApiConstants.unaniExamQuestions('123'),
+        equals('${ApiConstants.baseUrl}/unani-exams/123/questions'),
+      );
+      expect(
+        ApiConstants.unaniExamBulkQuestions('123'),
+        equals('${ApiConstants.baseUrl}/unani-exams/123/questions/bulk'),
+      );
+      expect(
+        ApiConstants.unaniExamQuestionById('123', 'q1'),
+        equals('${ApiConstants.baseUrl}/unani-exams/123/questions/q1'),
+      );
+      expect(
+        ApiConstants.unaniExamStart('123'),
+        equals('${ApiConstants.baseUrl}/unani-exams/123/start'),
+      );
     });
 
     test('2. Question Model Serialization & API Format Verification', () {
@@ -48,13 +66,19 @@ void main() {
       final apiJson = question.toApiJson();
 
       expect(apiJson['id'], equals('q101'));
-      expect(apiJson['questionText'], equals('What is the temperament of Naar in Unani?'));
-      expect(apiJson['options'], equals({
-        'A': 'Hot & Dry',
-        'B': 'Cold & Wet',
-        'C': 'Hot & Wet',
-        'D': 'Cold & Dry',
-      }));
+      expect(
+        apiJson['questionText'],
+        equals('What is the temperament of Naar in Unani?'),
+      );
+      expect(
+        apiJson['options'],
+        equals({
+          'A': 'Hot & Dry',
+          'B': 'Cold & Wet',
+          'C': 'Hot & Wet',
+          'D': 'Cold & Dry',
+        }),
+      );
       expect(apiJson['correctOption'], equals('A'));
       expect(apiJson['explanation'], equals('Naar is Har Yabis (Hot & Dry).'));
     });
@@ -108,8 +132,16 @@ void main() {
 
       final json = exam.toJson();
 
-      expect(json['courseId'], equals('unani'), reason: 'courseId must strictly be "unani"');
-      expect(json['examType'], equals('grand_mock_test'), reason: 'examType must strictly be "grand_mock_test"');
+      expect(
+        json['courseId'],
+        equals('unani'),
+        reason: 'courseId must strictly be "unani"',
+      );
+      expect(
+        json['examType'],
+        equals('grand_mock_test'),
+        reason: 'examType must strictly be "grand_mock_test"',
+      );
       expect(json['title'], equals('Unani Grand Mock Test 2026'));
       expect(json['marksPerQuestion'], equals(4.0));
       expect(json['negativeMark'], equals(1.0));

@@ -72,7 +72,10 @@ class FacultyProvider with ChangeNotifier {
     return _inFlightFetch!;
   }
 
-  Future<void> _fetchFacultyInternal({bool showLoading = true, int? page}) async {
+  int _searchRequestId = 0;
+
+  Future<void> _fetchFacultyInternal({bool showLoading = true, int? page, bool force = false}) async {
+    final int currentRequestId = ++_searchRequestId;
     if (page != null) _currentPage = page;
 
     if (showLoading) {
@@ -94,6 +97,10 @@ class FacultyProvider with ChangeNotifier {
         status: statusParam,
       );
 
+      if (_disposed || currentRequestId != _searchRequestId) {
+        return;
+      }
+
       _allFacultyList = res.data;
       _currentPage = res.pagination.page;
       _pageSize = res.pagination.limit;
@@ -103,11 +110,14 @@ class FacultyProvider with ChangeNotifier {
       _applyLocalFilters();
       _errorMessage = null;
     } catch (e) {
+      if (_disposed || currentRequestId != _searchRequestId) return;
       debugPrint('Error fetching faculty: $e');
       _errorMessage = e.toString().replaceAll('Exception: ', '');
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (!_disposed && currentRequestId == _searchRequestId) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -197,7 +207,7 @@ class FacultyProvider with ChangeNotifier {
       // Insert the newly created faculty and then refresh the full list to get complete data (including image URL)
       _allFacultyList.insert(0, created);
       // Refresh from server to obtain any additional fields like image URL
-      await fetchFaculty(showLoading: false);
+      await fetchFaculty(showLoading: false, force: true);
       _applyLocalFilters();
       return created;
     } catch (e) {
@@ -253,7 +263,7 @@ class FacultyProvider with ChangeNotifier {
         _allFacultyList[index] = updated;
       }
       // Refresh from server to ensure profileImage URL is up‑to‑date
-      await fetchFaculty(showLoading: false);
+      await fetchFaculty(showLoading: false, force: true);
       _applyLocalFilters();
       return updated;
     } catch (e) {

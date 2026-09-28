@@ -43,6 +43,14 @@ class StudentApiService {
   }
 
   static final Map<String, Future<PaginatedResponse<StudentModel>>> _inFlightFetch = {};
+  static final Map<String, PaginatedResponse<StudentModel>> _cache = {};
+  static final Map<String, DateTime> _cacheTime = {};
+
+  /// Invalidates all cached student responses
+  static void invalidateCache() {
+    _cache.clear();
+    _cacheTime.clear();
+  }
 
   /// Fetches a paginated/filtered list of students from the backend API.
   Future<PaginatedResponse<StudentModel>> fetchStudents({
@@ -51,8 +59,18 @@ class StudentApiService {
     String? search,
     String? course,
     String? status,
+    bool forceRefresh = false,
   }) async {
     final cacheKey = '$page|$limit|${search ?? ''}|${course ?? ''}|${status ?? ''}';
+
+    if (!forceRefresh && _cache.containsKey(cacheKey)) {
+      final cacheTimestamp = _cacheTime[cacheKey];
+      if (cacheTimestamp != null &&
+          DateTime.now().difference(cacheTimestamp).inSeconds < 60) {
+        return _cache[cacheKey]!;
+      }
+    }
+
     if (_inFlightFetch.containsKey(cacheKey)) {
       debugPrint('[StudentApiService] Deduplicating in-flight fetchStudents request: $cacheKey');
       return _inFlightFetch[cacheKey]!;
@@ -69,6 +87,8 @@ class StudentApiService {
     _inFlightFetch[cacheKey] = future;
     try {
       final result = await future;
+      _cache[cacheKey] = result;
+      _cacheTime[cacheKey] = DateTime.now();
       return result;
     } finally {
       _inFlightFetch.remove(cacheKey);
@@ -223,6 +243,7 @@ class StudentApiService {
           response.statusCode == 201 || response.statusCode == 200;
 
       if (isSuccess) {
+        invalidateCache();
         final dynamic studentJson =
             responseData['student'] ??
             responseData['data']?['student'] ??
@@ -288,6 +309,7 @@ class StudentApiService {
       debugPrint('STATUS (DELETE Student): ${response.statusCode}');
 
       if (response.statusCode == 200 || response.statusCode == 204) {
+        invalidateCache();
         return true;
       } else if (response.statusCode == 401) {
         await _handleUnauthorized(response);
@@ -337,6 +359,7 @@ class StudentApiService {
       debugPrint('STATUS (PUT Student): ${response.statusCode}');
 
       if (response.statusCode == 200 || response.statusCode == 201) {
+        invalidateCache();
         final Map<String, dynamic> responseData = json.decode(response.body);
         final dynamic studentJson =
             responseData['student'] ?? responseData['data'];
@@ -390,6 +413,7 @@ class StudentApiService {
       }
 
       if (response.statusCode == 200 || response.statusCode == 201) {
+        invalidateCache();
         final Map<String, dynamic> responseData = json.decode(response.body);
         final dynamic studentJson =
             responseData['student'] ??

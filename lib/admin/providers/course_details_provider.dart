@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:homeopathy/admin/model/course_details_model.dart';
+import 'package:homeopathy/admin/models/course_details_model.dart';
 
 class CourseDetailsProvider extends ChangeNotifier {
   bool _isLoading = false;
@@ -85,7 +85,8 @@ class CourseDetailsProvider extends ChangeNotifier {
         id: '64e5c7a912ab34cd56ef7890',
         courseId: courseId.isNotEmpty ? courseId : 'CRS-000412',
         title: 'Classical Homeopathy Foundations',
-        description: 'Master the fundamental laws, concepts of Vital Force, Potentization, and chronic disease theory in classical homeopathic medicine. Designed for advanced clinical practice.',
+        description:
+            'Master the fundamental laws, concepts of Vital Force, Potentization, and chronic disease theory in classical homeopathic medicine. Designed for advanced clinical practice.',
         instructorName: 'Dr. Renu Sharma',
         instructorAvatar: 'DR',
         duration: '32 Hours',
@@ -100,13 +101,15 @@ class CourseDetailsProvider extends ChangeNotifier {
       _versionHistory = [
         const VersionHistory(
           id: 'V-001',
-          action: 'Replaced lesson video for "Understanding the Law of Similars"',
+          action:
+              'Replaced lesson video for "Understanding the Law of Similars"',
           author: 'Dr. Renu Sharma',
           timestamp: '2 hours ago',
         ),
         const VersionHistory(
           id: 'V-002',
-          action: 'Updated lesson description and metadata for Module 1 overview',
+          action:
+              'Updated lesson description and metadata for Module 1 overview',
           author: 'Admin Support',
           timestamp: '1 day ago',
         ),
@@ -218,9 +221,16 @@ class CourseDetailsProvider extends ChangeNotifier {
 
       final updatedModules = _courseData!.modules.map((module) {
         final normModuleId = module.id.trim();
-        if (normModuleId == targetModuleId || normModuleId.isEmpty || targetModuleId.isEmpty) {
+        if (normModuleId == targetModuleId ||
+            normModuleId.isEmpty ||
+            targetModuleId.isEmpty) {
           final updatedLessons = List<Lesson>.from(module.lessons)
-            ..removeWhere((l) => l.id.trim() == targetLessonId || l.id.trim().contains(targetLessonId) || targetLessonId.contains(l.id.trim()));
+            ..removeWhere(
+              (l) =>
+                  l.id.trim() == targetLessonId ||
+                  l.id.trim().contains(targetLessonId) ||
+                  targetLessonId.contains(l.id.trim()),
+            );
           return module.copyWith(lessons: updatedLessons);
         }
         return module;

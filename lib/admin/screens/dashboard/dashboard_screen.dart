@@ -5,7 +5,7 @@ import '../../theme/admin_colors.dart';
 import '../../widgets/common/admin_breadcrumbs.dart';
 import '../../widgets/common/admin_stat_card.dart';
 import '../../widgets/common/shimmer_loading_widgets.dart';
-import '../../services/dashboard_service.dart';
+import '../../service/dashboard_service.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -199,35 +199,43 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 AdminStatItem(
                   title: 'Total Enrolled Students',
                   value: statsData?['totalEnrolledStudents']?.toString() ?? '0',
-                  changePercentage: statsData?['growth']?['totalEnrolledStudents'] ?? '0%',
-                  isPositive: (statsData?['growth']?['totalEnrolledStudents'] ?? '').toString().startsWith('+'),
+                  changePercentage:
+                      statsData?['growth']?['totalEnrolledStudents'] ?? '0%',
+                  isPositive:
+                      (statsData?['growth']?['totalEnrolledStudents'] ?? '')
+                          .toString()
+                          .startsWith('+'),
                   icon: Icons.people_alt_rounded,
                   color: const Color(0xFF10B981),
                 ),
                 AdminStatItem(
                   title: 'Active Medical Courses',
                   value: statsData?['activeMedicalCourses']?.toString() ?? '0',
-                  changePercentage: statsData?['growth']?['activeMedicalCourses'] ?? '0%',
-                  isPositive: (statsData?['growth']?['activeMedicalCourses'] ?? '').toString().startsWith('+'),
+                  changePercentage:
+                      statsData?['growth']?['activeMedicalCourses'] ?? '0%',
+                  isPositive:
+                      (statsData?['growth']?['activeMedicalCourses'] ?? '')
+                          .toString()
+                          .startsWith('+'),
                   icon: Icons.menu_book_rounded,
                   color: const Color(0xFF3B82F6),
                 ),
               ];
 
-                  return GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: crossAxisCount,
-                      crossAxisSpacing: 14,
-                      mainAxisSpacing: 14,
-                      childAspectRatio: childAspectRatio,
-                    ),
-                    itemCount: stats.length,
-                    itemBuilder: (context, index) {
-                      return AdminStatCard(item: stats[index]);
-                    },
-                  );
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: crossAxisCount,
+                  crossAxisSpacing: 14,
+                  mainAxisSpacing: 14,
+                  childAspectRatio: childAspectRatio,
+                ),
+                itemCount: stats.length,
+                itemBuilder: (context, index) {
+                  return AdminStatCard(item: stats[index]);
+                },
+              );
             },
           ),
           const SizedBox(height: 24),
@@ -260,8 +268,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       children: [
                         Text(
                           'Recent Platform Activities',
-                          style: theme.textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.bold),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         TextButton(
                           onPressed: () {
@@ -269,7 +278,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               _showAllActivities = !_showAllActivities;
                             });
                           },
-                          child: Text(_showAllActivities ? 'Show Less' : 'View All'),
+                          child: Text(
+                            _showAllActivities ? 'Show Less' : 'View All',
+                          ),
                         ),
                       ],
                     ),
@@ -280,34 +291,36 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         child: Text('No recent activities found.'),
                       )
                     else
-                      ...(_showAllActivities ? activities : activities.take(3)).map((act) {
-                        final type = act['type']?.toString().toLowerCase() ?? '';
-                        IconData icon = Icons.notifications_rounded;
-                        Color color = AppColors.primary;
-                        
-                        if (type == 'student') {
-                          icon = Icons.person_add_rounded;
-                          color = AppColors.primary;
-                        } else if (type == 'webinar') {
-                          icon = Icons.live_tv_rounded;
-                          color = AppColors.info;
-                        } else if (type == 'payment') {
-                          icon = Icons.payments_rounded;
-                          color = AppColors.warning;
-                        } else if (type == 'exam') {
-                          icon = Icons.assignment_turned_in_rounded;
-                          color = AppColors.primaryDark;
-                        }
+                      ...(_showAllActivities ? activities : activities.take(3))
+                          .map((act) {
+                            final type =
+                                act['type']?.toString().toLowerCase() ?? '';
+                            IconData icon = Icons.notifications_rounded;
+                            Color color = AppColors.primary;
 
-                        return _buildActivityTile(
-                          context,
-                          act['title']?.toString() ?? 'Unknown Activity',
-                          act['description']?.toString() ?? '',
-                          _timeAgo(act['createdAt']?.toString()),
-                          icon,
-                          color,
-                        );
-                      }),
+                            if (type == 'student') {
+                              icon = Icons.person_add_rounded;
+                              color = AppColors.primary;
+                            } else if (type == 'webinar') {
+                              icon = Icons.live_tv_rounded;
+                              color = AppColors.info;
+                            } else if (type == 'payment') {
+                              icon = Icons.payments_rounded;
+                              color = AppColors.warning;
+                            } else if (type == 'exam') {
+                              icon = Icons.assignment_turned_in_rounded;
+                              color = AppColors.primaryDark;
+                            }
+
+                            return _buildActivityTile(
+                              context,
+                              act['title']?.toString() ?? 'Unknown Activity',
+                              act['description']?.toString() ?? '',
+                              _timeAgo(act['createdAt']?.toString()),
+                              icon,
+                              color,
+                            );
+                          }),
                   ],
                 ),
               );
@@ -324,8 +337,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   children: [
                     Text(
                       'Quick Administrative Actions',
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     _buildQuickActionButton(
@@ -384,9 +398,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   ) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : AppColors.textPrimary;
-    final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : AppColors.textSecondary;
-    final mutedTextColor = isDark ? const Color(0xFF64748B) : AppColors.textMuted;
+    final primaryTextColor = isDark
+        ? const Color(0xFFF8FAFC)
+        : AppColors.textPrimary;
+    final secondaryTextColor = isDark
+        ? const Color(0xFF94A3B8)
+        : AppColors.textSecondary;
+    final mutedTextColor = isDark
+        ? const Color(0xFF64748B)
+        : AppColors.textMuted;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -415,18 +435,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
                 Text(
                   desc,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: secondaryTextColor,
-                  ),
+                  style: TextStyle(fontSize: 14, color: secondaryTextColor),
                 ),
               ],
             ),
           ),
-          Text(
-            time,
-            style: TextStyle(fontSize: 13, color: mutedTextColor),
-          ),
+          Text(time, style: TextStyle(fontSize: 13, color: mutedTextColor)),
         ],
       ),
     );
@@ -440,27 +454,33 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : AppColors.textPrimary;
-    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF334155)) : AppColors.border;
+    final primaryTextColor = isDark
+        ? const Color(0xFFF8FAFC)
+        : AppColors.textPrimary;
+    final borderColor = isDark
+        ? (theme.dividerTheme.color ?? const Color(0xFF334155))
+        : AppColors.border;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: OutlinedButton.icon(
-        onPressed: onTap ??
+        onPressed:
+            onTap ??
             () {
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(SnackBar(content: Text('Action: $label triggered.')));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Action: $label triggered.')),
+              );
             },
-        icon: Icon(icon, size: 18, color: isDark ? const Color(0xFFFB7185) : AppColors.primary),
+        icon: Icon(
+          icon,
+          size: 18,
+          color: isDark ? const Color(0xFFFB7185) : AppColors.primary,
+        ),
         label: Align(
           alignment: Alignment.centerLeft,
           child: Text(
             label,
-            style: TextStyle(
-              color: primaryTextColor,
-              fontSize: 15,
-            ),
+            style: TextStyle(color: primaryTextColor, fontSize: 15),
           ),
         ),
         style: OutlinedButton.styleFrom(
@@ -474,5 +494,3 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 }
-
-
