@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:homeopathy/admin/widgets/common/app_shimmer.dart';
 import 'package:intl/intl.dart';
 import '../../../../service/unani_exam_service.dart';
 import '../models/unani_rank_model.dart';
@@ -712,18 +713,11 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
             // Ranking Table or Loading / Error
             Expanded(
               child: _isLoading
-                  ? const Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: unaniPrimaryColor,
-                          ),
-                          SizedBox(height: 16),
-                          Text('Loading Unani rankings...'),
-                        ],
-                      ),
+                  ? const AdminTableShimmer(
+                      columns: ['Rank', 'Student', 'Score', 'Time'],
+                      rowCount: 5,
+                      avatarColumn: false,
+                      actionsColumn: false,
                     )
                   : _errorMessage != null
                   ? Center(

@@ -5,6 +5,7 @@ import '../../theme/admin_colors.dart';
 import '../../widgets/common/admin_breadcrumbs.dart';
 import '../../widgets/common/admin_stat_card.dart';
 import '../../widgets/common/shimmer_loading_widgets.dart';
+import '../../widgets/common/app_shimmer.dart';
 import '../../service/dashboard_service.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -90,6 +91,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           const AdminBreadcrumbs(menuItem: AdminMenuItem.dashboard),
 
           // Welcome Banner
+          if (isLoading)
+            _buildWelcomeShimmer(isMobile)
+          else
           Container(
             width: double.infinity,
             padding: EdgeInsets.all(isMobile ? 18 : 24),
@@ -285,7 +289,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    if (activities.isEmpty)
+                    if (isLoading)
+                      _buildActivityShimmer()
+                    else if (activities.isEmpty)
                       const Padding(
                         padding: EdgeInsets.all(16.0),
                         child: Text('No recent activities found.'),
@@ -384,6 +390,60 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildWelcomeShimmer(bool isMobile) {
+    return AppShimmer(
+      child: Container(
+        width: double.infinity,
+        height: isMobile ? 106 : 112,
+        padding: EdgeInsets.all(isMobile ? 18 : 24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(AppColors.cardRadius),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AppShimmer.box(width: isMobile ? 180 : 240, height: 20),
+            const SizedBox(height: 12),
+            AppShimmer.box(width: isMobile ? 220 : 380, height: 14),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActivityShimmer() {
+    return AppShimmer(
+      child: Column(
+        children: List.generate(
+          3,
+          (index) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              children: [
+                AppShimmer.circle(size: 38),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppShimmer.text(width: 160, height: 13),
+                      const SizedBox(height: 8),
+                      AppShimmer.text(height: 11),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                AppShimmer.text(width: 54, height: 10),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

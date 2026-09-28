@@ -5,6 +5,7 @@ import 'package:homeopathy/models/exam_summary_model.dart';
 import 'package:homeopathy/models/exam_detail_model.dart';
 import 'package:homeopathy/services/exam_service.dart';
 import 'package:homeopathy/admin/widgets/common/admin_pagination.dart';
+import 'package:homeopathy/admin/widgets/common/app_shimmer.dart';
 
 // ---------------------------------------------------------------------------
 // Academic Test History - UI styled to match Unani Test History.
@@ -170,7 +171,7 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
           const Divider(height: 1),
           Expanded(
             child: _isLoading
-                ? _buildLoadingState(colorScheme)
+                ? _buildLoadingState()
                 : _errorMessage != null
                     ? _buildErrorState(theme, colorScheme)
                     : _buildContent(theme, colorScheme),
@@ -391,17 +392,8 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
     );
   }
 
-  Widget _buildLoadingState(ColorScheme colorScheme) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CircularProgressIndicator(strokeWidth: 2.5, color: colorScheme.primary),
-          const SizedBox(height: 16),
-          Text('Loading tests...', style: TextStyle(fontWeight: FontWeight.w500, color: colorScheme.onSurfaceVariant)),
-        ],
-      ),
-    );
+  Widget _buildLoadingState() {
+    return const AdminCardListShimmer(itemCount: 6);
   }
 
   Widget _buildErrorState(ThemeData theme, ColorScheme colorScheme) {
@@ -721,11 +713,7 @@ class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
             const SizedBox(height: 16),
             Expanded(
               child: _isLoading
-                  ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      CircularProgressIndicator(strokeWidth: 2.5, color: colorScheme.primary),
-                      const SizedBox(height: 16),
-                      const Text('Loading test details...'),
-                    ]))
+                  ? const AdminCardListShimmer(itemCount: 4)
                   : _errorMessage != null
                       ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                           Icon(Icons.error_outline_rounded, size: 40, color: colorScheme.error),
@@ -840,7 +828,13 @@ class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
                 fit: BoxFit.contain,
                 loadingBuilder: (ctx, child, progress) {
                   if (progress == null) return child;
-                  return Container(height: 140, alignment: Alignment.center, child: CircularProgressIndicator(strokeWidth: 2, color: colorScheme.primary));
+                  return AppShimmer(
+                    child: Container(
+                      height: 140,
+                      width: double.infinity,
+                      color: Colors.white,
+                    ),
+                  );
                 },
                 errorBuilder: (ctx, err, _) => Container(
                   height: 80, alignment: Alignment.center, padding: const EdgeInsets.all(8),

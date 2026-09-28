@@ -8,7 +8,7 @@ import 'package:homeopathy/admin/screen/course/widget/quick_actions_card.dart';
 import 'package:homeopathy/admin/screen/course/widget/top_header.dart';
 import 'package:homeopathy/admin/screen/course/widget/version_history_card.dart';
 import 'package:provider/provider.dart';
-import '../../../../widgets/loading_widget.dart';
+import 'package:homeopathy/admin/widgets/common/app_shimmer.dart';
 
 class CourseDetailsScreen extends StatefulWidget {
   final String courseId;
@@ -39,7 +39,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: provider.isLoading && provider.selectedCourseData == null
-          ? const Center(child: LoadingWidget())
+          ? const AdminDetailsShimmer()
           : provider.selectedCourseData == null
               ? const Center(
                   child: Text(

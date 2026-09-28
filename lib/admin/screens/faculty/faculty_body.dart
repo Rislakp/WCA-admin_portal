@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../widgets/common/shimmer_loading_widgets.dart';
+import '../../widgets/common/app_shimmer.dart';
 import '../../../admin/theme/admin_colors.dart';
 import '../../../responsive/extensions.dart';
 import 'provider/faculty_provider.dart';
@@ -173,7 +173,13 @@ class FacultyBody extends StatelessWidget {
     final textMutedColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280);
 
     if (provider.isLoading && provider.facultyList.isEmpty) {
-      return ShimmerListBlock(itemCount: 8);
+      return const AdminTableShimmer(
+        columns: [
+          'Profile', 'Name', 'Email', 'Phone', 'Department / Subject',
+          'Role / Access', 'Status', 'Actions',
+        ],
+        rowCount: 8,
+      );
     }
 
     if (provider.errorMessage != null && provider.facultyList.isEmpty) {

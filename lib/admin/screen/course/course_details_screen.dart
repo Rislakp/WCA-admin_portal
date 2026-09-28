@@ -1,6 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../widgets/loading_widget.dart';
+import '../../widgets/common/app_shimmer.dart';
 import '../../providers/course_management_provider.dart';
 import 'widget/top_header.dart';
 import 'widget/course_hero_card.dart';
@@ -39,7 +39,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: provider.isLoading && provider.selectedCourseData == null
-          ? const Center(child: LoadingWidget())
+          ? const AdminDetailsShimmer()
           : provider.selectedCourseData == null
               ? const Center(
                   child: Text(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:homeopathy/admin/widgets/common/app_shimmer.dart';
 import 'package:intl/intl.dart';
 import '../../../../service/unani_exam_service.dart';
 import '../models/unani_test_detail_model.dart';
@@ -264,19 +265,7 @@ class _UnaniViewTestDialogState extends State<UnaniViewTestDialog> {
             // Content Area
             Expanded(
               child: _isLoading
-                  ? const Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: unaniPrimaryColor,
-                          ),
-                          SizedBox(height: 16),
-                          Text('Loading test details...'),
-                        ],
-                      ),
-                    )
+                  ? const AdminCardListShimmer(itemCount: 4)
                   : _errorMessage != null
                   ? Center(
                       child: Column(

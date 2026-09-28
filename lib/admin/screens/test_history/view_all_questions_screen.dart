@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:homeopathy/models/exam_detail_model.dart';
 import 'package:homeopathy/services/exam_service.dart';
+import 'package:homeopathy/admin/widgets/common/app_shimmer.dart';
 
 /// Screen to display full details and MCQs for a specific Grand Mock exam.
 class ViewAllQuestionsScreen extends StatefulWidget {
@@ -67,9 +68,7 @@ class _ViewAllQuestionsScreenState extends State<ViewAllQuestionsScreen> {
           // 1. Loading State
           // -------------------------------------------------------------
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(
-              child: CircularProgressIndicator(color: colorScheme.primary),
-            );
+            return const AdminCardListShimmer(itemCount: 5);
           }
 
           // -------------------------------------------------------------

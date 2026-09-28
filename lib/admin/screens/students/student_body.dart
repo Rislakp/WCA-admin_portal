@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
-import 'package:homeopathy/admin/widgets/common/shimmer_loading_widgets.dart';
+import 'package:homeopathy/admin/widgets/common/app_shimmer.dart';
 import 'package:provider/provider.dart';
 import 'package:homeopathy/responsive/extensions.dart';
 import 'provider/student_provider.dart';
@@ -216,7 +216,13 @@ class StudentBody extends StatelessWidget {
     final textHeadColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF111827);
 
     if (provider.isLoading && provider.students.isEmpty) {
-      return ShimmerListBlock(itemCount: 8);
+      return const AdminTableShimmer(
+        columns: [
+          'Profile', 'Name', 'Email', 'Phone', 'Qualification',
+          'Course', 'Subscription', 'Status', 'Actions',
+        ],
+        rowCount: 8,
+      );
     }
 
     if (provider.errorMessage != null && provider.students.isEmpty) {

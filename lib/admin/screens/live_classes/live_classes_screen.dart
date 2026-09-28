@@ -1,11 +1,11 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:homeopathy/admin/widgets/common/app_shimmer.dart';
 import 'package:homeopathy/admin/models/live_class_model.dart';
 import 'package:homeopathy/admin/providers/live_class_provider.dart';
 import 'package:homeopathy/admin/screens/live_classes/widgets/add_live_class_dialog.dart';
 import 'package:homeopathy/admin/screens/live_classes/widgets/empty_state.dart';
 import 'package:homeopathy/admin/screens/live_classes/widgets/live_class_table.dart';
-import 'package:homeopathy/admin/screens/live_classes/widgets/loading_widget.dart';
 import 'package:homeopathy/admin/screens/live_classes/widgets/search_filter_bar.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -253,10 +253,7 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
 
   Widget _buildBody(LiveClassProvider provider) {
     if (provider.isLoading) {
-      return const LoadingWidget(
-        key: ValueKey('loading'),
-        message: 'Fetching live sessions...',
-      );
+      return const AdminCardListShimmer(itemCount: 5, key: ValueKey('loading'));
     }
 
     if (provider.liveClasses.isEmpty) {
