@@ -92,6 +92,19 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
       await provider.extractQuestionsFromPdf();
       if (!mounted) return;
 
+      final extractionError = provider.lastExtractionError;
+      if (extractionError != null) {
+        // API responded but returned no usable questions — show error, keep drafts.
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(extractionError),
+            backgroundColor: unaniDangerRed,
+            duration: const Duration(seconds: 5),
+          ),
+        );
+        return;
+      }
+
       for (final draft in _drafts) {
         draft.dispose();
       }

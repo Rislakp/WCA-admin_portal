@@ -399,7 +399,8 @@ class UnaniExamProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Extracts MCQs using backend extract-mcqs endpoint or falls back to local sample questions.
+  /// Extracts MCQs using the backend extract-mcqs endpoint.
+  /// No static fallback questions are injected — all data must come from the API.
   Future<void> extractQuestionsFromPdf() async {
     if (_selectedPdf == null) {
       throw Exception('No file selected. Please choose a file first.');
@@ -415,81 +416,39 @@ class UnaniExamProvider extends ChangeNotifier {
       final List<dynamic> extractedList =
           (rawQuestions is List) ? rawQuestions : [];
 
-      if (extractedList.isNotEmpty) {
-        _questions.clear();
-        for (final q in extractedList) {
-          if (q is! Map) continue;
-          final mcq = UnaniMCQQuestion.fromJson(
-            Map<String, dynamic>.from(q),
-            defaultMarks: _marksPerQuestion,
-          );
-          if (mcq.question.isNotEmpty) {
-            _questions.add(mcq);
-          }
+      _questions.clear();
+      for (final q in extractedList) {
+        if (q is! Map) continue;
+        final mcq = UnaniMCQQuestion.fromJson(
+          Map<String, dynamic>.from(q),
+          defaultMarks: _marksPerQuestion,
+        );
+        if (mcq.question.isNotEmpty) {
+          _questions.add(mcq);
         }
-      } else {
-        _seedFallbackUnaniQuestions();
+      }
+
+      if (_questions.isEmpty) {
+        _lastExtractionError =
+            'No questions could be extracted from the uploaded file. '
+            'Please verify the file format and content, then try again.';
       }
 
       _numberOfQuestions = _questions.length;
     } catch (e) {
-      debugPrint('[UnaniExamProvider] extractMcqs backend error: $e. Using rich fallback sample questions.');
-      _seedFallbackUnaniQuestions();
-      _numberOfQuestions = _questions.length;
+      debugPrint('[UnaniExamProvider] extractMcqs error: $e');
+      _questions.clear();
+      _numberOfQuestions = 0;
+      _lastExtractionError =
+          'Failed to extract questions: ${e.toString().replaceFirst("Exception: ", "")}. '
+          'Please check your file and try again.';
     } finally {
       _isParsing = false;
       notifyListeners();
     }
   }
 
-  void _seedFallbackUnaniQuestions() {
-    if (_questions.isEmpty) {
-      _questions.addAll([
-        UnaniMCQQuestion(
-          question:
-              'According to Unani philosophy, which element (Rukn) is assigned Hot & Dry temperament (Har Yabis)?',
-          options: [
-            'Naar (Fire)',
-            'Hawa (Air)',
-            'Maa (Water)',
-            'Arz (Earth)',
-          ],
-          correctAnswer: 0,
-          marks: _marksPerQuestion,
-          explanation:
-              'Naar (Fire) represents Hot and Dry qualities in Umoor-e-Tabiyyah.',
-        ),
-        UnaniMCQQuestion(
-          question:
-              'Which Khilt (Humor) is primary stored in the gallbladder (Murarah) in classic Unani pathology?',
-          options: [
-            'Khilt-e-Dam (Sanguine)',
-            'Khilt-e-Balgham (Phlegm)',
-            'Khilt-e-Safra (Yellow Bile)',
-            'Khilt-e-Sauda (Black Bile)',
-          ],
-          correctAnswer: 2,
-          marks: _marksPerQuestion,
-          explanation:
-              'Khilt-e-Safra (Yellow Bile) is produced in the liver and stored in the gallbladder.',
-        ),
-        UnaniMCQQuestion(
-          question:
-              'In Unani pharmacology (Ilmul Advia), what degree of potency (Darja) causes irreversible cellular toxicity?',
-          options: [
-            'First Degree (Darja Avval)',
-            'Second Degree (Darja Dovom)',
-            'Third Degree (Darja Sovom)',
-            'Fourth Degree (Darja Chaharom)',
-          ],
-          correctAnswer: 3,
-          marks: _marksPerQuestion,
-          explanation:
-              'Fourth Degree (Darja Chaharom) drugs are toxic or poisonous in therapeutic doses.',
-        ),
-      ]);
-    }
-  }
+
 
   /// Fetches the existing list of Unani Grand Mock Tests from GET /api/unani-exams
   Future<void> loadUnaniExams() async {
