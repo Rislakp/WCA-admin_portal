@@ -61,8 +61,6 @@ class _FacultyTableState extends State<FacultyTable> {
 
     if (isMobile) {
       return ListView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
         itemCount: widget.facultyList.length,
         itemBuilder: (context, index) {
           final item = widget.facultyList[index];

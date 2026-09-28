@@ -15,6 +15,9 @@ class LiveRecordsService {
 
   /// Fetch combined live records from backend API and local persistence.
   Future<List<LiveRecordModel>> getLiveRecords({bool forceRefresh = false}) async {
+    if (!forceRefresh && _cachedRecords.isNotEmpty) {
+      return List<LiveRecordModel>.from(_cachedRecords);
+    }
     final localRecords = await _loadFromPreferences();
 
     List<LiveRecordModel> remoteRecords = [];

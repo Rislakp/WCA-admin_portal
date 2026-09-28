@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:homeopathy/services/auth_service.dart';
+import 'package:homeopathy/models/pagination_meta.dart';
+import 'package:homeopathy/utils/perf_logger.dart';
 import '../core/constants/api_constants.dart';
 import '../admin/screens/faculty/model/faculty_model.dart';
 
@@ -18,9 +20,9 @@ class FacultyApiService {
   }
 
   /// Fetches a list of faculty members.
-  Future<List<FacultyModel>> fetchFaculty({
+  Future<PaginatedResponse<FacultyModel>> fetchFaculty({
     int page = 1,
-    int limit = 50,
+    int limit = 20,
     String? search,
     String? department,
     String? status,
@@ -49,28 +51,55 @@ class FacultyApiService {
       queryParameters: queryParams.isNotEmpty ? queryParams : null,
     );
 
+    final stopwatch = Stopwatch()..start();
     try {
       final headers = await _getHeaders();
-      final response = await http.get(url, headers: headers);
+      final response = await http.get(url, headers: headers).timeout(const Duration(seconds: 15));
+      stopwatch.stop();
+      PerfLogger.logApi('GET', url.toString(), stopwatch.elapsed, statusCode: response.statusCode);
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> responseData = json.decode(response.body);
         List<dynamic> list = [];
-        if (responseData['data'] is List) {
+        dynamic rawPagination;
+
+        if (responseData['data'] is Map<String, dynamic>) {
+          final dataMap = responseData['data'] as Map<String, dynamic>;
+          if (dataMap['faculty'] is List) {
+            list = dataMap['faculty'] as List;
+          } else if (dataMap['faculties'] is List) {
+            list = dataMap['faculties'] as List;
+          } else if (dataMap['data'] is List) {
+            list = dataMap['data'] as List;
+          }
+          rawPagination = dataMap['pagination'] ?? dataMap['meta'];
+        } else if (responseData['data'] is List) {
           list = responseData['data'] as List;
         } else if (responseData['faculty'] is List) {
           list = responseData['faculty'] as List;
         } else if (responseData['faculties'] is List) {
           list = responseData['faculties'] as List;
         }
-        return list.map((item) => FacultyModel.fromJson(item as Map<String, dynamic>)).toList();
+
+        rawPagination ??= responseData['pagination'] ?? responseData['meta'];
+        final facultyList = list.map((item) => FacultyModel.fromJson(item as Map<String, dynamic>)).toList();
+        final pagination = PaginationMeta.fromJson(rawPagination, defaultLimit: limit, fallbackTotal: facultyList.length);
+
+        return PaginatedResponse<FacultyModel>(
+          data: facultyList,
+          pagination: pagination,
+        );
       }
     } catch (e) {
       debugPrint('FacultyApiService.fetchFaculty error: $e');
     }
 
     // Return seed mock data if API call is offline or unavailable
-    return getSeedFaculty();
+    final seed = getSeedFaculty();
+    return PaginatedResponse<FacultyModel>(
+      data: seed,
+      pagination: PaginationMeta(page: 1, limit: limit, total: seed.length, totalPages: 1),
+    );
   }
 
   /// Create a new faculty member via API POST endpoint.

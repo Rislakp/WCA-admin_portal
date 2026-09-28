@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:homeopathy/models/exam_summary_model.dart';
 import 'package:homeopathy/models/exam_detail_model.dart';
 import 'package:homeopathy/services/exam_service.dart';
+import 'package:homeopathy/admin/widgets/common/admin_pagination.dart';
 
 // ---------------------------------------------------------------------------
 // Academic Test History - UI styled to match Unani Test History.
@@ -30,6 +31,8 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
   bool _isLoading = true;
   String? _errorMessage;
   List<ExamSummaryModel> _exams = [];
+  int _currentPage = 1;
+  int _pageSize = 10;
 
   List<ExamSummaryModel> get _filteredExams {
     List<ExamSummaryModel> list = _exams;
@@ -72,6 +75,7 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
       if (mounted) {
         setState(() {
           _searchQuery = query.trim();
+          _currentPage = 1;
         });
       }
     });
@@ -274,7 +278,10 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
                 ),
                 onSelected: (selected) {
                   if (selected) {
-                    setState(() { _selectedFilter = label; });
+                    setState(() {
+                      _selectedFilter = label;
+                      _currentPage = 1;
+                    });
                   }
                 },
               ),
@@ -317,23 +324,55 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
         theme: theme,
       );
     }
-    return RefreshIndicator(
-      onRefresh: _loadExams,
-      color: colorScheme.primary,
-      backgroundColor: colorScheme.surface,
-      child: ListView.separated(
-        padding: const EdgeInsets.all(20),
-        itemCount: filtered.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 16),
-        itemBuilder: (context, index) {
-          final exam = filtered[index];
-          return _AcademicTestCard(
-            exam: exam,
-            onView: () => _openViewDialog(exam),
-            onDelete: () => _openDeleteDialog(exam),
-          );
-        },
-      ),
+    final totalRows = filtered.length;
+    final totalPages = (totalRows / _pageSize).ceil().clamp(1, 999999);
+    final validPage = _currentPage.clamp(1, totalPages);
+    final startIndex = (validPage - 1) * _pageSize;
+    final endIndex = (startIndex + _pageSize).clamp(0, totalRows);
+    final pageItems = filtered.sublist(startIndex, endIndex);
+
+    return Column(
+      children: [
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _loadExams,
+            color: colorScheme.primary,
+            backgroundColor: colorScheme.surface,
+            child: ListView.separated(
+              padding: const EdgeInsets.all(20),
+              itemCount: pageItems.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 16),
+              itemBuilder: (context, index) {
+                final exam = pageItems[index];
+                return _AcademicTestCard(
+                  exam: exam,
+                  onView: () => _openViewDialog(exam),
+                  onDelete: () => _openDeleteDialog(exam),
+                );
+              },
+            ),
+          ),
+        ),
+        if (totalRows > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: AdminPagination(
+              currentPage: validPage,
+              totalPages: totalPages,
+              totalRows: totalRows,
+              rowsPerPage: _pageSize,
+              onPageChanged: (page) {
+                setState(() => _currentPage = page);
+              },
+              onRowsPerPageChanged: (size) {
+                setState(() {
+                  _pageSize = size;
+                  _currentPage = 1;
+                });
+              },
+            ),
+          ),
+      ],
     );
   }
 

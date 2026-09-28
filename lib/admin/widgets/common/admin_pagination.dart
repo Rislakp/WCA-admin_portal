@@ -63,9 +63,9 @@ class AdminPagination extends StatelessWidget {
                     ),
                     DropdownButtonHideUnderline(
                       child: DropdownButton<int>(
-                        value: rowsPerPage,
+                        value: [10, 20, 50, 100].contains(rowsPerPage) ? rowsPerPage : 20,
                         dropdownColor: isDark ? theme.scaffoldBackgroundColor : Colors.white,
-                        items: [5, 8, 10, 20, 50].map((int value) {
+                        items: [10, 20, 50, 100].map((int value) {
                           return DropdownMenuItem<int>(
                             value: value,
                             child: Text('$value', style: TextStyle(fontSize: 14, color: primaryTextColor)),

@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:homeopathy/services/auth_service.dart';
+import 'package:homeopathy/models/pagination_meta.dart';
+import 'package:homeopathy/utils/perf_logger.dart';
 import '../core/constants/api_constants.dart';
-import '../admin/screens/students/model/student_model.dart';
+import '../admin/screens/students/model/student_model.dart' hide PaginationMeta;
 
 class UnauthorizedException implements Exception {
   final String message;
@@ -41,9 +43,9 @@ class StudentApiService {
   }
 
   /// Fetches a paginated/filtered list of students from the backend API.
-  Future<List<StudentModel>> fetchStudents({
+  Future<PaginatedResponse<StudentModel>> fetchStudents({
     int page = 1,
-    int limit = 50,
+    int limit = 20,
     String? search,
     String? course,
     String? status,
@@ -72,22 +74,29 @@ class StudentApiService {
       queryParameters: queryParams.isNotEmpty ? queryParams : null,
     );
 
-    debugPrint('API URL (GET Students): $url');
+    final stopwatch = Stopwatch()..start();
 
     try {
       final headers = await _getHeaders();
-      final response = await http.get(url, headers: headers);
-
-      debugPrint('STATUS (GET Students): ${response.statusCode}');
+      final response = await http.get(url, headers: headers).timeout(const Duration(seconds: 15));
+      stopwatch.stop();
+      PerfLogger.logApi('GET', url.toString(), stopwatch.elapsed, statusCode: response.statusCode);
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> responseData = json.decode(response.body);
 
         List<dynamic> studentList = [];
+        dynamic rawPagination;
+
         if (responseData['data'] != null) {
-          if (responseData['data'] is Map<String, dynamic> &&
-              responseData['data']['students'] is List) {
-            studentList = responseData['data']['students'] as List<dynamic>;
+          if (responseData['data'] is Map<String, dynamic>) {
+            final dataMap = responseData['data'] as Map<String, dynamic>;
+            if (dataMap['students'] is List) {
+              studentList = dataMap['students'] as List<dynamic>;
+            } else if (dataMap['data'] is List) {
+              studentList = dataMap['data'] as List<dynamic>;
+            }
+            rawPagination = dataMap['pagination'] ?? dataMap['meta'];
           } else if (responseData['data'] is List) {
             studentList = responseData['data'] as List<dynamic>;
           }
@@ -95,15 +104,31 @@ class StudentApiService {
           studentList = responseData['students'] as List<dynamic>;
         }
 
-        return studentList
+        rawPagination ??= responseData['pagination'] ?? responseData['meta'];
+
+        final students = studentList
             .map(
               (jsonItem) =>
                   StudentModel.fromJson(jsonItem as Map<String, dynamic>),
             )
             .toList();
+
+        final pagination = PaginationMeta.fromJson(
+          rawPagination,
+          defaultLimit: limit,
+          fallbackTotal: students.length,
+        );
+
+        return PaginatedResponse<StudentModel>(
+          data: students,
+          pagination: pagination,
+        );
       } else if (response.statusCode == 401) {
         await _handleUnauthorized(response);
-        return [];
+        return PaginatedResponse<StudentModel>(
+          data: [],
+          pagination: PaginationMeta(page: page, limit: limit, total: 0, totalPages: 1),
+        );
       } else {
         String errorMessage =
             'Failed to load students (Status: ${response.statusCode})';

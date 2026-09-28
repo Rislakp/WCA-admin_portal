@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../model/faculty_model.dart';
 import '../../../../services/faculty_api_service.dart';
@@ -11,15 +12,23 @@ class FacultyProvider with ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
 
+  // Pagination State
+  int _currentPage = 1;
+  int _pageSize = 20;
+  int _totalFaculty = 0;
+  int _totalPages = 1;
+
   String _selectedDepartment = 'All Departments';
   String _selectedStatus = 'All Status';
   String _searchQuery = '';
+  Timer? _debounceTimer;
 
   bool _disposed = false;
 
   @override
   void dispose() {
     _disposed = true;
+    _debounceTimer?.cancel();
     super.dispose();
   }
 
@@ -37,12 +46,18 @@ class FacultyProvider with ChangeNotifier {
   List<FacultyModel> get facultyList => _facultyList;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+  int get currentPage => _currentPage;
+  int get pageSize => _pageSize;
+  int get totalFaculty => _totalFaculty;
+  int get totalPages => _totalPages;
   String get selectedDepartment => _selectedDepartment;
   String get selectedStatus => _selectedStatus;
   String get searchQuery => _searchQuery;
 
-  /// Fetches faculty list with optional API or seed data fallback.
-  Future<void> fetchFaculty({bool showLoading = true}) async {
+  /// Fetches faculty list with server-side pagination support.
+  Future<void> fetchFaculty({bool showLoading = true, int? page}) async {
+    if (page != null) _currentPage = page;
+
     if (showLoading) {
       _isLoading = true;
       _errorMessage = null;
@@ -54,15 +69,20 @@ class FacultyProvider with ChangeNotifier {
       final statusParam = _selectedStatus == 'All Status' ? null : _selectedStatus;
       final searchParam = _searchQuery.trim().isEmpty ? null : _searchQuery.trim();
 
-      final result = await _apiService.fetchFaculty(
-        page: 1,
-        limit: 50,
+      final res = await _apiService.fetchFaculty(
+        page: _currentPage,
+        limit: _pageSize,
         search: searchParam,
         department: deptParam,
         status: statusParam,
       );
 
-      _allFacultyList = result;
+      _allFacultyList = res.data;
+      _currentPage = res.pagination.page;
+      _pageSize = res.pagination.limit;
+      _totalFaculty = res.pagination.total;
+      _totalPages = res.pagination.totalPages > 0 ? res.pagination.totalPages : 1;
+
       _applyLocalFilters();
       _errorMessage = null;
     } catch (e) {
@@ -72,6 +92,18 @@ class FacultyProvider with ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  void setPage(int page) {
+    if (page < 1 || page > _totalPages) return;
+    fetchFaculty(showLoading: true, page: page);
+  }
+
+  void setPageSize(int size) {
+    if (_pageSize == size) return;
+    _pageSize = size;
+    _currentPage = 1;
+    fetchFaculty(showLoading: true);
   }
 
   void _applyLocalFilters() {
@@ -94,28 +126,31 @@ class FacultyProvider with ChangeNotifier {
 
   void filterDepartment(String department) {
     _selectedDepartment = department;
-    _applyLocalFilters();
-    notifyListeners();
+    _currentPage = 1;
+    fetchFaculty(showLoading: true);
   }
 
   void filterStatus(String status) {
     _selectedStatus = status;
-    _applyLocalFilters();
-    notifyListeners();
+    _currentPage = 1;
+    fetchFaculty(showLoading: true);
   }
 
   void searchFaculty(String query) {
     _searchQuery = query;
-    _applyLocalFilters();
-    notifyListeners();
+    _currentPage = 1;
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 400), () {
+      fetchFaculty(showLoading: true);
+    });
   }
 
   void resetFilters() {
     _selectedDepartment = 'All Departments';
     _selectedStatus = 'All Status';
     _searchQuery = '';
-    _applyLocalFilters();
-    notifyListeners();
+    _currentPage = 1;
+    fetchFaculty(showLoading: true);
   }
 
   Future<FacultyModel> createFaculty({

@@ -10,6 +10,7 @@ import 'widgets/student_table.dart';
 import 'widgets/add_edit_student_dialog.dart';
 import 'widgets/delete_confirmation_dialog.dart';
 import 'widgets/view_student_scores_dialog.dart';
+import '../../widgets/common/admin_pagination.dart';
 
 class StudentBody extends StatelessWidget {
   const StudentBody({super.key});
@@ -191,6 +192,17 @@ class StudentBody extends StatelessWidget {
           Expanded(
             child: _buildMainContent(context, provider),
           ),
+          if (provider.students.isNotEmpty || provider.totalStudents > 0) ...[
+            const SizedBox(height: 14),
+            AdminPagination(
+              currentPage: provider.currentPage,
+              totalPages: provider.totalPages,
+              totalRows: provider.totalStudents,
+              rowsPerPage: provider.pageSize,
+              onPageChanged: (page) => provider.setPage(page),
+              onRowsPerPageChanged: (size) => provider.setPageSize(size),
+            ),
+          ],
         ],
       ),
     );
@@ -200,7 +212,6 @@ class StudentBody extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final cardBg = isDark ? (theme.cardTheme.color ?? theme.colorScheme.surface) : Colors.white;
-    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E)) : const Color(0xFFE5E7EB);
     final textMutedColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280);
     final textHeadColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF111827);
 

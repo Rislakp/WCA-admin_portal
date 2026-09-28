@@ -15,6 +15,10 @@ class AuthService {
   static const String _userDataKey = 'user_data';
   static const String _authBoxName = 'authBox';
 
+  static String? _cachedToken;
+  static String? _cachedAdminToken;
+  static String? _cachedUserRole;
+
   /// Helper to get or open the Hive [authBox].
   Future<Box> _getAuthBox() async {
     if (Hive.isBoxOpen(_authBoxName)) {
@@ -36,10 +40,8 @@ class AuthService {
       'Accept': 'application/json',
     };
 
-    debugPrint('[AUTH] LOGIN START');
-    debugPrint('[AUTH] URL: $url');
-    debugPrint('[AUTH] METHOD: POST');
-    debugPrint('[AUTH] REQUEST HEADERS: $headers');
+    final stopwatch = Stopwatch()..start();
+    debugPrint('[AUTH] LOGIN START: $url');
 
     try {
       final response = await http.post(
@@ -50,7 +52,10 @@ class AuthService {
           'username': emailOrUsername.trim(),
           'password': password,
         }),
-      );
+      ).timeout(const Duration(seconds: 15));
+
+      stopwatch.stop();
+      debugPrint('[PERF][API] POST $url ${response.statusCode} (${stopwatch.elapsedMilliseconds}ms)');
 
       dynamic decoded;
       try {
@@ -128,50 +133,58 @@ class AuthService {
           }
         }
 
-        // ========================================================
-        // SAVE SESSION DATA LOCALLY USING HIVE & SHAREDPREFERENCES
-        // ========================================================
-        final Box authBox = await _getAuthBox();
-        await authBox.put('token', token);
-        await authBox.put('role', role);
-        await authBox.put('isLoggedIn', true);
-        await authBox.put('userEmail', emailOrUsername);
-
-        if (userId != null && userId.isNotEmpty) {
-          await authBox.put('userId', userId);
-          await authBox.put('studentId', userId);
-        }
-
-        if (userObj != null) {
-          await authBox.put(
-            'user',
-            userObj is String ? userObj : jsonEncode(userObj),
-          );
-        }
-
-        // Save to SharedPreferences
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_authTokenKey, token);
-        await prefs.setString('token', token);
-        await prefs.setString(_userRoleKey, role);
-        await prefs.setBool('isLoggedIn', true);
-
+        // Cache in memory for instant API requests
+        _cachedToken = token;
+        _cachedUserRole = role;
         if (role == 'admin' || role == 'superadmin') {
-          await prefs.setString(_adminTokenKey, token);
-          debugPrint('[AUTH] LOGIN SUCCESS: role=$role, userId=$userId');
+          _cachedAdminToken = token;
         }
 
-        if (userId != null && userId.isNotEmpty) {
-          await prefs.setString('user_id', userId);
-          await prefs.setString('student_id', userId);
-        }
-
-        if (userObj != null) {
-          await prefs.setString(
-            _userDataKey,
-            userObj is String ? userObj : jsonEncode(userObj),
-          );
-        }
+        // Run Hive and SharedPreferences persistence in parallel
+        await Future.wait([
+          (() async {
+            try {
+              final Box authBox = await _getAuthBox();
+              await Future.wait([
+                authBox.put('token', token),
+                authBox.put('role', role),
+                authBox.put('isLoggedIn', true),
+                authBox.put('userEmail', emailOrUsername),
+                if (userId != null && userId.isNotEmpty) authBox.put('userId', userId),
+                if (userId != null && userId.isNotEmpty) authBox.put('studentId', userId),
+                if (userObj != null) authBox.put('user', userObj is String ? userObj : jsonEncode(userObj)),
+              ]);
+            } catch (e) {
+              debugPrint('[AUTH] Hive save error: $e');
+            }
+          })(),
+          (() async {
+            try {
+              final prefs = await SharedPreferences.getInstance();
+              final futures = <Future>[
+                prefs.setString(_authTokenKey, token),
+                prefs.setString('token', token),
+                prefs.setBool('isLoggedIn', true),
+              ];
+              if (role != null && role.isNotEmpty) {
+                futures.add(prefs.setString(_userRoleKey, role));
+              }
+              if (role == 'admin' || role == 'superadmin') {
+                futures.add(prefs.setString(_adminTokenKey, token));
+              }
+              if (userId != null && userId.isNotEmpty) {
+                futures.add(prefs.setString('user_id', userId));
+                futures.add(prefs.setString('student_id', userId));
+              }
+              if (userObj != null) {
+                futures.add(prefs.setString(_userDataKey, userObj is String ? userObj : jsonEncode(userObj)));
+              }
+              await Future.wait(futures);
+            } catch (e) {
+              debugPrint('[AUTH] SharedPreferences save error: $e');
+            }
+          })(),
+        ]);
 
         return {
           'token': token,
@@ -423,6 +436,10 @@ class AuthService {
   /// Clears saved session data from Hive & SharedPreferences and logs out.
   Future<void> logout([BuildContext? context]) async {
     try {
+      _cachedToken = null;
+      _cachedAdminToken = null;
+      _cachedUserRole = null;
+
       final Box authBox = await _getAuthBox();
       await authBox.clear();
 
@@ -448,10 +465,12 @@ class AuthService {
 
   /// Retrieves the saved JWT token from Hive or SharedPreferences.
   Future<String?> getToken() async {
+    if (_cachedToken != null && _cachedToken!.isNotEmpty) return _cachedToken;
     try {
       final Box authBox = await _getAuthBox();
       final String? token = authBox.get('token');
       if (token != null && token.isNotEmpty && token != 'authenticated_session') {
+        _cachedToken = token;
         return token;
       }
 
@@ -460,6 +479,7 @@ class AuthService {
           prefs.getString(_authTokenKey) ??
           prefs.getString('token');
       if (prefToken != null && prefToken.isNotEmpty && prefToken != 'authenticated_session') {
+        _cachedToken = prefToken;
         return prefToken;
       }
       return null;
@@ -471,22 +491,28 @@ class AuthService {
 
   /// Retrieves the explicit Admin Bearer token from SharedPreferences or Hive.
   Future<String?> getAdminToken() async {
+    if (_cachedAdminToken != null && _cachedAdminToken!.isNotEmpty) return _cachedAdminToken;
+    if (_cachedToken != null && _cachedToken!.isNotEmpty) return _cachedToken;
+
     try {
       final prefs = await SharedPreferences.getInstance();
       final adminToken = prefs.getString(_adminTokenKey);
       if (adminToken != null && adminToken.trim().isNotEmpty && adminToken != 'authenticated_session') {
-        return adminToken.trim();
+        _cachedAdminToken = adminToken.trim();
+        return _cachedAdminToken;
       }
 
       final Box authBox = await _getAuthBox();
       final String? token = authBox.get('token');
       if (token != null && token.trim().isNotEmpty && token != 'authenticated_session') {
-        return token.trim();
+        _cachedAdminToken = token.trim();
+        return _cachedAdminToken;
       }
 
       final prefToken = prefs.getString(_authTokenKey) ?? prefs.getString('token');
       if (prefToken != null && prefToken.trim().isNotEmpty && prefToken != 'authenticated_session') {
-        return prefToken.trim();
+        _cachedAdminToken = prefToken.trim();
+        return _cachedAdminToken;
       }
       return null;
     } catch (e) {
@@ -497,13 +523,22 @@ class AuthService {
 
   /// Retrieves the current authenticated user's role.
   Future<String?> getUserRole() async {
+    if (_cachedUserRole != null && _cachedUserRole!.isNotEmpty) return _cachedUserRole;
     try {
       final Box authBox = await _getAuthBox();
       final String? role = authBox.get('role');
-      if (role != null && role.isNotEmpty) return role.toLowerCase().trim();
+      if (role != null && role.isNotEmpty) {
+        _cachedUserRole = role.toLowerCase().trim();
+        return _cachedUserRole;
+      }
 
       final prefs = await SharedPreferences.getInstance();
-      return prefs.getString(_userRoleKey)?.toLowerCase().trim();
+      final prefRole = prefs.getString(_userRoleKey)?.toLowerCase().trim();
+      if (prefRole != null) {
+        _cachedUserRole = prefRole;
+        return prefRole;
+      }
+      return null;
     } catch (e) {
       debugPrint('AuthService.getUserRole error: $e');
       return null;

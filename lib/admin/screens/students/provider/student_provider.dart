@@ -15,6 +15,12 @@ class StudentProvider extends ChangeNotifier {
   bool _isExporting = false;
   String? _errorMessage;
 
+  // Pagination State
+  int _currentPage = 1;
+  int _pageSize = 20;
+  int _totalStudents = 0;
+  int _totalPages = 1;
+
   // Filter criteria
   String _searchQuery = '';
   String _selectedCourse = 'All Courses';
@@ -29,6 +35,11 @@ class StudentProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   bool get isExporting => _isExporting;
   String? get errorMessage => _errorMessage;
+  // Pagination getters
+  int get currentPage => _currentPage;
+  int get pageSize => _pageSize;
+  int get totalStudents => _totalStudents;
+  int get totalPages => _totalPages;
   String get searchQuery => _searchQuery;
   String get selectedCourse => _selectedCourse;
   String get selectedStatus => _selectedStatus;
@@ -47,7 +58,9 @@ class StudentProvider extends ChangeNotifier {
   }
 
   /// Fetches students from backend using current filter parameters.
-  Future<void> fetchStudents({bool showLoading = true}) async {
+  Future<void> fetchStudents({bool showLoading = true, int? page}) async {
+    if (page != null) _currentPage = page;
+
     if (showLoading) {
       _isLoading = true;
       _errorMessage = null;
@@ -55,34 +68,45 @@ class StudentProvider extends ChangeNotifier {
     }
 
     try {
-      final courseParam = _selectedCourse == 'All Courses'
-          ? null
-          : _selectedCourse;
-      final statusParam = _selectedStatus == 'All Status'
-          ? null
-          : _selectedStatus;
-      final searchParam = _searchQuery.trim().isEmpty
-          ? null
-          : _searchQuery.trim();
+      final courseParam = _selectedCourse == 'All Courses' ? null : _selectedCourse;
+      final statusParam = _selectedStatus == 'All Status' ? null : _selectedStatus;
+      final searchParam = _searchQuery.trim().isEmpty ? null : _searchQuery.trim();
 
-      final result = await _apiService.fetchStudents(
-        page: 1,
-        limit: 50,
+      final res = await _apiService.fetchStudents(
+        page: _currentPage,
+        limit: _pageSize,
         search: searchParam,
         course: courseParam,
         status: statusParam,
       );
 
-      _students = result;
+      _students = res.data;
+      _currentPage = res.pagination.page;
+      _pageSize = res.pagination.limit;
+      _totalStudents = res.pagination.total;
+      _totalPages = res.pagination.totalPages > 0 ? res.pagination.totalPages : 1;
       _errorMessage = null;
     } catch (e) {
       debugPrint('Error fetching students: $e');
       _errorMessage = e.toString().replaceAll('Exception: ', '');
-      // If error occurs, we retain existing list or set to empty
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  /// Go to a specific page
+  void setPage(int page) {
+    if (page < 1 || page > _totalPages) return;
+    fetchStudents(showLoading: true, page: page);
+  }
+
+  /// Change page size / limit
+  void setPageSize(int size) {
+    if (_pageSize == size) return;
+    _pageSize = size;
+    _currentPage = 1;
+    fetchStudents(showLoading: true);
   }
 
   /// Registers a new student via the backend API
@@ -127,25 +151,27 @@ class StudentProvider extends ChangeNotifier {
   /// Refreshes the students list.
   Future<void> refresh() => fetchStudents(showLoading: true);
 
-  /// Search students with a debounce timer for optimal performance.
+  /// Search students with debounce — resets to page 1 on new query.
   void searchStudents(String query) {
     _searchQuery = query;
+    _currentPage = 1;
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 350), () {
+    _debounceTimer = Timer(const Duration(milliseconds: 400), () {
       fetchStudents(showLoading: true);
     });
-    notifyListeners();
   }
 
   /// Filter students by course title.
   void filterCourse(String course) {
     _selectedCourse = course;
+    _currentPage = 1;
     fetchStudents(showLoading: true);
   }
 
   /// Filter students by subscription status.
   void filterStatus(String status) {
     _selectedStatus = status;
+    _currentPage = 1;
     fetchStudents(showLoading: true);
   }
 
@@ -154,6 +180,7 @@ class StudentProvider extends ChangeNotifier {
     _searchQuery = '';
     _selectedCourse = 'All Courses';
     _selectedStatus = 'All Status';
+    _currentPage = 1;
     fetchStudents(showLoading: true);
   }
 

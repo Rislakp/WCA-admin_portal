@@ -68,8 +68,6 @@ class _StudentTableState extends State<StudentTable> {
 
     if (isMobile) {
       return ListView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
         itemCount: widget.students.length,
         itemBuilder: (context, index) {
           final student = widget.students[index];

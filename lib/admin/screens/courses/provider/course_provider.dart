@@ -61,41 +61,47 @@ class CourseProvider extends ChangeNotifier {
     try {
       final response = await _apiService.getCourses();
       _allCourses = response;
-
-      // Sync real student counts from StudentApiService
-      try {
-        final students = await StudentApiService().fetchStudents();
-        if (students.isNotEmpty) {
-          final Map<String, int> counts = {};
-          for (final s in students) {
-            final courseName = s.course.trim().toLowerCase();
-            final courseId = s.enrolledCourse.id.trim().toLowerCase();
-            if (courseName.isNotEmpty) {
-              counts[courseName] = (counts[courseName] ?? 0) + 1;
-            }
-            if (courseId.isNotEmpty) {
-              counts[courseId] = (counts[courseId] ?? 0) + 1;
-            }
-          }
-
-          _allCourses = _allCourses.map((c) {
-            final countByName = counts[c.title.trim().toLowerCase()] ?? 0;
-            final countById = counts[c.id.trim().toLowerCase()] ?? 0;
-            final realCount = countByName > countById ? countByName : countById;
-            return c.copyWith(students: realCount > c.students ? realCount : c.students);
-          }).toList();
-        }
-      } catch (e) {
-        debugPrint('Note: Could not calculate student count from StudentApiService: $e');
-      }
-
       _applyFilters();
+      _errorMessage = null;
     } catch (e) {
       debugPrint('Error loading courses: $e');
       _errorMessage = e.toString();
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+
+    // Sync student counts in background without blocking course UI
+    _syncStudentCountsInBackground();
+  }
+
+  Future<void> _syncStudentCountsInBackground() async {
+    try {
+      final res = await StudentApiService().fetchStudents(page: 1, limit: 100);
+      if (res.data.isNotEmpty) {
+        final Map<String, int> counts = {};
+        for (final s in res.data) {
+          final courseName = s.course.trim().toLowerCase();
+          final courseId = s.enrolledCourse.id.trim().toLowerCase();
+          if (courseName.isNotEmpty) {
+            counts[courseName] = (counts[courseName] ?? 0) + 1;
+          }
+          if (courseId.isNotEmpty) {
+            counts[courseId] = (counts[courseId] ?? 0) + 1;
+          }
+        }
+
+        _allCourses = _allCourses.map((c) {
+          final countByName = counts[c.title.trim().toLowerCase()] ?? 0;
+          final countById = counts[c.id.trim().toLowerCase()] ?? 0;
+          final realCount = countByName > countById ? countByName : countById;
+          return c.copyWith(students: realCount > c.students ? realCount : c.students);
+        }).toList();
+        _applyFilters();
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('Note: Background student count sync: $e');
     }
   }
 
