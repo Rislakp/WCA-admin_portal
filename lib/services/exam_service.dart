@@ -13,8 +13,13 @@ import 'package:homeopathy/services/auth_service.dart';
 class ExamService {
   static String get _grandMockBaseUrl => ApiConstants.grandMock;
 
-  /// Timeout for all requests. 50 s covers Render cold-start (~30-45 s).
-  static const Duration _timeout = Duration(seconds: 50);
+  /// Timeout for all requests. 15s covers standard network delay while preventing UI freeze.
+  static const Duration _timeout = Duration(seconds: 15);
+
+  static final Map<String, Future<List<ExamSummaryModel>>> _inFlightExams = {};
+  static final Map<String, List<ExamSummaryModel>> _cachedExams = {};
+  static final Map<String, DateTime> _cachedExamsTime = {};
+  static final Map<String, Future<ExamDetailModel>> _inFlightDetails = {};
 
   /// Retrieves authorization headers with Bearer token, with SharedPreferences fallback.
   Future<Map<String, String>> _getAuthHeaders() async {
@@ -40,15 +45,50 @@ class ExamService {
     };
   }
 
-  /// Fetches the list of all created Grand Mock exams.
-  ///
-  /// Includes Authorization header with Bearer token.
-  /// Throws an [Exception] if token is missing, status is 401/403/non-200,
-  /// or if a network error occurs.
-  Future<List<ExamSummaryModel>> getGrandMockExams({String? testType}) async {
+  /// Fetches the list of all created Grand Mock exams with in-flight deduplication and caching.
+  Future<List<ExamSummaryModel>> getGrandMockExams({
+    String? testType,
+    bool forceRefresh = false,
+  }) async {
     final String cleanType = testType?.trim().toLowerCase() ?? '';
-    final bool isCourseQuery = cleanType == 'course_test' || cleanType == 'course test' || cleanType == 'course';
-    final bool isGrandMockQuery = cleanType == 'grand_mock' || cleanType == 'grand mock test' || cleanType == 'grand mock';
+    final String cacheKey = cleanType;
+
+    if (!forceRefresh && _cachedExams.containsKey(cacheKey)) {
+      final cacheTime = _cachedExamsTime[cacheKey];
+      if (cacheTime != null &&
+          DateTime.now().difference(cacheTime).inSeconds < 60) {
+        return List<ExamSummaryModel>.from(_cachedExams[cacheKey]!);
+      }
+    }
+
+    if (_inFlightExams.containsKey(cacheKey)) {
+      debugPrint(
+        '[ExamService] Deduplicating in-flight getGrandMockExams request: $cacheKey',
+      );
+      return _inFlightExams[cacheKey]!;
+    }
+
+    final future = _loadGrandMockExamsInternal(cleanType);
+    _inFlightExams[cacheKey] = future;
+    try {
+      final result = await future;
+      _cachedExams[cacheKey] = result;
+      _cachedExamsTime[cacheKey] = DateTime.now();
+      return result;
+    } finally {
+      _inFlightExams.remove(cacheKey);
+    }
+  }
+
+  Future<List<ExamSummaryModel>> _loadGrandMockExamsInternal(
+    String cleanType,
+  ) async {
+    final bool isCourseQuery = cleanType == 'course_test' ||
+        cleanType == 'course test' ||
+        cleanType == 'course';
+    final bool isGrandMockQuery = cleanType == 'grand_mock' ||
+        cleanType == 'grand mock test' ||
+        cleanType == 'grand mock';
 
     // Route dynamically:
     // When querying all exams (admin test history overview) or course tests, target ApiConstants.exams (/api/exams).
@@ -144,8 +184,20 @@ class ExamService {
 
   /// Fetches the complete details and questions for a specific Grand Mock exam by its [id].
   ///
-  /// Includes Authorization header with Bearer token.
-  Future<ExamDetailModel> getExamDetailsById(String id) async {
+  Future<ExamDetailModel> getExamDetailsById(String id) {
+    final cleanId = id.trim();
+    if (_inFlightDetails.containsKey(cleanId)) {
+      debugPrint('[ExamService] Deduplicating in-flight getExamDetailsById: $cleanId');
+      return _inFlightDetails[cleanId]!;
+    }
+    final future = _loadExamDetailsByIdInternal(cleanId);
+    _inFlightDetails[cleanId] = future;
+    return future.whenComplete(() {
+      _inFlightDetails.remove(cleanId);
+    });
+  }
+
+  Future<ExamDetailModel> _loadExamDetailsByIdInternal(String id) async {
     final Uri url = Uri.parse('$_grandMockBaseUrl/$id');
     final Map<String, String> headers = await _getAuthHeaders();
 

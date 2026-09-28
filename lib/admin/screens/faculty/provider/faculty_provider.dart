@@ -54,8 +54,25 @@ class FacultyProvider with ChangeNotifier {
   String get selectedStatus => _selectedStatus;
   String get searchQuery => _searchQuery;
 
-  /// Fetches faculty list with server-side pagination support.
-  Future<void> fetchFaculty({bool showLoading = true, int? page}) async {
+  Future<void>? _inFlightFetch;
+
+  /// Fetches faculty list with server-side pagination support and in-flight deduplication.
+  Future<void> fetchFaculty({bool showLoading = true, int? page, bool force = false}) {
+    if (_disposed) return Future.value();
+    if (!force && _allFacultyList.isNotEmpty && page == null && _inFlightFetch == null) {
+      return Future.value();
+    }
+    if (_inFlightFetch != null) {
+      debugPrint('[FacultyProvider] Deduplicating in-flight fetchFaculty request');
+      return _inFlightFetch!;
+    }
+    _inFlightFetch = _fetchFacultyInternal(showLoading: showLoading, page: page).whenComplete(() {
+      _inFlightFetch = null;
+    });
+    return _inFlightFetch!;
+  }
+
+  Future<void> _fetchFacultyInternal({bool showLoading = true, int? page}) async {
     if (page != null) _currentPage = page;
 
     if (showLoading) {

@@ -13,11 +13,24 @@ class LiveRecordsService {
 
   final List<LiveRecordModel> _cachedRecords = [];
 
-  /// Fetch combined live records from backend API and local persistence.
-  Future<List<LiveRecordModel>> getLiveRecords({bool forceRefresh = false}) async {
+  Future<List<LiveRecordModel>>? _inFlightRequest;
+
+  /// Fetch combined live records from backend API and local persistence with in-flight deduplication.
+  Future<List<LiveRecordModel>> getLiveRecords({bool forceRefresh = false}) {
     if (!forceRefresh && _cachedRecords.isNotEmpty) {
-      return List<LiveRecordModel>.from(_cachedRecords);
+      return Future.value(List<LiveRecordModel>.from(_cachedRecords));
     }
+    if (_inFlightRequest != null) {
+      debugPrint('[LiveRecordsService] Deduplicating in-flight getLiveRecords request');
+      return _inFlightRequest!;
+    }
+    _inFlightRequest = _loadLiveRecordsInternal(forceRefresh: forceRefresh).whenComplete(() {
+      _inFlightRequest = null;
+    });
+    return _inFlightRequest!;
+  }
+
+  Future<List<LiveRecordModel>> _loadLiveRecordsInternal({bool forceRefresh = false}) async {
     final localRecords = await _loadFromPreferences();
 
     List<LiveRecordModel> remoteRecords = [];

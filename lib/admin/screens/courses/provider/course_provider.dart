@@ -5,6 +5,8 @@ import '../../../service/course/course_api_service.dart';
 class CourseProvider extends ChangeNotifier {
   final CourseApiService _apiService = CourseApiService();
 
+  bool _isDisposed = false;
+
   List<CourseModel> _allCourses = [];
   List<CourseModel> _filteredCourses = [];
   
@@ -17,6 +19,18 @@ class CourseProvider extends ChangeNotifier {
   // Filter and Search States
   String _searchQuery = '';
   String _selectedCategory = 'All Categories';
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    super.dispose();
+  }
+
+  void _safeNotifyListeners() {
+    if (!_isDisposed) {
+      notifyListeners();
+    }
+  }
 
   // Getters
   bool get isLoading => _isLoading;
@@ -34,50 +48,77 @@ class CourseProvider extends ChangeNotifier {
   Future<CourseModel?> fetchCourseById(String id) async {
     _isFetchingSingle = true;
     _errorMessage = null;
-    notifyListeners();
+    _safeNotifyListeners();
 
     try {
       final course = await _apiService.getCourseById(id);
+      if (_isDisposed) return null;
       _selectedCourse = course;
       return course;
     } catch (e) {
+      if (_isDisposed) return null;
       debugPrint('Error fetching single course: $e');
       _errorMessage = e.toString();
       rethrow;
     } finally {
-      _isFetchingSingle = false;
-      notifyListeners();
+      if (!_isDisposed) {
+        _isFetchingSingle = false;
+        _safeNotifyListeners();
+      }
     }
   }
+
+  Future<void>? _inFlightFetchCourses;
 
   // ==========================================
   // Fetch all courses (GET)
   // ==========================================
-  Future<void> fetchCourses() async {
+  Future<void> fetchCourses({bool forceRefresh = false}) {
+    if (_isDisposed) return Future.value();
+    if (!forceRefresh && _allCourses.isNotEmpty) {
+      return Future.value();
+    }
+    if (_inFlightFetchCourses != null) {
+      return _inFlightFetchCourses!;
+    }
+    _inFlightFetchCourses = _fetchCoursesInternal(forceRefresh: forceRefresh).whenComplete(() {
+      _inFlightFetchCourses = null;
+    });
+    return _inFlightFetchCourses!;
+  }
+
+  Future<void> _fetchCoursesInternal({bool forceRefresh = false}) async {
     _isLoading = true;
     _errorMessage = null;
-    notifyListeners();
+    _safeNotifyListeners();
 
     try {
-      final response = await _apiService.getCourses();
+      final response = await _apiService.getCourses(forceRefresh: forceRefresh);
+      if (_isDisposed) return;
       _allCourses = response;
       _applyFilters();
       _errorMessage = null;
     } catch (e) {
+      if (_isDisposed) return;
       debugPrint('Error loading courses: $e');
       _errorMessage = e.toString();
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (!_isDisposed) {
+        _isLoading = false;
+        _safeNotifyListeners();
+      }
     }
 
-    // Sync student counts in background without blocking course UI
-    _syncStudentCountsInBackground();
+    if (!_isDisposed) {
+      // Sync student counts in background without blocking course UI
+      _syncStudentCountsInBackground();
+    }
   }
 
   Future<void> _syncStudentCountsInBackground() async {
     try {
       final res = await StudentApiService().fetchStudents(page: 1, limit: 100);
+      if (_isDisposed) return;
       if (res.data.isNotEmpty) {
         final Map<String, int> counts = {};
         for (final s in res.data) {
@@ -91,6 +132,7 @@ class CourseProvider extends ChangeNotifier {
           }
         }
 
+        if (_isDisposed) return;
         _allCourses = _allCourses.map((c) {
           final countByName = counts[c.title.trim().toLowerCase()] ?? 0;
           final countById = counts[c.id.trim().toLowerCase()] ?? 0;
@@ -98,7 +140,7 @@ class CourseProvider extends ChangeNotifier {
           return c.copyWith(students: realCount > c.students ? realCount : c.students);
         }).toList();
         _applyFilters();
-        notifyListeners();
+        _safeNotifyListeners();
       }
     } catch (e) {
       debugPrint('Note: Background student count sync: $e');
@@ -111,7 +153,7 @@ class CourseProvider extends ChangeNotifier {
   Future<void> addCourse(CourseModel course) async {
     _isCreating = true;
     _isLoading = true;
-    notifyListeners();
+    _safeNotifyListeners();
 
     try {
       final response = await _apiService.createCourse(
@@ -125,21 +167,25 @@ class CourseProvider extends ChangeNotifier {
         description: course.description,
         courseBanner: course.courseBanner,
       );
+      if (_isDisposed) return;
       _allCourses.insert(0, response);
       _applyFilters();
     } catch (e) {
+      if (_isDisposed) return;
       debugPrint('Error adding course: $e');
       rethrow;
     } finally {
-      _isCreating = false;
-      _isLoading = false;
-      notifyListeners();
+      if (!_isDisposed) {
+        _isCreating = false;
+        _isLoading = false;
+        _safeNotifyListeners();
+      }
     }
   }
 
   Future<void> updateCourse(CourseModel course) async {
     _isLoading = true;
-    notifyListeners();
+    _safeNotifyListeners();
 
     try {
       final response = await _apiService.updateCourse(
@@ -154,17 +200,21 @@ class CourseProvider extends ChangeNotifier {
         description: course.description,
         courseBanner: course.courseBanner,
       );
+      if (_isDisposed) return;
       final index = _allCourses.indexWhere((c) => c.id == course.id);
       if (index != -1) {
         _allCourses[index] = response;
         _applyFilters();
       }
     } catch (e) {
+      if (_isDisposed) return;
       debugPrint('Error updating course: $e');
       rethrow;
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (!_isDisposed) {
+        _isLoading = false;
+        _safeNotifyListeners();
+      }
     }
   }
 
@@ -180,23 +230,25 @@ class CourseProvider extends ChangeNotifier {
     if (index != -1) {
       _allCourses[index] = updatedCourse;
       _applyFilters();
-      notifyListeners();
+      _safeNotifyListeners();
     }
 
     try {
       final serverCourse = await _apiService.togglePublishStatus(course);
+      if (_isDisposed) return serverCourse;
       if (index != -1) {
         _allCourses[index] = serverCourse;
         _applyFilters();
-        notifyListeners();
+        _safeNotifyListeners();
       }
       return serverCourse;
     } catch (e) {
+      if (_isDisposed) rethrow;
       // Revert on failure
       if (index != -1) {
         _allCourses[index] = course;
         _applyFilters();
-        notifyListeners();
+        _safeNotifyListeners();
       }
       debugPrint('Error toggling course status: $e');
       rethrow;
@@ -205,20 +257,24 @@ class CourseProvider extends ChangeNotifier {
 
   Future<void> deleteCourse(String id) async {
     _isLoading = true;
-    notifyListeners();
+    _safeNotifyListeners();
 
     try {
       final success = await _apiService.deleteCourse(id);
+      if (_isDisposed) return;
       if (success) {
         _allCourses.removeWhere((c) => c.id == id);
         _applyFilters();
       }
     } catch (e) {
+      if (_isDisposed) return;
       debugPrint('Error deleting course: $e');
       rethrow;
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (!_isDisposed) {
+        _isLoading = false;
+        _safeNotifyListeners();
+      }
     }
   }
 
@@ -228,20 +284,20 @@ class CourseProvider extends ChangeNotifier {
   void searchCourses(String query) {
     _searchQuery = query;
     _applyFilters();
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   void filterCategory(String category) {
     _selectedCategory = category;
     _applyFilters();
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   void clearFilters() {
     _searchQuery = '';
     _selectedCategory = 'All Categories';
     _applyFilters();
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   void _applyFilters() {

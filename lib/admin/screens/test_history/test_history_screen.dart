@@ -81,14 +81,29 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
     });
   }
 
-  Future<void> _loadExams() async {
+  Future<void>? _inFlightLoadExams;
+
+  Future<void> _loadExams({bool force = false}) async {
     if (!mounted) return;
+    if (_inFlightLoadExams != null) {
+      return _inFlightLoadExams!;
+    }
+    if (_exams.isNotEmpty && !force) {
+      return;
+    }
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
+    _inFlightLoadExams = _performLoadExams(force: force).whenComplete(() {
+      _inFlightLoadExams = null;
+    });
+    return _inFlightLoadExams!;
+  }
+
+  Future<void> _performLoadExams({bool force = false}) async {
     try {
-      final list = await _examService.getGrandMockExams();
+      final list = await _examService.getGrandMockExams(forceRefresh: force);
       if (mounted) {
         setState(() {
           _exams = list;

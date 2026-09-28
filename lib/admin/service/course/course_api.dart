@@ -56,16 +56,44 @@ class CourseApiService {
   
 
 
+  static Future<List<CourseModel>>? _inFlightCourses;
+  static List<CourseModel>? _cachedCourses;
+  static DateTime? _cachedCoursesTime;
+  static final Map<String, Future<CourseModel>> _inFlightCourseById = {};
+
   // ==========================================
   // GET: Fetch all courses (GET)
   // ==========================================
-  Future<List<CourseModel>> getCourses() async {
+  Future<List<CourseModel>> getCourses({bool forceRefresh = false}) async {
+    if (!forceRefresh && _cachedCourses != null && _cachedCoursesTime != null) {
+      if (DateTime.now().difference(_cachedCoursesTime!).inSeconds < 60) {
+        return List<CourseModel>.from(_cachedCourses!);
+      }
+    }
+
+    if (_inFlightCourses != null) {
+      return _inFlightCourses!;
+    }
+
+    _inFlightCourses = _loadCoursesInternal().whenComplete(() {
+      _inFlightCourses = null;
+    });
+
+    return _inFlightCourses!;
+  }
+
+  Future<List<CourseModel>> _loadCoursesInternal() async {
     try {
-      final response = await http.get(Uri.parse(_baseUrl));
+      final response = await http
+          .get(Uri.parse(_baseUrl))
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
-        return data.map((json) => CourseModel.fromJson(json)).toList();
+        final list = data.map((json) => CourseModel.fromJson(json)).toList();
+        _cachedCourses = list;
+        _cachedCoursesTime = DateTime.now();
+        return list;
       } else {
         throw Exception('Failed to load courses. Status Code: ${response.statusCode}');
       }
@@ -77,9 +105,23 @@ class CourseApiService {
   // ==========================================
   // GET: Fetch single course by ID (GET)
   // ==========================================
-  Future<CourseModel> getCourseById(String id) async {
+  Future<CourseModel> getCourseById(String id) {
+    final cleanId = id.trim();
+    if (_inFlightCourseById.containsKey(cleanId)) {
+      return _inFlightCourseById[cleanId]!;
+    }
+    final future = _loadCourseByIdInternal(cleanId);
+    _inFlightCourseById[cleanId] = future;
+    return future.whenComplete(() {
+      _inFlightCourseById.remove(cleanId);
+    });
+  }
+
+  Future<CourseModel> _loadCourseByIdInternal(String id) async {
     try {
-      final response = await http.get(Uri.parse('$_baseUrl/$id'));
+      final response = await http
+          .get(Uri.parse('$_baseUrl/$id'))
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final Map<String, dynamic> responseData = json.decode(response.body);

@@ -23,8 +23,24 @@ class ExamApiService {
     return (token != null && token.trim().isNotEmpty) ? token.trim() : null;
   }
 
+  static final Map<String, Future<Map<String, dynamic>>> _inFlightExtractions = {};
+
   // Extract MCQs from PDF, Image, or Spreadsheet files with automatic field key fallback
   Future<Map<String, dynamic>> extractMcqs(PlatformFile pickedFile) async {
+    final cacheKey = '${pickedFile.name}_${pickedFile.size}';
+    if (_inFlightExtractions.containsKey(cacheKey)) {
+      debugPrint('[ExamApiService] Deduplicating in-flight extractMcqs request for $cacheKey');
+      return _inFlightExtractions[cacheKey]!;
+    }
+
+    final future = _extractMcqsInternal(pickedFile);
+    _inFlightExtractions[cacheKey] = future;
+    return future.whenComplete(() {
+      _inFlightExtractions.remove(cacheKey);
+    });
+  }
+
+  Future<Map<String, dynamic>> _extractMcqsInternal(PlatformFile pickedFile) async {
     final candidateKeys = ['document', 'file', 'questionFile'];
     String? lastErrorMsg;
 
@@ -145,7 +161,8 @@ class ExamApiService {
         throw Exception('Neither file path nor file bytes are available.');
       }
 
-      final streamedResponse = await request.send();
+      final streamedResponse =
+          await request.send().timeout(const Duration(seconds: 30));
       final response = await http.Response.fromStream(streamedResponse);
 
       debugPrint('STATUS (POST Multipart): ${streamedResponse.statusCode}');

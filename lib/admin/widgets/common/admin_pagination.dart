@@ -32,60 +32,93 @@ class AdminPagination extends StatelessWidget {
 
     final startRow = totalRows == 0 ? 0 : (currentPage - 1) * rowsPerPage + 1;
     final endRow = (currentPage * rowsPerPage).clamp(0, totalRows);
-    final isMobile = MediaQuery.of(context).size.width < 600;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(AppColors.cardRadius),
-        border: Border.all(color: borderColor),
-      ),
-      child: isMobile
-          ? Column(
-              children: [
-                Text(
-                  'Showing $startRow-$endRow of $totalRows entries',
-                  style: TextStyle(color: secondaryTextColor, fontSize: 14),
-                ),
-                const SizedBox(height: 10),
-                _buildPageButtons(badgeBg, badgeTextColor),
-              ],
-            )
-          : Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.maxWidth;
+        final isVeryNarrow = availableWidth < 420;
+        final isCompact = availableWidth < 680;
+
+        return Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: isCompact ? 12 : 20,
+            vertical: 10,
+          ),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(AppColors.cardRadius),
+            border: Border.all(color: borderColor),
+          ),
+          child: isVeryNarrow
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Rows per page: ',
-                      style: TextStyle(color: secondaryTextColor, fontSize: 14),
+                      'Showing $startRow–$endRow of $totalRows',
+                      style: TextStyle(color: secondaryTextColor, fontSize: 13),
                     ),
-                    DropdownButtonHideUnderline(
-                      child: DropdownButton<int>(
-                        value: [10, 20, 50, 100].contains(rowsPerPage) ? rowsPerPage : 20,
-                        dropdownColor: isDark ? theme.scaffoldBackgroundColor : Colors.white,
-                        items: [10, 20, 50, 100].map((int value) {
-                          return DropdownMenuItem<int>(
-                            value: value,
-                            child: Text('$value', style: TextStyle(fontSize: 14, color: primaryTextColor)),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          if (val != null) onRowsPerPageChanged(val);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Text(
-                      'Showing $startRow to $endRow of $totalRows entries',
-                      style: TextStyle(color: secondaryTextColor, fontSize: 14),
-                    ),
+                    const SizedBox(height: 8),
+                    _buildPageButtons(badgeBg, badgeTextColor),
                   ],
-                ),
-                _buildPageButtons(badgeBg, badgeTextColor),
-              ],
-            ),
+                )
+              : isCompact
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            'Showing $startRow–$endRow of $totalRows',
+                            style: TextStyle(color: secondaryTextColor, fontSize: 13),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _buildPageButtons(badgeBg, badgeTextColor),
+                      ],
+                    )
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Rows per page: ',
+                                style: TextStyle(color: secondaryTextColor, fontSize: 14),
+                              ),
+                              DropdownButtonHideUnderline(
+                                child: DropdownButton<int>(
+                                  value: [10, 20, 50, 100].contains(rowsPerPage) ? rowsPerPage : 20,
+                                  dropdownColor: isDark ? theme.scaffoldBackgroundColor : Colors.white,
+                                  items: [10, 20, 50, 100].map((int value) {
+                                    return DropdownMenuItem<int>(
+                                      value: value,
+                                      child: Text('$value', style: TextStyle(fontSize: 14, color: primaryTextColor)),
+                                    );
+                                  }).toList(),
+                                  onChanged: (val) {
+                                    if (val != null) onRowsPerPageChanged(val);
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Flexible(
+                                child: Text(
+                                  'Showing $startRow to $endRow of $totalRows entries',
+                                  style: TextStyle(color: secondaryTextColor, fontSize: 14),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        _buildPageButtons(badgeBg, badgeTextColor),
+                      ],
+                    ),
+        );
+      },
     );
   }
 

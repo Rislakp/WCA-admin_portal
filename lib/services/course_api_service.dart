@@ -15,7 +15,8 @@ import 'auth_service.dart';
 
 /// Centralized API Service for Course, Module, Lesson, Demo Video, and Live Recording management.
 class CourseApiService {
-  static const Duration _timeout = Duration(seconds: 120);
+  static const Duration _timeout = Duration(seconds: 20);
+  static const Duration _uploadTimeout = Duration(seconds: 60);
 
   static String get _baseUrl => ApiConstants.courses;
 
@@ -1594,81 +1595,29 @@ class CourseApiService {
     }
   }
 
-  /// Uploads a recording file via multipart POST /api/courses/:courseId/modules/:moduleId/lessons/:lessonId/recordings
-  Future<Map<String, dynamic>> uploadRecording({
-    required String courseId,
-    required String moduleId,
-    required String lessonId,
-    required List<int> bytes,
-    required String filename,
-    String? liveClassUrl,
-    String? duration,
-    String status = 'Published',
-  }) async {
-    try {
-      final headers = await _getAuthHeaders();
-      final url = ApiConstants.recordings(courseId, moduleId, lessonId);
+  static Future<List<LiveRecordModel>>? _inFlightLiveRecords;
 
-      final request = http.MultipartRequest('POST', Uri.parse(url));
-      request.headers.addAll(
-        Map<String, String>.from(headers)..remove('Content-Type'),
-      );
-
-      request.fields['status'] = status;
-      if (liveClassUrl != null) request.fields['liveClassUrl'] = liveClassUrl;
-      if (duration != null) request.fields['duration'] = duration;
-
-      request.files.add(
-        http.MultipartFile.fromBytes(
-          'recordingFile',
-          bytes,
-          filename: filename,
-        ),
-      );
-
-      _logRequest('POST Recording Upload', url, headers: headers);
-      _logFiles('POST Recording Upload', request.files);
-
-      final streamedResponse = await request.send().timeout(_timeout);
-      final response = await http.Response.fromStream(streamedResponse);
-
-      _logResponse(
-        'POST Recording Upload',
-        url,
-        response.statusCode,
-        response.body,
-      );
-
-      final Map<String, dynamic> responseData = json.decode(response.body);
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        return responseData['data'] ??
-            responseData['recording'] ??
-            responseData;
-      } else {
-        final errorMessage = _extractErrorMessage(
-          response,
-          defaultMsg: 'Failed to upload recording (${response.statusCode})',
-        );
-        throw Exception(errorMessage);
-      }
-    } catch (e) {
-      debugPrint('[CourseApiService] Error in uploadRecording: $e');
-      rethrow;
+  /// Fetches live records from canonical endpoint GET /api/recordings with in-flight deduplication
+  Future<List<LiveRecordModel>> getLiveRecords() {
+    if (_inFlightLiveRecords != null) {
+      debugPrint('[CourseApiService] Deduplicating in-flight getLiveRecords request');
+      return _inFlightLiveRecords!;
     }
+    _inFlightLiveRecords = _loadLiveRecordsInternal().whenComplete(() {
+      _inFlightLiveRecords = null;
+    });
+    return _inFlightLiveRecords!;
   }
 
-  /// Fetches live records from GET /api/recordings (fallback to /api/live-records)
-  Future<List<LiveRecordModel>> getLiveRecords() async {
+  Future<List<LiveRecordModel>> _loadLiveRecordsInternal() async {
     final headers = await _getAuthHeaders();
+    final url = ApiConstants.liveRecordings;
+    _logRequest('GET LiveRecords', url, headers: headers);
 
-    // 1. Primary: Try GET /api/recordings
     try {
-      final url = ApiConstants.liveRecordings;
-      _logRequest('GET LiveRecords', url, headers: headers);
-
       final response = await http
           .get(Uri.parse(url), headers: headers)
-          .timeout(_timeout);
+          .timeout(const Duration(seconds: 15));
       _logResponse('GET LiveRecords', url, response.statusCode, response.body);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
@@ -1699,57 +1648,34 @@ class CourseApiService {
               .toList();
           return records;
         }
-      }
-    } catch (e) {
-      debugPrint(
-        '[CourseApiService] GET /api/recordings failed (trying fallback): $e',
-      );
-    }
-
-    // 2. Fallback: Try GET /api/live-records
-    try {
-      final url = ApiConstants.liveRecords;
-      _logRequest('GET LiveRecords (Fallback)', url, headers: headers);
-
-      final response = await http
-          .get(Uri.parse(url), headers: headers)
-          .timeout(_timeout);
-      _logResponse(
-        'GET LiveRecords (Fallback)',
-        url,
-        response.statusCode,
-        response.body,
-      );
-
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        final dynamic decoded = json.decode(response.body);
-        List<dynamic> rawList = [];
-        if (decoded is List) {
-          rawList = decoded;
-        } else if (decoded is Map<String, dynamic>) {
-          if (decoded['data'] is List) {
-            rawList = decoded['data'];
-          } else if (decoded['records'] is List) {
-            rawList = decoded['records'];
-          } else if (decoded['success'] == true && decoded['data'] != null) {
-            rawList = decoded['data'] is List
-                ? decoded['data']
-                : [decoded['data']];
+        return [];
+      } else if (response.statusCode == 404) {
+        // Fast fallback ONLY on 404
+        final fallbackUrl = ApiConstants.liveRecords;
+        final fbResponse = await http
+            .get(Uri.parse(fallbackUrl), headers: headers)
+            .timeout(const Duration(seconds: 15));
+        if (fbResponse.statusCode == 200 || fbResponse.statusCode == 201) {
+          final dynamic decoded = json.decode(fbResponse.body);
+          List<dynamic> rawList = [];
+          if (decoded is List) {
+            rawList = decoded;
+          } else if (decoded is Map<String, dynamic>) {
+            if (decoded['data'] is List) {
+              rawList = decoded['data'];
+            } else if (decoded['records'] is List) {
+              rawList = decoded['records'];
+            }
           }
+          return rawList
+              .whereType<Map>()
+              .map((item) => LiveRecordModel.fromJson(Map<String, dynamic>.from(item)))
+              .toList();
         }
-        final records = rawList
-            .whereType<Map>()
-            .map(
-              (item) =>
-                  LiveRecordModel.fromJson(Map<String, dynamic>.from(item)),
-            )
-            .toList();
-        return records;
       }
     } catch (e) {
-      debugPrint('[CourseApiService] GET LiveRecords Fallback failed: $e');
+      debugPrint('[CourseApiService] Error in getLiveRecords: $e');
     }
-
     return [];
   }
 

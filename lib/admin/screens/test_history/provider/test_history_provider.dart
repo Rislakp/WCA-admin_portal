@@ -107,8 +107,24 @@ class TestHistoryProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Fetch all questions from the GET API
-  Future<void> fetchQuestions({bool showLoading = true}) async {
+  Future<void>? _inFlightFetch;
+
+  /// Fetch all questions from the GET API with in-flight deduplication
+  Future<void> fetchQuestions({bool showLoading = true, bool force = false}) {
+    if (!force && _questions.isNotEmpty && _inFlightFetch == null) {
+      return Future.value();
+    }
+    if (_inFlightFetch != null) {
+      debugPrint('[TestHistoryProvider] Deduplicating in-flight fetchQuestions');
+      return _inFlightFetch!;
+    }
+    _inFlightFetch = _fetchQuestionsInternal(showLoading: showLoading).whenComplete(() {
+      _inFlightFetch = null;
+    });
+    return _inFlightFetch!;
+  }
+
+  Future<void> _fetchQuestionsInternal({bool showLoading = true}) async {
     if (showLoading) {
       _isLoading = true;
       _errorMessage = null;
