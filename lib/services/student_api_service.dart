@@ -42,8 +42,40 @@ class StudentApiService {
     throw const UnauthorizedException('Session expired. Please log in again.');
   }
 
+  static final Map<String, Future<PaginatedResponse<StudentModel>>> _inFlightFetch = {};
+
   /// Fetches a paginated/filtered list of students from the backend API.
   Future<PaginatedResponse<StudentModel>> fetchStudents({
+    int page = 1,
+    int limit = 20,
+    String? search,
+    String? course,
+    String? status,
+  }) async {
+    final cacheKey = '$page|$limit|${search ?? ''}|${course ?? ''}|${status ?? ''}';
+    if (_inFlightFetch.containsKey(cacheKey)) {
+      debugPrint('[StudentApiService] Deduplicating in-flight fetchStudents request: $cacheKey');
+      return _inFlightFetch[cacheKey]!;
+    }
+
+    final future = _fetchStudentsInternal(
+      page: page,
+      limit: limit,
+      search: search,
+      course: course,
+      status: status,
+    );
+
+    _inFlightFetch[cacheKey] = future;
+    try {
+      final result = await future;
+      return result;
+    } finally {
+      _inFlightFetch.remove(cacheKey);
+    }
+  }
+
+  Future<PaginatedResponse<StudentModel>> _fetchStudentsInternal({
     int page = 1,
     int limit = 20,
     String? search,

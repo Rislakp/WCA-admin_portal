@@ -586,8 +586,26 @@ class CourseApiService {
   // 1. COURSES CRUD
   // ═══════════════════════════════════════════════════════════════════════════
 
+  static Future<List<CourseModel>>? _inFlightCourses;
+
   // GET: Fetch all courses GET /api/courses
   Future<List<CourseModel>> getCourses() async {
+    if (_inFlightCourses != null) {
+      debugPrint('[CourseApiService] Deduplicating in-flight getCourses request');
+      return _inFlightCourses!;
+    }
+
+    final future = _getCoursesInternal();
+    _inFlightCourses = future;
+    try {
+      final result = await future;
+      return result;
+    } finally {
+      _inFlightCourses = null;
+    }
+  }
+
+  Future<List<CourseModel>> _getCoursesInternal() async {
     final url = Uri.parse(_baseUrl);
     final headers = await _getAuthHeaders();
     _logRequest('GET', url.toString(), headers: headers);

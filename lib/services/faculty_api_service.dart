@@ -19,8 +19,40 @@ class FacultyApiService {
     };
   }
 
+  static final Map<String, Future<PaginatedResponse<FacultyModel>>> _inFlightFetch = {};
+
   /// Fetches a list of faculty members.
   Future<PaginatedResponse<FacultyModel>> fetchFaculty({
+    int page = 1,
+    int limit = 20,
+    String? search,
+    String? department,
+    String? status,
+  }) async {
+    final cacheKey = '$page|$limit|${search ?? ''}|${department ?? ''}|${status ?? ''}';
+    if (_inFlightFetch.containsKey(cacheKey)) {
+      debugPrint('[FacultyApiService] Deduplicating in-flight fetchFaculty request: $cacheKey');
+      return _inFlightFetch[cacheKey]!;
+    }
+
+    final future = _fetchFacultyInternal(
+      page: page,
+      limit: limit,
+      search: search,
+      department: department,
+      status: status,
+    );
+
+    _inFlightFetch[cacheKey] = future;
+    try {
+      final result = await future;
+      return result;
+    } finally {
+      _inFlightFetch.remove(cacheKey);
+    }
+  }
+
+  Future<PaginatedResponse<FacultyModel>> _fetchFacultyInternal({
     int page = 1,
     int limit = 20,
     String? search,
