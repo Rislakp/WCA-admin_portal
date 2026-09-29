@@ -1,6 +1,6 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../model/faculty_model.dart';
+import 'faculty_avatar.dart';
 import 'status_chip.dart';
 import '../../students/widgets/action_buttons.dart';
 
@@ -26,42 +26,11 @@ class FacultyRow {
     required VoidCallback onDelete,
     VoidCallback? onStatusTap,
   }) {
-    final avatarColor = getAvatarBgColor(faculty.name);
     return DataRow(
       cells: [
         // PROFILE (Avatar/Initials badge)
         DataCell(
-          Builder(
-            builder: (_) {
-              ImageProvider? imgProvider;
-              if (faculty.profileImage != null && faculty.profileImage!.trim().isNotEmpty) {
-                final imgStr = faculty.profileImage!.trim();
-                if (imgStr.startsWith('data:image')) {
-                  try {
-                    imgProvider = MemoryImage(base64Decode(imgStr.split(',').last));
-                  } catch (_) {}
-                } else if (imgStr.startsWith('http')) {
-                  imgProvider = NetworkImage(imgStr);
-                }
-              }
-
-              return CircleAvatar(
-                radius: 18,
-                backgroundColor: avatarColor.withValues(alpha: 0.12),
-                backgroundImage: imgProvider,
-                child: imgProvider == null
-                    ? Text(
-                        faculty.avatarText,
-                        style: TextStyle(
-                          color: avatarColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      )
-                    : null,
-              );
-            },
-          ),
+          FacultyAvatar(faculty: faculty, radius: 18),
         ),
         // NAME (Faculty full name)
         DataCell(

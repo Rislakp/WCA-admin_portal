@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'dart:convert';
 import '../model/faculty_model.dart';
+import 'faculty_avatar.dart';
 import 'status_chip.dart';
-import 'faculty_row.dart';
 import '../../students/widgets/action_buttons.dart';
 
 class FacultyMobileCard extends StatelessWidget {
@@ -23,7 +22,6 @@ class FacultyMobileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final avatarColor = FacultyRow.getAvatarBgColor(faculty.name);
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 12),
@@ -39,36 +37,7 @@ class FacultyMobileCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Builder(
-                  builder: (_) {
-                    ImageProvider? imgProvider;
-                    if (faculty.profileImage != null && faculty.profileImage!.trim().isNotEmpty) {
-                      final imgStr = faculty.profileImage!.trim();
-                      if (imgStr.startsWith('data:image')) {
-                        try {
-                          imgProvider = MemoryImage(base64Decode(imgStr.split(',').last));
-                        } catch (_) {}
-                      } else if (imgStr.startsWith('http')) {
-                        imgProvider = NetworkImage(imgStr);
-                      }
-                    }
-                    return CircleAvatar(
-                      radius: 20,
-                      backgroundColor: avatarColor.withValues(alpha: 0.12),
-                      backgroundImage: imgProvider,
-                      child: imgProvider == null
-                          ? Text(
-                              faculty.avatarText,
-                              style: TextStyle(
-                                color: avatarColor,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            )
-                          : null,
-                    );
-                  },
-                ),
+                FacultyAvatar(faculty: faculty, radius: 20),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

@@ -319,10 +319,8 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
   }
 
   Widget _buildFilterTabs(ThemeData theme, ColorScheme colorScheme) {
-    // Only Grand Mock Tests are supported in Unani Test History
     final filters = [
       {'label': 'All Unani Tests', 'count': _totalCount},
-      {'label': 'Grand Mock Test', 'count': _totalCount},
     ];
 
     return Container(

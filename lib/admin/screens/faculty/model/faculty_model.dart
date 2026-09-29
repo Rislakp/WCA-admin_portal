@@ -39,6 +39,15 @@ class FacultyModel {
     return (parts.first[0] + parts.last[0]).toUpperCase();
   }
 
+  /// Returns a non-empty HTTP image URL from the JSON map, or null if absent / empty.
+  static String? _parseImageUrl(Map<String, dynamic> json) {
+    for (final key in const ['avatarUrl', 'profileImage', 'avatar', 'image', 'imageUrl', 'photo']) {
+      final val = json[key]?.toString().trim();
+      if (val != null && val.isNotEmpty) return val;
+    }
+    return null;
+  }
+
   factory FacultyModel.fromJson(Map<String, dynamic> json) {
     String parseDate(dynamic value) {
       if (value == null) return '';
@@ -66,7 +75,7 @@ class FacultyModel {
       status: json['status']?.toString() ?? 'Active',
       qualification: json['qualification']?.toString(),
       dateOfBirth: parseDate(json['dateOfBirth'] ?? json['dob']),
-      profileImage: json['avatarUrl']?.toString() ?? json['profileImage']?.toString() ?? json['avatar']?.toString() ?? json['image']?.toString() ?? json['imageUrl']?.toString() ?? json['photo']?.toString(),
+      profileImage: _parseImageUrl(json),
       joinedDate: parseDateTime(json['joinedDate'] ?? json['createdAt']),
       totalClasses: json['totalClasses'] is num ? (json['totalClasses'] as num).toInt() : 0,
     );

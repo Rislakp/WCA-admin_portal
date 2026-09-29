@@ -1,7 +1,7 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../../../../admin/theme/admin_colors.dart';
 import '../model/faculty_model.dart';
-import 'faculty_row.dart';
+import 'faculty_avatar.dart';
 import 'status_chip.dart';
 
 class ViewFacultyDialog extends StatelessWidget {
@@ -22,7 +22,6 @@ class ViewFacultyDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final avatarColor = FacultyRow.getAvatarBgColor(faculty.name);
     final screenHeight = MediaQuery.of(context).size.height;
 
     return Dialog(
@@ -42,18 +41,7 @@ class ViewFacultyDialog extends StatelessWidget {
             // Header
             Row(
               children: [
-                CircleAvatar(
-                  radius: 22,
-                  backgroundColor: avatarColor.withValues(alpha: 0.12),
-                  child: Text(
-                    faculty.avatarText,
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: avatarColor,
-                    ),
-                  ),
-                ),
+                FacultyAvatar(faculty: faculty, radius: 22),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
