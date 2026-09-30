@@ -35,6 +35,12 @@ class UnaniExamService {
     _authTokenOverride = token;
   }
 
+  /// Standardized network logging for Unani Admin Exam operations.
+  /// Never prints Authorization token.
+  void _logNetwork(String method, Uri url, int statusCode, String responseBody) {
+    debugPrint('[UNANI ADMIN EXAM]\nMETHOD: $method\nURL: $url\nSTATUS: $statusCode\nRESPONSE: $responseBody');
+  }
+
   /// Retrieves authorization headers with Bearer token.
   Future<Map<String, String>> _getAuthHeaders() async {
     String? token = _authTokenOverride;
@@ -47,7 +53,8 @@ class UnaniExamService {
     }
 
     try {
-      token = await AuthService().getToken();
+      token = await AuthService().getAdminToken();
+      token ??= await AuthService().getToken();
     } catch (e) {
       debugPrint('[UnaniExamService] Token lookup note: $e');
     }
@@ -132,13 +139,12 @@ class UnaniExamService {
     final Uri url = Uri.parse(ApiConstants.unaniExams).replace(
       queryParameters: {'page': '1', 'limit': '20'},
     );
-    debugPrint('[UnaniExamService] GET: $url');
 
     try {
       final headers = await _getAuthHeaders();
       final response = await http.get(url, headers: headers).timeout(_timeout);
+      _logNetwork('GET', url, response.statusCode, response.body);
 
-      debugPrint('[UnaniExamService] GET response ${response.statusCode}');
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = json.decode(response.body);
         if (decoded is Map<String, dynamic>) {
@@ -174,17 +180,18 @@ class UnaniExamService {
   /// Fetches details of a single Unani exam including full question list.
   Future<Map<String, dynamic>> getUnaniExamById(String id) async {
     final Uri url = Uri.parse(ApiConstants.unaniExamById(id));
-    debugPrint('[UnaniExamService] GET by ID: $url');
 
     try {
       final headers = await _getAuthHeaders();
       final response = await http.get(url, headers: headers).timeout(_timeout);
+      _logNetwork('GET', url, response.statusCode, response.body);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = json.decode(response.body);
         if (decoded is Map<String, dynamic>) {
-          if (decoded['data'] is Map<String, dynamic>) {
-            return decoded['data'] as Map<String, dynamic>;
+          final rawData = decoded['data'] ?? decoded['exam'];
+          if (rawData is Map<String, dynamic>) {
+            return rawData;
           }
           return decoded;
         }
@@ -210,11 +217,12 @@ class UnaniExamService {
   /// Always forces courseId: "unani" and examType: "grand_mock_test".
   Future<Map<String, dynamic>> createUnaniExam(Map<String, dynamic> examData) async {
     final Uri url = Uri.parse(ApiConstants.unaniExams);
-    debugPrint('[UnaniExamService] POST: $url');
 
     final payload = Map<String, dynamic>.from(examData);
     payload['courseId'] = 'unani';
     payload['examType'] = 'grand_mock_test';
+    final questionsList = payload['questions'] as List?;
+    payload['totalQuestions'] ??= questionsList?.length ?? 0;
 
     try {
       final headers = await _getAuthHeaders();
@@ -222,14 +230,14 @@ class UnaniExamService {
       final response = await http
           .post(url, headers: headers, body: bodyStr)
           .timeout(_timeout);
-
-      debugPrint('[UnaniExamService] POST response ${response.statusCode}: ${response.body}');
+      _logNetwork('POST', url, response.statusCode, response.body);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = json.decode(response.body);
         if (decoded is Map<String, dynamic>) {
-          if (decoded['data'] is Map<String, dynamic>) {
-            return decoded['data'] as Map<String, dynamic>;
+          final rawData = decoded['data'] ?? decoded['exam'];
+          if (rawData is Map<String, dynamic>) {
+            return rawData;
           }
           return decoded;
         }
@@ -257,11 +265,12 @@ class UnaniExamService {
     Map<String, dynamic> examData,
   ) async {
     final Uri url = Uri.parse(ApiConstants.unaniExamById(id));
-    debugPrint('[UnaniExamService] PUT: $url');
 
     final payload = Map<String, dynamic>.from(examData);
     payload['courseId'] = 'unani';
     payload['examType'] = 'grand_mock_test';
+    final questionsList = payload['questions'] as List?;
+    payload['totalQuestions'] ??= questionsList?.length ?? 0;
 
     try {
       final headers = await _getAuthHeaders();
@@ -269,14 +278,14 @@ class UnaniExamService {
       final response = await http
           .put(url, headers: headers, body: bodyStr)
           .timeout(_timeout);
-
-      debugPrint('[UnaniExamService] PUT response ${response.statusCode}: ${response.body}');
+      _logNetwork('PUT', url, response.statusCode, response.body);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = json.decode(response.body);
         if (decoded is Map<String, dynamic>) {
-          if (decoded['data'] is Map<String, dynamic>) {
-            return decoded['data'] as Map<String, dynamic>;
+          final rawData = decoded['data'] ?? decoded['exam'];
+          if (rawData is Map<String, dynamic>) {
+            return rawData;
           }
           return decoded;
         }
@@ -301,13 +310,11 @@ class UnaniExamService {
   /// Deletes a Unani exam by ID.
   Future<bool> deleteUnaniExam(String id) async {
     final Uri url = Uri.parse(ApiConstants.unaniExamById(id));
-    debugPrint('[UnaniExamService] DELETE: $url');
 
     try {
       final headers = await _getAuthHeaders();
       final response = await http.delete(url, headers: headers).timeout(_timeout);
-
-      debugPrint('[UnaniExamService] DELETE response ${response.statusCode}');
+      _logNetwork('DELETE', url, response.statusCode, response.body);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return true;
@@ -331,11 +338,11 @@ class UnaniExamService {
   /// Starts or previews a Unani exam (if required for admin testing).
   Future<Map<String, dynamic>> startUnaniExam(String id) async {
     final Uri url = Uri.parse(ApiConstants.unaniExamStart(id));
-    debugPrint('[UnaniExamService] POST start: $url');
 
     try {
       final headers = await _getAuthHeaders();
       final response = await http.post(url, headers: headers).timeout(_timeout);
+      _logNetwork('POST', url, response.statusCode, response.body);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = json.decode(response.body);
@@ -368,13 +375,13 @@ class UnaniExamService {
     Map<String, dynamic> questionData,
   ) async {
     final Uri url = Uri.parse(ApiConstants.unaniExamQuestions(examId));
-    debugPrint('[UnaniExamService] POST add question: $url');
 
     try {
       final headers = await _getAuthHeaders();
       final response = await http
           .post(url, headers: headers, body: json.encode(questionData))
           .timeout(_timeout);
+      _logNetwork('POST', url, response.statusCode, response.body);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = json.decode(response.body);
@@ -407,7 +414,6 @@ class UnaniExamService {
     List<Map<String, dynamic>> questions,
   ) async {
     final Uri url = Uri.parse(ApiConstants.unaniExamBulkQuestions(examId));
-    debugPrint('[UnaniExamService] POST bulk questions: $url (count: ${questions.length})');
 
     try {
       final headers = await _getAuthHeaders();
@@ -418,6 +424,7 @@ class UnaniExamService {
             body: json.encode({'questions': questions}),
           )
           .timeout(_timeout);
+      _logNetwork('POST', url, response.statusCode, response.body);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = json.decode(response.body);
@@ -453,13 +460,13 @@ class UnaniExamService {
     final Uri url = Uri.parse(
       ApiConstants.unaniExamQuestionById(examId, questionId),
     );
-    debugPrint('[UnaniExamService] PUT update question: $url');
 
     try {
       final headers = await _getAuthHeaders();
       final response = await http
           .put(url, headers: headers, body: json.encode(questionData))
           .timeout(_timeout);
+      _logNetwork('PUT', url, response.statusCode, response.body);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = json.decode(response.body);
@@ -491,11 +498,11 @@ class UnaniExamService {
     final Uri url = Uri.parse(
       ApiConstants.unaniExamQuestionById(examId, questionId),
     );
-    debugPrint('[UnaniExamService] DELETE question: $url');
 
     try {
       final headers = await _getAuthHeaders();
       final response = await http.delete(url, headers: headers).timeout(_timeout);
+      _logNetwork('DELETE', url, response.statusCode, response.body);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return true;
@@ -533,13 +540,12 @@ class UnaniExamService {
 
     final baseUri = Uri.parse(ApiConstants.unaniExamHistory);
     final url = baseUri.replace(queryParameters: queryParams);
-    debugPrint('[UnaniExamService] GET history: $url');
 
     try {
       final headers = await _getAuthHeaders();
       final response = await http.get(url, headers: headers).timeout(_timeout);
+      _logNetwork('GET', url, response.statusCode, response.body);
 
-      debugPrint('[UnaniExamService] GET history response ${response.statusCode}');
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = json.decode(response.body);
         if (decoded is Map<String, dynamic>) {
@@ -584,15 +590,11 @@ class UnaniExamService {
   /// Fetches single Unani Grand Mock Exam details with questions.
   Future<UnaniTestDetailModel> getUnaniExamHistoryById(String examId) async {
     final Uri url = Uri.parse(ApiConstants.unaniExamHistoryById(examId));
-    debugPrint('[UNANI VIEW] URL: $url');
 
     try {
       final headers = await _getAuthHeaders();
       final response = await http.get(url, headers: headers).timeout(_timeout);
-
-      debugPrint('[UNANI VIEW] STATUS: ${response.statusCode}');
-      debugPrint('[UNANI VIEW] RESPONSE TYPE: ${response.body.runtimeType}');
-      debugPrint('[UNANI VIEW] RESPONSE BODY: ${response.body}');
+      _logNetwork('GET', url, response.statusCode, response.body);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = json.decode(response.body);
@@ -628,13 +630,12 @@ class UnaniExamService {
   /// Fetches student ranking list for a specific Unani exam.
   Future<UnaniExamRankResponse> getUnaniExamRank(String examId) async {
     final Uri url = Uri.parse(ApiConstants.unaniExamRank(examId));
-    debugPrint('[UnaniExamService] GET rank: $url');
 
     try {
       final headers = await _getAuthHeaders();
       final response = await http.get(url, headers: headers).timeout(_timeout);
+      _logNetwork('GET', url, response.statusCode, response.body);
 
-      debugPrint('[UnaniExamService] GET rank response ${response.statusCode}');
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = json.decode(response.body);
         if (decoded is Map<String, dynamic>) {
@@ -661,11 +662,11 @@ class UnaniExamService {
   /// Deletes a Unani exam history record.
   Future<bool> deleteUnaniExamHistory(String examId) async {
     final Uri url = Uri.parse(ApiConstants.unaniExamHistoryById(examId));
-    debugPrint('[UnaniExamService] DELETE history: $url');
 
     try {
       final headers = await _getAuthHeaders();
       final response = await http.delete(url, headers: headers).timeout(_timeout);
+      _logNetwork('DELETE', url, response.statusCode, response.body);
 
       debugPrint('[UnaniExamService] DELETE history response ${response.statusCode}');
       if (response.statusCode >= 200 && response.statusCode < 300) {

@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../../models/admin_menu_item.dart';
+import '../../../providers/drawer_provider.dart';
 import '../../../service/unani_exam_service.dart';
+import '../../../widgets/common/app_shimmer.dart';
+import '../exams/provider/unani_exam_provider.dart';
 import 'models/unani_test_history_model.dart';
 import 'widgets/unani_rank_dialog.dart';
 import 'widgets/unani_test_card.dart';
 import 'widgets/unani_test_dialogs.dart';
-import '../../../widgets/common/app_shimmer.dart';
 
 const Color unaniPrimaryColor = Color(0xFF5F0515);
 
@@ -131,10 +135,46 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
     );
   }
 
+  Future<void> _editTest(UnaniTestHistoryItem test) async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(
+        child: CircularProgressIndicator(color: unaniPrimaryColor),
+      ),
+    );
+
+    try {
+      final examMap = await _service.getUnaniExamById(test.id);
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+
+      if (!mounted) return;
+      final examModel = UnaniExamModel.fromJson(examMap);
+      context.read<UnaniExamProvider>().loadExamForEditing(examModel);
+      context.read<DrawerProvider>().selectMenu(AdminMenuItem.unaniExams);
+    } catch (e) {
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to load test details for editing: $e'),
+            backgroundColor: Colors.red.shade800,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
   void _openViewDialog(UnaniTestHistoryItem test) {
     showDialog(
       context: context,
-      builder: (_) => UnaniViewTestDialog(test: test),
+      builder: (_) => UnaniViewTestDialog(
+        test: test,
+        onEdit: () => _editTest(test),
+      ),
     );
   }
 
@@ -191,6 +231,7 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
                             return UnaniTestCard(
                               test: test,
                               onView: () => _openViewDialog(test),
+                              onEdit: () => _editTest(test),
                               onDelete: () {
                                 showDialog(
                                   context: context,

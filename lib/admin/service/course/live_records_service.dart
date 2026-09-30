@@ -21,24 +21,33 @@ class LiveRecordsService {
       return Future.value(List<LiveRecordModel>.from(_cachedRecords));
     }
     if (_inFlightRequest != null) {
-      debugPrint('[LiveRecordsService] Deduplicating in-flight getLiveRecords request');
+      debugPrint(
+        '[LiveRecordsService] Deduplicating in-flight getLiveRecords request',
+      );
       return _inFlightRequest!;
     }
-    _inFlightRequest = _loadLiveRecordsInternal(forceRefresh: forceRefresh).whenComplete(() {
-      _inFlightRequest = null;
-    });
+    _inFlightRequest = _loadLiveRecordsInternal(forceRefresh: forceRefresh)
+        .whenComplete(() {
+          _inFlightRequest = null;
+        });
     return _inFlightRequest!;
   }
 
-  Future<List<LiveRecordModel>> _loadLiveRecordsInternal({bool forceRefresh = false}) async {
+  Future<List<LiveRecordModel>> _loadLiveRecordsInternal({
+    bool forceRefresh = false,
+  }) async {
     final localRecords = await _loadFromPreferences();
 
     List<LiveRecordModel> remoteRecords = [];
     try {
       remoteRecords = await _apiService.getLiveRecords();
-      debugPrint('[LiveRecordsService] Fetched ${remoteRecords.length} records from backend.');
+      debugPrint(
+        '[LiveRecordsService] Fetched ${remoteRecords.length} records from backend.',
+      );
     } catch (e) {
-      debugPrint('[LiveRecordsService] Remote fetch error (using local cache): $e');
+      debugPrint(
+        '[LiveRecordsService] Remote fetch error (using local cache): $e',
+      );
     }
 
     // Merge strategy:
@@ -48,12 +57,16 @@ class LiveRecordsService {
     final Map<String, LiveRecordModel> mergedMap = {};
 
     for (final remote in remoteRecords) {
-      final key = remote.id.isNotEmpty ? remote.id : '${remote.lessonId}_${remote.liveClassUrl}';
+      final key = remote.id.isNotEmpty
+          ? remote.id
+          : '${remote.lessonId}_${remote.liveClassUrl}';
       mergedMap[key] = remote;
     }
 
     for (final local in localRecords) {
-      final key = local.id.isNotEmpty ? local.id : '${local.lessonId}_${local.liveClassUrl}';
+      final key = local.id.isNotEmpty
+          ? local.id
+          : '${local.lessonId}_${local.liveClassUrl}';
       if (mergedMap.containsKey(key)) {
         // If local has recording data or was updated, prioritize local recording info
         final existing = mergedMap[key]!;
@@ -66,7 +79,9 @@ class LiveRecordsService {
         }
       } else {
         // Check if matching by lessonId alone
-        final matchByLesson = mergedMap.values.any((r) => r.lessonId.isNotEmpty && r.lessonId == local.lessonId);
+        final matchByLesson = mergedMap.values.any(
+          (r) => r.lessonId.isNotEmpty && r.lessonId == local.lessonId,
+        );
         if (!matchByLesson) {
           mergedMap[key] = local;
         }
@@ -104,7 +119,9 @@ class LiveRecordsService {
     String? moduleId,
     String? lessonId,
   }) async {
-    debugPrint('[LiveRecordsService] createRecording triggered for "$lessonTitle"');
+    debugPrint(
+      '[LiveRecordsService] createRecording triggered for "$lessonTitle"',
+    );
 
     String recordId = 'rec_${DateTime.now().millisecondsSinceEpoch}';
     LiveRecordModel? remoteRecord;
@@ -124,13 +141,15 @@ class LiveRecordsService {
       final recordMap = responseData['data'] is Map<String, dynamic>
           ? responseData['data'] as Map<String, dynamic>
           : (responseData['recording'] is Map<String, dynamic>
-              ? responseData['recording'] as Map<String, dynamic>
-              : (responseData['record'] is Map<String, dynamic>
-                  ? responseData['record'] as Map<String, dynamic>
-                  : responseData));
+                ? responseData['recording'] as Map<String, dynamic>
+                : (responseData['record'] is Map<String, dynamic>
+                      ? responseData['record'] as Map<String, dynamic>
+                      : responseData));
 
       if (recordMap.isNotEmpty &&
-          (recordMap['_id'] != null || recordMap['id'] != null || recordMap['courseName'] != null)) {
+          (recordMap['_id'] != null ||
+              recordMap['id'] != null ||
+              recordMap['courseName'] != null)) {
         remoteRecord = LiveRecordModel.fromJson(recordMap);
         if (remoteRecord.id.isNotEmpty) {
           recordId = remoteRecord.id;
@@ -140,7 +159,8 @@ class LiveRecordsService {
       debugPrint('[LiveRecordsService] Backend createRecording warning: $e');
     }
 
-    final finalRecord = remoteRecord ??
+    final finalRecord =
+        remoteRecord ??
         LiveRecordModel(
           id: recordId,
           courseId: courseId ?? '',
@@ -160,13 +180,19 @@ class LiveRecordsService {
   }
 
   /// Ingest a newly created lesson flagged for recording.
-  Future<void> saveLiveRecord(LiveRecordModel record, {bool skipBackendPost = false}) async {
-    debugPrint('[LiveRecordsService] Ingesting new live record: ${record.lessonTitle} (${record.courseTitle})');
+  Future<void> saveLiveRecord(
+    LiveRecordModel record, {
+    bool skipBackendPost = false,
+  }) async {
+    debugPrint(
+      '[LiveRecordsService] Ingesting new live record: ${record.lessonTitle} (${record.courseTitle})',
+    );
 
     // 1. Add or replace in cached records
     final existingIndex = _cachedRecords.indexWhere(
-      (r) => (r.id.isNotEmpty && r.id == record.id) ||
-             (r.lessonId.isNotEmpty && r.lessonId == record.lessonId),
+      (r) =>
+          (r.id.isNotEmpty && r.id == record.id) ||
+          (r.lessonId.isNotEmpty && r.lessonId == record.lessonId),
     );
 
     if (existingIndex >= 0) {
@@ -186,7 +212,9 @@ class LiveRecordsService {
           moduleName: record.moduleName,
           lessonTitle: record.lessonTitle,
           streamUrl: record.liveClassUrl,
-          status: record.status.isNotEmpty ? record.status.toLowerCase() : 'pending',
+          status: record.status.isNotEmpty
+              ? record.status.toLowerCase()
+              : 'pending',
           courseId: record.courseId,
           moduleId: record.moduleId,
           lessonId: record.lessonId,
@@ -216,6 +244,7 @@ class LiveRecordsService {
     required String recordId,
     List<int>? bytes,
     String filename = 'recording.mp4',
+    String? contentType,
     int? duration,
     double? fileSizeMb,
   }) async {
@@ -225,10 +254,12 @@ class LiveRecordsService {
           recordingId: recordId,
           bytes: bytes,
           filename: filename,
+          contentType: contentType,
           duration: duration,
           fileSizeMb: fileSizeMb,
         );
-        final url = res['secureUrl'] ??
+        final url =
+            res['secureUrl'] ??
             res['secure_url'] ??
             res['recordedVideoUrl'] ??
             res['recordingFileUrl'] ??
@@ -241,7 +272,8 @@ class LiveRecordsService {
             res['data']?['url'];
         final candidate = url?.toString().trim() ?? '';
         final parsed = Uri.tryParse(candidate);
-        final isCloudinaryVideo = parsed != null &&
+        final isCloudinaryVideo =
+            parsed != null &&
             parsed.scheme == 'https' &&
             (parsed.host == 'res.cloudinary.com' ||
                 parsed.host.endsWith('.cloudinary.com')) &&
@@ -259,8 +291,9 @@ class LiveRecordsService {
   /// Update an existing record (e.g. after stopping a recording or updating metadata).
   Future<void> updateLiveRecord(LiveRecordModel updatedRecord) async {
     final index = _cachedRecords.indexWhere(
-      (r) => (r.id.isNotEmpty && r.id == updatedRecord.id) ||
-             (r.lessonId.isNotEmpty && r.lessonId == updatedRecord.lessonId),
+      (r) =>
+          (r.id.isNotEmpty && r.id == updatedRecord.id) ||
+          (r.lessonId.isNotEmpty && r.lessonId == updatedRecord.lessonId),
     );
 
     if (index >= 0) {
@@ -289,8 +322,9 @@ class LiveRecordsService {
   /// Delete a record from both local cache and backend.
   Future<bool> deleteLiveRecord(LiveRecordModel record) async {
     _cachedRecords.removeWhere(
-      (r) => (r.id.isNotEmpty && r.id == record.id) ||
-             (r.lessonId.isNotEmpty && r.lessonId == record.lessonId),
+      (r) =>
+          (r.id.isNotEmpty && r.id == record.id) ||
+          (r.lessonId.isNotEmpty && r.lessonId == record.lessonId),
     );
 
     await _saveToPreferences(_cachedRecords);
@@ -318,7 +352,10 @@ class LiveRecordsService {
       if (decoded is List) {
         return decoded
             .whereType<Map>()
-            .map((item) => LiveRecordModel.fromJson(Map<String, dynamic>.from(item)))
+            .map(
+              (item) =>
+                  LiveRecordModel.fromJson(Map<String, dynamic>.from(item)),
+            )
             .toList();
       }
     } catch (e) {

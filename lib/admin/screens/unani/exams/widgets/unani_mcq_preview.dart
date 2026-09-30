@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -266,13 +267,16 @@ class UnaniMcqPreview extends StatelessWidget {
                               return;
                             }
 
+                            final isUpdate = provider.activeExamId != null && provider.activeExamId!.isNotEmpty;
                             try {
                               await provider.publishMockExam();
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      '${provider.testTypeDisplayName} published successfully!',
+                                      isUpdate
+                                          ? '${provider.testTypeDisplayName} updated successfully!'
+                                          : '${provider.testTypeDisplayName} published successfully!',
                                     ),
                                     backgroundColor: unaniSuccessGreen,
                                   ),
@@ -283,7 +287,7 @@ class UnaniMcqPreview extends StatelessWidget {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      'Failed to publish: ${error.toString().replaceFirst('Exception: ', '')}',
+                                      'Failed to save: ${error.toString().replaceFirst('Exception: ', '')}',
                                     ),
                                     backgroundColor: unaniDangerRed,
                                   ),
@@ -293,7 +297,9 @@ class UnaniMcqPreview extends StatelessWidget {
                           },
                           icon: const Icon(Icons.check_circle_outline, size: 18),
                           label: Text(
-                            'Publish ${provider.testTypeDisplayName}',
+                            (provider.activeExamId != null && provider.activeExamId!.isNotEmpty)
+                                ? 'Update ${provider.testTypeDisplayName}'
+                                : 'Publish ${provider.testTypeDisplayName}',
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           style: ElevatedButton.styleFrom(
@@ -692,6 +698,9 @@ class UnaniMcqPreview extends StatelessWidget {
       optControllers.add(TextEditingController());
     }
     int selectedCorrect = question.correctAnswer;
+    String? currentImageUrl = question.imageUrl;
+    Uint8List? currentImageBytes = question.imageBytes;
+    PlatformFile? pickedImage;
 
     showDialog(
       context: context,
@@ -718,6 +727,60 @@ class UnaniMcqPreview extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 16),
+                    if (currentImageBytes != null ||
+                        (currentImageUrl != null && currentImageUrl!.isNotEmpty)) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: _buildQuestionImage(
+                          bytes: currentImageBytes,
+                          url: currentImageUrl,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    Row(
+                      children: [
+                        TextButton.icon(
+                          onPressed: () async {
+                            final result = await FilePicker.platform.pickFiles(
+                              type: FileType.custom,
+                              allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
+                              withData: true,
+                            );
+                            if (result != null && result.files.isNotEmpty) {
+                              setModalState(() {
+                                pickedImage = result.files.single;
+                                currentImageBytes = result.files.single.bytes;
+                                currentImageUrl = null;
+                              });
+                            }
+                          },
+                          icon: const Icon(Icons.image_outlined, size: 16),
+                          label: Text(
+                            (currentImageBytes == null &&
+                                    (currentImageUrl == null || currentImageUrl!.isEmpty))
+                                ? 'Add Question Image'
+                                : 'Change Image',
+                          ),
+                        ),
+                        if (currentImageBytes != null ||
+                            (currentImageUrl != null && currentImageUrl!.isNotEmpty)) ...[
+                          const SizedBox(width: 8),
+                          TextButton.icon(
+                            onPressed: () {
+                              setModalState(() {
+                                currentImageBytes = null;
+                                currentImageUrl = null;
+                                pickedImage = null;
+                              });
+                            },
+                            icon: const Icon(Icons.close, size: 16, color: unaniDangerRed),
+                            label: const Text('Remove Image', style: TextStyle(color: unaniDangerRed)),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 8),
                     TextField(
                       controller: qController,
                       maxLines: 3,
@@ -797,6 +860,9 @@ class UnaniMcqPreview extends StatelessWidget {
                               explanation: explController.text.trim().isNotEmpty
                                   ? explController.text.trim()
                                   : null,
+                              imageUrl: currentImageUrl,
+                              imageBytes: currentImageBytes,
+                              imagePath: kIsWeb ? null : pickedImage?.path,
                             );
 
                             Navigator.of(dialogCtx).pop();

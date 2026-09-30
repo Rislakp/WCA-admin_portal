@@ -24,15 +24,35 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
   final List<_UnaniQuestionDraft> _drafts = [];
   final ScrollController _editorScrollController = ScrollController();
   bool _isImporting = false;
+  String? _lastLoadedExamId;
 
   @override
   void initState() {
     super.initState();
     final provider = context.read<UnaniExamProvider>();
+    _lastLoadedExamId = provider.activeExamId;
     if (provider.questions.isNotEmpty) {
       _drafts.addAll(provider.questions.map(_UnaniQuestionDraft.fromQuestion));
     } else {
       _drafts.add(_UnaniQuestionDraft());
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final provider = context.watch<UnaniExamProvider>();
+    if (provider.activeExamId != _lastLoadedExamId) {
+      _lastLoadedExamId = provider.activeExamId;
+      for (final draft in _drafts) {
+        draft.dispose();
+      }
+      _drafts.clear();
+      if (provider.questions.isNotEmpty) {
+        _drafts.addAll(provider.questions.map(_UnaniQuestionDraft.fromQuestion));
+      } else {
+        _drafts.add(_UnaniQuestionDraft());
+      }
     }
   }
 
@@ -166,10 +186,14 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
 
       parsedQuestions.add(
         UnaniMCQQuestion(
+          id: draft.id,
           question: questionText,
           options: options,
           correctAnswer: draft.correctAnswer,
           marks: provider.marksPerQuestion,
+          explanation: draft.explanationController.text.trim().isNotEmpty
+              ? draft.explanationController.text.trim()
+              : null,
           imageUrl: draft.imageUrl,
           imageBytes: draft.image?.bytes ?? draft.imageBytes,
           imagePath: kIsWeb ? null : draft.image?.path,
@@ -326,15 +350,32 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
             ),
             const SizedBox(height: 8),
           ],
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => _pickImage(draft),
-              icon: const Icon(Icons.image_outlined, size: 17),
-              label: Text(
-                draft.image == null ? 'Add Question Image' : 'Change Image',
+          Row(
+            children: [
+              TextButton.icon(
+                onPressed: () => _pickImage(draft),
+                icon: const Icon(Icons.image_outlined, size: 17),
+                label: Text(
+                  (draft.image == null && draft.imageUrl == null && draft.imageBytes == null)
+                      ? 'Add Question Image'
+                      : 'Change Image',
+                ),
               ),
-            ),
+              if (draft.image != null || draft.imageUrl != null || draft.imageBytes != null) ...[
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      draft.image = null;
+                      draft.imageUrl = null;
+                      draft.imageBytes = null;
+                    });
+                  },
+                  icon: const Icon(Icons.close, size: 17, color: unaniDangerRed),
+                  label: const Text('Remove Image', style: TextStyle(color: unaniDangerRed)),
+                ),
+              ],
+            ],
           ),
           TextField(
             controller: draft.questionController,
@@ -419,6 +460,16 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
               label: const Text('Add Option'),
             ),
           ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: draft.explanationController,
+            maxLines: 2,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'Explanation (Optional)',
+              hintText: 'Enter explanation for the correct answer',
+            ),
+          ),
         ],
       ),
     );
@@ -468,28 +519,35 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
 }
 
 class _UnaniQuestionDraft {
+  String? id;
   final TextEditingController questionController;
   final List<TextEditingController> optionControllers;
+  final TextEditingController explanationController;
   int correctAnswer;
   PlatformFile? image;
   String? imageUrl;
   Uint8List? imageBytes;
 
   _UnaniQuestionDraft({
+    this.id,
     String question = '',
     List<String>? options,
+    String explanation = '',
     this.correctAnswer = 0,
     this.imageUrl,
     this.imageBytes,
   })  : questionController = TextEditingController(text: question),
         optionControllers = (options ?? ['', '', '', ''])
             .map((text) => TextEditingController(text: text))
-            .toList();
+            .toList(),
+        explanationController = TextEditingController(text: explanation);
 
   factory _UnaniQuestionDraft.fromQuestion(UnaniMCQQuestion question) {
     return _UnaniQuestionDraft(
+      id: question.id,
       question: question.question,
       options: question.options,
+      explanation: question.explanation ?? '',
       correctAnswer: question.correctAnswer,
       imageUrl: question.imageUrl,
       imageBytes: question.imageBytes,
@@ -497,10 +555,12 @@ class _UnaniQuestionDraft {
   }
 
   void clear() {
+    id = null;
     questionController.clear();
     for (final controller in optionControllers) {
       controller.clear();
     }
+    explanationController.clear();
     correctAnswer = 0;
     image = null;
     imageUrl = null;
@@ -512,5 +572,6 @@ class _UnaniQuestionDraft {
     for (final controller in optionControllers) {
       controller.dispose();
     }
+    explanationController.dispose();
   }
 }

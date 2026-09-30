@@ -130,8 +130,13 @@ class UnaniDeleteTestDialog extends StatelessWidget {
 /// View Dialog displaying detailed info and questions for a selected Unani Test.
 class UnaniViewTestDialog extends StatefulWidget {
   final UnaniTestHistoryItem test;
+  final VoidCallback? onEdit;
 
-  const UnaniViewTestDialog({super.key, required this.test});
+  const UnaniViewTestDialog({
+    super.key,
+    required this.test,
+    this.onEdit,
+  });
 
   @override
   State<UnaniViewTestDialog> createState() => _UnaniViewTestDialogState();
@@ -434,8 +439,9 @@ class _UnaniViewTestDialogState extends State<UnaniViewTestDialog> {
                                                     child,
                                                     loadingProgress,
                                                   ) {
-                                                    if (loadingProgress == null)
+                                                    if (loadingProgress == null) {
                                                       return child;
+                                                    }
                                                     return Container(
                                                       height: 140,
                                                       alignment:
@@ -548,6 +554,28 @@ class _UnaniViewTestDialogState extends State<UnaniViewTestDialog> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                if (widget.onEdit != null) ...[
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      widget.onEdit!();
+                    },
+                    icon: const Icon(Icons.edit_outlined, size: 16),
+                    label: const Text('Edit Test'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: unaniPrimaryColor,
+                      side: const BorderSide(color: unaniPrimaryColor),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
                 ElevatedButton(
                   onPressed: () => Navigator.of(context).pop(),
                   style: ElevatedButton.styleFrom(

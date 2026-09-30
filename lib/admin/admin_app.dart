@@ -18,6 +18,7 @@ import 'providers/theme_provider.dart';
 import 'theme/admin_theme.dart';
 
 import 'screens/faculty/provider/faculty_provider.dart';
+import 'screens/unani/exams/provider/unani_exam_provider.dart';
 
 class WhiteCoatAdminPortal extends StatelessWidget {
   const WhiteCoatAdminPortal({super.key});
@@ -37,6 +38,7 @@ class WhiteCoatAdminPortal extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => GrandMockProvider()),
         ChangeNotifierProvider(create: (_) => TestHistoryProvider()),
         ChangeNotifierProvider(create: (_) => FacultyProvider()),
+        ChangeNotifierProvider(create: (_) => UnaniExamProvider()),
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, themeProvider, _) {

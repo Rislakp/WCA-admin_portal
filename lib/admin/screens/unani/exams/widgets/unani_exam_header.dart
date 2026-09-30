@@ -47,7 +47,9 @@ class UnaniExamHeader extends StatelessWidget {
             runSpacing: 8,
             children: [
                 Text(
-                  'Unani Grand Mock Test Builder',
+                  provider.activeExamId != null
+                      ? 'Edit Unani Grand Mock Test'
+                      : 'Unani Grand Mock Test Builder',
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurface,
                     fontWeight: FontWeight.bold,
@@ -93,7 +95,9 @@ class UnaniExamHeader extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Unani Grand Mock Test',
+                        provider.activeExamId != null
+                            ? 'Editing Existing Test'
+                            : 'Unani Grand Mock Test',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -105,6 +109,24 @@ class UnaniExamHeader extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (provider.activeExamId != null) ...[
+                  OutlinedButton.icon(
+                    onPressed: () => provider.reset(),
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text('Create New Instead'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: unaniPrimaryColor,
+                      side: const BorderSide(color: unaniPrimaryColor),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+                ],
             ],
           ),
         ],

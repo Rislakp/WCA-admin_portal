@@ -102,6 +102,15 @@ class UnaniExamDetails extends StatelessWidget {
                           onChanged: provider.setTitle,
                         ),
                         const SizedBox(height: 18),
+                        _input(
+                          context,
+                          label: 'Exam Description',
+                          hintText: 'Enter short description of the exam...',
+                          initialValue: provider.description,
+                          maxLines: 2,
+                          onChanged: provider.setDescription,
+                        ),
+                        const SizedBox(height: 18),
                         if (isCompact) ...[
                           _input(
                             context,
@@ -194,6 +203,36 @@ class UnaniExamDetails extends StatelessWidget {
                             ],
                           ),
                         ],
+                        const SizedBox(height: 18),
+                        DropdownButtonFormField<String>(
+                          initialValue: (provider.status == 'Draft' || provider.status == 'draft')
+                              ? 'Draft'
+                              : 'Published',
+                          items: const [
+                            DropdownMenuItem(value: 'Published', child: Text('Published')),
+                            DropdownMenuItem(value: 'Draft', child: Text('Draft')),
+                          ],
+                          onChanged: (val) {
+                            if (val != null) provider.setStatus(val);
+                          },
+                          decoration: InputDecoration(
+                            labelText: 'Status',
+                            filled: true,
+                            fillColor: Theme.of(context).cardColor,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: unaniPrimaryColor, width: 1.5),
+                            ),
+                          ),
+                        ),
                       ],
                     );
                   },
@@ -308,11 +347,13 @@ class UnaniExamDetails extends StatelessWidget {
     required ValueChanged<String> onChanged,
     String? hintText,
     TextInputType? keyboardType,
+    int maxLines = 1,
   }) {
     final theme = Theme.of(context);
     return TextFormField(
       initialValue: initialValue,
       keyboardType: keyboardType,
+      maxLines: maxLines,
       onChanged: onChanged,
       decoration: InputDecoration(
         labelText: label,

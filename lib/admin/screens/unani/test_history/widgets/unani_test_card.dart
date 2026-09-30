@@ -9,6 +9,7 @@ class UnaniTestCard extends StatelessWidget {
   final VoidCallback onView;
   final VoidCallback onDelete;
   final VoidCallback onRank;
+  final VoidCallback? onEdit;
 
   const UnaniTestCard({
     super.key,
@@ -16,6 +17,7 @@ class UnaniTestCard extends StatelessWidget {
     required this.onView,
     required this.onDelete,
     required this.onRank,
+    this.onEdit,
   });
 
   String _formatDate(DateTime? dt, String? raw) {
@@ -155,7 +157,39 @@ class UnaniTestCard extends StatelessWidget {
                   ),
                 );
 
-                // Right-aligned action Column: [ View ] [ Delete ] top, [ Rank ] bottom spanning full combined width
+                final editButton = onEdit == null
+                    ? null
+                    : OutlinedButton.icon(
+                        onPressed: onEdit,
+                        icon: const Icon(
+                          Icons.edit_outlined,
+                          size: 16,
+                          color: unaniPrimaryColor,
+                        ),
+                        label: const Text(
+                          'Edit',
+                          style: TextStyle(
+                            color: unaniPrimaryColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: unaniPrimaryColor,
+                          side: const BorderSide(
+                            color: unaniPrimaryColor,
+                            width: 1.2,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                        ),
+                      );
+
+                // Right-aligned action Column: [ View ] [ Edit ] [ Delete ] top, [ Rank ] bottom spanning full combined width
                 final actionColumn = IntrinsicWidth(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -165,6 +199,10 @@ class UnaniTestCard extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           viewButton,
+                          if (editButton != null) ...[
+                            const SizedBox(width: 8),
+                            editButton,
+                          ],
                           const SizedBox(width: 8),
                           deleteButton,
                         ],

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'utils/screen_recorder_helper.dart';
+import 'utils/recording_file_format.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -24,6 +25,7 @@ class _RecordingSessionState {
   Timer? timer;
   DateTime? startTime;
   html.MediaRecorder? mediaRecorder;
+  String mediaMimeType = '';
   List<html.Blob> recordedChunks = [];
   html.Blob? outputBlob;
 }
@@ -138,18 +140,29 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
     if (kIsWeb) {
       try {
         final stream = await getDisplayMediaStream();
-        if (stream != null) {
-          recorder = html.MediaRecorder(stream);
+        if (stream == null) {
+          throw StateError(
+            'Screen and microphone capture are unavailable in this browser.',
+          );
         }
+        recorder = createMediaRecorderForStream(stream);
+        final mimeType = getMediaRecorderMimeType(recorder);
+        if (mimeType.trim().isEmpty) {
+          for (final track in stream.getTracks()) {
+            track.stop();
+          }
+          throw StateError('The browser did not report the recording format.');
+        }
+        debugPrint('MEDIA RECORDER MIME TYPE: $mimeType');
       } catch (e) {
         debugPrint('[LiveRecords] Browser MediaRecorder init note: $e');
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Screen share was canceled or failed.'),
-              backgroundColor: Colors.orange,
+            SnackBar(
+              content: Text('Screen recording could not start: $e'),
+              backgroundColor: Colors.redAccent,
               behavior: SnackBarBehavior.floating,
-              duration: Duration(seconds: 2),
+              duration: const Duration(seconds: 4),
             ),
           );
         }
@@ -178,6 +191,7 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
 
     if (recorder != null) {
       session.mediaRecorder = recorder;
+      session.mediaMimeType = getMediaRecorderMimeType(recorder);
       recorder.addEventListener('dataavailable', (event) {
         if (event is html.BlobEvent && event.data != null) {
           session.recordedChunks.add(event.data!);
@@ -245,14 +259,18 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
     final finalDuration = session?.elapsedSeconds ?? 15;
 
     // 1. Stop MediaRecorder
-    if (kIsWeb && session?.mediaRecorder != null && session!.mediaRecorder!.state != 'inactive') {
+    if (kIsWeb &&
+        session?.mediaRecorder != null &&
+        session!.mediaRecorder!.state != 'inactive') {
       try {
         final stopCompleter = Completer<void>();
         session.mediaRecorder!.addEventListener('stop', (_) {
           if (!stopCompleter.isCompleted) stopCompleter.complete();
         });
         session.mediaRecorder!.stop();
-        session.mediaRecorder!.stream?.getTracks().forEach((track) => track.stop());
+        session.mediaRecorder!.stream?.getTracks().forEach(
+          (track) => track.stop(),
+        );
         await stopCompleter.future.timeout(const Duration(seconds: 2));
       } catch (e) {
         debugPrint('[LiveRecords] MediaRecorder stop note: $e');
@@ -282,7 +300,63 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
     if (session.outputBlob != null) {
       blob = session.outputBlob!;
     } else {
-      blob = html.Blob(session.recordedChunks, 'video/mp4');
+      final chunkMimeType = session.recordedChunks
+          .map((chunk) => chunk.type)
+          .firstWhere((type) => type.trim().isNotEmpty, orElse: () => '');
+      final mimeType = session.mediaMimeType.trim().isNotEmpty
+          ? session.mediaMimeType
+          : chunkMimeType;
+      if (mimeType.trim().isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'The browser did not provide a recording MIME type.',
+              ),
+              backgroundColor: Colors.redAccent,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
+      }
+      blob = html.Blob(session.recordedChunks, mimeType);
+    }
+
+    final blobMimeType = blob.type.trim().isNotEmpty
+        ? blob.type
+        : session.mediaMimeType;
+    debugPrint('RECORDED BLOB TYPE: $blobMimeType');
+    debugPrint('RECORDED BLOB SIZE: ${blob.size}');
+    if (blobMimeType.trim().isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Recording MIME type is missing; the file was not uploaded.',
+            ),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+    final fileExtension = recordingFileExtensionForMimeType(blobMimeType);
+    final uploadContentType = recordingUploadContentTypeForMimeType(
+      blobMimeType,
+    );
+    if (fileExtension == null || uploadContentType == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Unsupported recording format: $blobMimeType'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
     }
 
     if (blob.size <= 0) {
@@ -305,11 +379,17 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
 
     // 4. Log metrics to console:
     // console.log(`[Upload Metrics] Size: ${sizeInMb} MB, Duration: ${durationFormatted}`);
-    debugPrint('[Upload Metrics] Size: $sizeInMb MB, Duration: $durationFormatted');
+    debugPrint(
+      '[Upload Metrics] Size: $sizeInMb MB, Duration: $durationFormatted',
+    );
     if (kIsWeb) {
       try {
-        html.window.console.log('[Upload Metrics] Size: $sizeInMb MB, Duration: $durationFormatted');
-        html.window.console.log('[Upload Metrics] Video Size: $sizeInMb MB, Duration: $durationFormatted');
+        html.window.console.log(
+          '[Upload Metrics] Size: $sizeInMb MB, Duration: $durationFormatted',
+        );
+        html.window.console.log(
+          '[Upload Metrics] Video Size: $sizeInMb MB, Duration: $durationFormatted',
+        );
       } catch (_) {}
     }
 
@@ -344,7 +424,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
         final remoteUrl = await _recordsService.uploadRecording(
           recordId: record.id,
           bytes: bytes,
-          filename: '${record.lessonTitle.replaceAll(RegExp(r'[^\w\s-]'), '_')}_recording.mp4',
+          filename:
+              '${record.lessonTitle.replaceAll(RegExp(r'[^\w\s-]'), '_')}_recording.$fileExtension',
+          contentType: uploadContentType,
           duration: finalDuration,
           fileSizeMb: sizeInMbNum,
         );
@@ -360,7 +442,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Recording upload failed. No Cloudinary video URL was returned.'),
+            content: Text(
+              'Recording upload failed. No Cloudinary video URL was returned.',
+            ),
             backgroundColor: Colors.redAccent,
             behavior: SnackBarBehavior.floating,
           ),
@@ -379,7 +463,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
     );
 
     setState(() {
-      _allRecords = _allRecords.map((r) => r.id == record.id ? updated : r).toList();
+      _allRecords = _allRecords
+          .map((r) => r.id == record.id ? updated : r)
+          .toList();
       _applyFilter(_searchController.text);
     });
 
@@ -390,7 +476,11 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
         SnackBar(
           content: Row(
             children: [
-              const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+              const Icon(
+                Icons.check_circle_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -421,8 +511,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
       return;
     }
 
+    final extension = _recordingExtensionFromUrl(record.recordingFileUrl);
     final filename =
-        '${record.lessonTitle.replaceAll(RegExp(r'[^\w\s-]'), '_')}_recording.mp4';
+        '${record.lessonTitle.replaceAll(RegExp(r'[^\w\s-]'), '_')}_recording.$extension';
 
     // Use the centralised download utility which handles blob download,
     // fl_attachment Cloudinary URLs, CORS fallback, and snackbar feedback.
@@ -432,6 +523,15 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
       fileName: filename,
       title: record.lessonTitle,
     );
+  }
+
+  String _recordingExtensionFromUrl(String url) {
+    final path = Uri.tryParse(url)?.path ?? '';
+    final filename = path.split('/').last;
+    final extension = filename.contains('.')
+        ? filename.split('.').last.toLowerCase()
+        : '';
+    return const {'webm', 'mp4', 'ogv'}.contains(extension) ? extension : 'mp4';
   }
 
   Future<void> _handleDelete(LiveRecordModel record) async {
@@ -571,7 +671,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
               color: isDark ? const Color(0xFF1E293B) : Colors.white,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                color: isDark
+                    ? const Color(0xFF334155)
+                    : const Color(0xFFE2E8F0),
               ),
             ),
             child: TextField(
@@ -581,7 +683,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
                 hintText: 'Search by course, lesson, module, category...',
                 hintStyle: TextStyle(
                   fontSize: 13,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                 ),
                 prefixIcon: const Icon(Icons.search, size: 20),
                 suffixIcon: _searchController.text.isNotEmpty
@@ -595,7 +699,10 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
                       )
                     : null,
                 border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
               ),
             ),
           ),
@@ -609,7 +716,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
             backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
             minimumSize: const Size(0, 44),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
           ),
         ),
       ],
@@ -653,7 +762,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
                 _errorMessage!,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                  color: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                   fontSize: 13,
                 ),
               ),
@@ -693,7 +804,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              isSearching ? 'No matching records found' : 'No live records found',
+              isSearching
+                  ? 'No matching records found'
+                  : 'No live records found',
               style: AppTextStyles.titleMedium.copyWith(
                 fontWeight: FontWeight.bold,
                 color: Theme.of(context).colorScheme.onSurface,
@@ -706,7 +819,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
                   : 'Live sessions flagged with "Record" in Add Lesson will appear here.',
               textAlign: TextAlign.center,
               style: AppTextStyles.bodySmall.copyWith(
-                color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                color: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
               ),
             ),
             const SizedBox(height: 16),
@@ -743,7 +858,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
     final validPage = _currentPage.clamp(1, totalPages);
     final startIndex = (validPage - 1) * _pageSize;
     final endIndex = (startIndex + _pageSize).clamp(0, totalRows);
-    final pageItems = totalRows > 0 ? _filteredRecords.sublist(startIndex, endIndex) : <LiveRecordModel>[];
+    final pageItems = totalRows > 0
+        ? _filteredRecords.sublist(startIndex, endIndex)
+        : <LiveRecordModel>[];
 
     return RefreshIndicator(
       onRefresh: () => _fetchLiveRecords(force: true),
@@ -819,7 +936,12 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // ── Row 1: Contextual Origin Badges (Course, Module, Lesson) ────────
-          _buildContextualBadgesRow(record, isDark, isRecordingActive, isPaused),
+          _buildContextualBadgesRow(
+            record,
+            isDark,
+            isRecordingActive,
+            isPaused,
+          ),
 
           const SizedBox(height: 16),
 
@@ -842,7 +964,13 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
           const SizedBox(height: 14),
 
           // ── Row 3: Bottom Action Section ──────────────────────────────────
-          _buildBottomActionSection(record, isDark, isRecordingActive, isPaused, hasRecordedVideo),
+          _buildBottomActionSection(
+            record,
+            isDark,
+            isRecordingActive,
+            isPaused,
+            hasRecordedVideo,
+          ),
         ],
       ),
     );
@@ -864,19 +992,27 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: AppColors.primaryLight.withValues(alpha: isDark ? 0.25 : 0.9),
+            color: AppColors.primaryLight.withValues(
+              alpha: isDark ? 0.25 : 0.9,
+            ),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.school_rounded, size: 14, color: AppColors.primary),
+              const Icon(
+                Icons.school_rounded,
+                size: 14,
+                color: AppColors.primary,
+              ),
               const SizedBox(width: 6),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 180),
                 child: Text(
-                  record.courseTitle.isNotEmpty ? record.courseTitle : 'Homeopathy Course',
+                  record.courseTitle.isNotEmpty
+                      ? record.courseTitle
+                      : 'Homeopathy Course',
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -935,7 +1071,11 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.play_lesson_rounded, size: 14, color: AppColors.textPrimary),
+              const Icon(
+                Icons.play_lesson_rounded,
+                size: 14,
+                color: AppColors.textPrimary,
+              ),
               const SizedBox(width: 6),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 200),
@@ -961,12 +1101,18 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F172A) : AppColors.successBg,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.success.withValues(alpha: 0.4)),
+              border: Border.all(
+                color: AppColors.success.withValues(alpha: 0.4),
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.sd_storage_outlined, size: 13, color: AppColors.successText),
+                const Icon(
+                  Icons.sd_storage_outlined,
+                  size: 13,
+                  color: AppColors.successText,
+                ),
                 const SizedBox(width: 5),
                 Text(
                   record.formattedFileSize,
@@ -1027,8 +1173,12 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: isPaused
-              ? (isDark ? Colors.amber.shade900.withValues(alpha: 0.4) : Colors.amber.shade100)
-              : (isDark ? Colors.red.shade900.withValues(alpha: 0.5) : Colors.red.shade50),
+              ? (isDark
+                    ? Colors.amber.shade900.withValues(alpha: 0.4)
+                    : Colors.amber.shade100)
+              : (isDark
+                    ? Colors.red.shade900.withValues(alpha: 0.5)
+                    : Colors.red.shade50),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isPaused ? Colors.amber : Colors.redAccent,
@@ -1068,7 +1218,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF064E3B).withValues(alpha: 0.5) : AppColors.successBg,
+          color: isDark
+              ? const Color(0xFF064E3B).withValues(alpha: 0.5)
+              : AppColors.successBg,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
@@ -1118,12 +1270,14 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
             record.status.toLowerCase() == 'pending'
                 ? 'Pending Recording'
                 : (record.status.isNotEmpty
-                    ? '${record.status[0].toUpperCase()}${record.status.substring(1)}'
-                    : 'Pending Recording'),
+                      ? '${record.status[0].toUpperCase()}${record.status.substring(1)}'
+                      : 'Pending Recording'),
             style: GoogleFonts.inter(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+              color: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
             ),
           ),
         ],
@@ -1148,7 +1302,11 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.link_rounded, size: 16, color: AppColors.primary),
+              const Icon(
+                Icons.link_rounded,
+                size: 16,
+                color: AppColors.primary,
+              ),
               const SizedBox(width: 8),
               Text(
                 'Live Class Stream URL / Meeting Link',
@@ -1165,7 +1323,10 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
             children: [
               Expanded(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: Theme.of(context).cardColor,
                     borderRadius: BorderRadius.circular(8),
@@ -1177,7 +1338,8 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
                       fontSize: 13,
                       color: hasUrl
                           ? Theme.of(context).colorScheme.onSurface
-                          : Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
+                          : Theme.of(context).textTheme.bodyMedium?.color
+                                ?.withValues(alpha: 0.5),
                     ),
                     maxLines: 1,
                   ),
@@ -1197,7 +1359,10 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF6366F1),
                     side: const BorderSide(color: Color(0xFF6366F1)),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -1234,14 +1399,18 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
                   Icon(
                     Icons.calendar_today_outlined,
                     size: 13,
-                    color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.6),
+                    color: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.color?.withValues(alpha: 0.6),
                   ),
                   const SizedBox(width: 5),
                   Text(
                     record.formattedDate,
                     style: GoogleFonts.inter(
                       fontSize: 12,
-                      color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.6),
+                      color: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.color?.withValues(alpha: 0.6),
                     ),
                   ),
                 ],
@@ -1250,14 +1419,22 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFEFF6FF),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFF3B82F6).withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: const Color(0xFF3B82F6).withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.sd_storage_outlined, size: 13, color: Color(0xFF2563EB)),
+                    const Icon(
+                      Icons.sd_storage_outlined,
+                      size: 13,
+                      color: Color(0xFF2563EB),
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       'Size: ${record.formattedFileSize}',
@@ -1273,14 +1450,22 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF064E3B).withValues(alpha: 0.25) : const Color(0xFFF0FDF4),
+                  color: isDark
+                      ? const Color(0xFF064E3B).withValues(alpha: 0.25)
+                      : const Color(0xFFF0FDF4),
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: const Color(0xFF10B981).withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.timelapse_rounded, size: 13, color: Color(0xFF059669)),
+                    const Icon(
+                      Icons.timelapse_rounded,
+                      size: 13,
+                      color: Color(0xFF059669),
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       'Length: ${record.formattedDurationMMSS}',
@@ -1310,10 +1495,14 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
             ),
             label: Text(isPaused ? 'Resume' : 'Pause'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: isPaused ? Colors.blue.shade700 : Colors.amber.shade800,
+              backgroundColor: isPaused
+                  ? Colors.blue.shade700
+                  : Colors.amber.shade800,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
               elevation: 0,
             ),
           ),
@@ -1326,7 +1515,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
               backgroundColor: Colors.redAccent,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
               elevation: 0,
             ),
           ),
@@ -1340,7 +1531,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
               backgroundColor: const Color(0xFF0284C7),
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
               elevation: 0,
             ),
           ),
@@ -1353,7 +1546,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
               foregroundColor: Colors.redAccent,
               side: const BorderSide(color: Colors.redAccent),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
           ),
         ] else ...[
@@ -1370,7 +1565,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
               backgroundColor: Colors.redAccent,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
               elevation: 0,
             ),
           ),

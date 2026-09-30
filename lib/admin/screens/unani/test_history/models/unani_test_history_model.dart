@@ -36,11 +36,11 @@ class UnaniTestHistoryItem {
       id: rawId.toString(),
       title: json['title']?.toString() ?? 'Untitled Unani Test',
       courseId: json['courseId']?.toString() ?? 'unani',
-      examType: json['examType']?.toString() ?? 'grand_mock_test',
-      totalQuestions: (json['totalQuestions'] as num?)?.toInt() ?? 0,
-      duration: (json['duration'] as num?)?.toInt() ?? 0,
-      marksPerQuestion: (json['marksPerQuestion'] as num?) ?? (json['marks'] as num?) ?? 1,
-      attended: (json['attended'] as num?)?.toInt() ?? 0,
+      examType: (json['examType'] ?? json['testType'] ?? 'grand_mock_test').toString(),
+      totalQuestions: (json['totalQuestions'] as num?)?.toInt() ?? (json['questions'] is List ? (json['questions'] as List).length : 0),
+      duration: (json['durationMinutes'] as num?)?.toInt() ?? (json['duration'] as num?)?.toInt() ?? 0,
+      marksPerQuestion: (json['marksPerQuestion'] as num?) ?? (json['marks'] as num?) ?? (json['marks_per_question'] as num?) ?? 4,
+      attended: ((json['attended'] ?? json['attendedCount']) as num?)?.toInt() ?? 0,
       createdAt: parsedDate,
       createdAtRaw: rawDate,
     );
@@ -49,7 +49,9 @@ class UnaniTestHistoryItem {
   /// Ensures strict isolation and validity: only unani grand mock tests
   bool get isGrandMock =>
       courseId.toLowerCase() == 'unani' &&
-      examType.toLowerCase() == 'grand_mock_test';
+      (examType.toLowerCase() == 'grand_mock_test' ||
+       examType.toLowerCase() == 'grand_mock' ||
+       examType.toLowerCase() == 'mock');
 
   Map<String, dynamic> toJson() {
     return {
@@ -83,7 +85,7 @@ class UnaniTestHistoryResponse {
   });
 
   factory UnaniTestHistoryResponse.fromJson(Map<String, dynamic> json) {
-    final data = json['data'];
+    final data = json['data'] ?? json['exams'] ?? json['tests'];
     List<UnaniTestHistoryItem> parsedTests = [];
     int total = 0;
     int page = 1;

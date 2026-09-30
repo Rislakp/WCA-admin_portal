@@ -217,11 +217,19 @@ class UnaniExamModel {
   });
 
   factory UnaniExamModel.fromJson(Map<String, dynamic> json) {
-    final rawQuestions = json['questions'];
+    final Map<String, dynamic> data = (json['data'] is Map<String, dynamic>)
+        ? json['data'] as Map<String, dynamic>
+        : (json['exam'] is Map<String, dynamic>)
+            ? json['exam'] as Map<String, dynamic>
+            : json;
+
+    final rawQuestions = data['questions'];
     List<UnaniMCQQuestion> parsedQuestions = [];
-    final double marksPerQ =
-        (json['marksPerQuestion'] ?? json['marks_per_question'] ?? 4.0)
-            .toDouble();
+    final rawMarks =
+        data['marksPerQuestion'] ?? data['marks_per_question'] ?? 4.0;
+    final double marksPerQ = (rawMarks is num)
+        ? rawMarks.toDouble()
+        : (double.tryParse(rawMarks.toString()) ?? 4.0);
 
     if (rawQuestions is List) {
       parsedQuestions = rawQuestions
@@ -230,46 +238,41 @@ class UnaniExamModel {
           .toList();
     }
 
-    final double negMark =
-        (json['negativeMark'] ??
-                json['negative_mark'] ??
-                json['negativeMarks'] ??
-                1.0)
-            .toDouble();
+    final rawNeg = data['negativeMark'] ??
+        data['negative_mark'] ??
+        data['negativeMarks'] ??
+        1.0;
+    final double negMark = (rawNeg is num)
+        ? rawNeg.toDouble()
+        : (double.tryParse(rawNeg.toString()) ?? 1.0);
+
     final int duration =
-        (json['durationMinutes'] ?? json['duration'] ?? 120) is int
-        ? (json['durationMinutes'] ?? json['duration'] ?? 120)
-        : int.tryParse(
-                (json['durationMinutes'] ?? json['duration'] ?? 120).toString(),
-              ) ??
-              120;
-    final int totalQ =
-        (json['totalQuestions'] ??
-                json['total_questions'] ??
-                parsedQuestions.length)
-            is int
-        ? (json['totalQuestions'] ??
-              json['total_questions'] ??
-              parsedQuestions.length)
-        : int.tryParse(
-                (json['totalQuestions'] ??
-                        json['total_questions'] ??
-                        parsedQuestions.length)
-                    .toString(),
-              ) ??
-              parsedQuestions.length;
+        (data['durationMinutes'] ?? data['duration'] ?? 180) is int
+            ? (data['durationMinutes'] ?? data['duration'] ?? 180)
+            : int.tryParse(
+                    (data['durationMinutes'] ?? data['duration'] ?? 180).toString(),
+                  ) ??
+                  180;
+
+    final rawTotal = data['totalQuestions'] ??
+        data['total_questions'] ??
+        data['questionsCount'] ??
+        parsedQuestions.length;
+    final int totalQ = rawTotal is int
+        ? rawTotal
+        : int.tryParse(rawTotal.toString()) ?? parsedQuestions.length;
 
     return UnaniExamModel(
-      id: (json['id'] ?? json['_id'] ?? '').toString(),
-      title: (json['title'] ?? '').toString(),
-      description: json['description']?.toString(),
-      courseId: (json['courseId'] ?? 'unani').toString(),
-      examType: (json['examType'] ?? 'grand_mock_test').toString(),
+      id: (data['id'] ?? data['_id'] ?? '').toString(),
+      title: (data['title'] ?? '').toString(),
+      description: data['description']?.toString(),
+      courseId: (data['courseId'] ?? 'unani').toString(),
+      examType: (data['examType'] ?? data['testType'] ?? 'grand_mock_test').toString(),
       marksPerQuestion: marksPerQ,
       negativeMark: negMark,
       durationMinutes: duration,
       totalQuestions: totalQ,
-      status: (json['status'] ?? 'Published').toString(),
+      status: (data['status'] ?? 'Published').toString(),
       questions: parsedQuestions,
     );
   }
@@ -557,6 +560,7 @@ class UnaniExamProvider extends ChangeNotifier {
         'marksPerQuestion': _marksPerQuestion,
         'negativeMark': _negativeMarks,
         'durationMinutes': _durationMinutes,
+        'totalQuestions': _questions.length,
         'courseId': 'unani',
         'examType': 'grand_mock_test',
         'status': _status,
@@ -723,4 +727,6 @@ class UnaniExamProvider extends ChangeNotifier {
     _publishError = null;
     notifyListeners();
   }
+
+  void reset() => clearAll();
 }

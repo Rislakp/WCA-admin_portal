@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/constants/api_constants.dart';
@@ -350,16 +351,17 @@ class CourseApiService {
       for (final vp in rawVideoParts) {
         if (vp is Map) {
           final vpMap = Map<String, dynamic>.from(vp);
-          final rawUrl = (vpMap['fileUrl'] ??
-                  vpMap['url'] ??
-                  vpMap['secure_url'] ??
-                  vpMap['secureUrl'] ??
-                  vpMap['documentUrl'] ??
-                  vpMap['document_url'] ??
-                  vpMap['videoUrl'] ??
-                  vpMap['path'] ??
-                  '')
-              .toString();
+          final rawUrl =
+              (vpMap['fileUrl'] ??
+                      vpMap['url'] ??
+                      vpMap['secure_url'] ??
+                      vpMap['secureUrl'] ??
+                      vpMap['documentUrl'] ??
+                      vpMap['document_url'] ??
+                      vpMap['videoUrl'] ??
+                      vpMap['path'] ??
+                      '')
+                  .toString();
           final url = DocumentViewerUtils.resolveUrl(rawUrl);
           final partTitle = (vpMap['title'] ?? vpMap['name'] ?? 'Video Part')
               .toString();
@@ -407,7 +409,10 @@ class CourseApiService {
           });
         } else if (p is String && p.trim().isNotEmpty) {
           final url = DocumentViewerUtils.resolveUrl(p.trim());
-          final model = PdfNoteModel.fromJson({'title': url.split('/').last, 'url': url});
+          final model = PdfNoteModel.fromJson({
+            'title': url.split('/').last,
+            'url': url,
+          });
           cleanPdfNotes.add({
             ...model.toJson(),
             'formattedSize': model.formattedSize,
@@ -435,7 +440,10 @@ class CourseApiService {
           });
         } else if (a is String && a.trim().isNotEmpty) {
           final url = DocumentViewerUtils.resolveUrl(a.trim());
-          final model = ResourceModel.fromJson({'title': url.split('/').last, 'url': url});
+          final model = ResourceModel.fromJson({
+            'title': url.split('/').last,
+            'url': url,
+          });
           cleanAttachments.add({
             ...model.toJson(),
             'formattedSize': model.formattedSize,
@@ -454,15 +462,16 @@ class CourseApiService {
       for (final assignment in rawAssignments) {
         if (assignment is Map) {
           final assignmentMap = Map<String, dynamic>.from(assignment);
-          final rawUrl = (assignmentMap['fileUrl'] ??
-                  assignmentMap['url'] ??
-                  assignmentMap['secure_url'] ??
-                  assignmentMap['secureUrl'] ??
-                  assignmentMap['documentUrl'] ??
-                  assignmentMap['document_url'] ??
-                  assignmentMap['path'] ??
-                  '')
-              .toString();
+          final rawUrl =
+              (assignmentMap['fileUrl'] ??
+                      assignmentMap['url'] ??
+                      assignmentMap['secure_url'] ??
+                      assignmentMap['secureUrl'] ??
+                      assignmentMap['documentUrl'] ??
+                      assignmentMap['document_url'] ??
+                      assignmentMap['path'] ??
+                      '')
+                  .toString();
           final url = DocumentViewerUtils.resolveUrl(rawUrl);
           final title =
               (assignmentMap['title'] ?? assignmentMap['name'] ?? 'Assignment')
@@ -505,36 +514,44 @@ class CourseApiService {
     sanitized['assignments'] = cleanAssignments;
 
     // 7. Canonical Lesson File / Media URLs
-    final rawFileUrl = (raw['fileUrl'] ??
-            raw['url'] ??
-            raw['secure_url'] ??
-            raw['secureUrl'] ??
-            raw['documentUrl'] ??
-            raw['document_url'] ??
-            raw['pdfUrl'] ??
-            raw['videoUrl'] ??
-            raw['mediaUrlOrPath'] ??
-            raw['mediaUrl'] ??
-            raw['fileOrLink'] ??
-            raw['path'] ??
-            '')
-        .toString();
+    final rawFileUrl =
+        (raw['fileUrl'] ??
+                raw['url'] ??
+                raw['secure_url'] ??
+                raw['secureUrl'] ??
+                raw['documentUrl'] ??
+                raw['document_url'] ??
+                raw['pdfUrl'] ??
+                raw['videoUrl'] ??
+                raw['mediaUrlOrPath'] ??
+                raw['mediaUrl'] ??
+                raw['fileOrLink'] ??
+                raw['path'] ??
+                '')
+            .toString();
     final resolvedMedia = rawFileUrl.isNotEmpty
         ? DocumentViewerUtils.resolveUrl(rawFileUrl)
         : '';
 
-    sanitized['fileUrl'] = raw['fileUrl'] != null && raw['fileUrl'].toString().trim().isNotEmpty
+    sanitized['fileUrl'] =
+        raw['fileUrl'] != null && raw['fileUrl'].toString().trim().isNotEmpty
         ? DocumentViewerUtils.resolveUrl(raw['fileUrl'].toString().trim())
         : resolvedMedia;
-    sanitized['documentUrl'] = raw['documentUrl'] != null && raw['documentUrl'].toString().trim().isNotEmpty
+    sanitized['documentUrl'] =
+        raw['documentUrl'] != null &&
+            raw['documentUrl'].toString().trim().isNotEmpty
         ? DocumentViewerUtils.resolveUrl(raw['documentUrl'].toString().trim())
         : resolvedMedia;
-    sanitized['url'] = raw['url'] != null && raw['url'].toString().trim().isNotEmpty
+    sanitized['url'] =
+        raw['url'] != null && raw['url'].toString().trim().isNotEmpty
         ? DocumentViewerUtils.resolveUrl(raw['url'].toString().trim())
         : resolvedMedia;
-    sanitized['videoUrl'] = raw['videoUrl'] != null && raw['videoUrl'].toString().trim().isNotEmpty
+    sanitized['videoUrl'] =
+        raw['videoUrl'] != null && raw['videoUrl'].toString().trim().isNotEmpty
         ? DocumentViewerUtils.resolveUrl(raw['videoUrl'].toString().trim())
-        : (cleanVideoParts.isNotEmpty ? cleanVideoParts.first['url'] : resolvedMedia);
+        : (cleanVideoParts.isNotEmpty
+              ? cleanVideoParts.first['url']
+              : resolvedMedia);
     sanitized['mediaUrlOrPath'] = resolvedMedia;
     sanitized['fileOrLink'] = resolvedMedia;
 
@@ -591,7 +608,9 @@ class CourseApiService {
   // GET: Fetch all courses GET /api/courses
   Future<List<CourseModel>> getCourses() async {
     if (_inFlightCourses != null) {
-      debugPrint('[CourseApiService] Deduplicating in-flight getCourses request');
+      debugPrint(
+        '[CourseApiService] Deduplicating in-flight getCourses request',
+      );
       return _inFlightCourses!;
     }
 
@@ -606,9 +625,9 @@ class CourseApiService {
   }
 
   Future<List<CourseModel>> _getCoursesInternal() async {
-    final url = Uri.parse(_baseUrl).replace(
-      queryParameters: {'page': '1', 'limit': '20'},
-    );
+    final url = Uri.parse(
+      _baseUrl,
+    ).replace(queryParameters: {'page': '1', 'limit': '20'});
     final headers = await _getAuthHeaders();
     _logRequest('GET', url.toString(), headers: headers);
 
@@ -1205,13 +1224,18 @@ class CourseApiService {
       'status': status.trim().isNotEmpty ? status.trim() : 'Published',
       'mediaUrlOrPath': (mediaUrlOrPath ?? fileOrLink ?? '').trim(),
       'videoParts': remoteVideoParts,
-      if (videoUrl != null && videoUrl.trim().isNotEmpty) 'videoUrl': videoUrl.trim(),
-      if (videoPublicId != null && videoPublicId.trim().isNotEmpty) 'videoPublicId': videoPublicId.trim(),
-      if (videoResourceType != null && videoResourceType.trim().isNotEmpty) 'videoResourceType': videoResourceType.trim(),
-      if (videoDuration != null && videoDuration > 0) 'videoDuration': videoDuration,
+      if (videoUrl != null && videoUrl.trim().isNotEmpty)
+        'videoUrl': videoUrl.trim(),
+      if (videoPublicId != null && videoPublicId.trim().isNotEmpty)
+        'videoPublicId': videoPublicId.trim(),
+      if (videoResourceType != null && videoResourceType.trim().isNotEmpty)
+        'videoResourceType': videoResourceType.trim(),
+      if (videoDuration != null && videoDuration > 0)
+        'videoDuration': videoDuration,
       if (videoWidth != null && videoWidth > 0) 'videoWidth': videoWidth,
       if (videoHeight != null && videoHeight > 0) 'videoHeight': videoHeight,
-      if (videoFormat != null && videoFormat.trim().isNotEmpty) 'videoFormat': videoFormat.trim(),
+      if (videoFormat != null && videoFormat.trim().isNotEmpty)
+        'videoFormat': videoFormat.trim(),
       if (videoBytes != null && videoBytes > 0) 'videoBytes': videoBytes,
       if (fileOrLink != null && fileOrLink.trim().isNotEmpty)
         'fileOrLink': fileOrLink.trim(),
@@ -1601,7 +1625,9 @@ class CourseApiService {
   /// Fetches live records from canonical endpoint GET /api/recordings with in-flight deduplication
   Future<List<LiveRecordModel>> getLiveRecords() {
     if (_inFlightLiveRecords != null) {
-      debugPrint('[CourseApiService] Deduplicating in-flight getLiveRecords request');
+      debugPrint(
+        '[CourseApiService] Deduplicating in-flight getLiveRecords request',
+      );
       return _inFlightLiveRecords!;
     }
     _inFlightLiveRecords = _loadLiveRecordsInternal().whenComplete(() {
@@ -1612,9 +1638,9 @@ class CourseApiService {
 
   Future<List<LiveRecordModel>> _loadLiveRecordsInternal() async {
     final headers = await _getAuthHeaders();
-    final url = Uri.parse(ApiConstants.liveRecordings).replace(
-      queryParameters: {'page': '1', 'limit': '20'},
-    ).toString();
+    final url = Uri.parse(
+      ApiConstants.liveRecordings,
+    ).replace(queryParameters: {'page': '1', 'limit': '20'}).toString();
     _logRequest('GET LiveRecords', url, headers: headers);
 
     try {
@@ -1672,7 +1698,10 @@ class CourseApiService {
           }
           return rawList
               .whereType<Map>()
-              .map((item) => LiveRecordModel.fromJson(Map<String, dynamic>.from(item)))
+              .map(
+                (item) =>
+                    LiveRecordModel.fromJson(Map<String, dynamic>.from(item)),
+              )
               .toList();
         }
       }
@@ -1796,6 +1825,7 @@ class CourseApiService {
     required String recordingId,
     List<int>? bytes,
     String filename = 'recording.mp4',
+    String? contentType,
     int? duration,
     double? fileSizeMb,
   }) async {
@@ -1821,6 +1851,9 @@ class CourseApiService {
             'recordingFile',
             bytes,
             filename: filename,
+            contentType: contentType == null
+                ? null
+                : MediaType.parse(contentType),
           ),
         );
       }

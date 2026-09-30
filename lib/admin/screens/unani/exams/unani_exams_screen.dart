@@ -19,30 +19,27 @@ class _UnaniExamsScreenState extends State<UnaniExamsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider<UnaniExamProvider>(
-      create: (_) => UnaniExamProvider(),
-      child: Consumer<UnaniExamProvider>(
-        builder: (context, provider, child) {
-          return Scaffold(
-            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-            body: Column(
-              children: [
-                const UnaniExamHeader(),
-                Divider(height: 1, color: Theme.of(context).dividerColor),
-                UnaniExamStepIndicator(
-                  onImportFile: () {
-                    if (_questionBuilderKey.currentState != null) {
-                      _questionBuilderKey.currentState!.importFile();
-                    }
-                  },
-                ),
-                Divider(height: 1, color: Theme.of(context).dividerColor),
-                Expanded(child: _buildStepContent(context, provider)),
-              ],
-            ),
-          );
-        },
-      ),
+    return Consumer<UnaniExamProvider>(
+      builder: (context, provider, child) {
+        return Scaffold(
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          body: Column(
+            children: [
+              const UnaniExamHeader(),
+              Divider(height: 1, color: Theme.of(context).dividerColor),
+              UnaniExamStepIndicator(
+                onImportFile: () {
+                  if (_questionBuilderKey.currentState != null) {
+                    _questionBuilderKey.currentState!.importFile();
+                  }
+                },
+              ),
+              Divider(height: 1, color: Theme.of(context).dividerColor),
+              Expanded(child: _buildStepContent(context, provider)),
+            ],
+          ),
+        );
+      },
     );
   }
 
