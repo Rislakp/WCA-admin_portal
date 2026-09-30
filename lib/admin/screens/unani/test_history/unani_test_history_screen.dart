@@ -5,6 +5,7 @@ import 'models/unani_test_history_model.dart';
 import 'widgets/unani_rank_dialog.dart';
 import 'widgets/unani_test_card.dart';
 import 'widgets/unani_test_dialogs.dart';
+import '../../../widgets/common/app_shimmer.dart';
 
 const Color unaniPrimaryColor = Color(0xFF5F0515);
 
@@ -215,22 +216,7 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
   }
 
   Widget _buildLoadingState() {
-    return const Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CircularProgressIndicator(strokeWidth: 2.5, color: unaniPrimaryColor),
-          SizedBox(height: 16),
-          Text(
-            'Loading Unani grand mock tests...',
-            style: TextStyle(
-              fontWeight: FontWeight.w500,
-              color: Color(0xFF64748B),
-            ),
-          ),
-        ],
-      ),
-    );
+    return const AdminCardListShimmer(itemCount: 6);
   }
 
   Widget _buildErrorState(ColorScheme colorScheme) {
@@ -333,10 +319,8 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
   }
 
   Widget _buildFilterTabs(ThemeData theme, ColorScheme colorScheme) {
-    // Only Grand Mock Tests are supported in Unani Test History
     final filters = [
       {'label': 'All Unani Tests', 'count': _totalCount},
-      {'label': 'Grand Mock Test', 'count': _totalCount},
     ];
 
     return Container(

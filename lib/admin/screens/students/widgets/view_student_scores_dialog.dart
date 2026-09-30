@@ -1,11 +1,12 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:intl/intl.dart';
+import '../../../../services/student_api_service.dart';
 import '../model/student_model.dart';
 import 'student_row.dart';
 
 /// Modal dialog that displays a student's attended exam performance and scores.
-class ViewStudentScoresDialog extends StatelessWidget {
+class ViewStudentScoresDialog extends StatefulWidget {
   final StudentModel student;
 
   const ViewStudentScoresDialog({
@@ -23,7 +24,43 @@ class ViewStudentScoresDialog extends StatelessWidget {
   }
 
   @override
+  State<ViewStudentScoresDialog> createState() => _ViewStudentScoresDialogState();
+}
+
+class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
+  late StudentModel _student;
+  bool _isLoadingDetails = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _student = widget.student;
+    _loadFullDetails();
+  }
+
+  Future<void> _loadFullDetails() async {
+    if (_student.id.isEmpty) return;
+    setState(() => _isLoadingDetails = true);
+    try {
+      final detailed = await StudentApiService().getStudentById(_student.id);
+      if (mounted && detailed != null) {
+        setState(() {
+          _student = detailed;
+          _isLoadingDetails = false;
+        });
+        return;
+      }
+    } catch (e) {
+      debugPrint('[ViewStudentScoresDialog] Failed to load full details: $e');
+    }
+    if (mounted) {
+      setState(() => _isLoadingDetails = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final student = _student;
     final avatarColor = StudentRow.getAvatarBgColor(student.name);
     final exams = student.attendedExams;
     final screenWidth = MediaQuery.of(context).size.width;
@@ -112,17 +149,26 @@ class ViewStudentScoresDialog extends StatelessWidget {
 
             // Body: Exam List or Empty State
             Flexible(
-              child: exams.isEmpty
-                  ? _buildEmptyState()
-                  : ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: exams.length,
-                      separatorBuilder: (context, index) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final exam = exams[index];
-                        return _buildExamCard(exam, isSmallScreen);
-                      },
-                    ),
+              child: _isLoadingDetails
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(32.0),
+                        child: CircularProgressIndicator(
+                          valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                        ),
+                      ),
+                    )
+                  : exams.isEmpty
+                      ? _buildEmptyState()
+                      : ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: exams.length,
+                          separatorBuilder: (context, index) => const SizedBox(height: 12),
+                          itemBuilder: (context, index) {
+                            final exam = exams[index];
+                            return _buildExamCard(exam, isSmallScreen);
+                          },
+                        ),
             ),
 
             const SizedBox(height: 16),
@@ -157,17 +203,17 @@ class ViewStudentScoresDialog extends StatelessWidget {
 
   /// Summary banner showing totals & averages
   Widget _buildStatsSummaryBar(bool isSmallScreen) {
-    final totalExams = student.attendedExams.isNotEmpty
-        ? student.attendedExams.length
-        : student.stats.totalExamsAttended;
+    final totalExams = _student.attendedExams.isNotEmpty
+        ? _student.attendedExams.length
+        : _student.stats.totalExamsAttended;
     
-    final passedCount = student.attendedExams.isNotEmpty
-        ? student.attendedExams.where((e) => e.status.toLowerCase() == 'passed').length
-        : student.stats.passedExams;
+    final passedCount = _student.attendedExams.isNotEmpty
+        ? _student.attendedExams.where((e) => e.status.toLowerCase() == 'passed').length
+        : _student.stats.passedExams;
 
-    final avgPercentage = student.attendedExams.isNotEmpty
-        ? (student.attendedExams.map((e) => e.percentage).reduce((a, b) => a + b) / totalExams)
-        : student.stats.averageScore;
+    final avgPercentage = _student.attendedExams.isNotEmpty
+        ? (_student.attendedExams.map((e) => e.percentage).reduce((a, b) => a + b) / totalExams)
+        : _student.stats.averageScore;
 
     return Container(
       padding: EdgeInsets.symmetric(

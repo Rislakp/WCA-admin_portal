@@ -18,6 +18,8 @@ import 'providers/drawer_provider.dart';
 import 'providers/theme_provider.dart';
 import 'theme/admin_theme.dart';
 
+import 'screens/faculty/provider/faculty_provider.dart';
+
 class WhiteCoatAdminPortal extends StatelessWidget {
   const WhiteCoatAdminPortal({super.key});
 
@@ -36,6 +38,7 @@ class WhiteCoatAdminPortal extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => GrandMockProvider()),
         ChangeNotifierProvider(create: (_) => TestHistoryProvider()),
+        ChangeNotifierProvider(create: (_) => FacultyProvider()),
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, themeProvider, _) {

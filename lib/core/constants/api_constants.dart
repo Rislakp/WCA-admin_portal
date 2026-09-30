@@ -72,7 +72,9 @@ class ApiConstants {
   static String studentById(String id) => '$baseUrl/v1/students/$id';
   static String adminStudentById(String id) => '$baseUrl/admin/students/$id';
   static String adminStudentAvatar(String id) => '$baseUrl/admin/students/${id.trim()}/avatar';
-  static String adminStudentApprove(String id) => '$baseUrl/v1/admin/students/${id.trim()}/approve';
+  static String adminStudentApprove(String id) => '$baseUrl/admin/students/${id.trim()}/approve';
+  static String adminStudentReject(String id) => '$baseUrl/admin/students/${id.trim()}/reject';
+  static String get adminStudentsExport => '$baseUrl/admin/students/export';
 
   /// Unani Exam Endpoints
   static String get unaniExams => '$baseUrl/unani-exams';

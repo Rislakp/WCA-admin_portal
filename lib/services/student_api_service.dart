@@ -135,6 +135,7 @@ class StudentApiService {
       PerfLogger.logApi('GET', url.toString(), stopwatch.elapsed, statusCode: response.statusCode);
 
       if (response.statusCode == 200) {
+        debugPrint('STUDENT LIST REFRESH RESPONSE: 200');
         final Map<String, dynamic> responseData = json.decode(response.body);
 
         List<dynamic> studentList = [];
@@ -195,6 +196,86 @@ class StudentApiService {
       debugPrint('Error in fetchStudents: $e');
       rethrow;
     }
+  }
+
+  /// Fetches full student details (including stats and attendedExams) by ID
+  /// via GET /api/admin/students/:id
+  Future<StudentModel?> getStudentById(String studentId) async {
+    final cleanId = studentId.trim();
+    if (cleanId.isEmpty) return null;
+
+    final url = Uri.parse(ApiConstants.adminStudentById(cleanId));
+    try {
+      final headers = await _getHeaders();
+      final response = await http.get(url, headers: headers);
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> responseData = json.decode(response.body);
+        final dynamic studentJson =
+            responseData['data'] ?? responseData['student'];
+        if (studentJson is Map<String, dynamic>) {
+          return StudentModel.fromJson(studentJson);
+        }
+      } else if (response.statusCode == 401) {
+        await _handleUnauthorized(response);
+      }
+    } catch (e) {
+      debugPrint('[StudentApiService] getStudentById error: $e');
+    }
+    return null;
+  }
+
+  /// Creates a student account via admin endpoint POST /api/admin/students,
+  /// falling back to POST /api/auth/register if needed.
+  Future<StudentModel> createStudent({
+    required String name,
+    required String email,
+    required String password,
+    required String dateOfBirth,
+    required String contactNumber,
+    required String qualification,
+    required String course,
+  }) async {
+    final adminUrl = Uri.parse(_adminStudentsUrl);
+    final headers = await _getHeaders();
+    final body = json.encode({
+      'name': name.trim(),
+      'email': email.trim(),
+      'password': password,
+      'phone': contactNumber.trim(),
+      'contactNumber': contactNumber.trim(),
+      'course': course.trim(),
+      'qualification': qualification.trim(),
+      'dateOfBirth': dateOfBirth.trim(),
+    });
+
+    try {
+      final response = await http.post(adminUrl, headers: headers, body: body);
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        invalidateCache();
+        final Map<String, dynamic> responseData = json.decode(response.body);
+        final dynamic studentJson =
+            responseData['data'] ?? responseData['student'];
+        if (studentJson is Map<String, dynamic>) {
+          return StudentModel.fromJson(studentJson);
+        }
+      } else if (response.statusCode == 401) {
+        await _handleUnauthorized(response);
+      }
+    } catch (e) {
+      debugPrint(
+        '[StudentApiService] POST /api/admin/students error: $e, falling back to registerStudent',
+      );
+    }
+
+    return registerStudent(
+      name: name,
+      email: email,
+      password: password,
+      dateOfBirth: dateOfBirth,
+      contactNumber: contactNumber,
+      qualification: qualification,
+      course: course,
+    );
   }
 
   /// Registers a new student account via POST /api/auth/register.
@@ -307,6 +388,7 @@ class StudentApiService {
       final response = await http.delete(url, headers: headers);
 
       debugPrint('STATUS (DELETE Student): ${response.statusCode}');
+      debugPrint('DELETE RESPONSE: ${response.statusCode}');
 
       if (response.statusCode == 200 || response.statusCode == 204) {
         invalidateCache();
@@ -347,6 +429,7 @@ class StudentApiService {
         'name': student.name,
         'email': student.email,
         'phone': student.phone,
+        'contactNumber': student.phone,
         'course': student.course,
         'subscription': student.subscription,
         'status': student.status,
@@ -373,7 +456,8 @@ class StudentApiService {
     return student;
   }
 
-  /// Approves a student account matching the working rejection endpoint pattern.
+  /// Approves a student account via PUT /api/admin/students/:id/approve
+  /// with PATCH and PUT fallbacks.
   Future<StudentModel> approveStudent(String studentId) async {
     final cleanId = studentId.trim();
     if (cleanId.isEmpty) {
@@ -381,35 +465,37 @@ class StudentApiService {
     }
 
     final headers = await _getHeaders();
-    final String? token = headers['Authorization']?.replaceAll('Bearer ', '');
-    debugPrint("Admin Token Check: $token");
-
-    // Primary route: Same endpoint used by working reject process (PUT /api/admin/students/:id)
-    final primaryUrl = Uri.parse(ApiConstants.adminStudentById(cleanId));
-    // Dedicated approval route fallback (PUT /api/v1/admin/students/:id/approve)
     final approvalUrl = Uri.parse(ApiConstants.adminStudentApprove(cleanId));
+    final updateUrl = Uri.parse(ApiConstants.adminStudentById(cleanId));
 
-    debugPrint('API URL (PUT Approve Student): $primaryUrl');
+    debugPrint('API URL (PUT Approve Student): $approvalUrl');
 
     try {
-      final body = json.encode({
-        'status': 'active',
-        'accountStatus': 'Approved',
-        'isApproved': true,
-        'is_approved': true,
-      });
-
-      // Try primary student update route (proven working for rejection)
-      var response = await http.put(primaryUrl, headers: headers, body: body);
+      // 1. Try PUT /api/admin/students/:id/approve
+      var response = await http.put(
+        approvalUrl,
+        headers: headers,
+        body: json.encode({}),
+      );
       debugPrint('STATUS (PUT Student Approved): ${response.statusCode}');
 
-      // Fallback to dedicated approval endpoint if 404 or 405
+      // 2. Fallback to PATCH if 404 or 405
       if (response.statusCode == 404 || response.statusCode == 405) {
-        debugPrint('Retrying with Dedicated Approval Route: $approvalUrl');
-        response = await http.put(approvalUrl, headers: headers, body: body);
-        debugPrint(
-          'STATUS (Dedicated Approve Student): ${response.statusCode}',
+        response = await http.patch(
+          approvalUrl,
+          headers: headers,
+          body: json.encode({}),
         );
+      }
+
+      // 3. Fallback to PUT /api/admin/students/:id with active/approved payload
+      if (response.statusCode == 404 || response.statusCode == 405) {
+        final body = json.encode({
+          'status': 'Active',
+          'accountStatus': 'Approved',
+          'isApproved': true,
+        });
+        response = await http.put(updateUrl, headers: headers, body: body);
       }
 
       if (response.statusCode == 200 || response.statusCode == 201) {
@@ -452,6 +538,149 @@ class StudentApiService {
     );
   }
 
+  /// Rejects a student account via PUT /api/admin/students/:id/reject
+  /// with PATCH and PUT fallbacks.
+  Future<StudentModel> rejectStudent(
+    String studentId, {
+    String? reason,
+  }) async {
+    final cleanId = studentId.trim();
+    if (cleanId.isEmpty) {
+      throw Exception('Invalid student ID provided for rejection.');
+    }
+
+    final headers = await _getHeaders();
+    final rejectUrl = Uri.parse(ApiConstants.adminStudentReject(cleanId));
+    final updateUrl = Uri.parse(ApiConstants.adminStudentById(cleanId));
+    final body = json.encode({
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    });
+
+    debugPrint('API URL (PUT Reject Student): $rejectUrl');
+
+    try {
+      // 1. Try PUT /api/admin/students/:id/reject
+      var response = await http.put(rejectUrl, headers: headers, body: body);
+      debugPrint('STATUS (PUT Student Rejected): ${response.statusCode}');
+
+      // 2. Fallback to PATCH if 404 or 405
+      if (response.statusCode == 404 || response.statusCode == 405) {
+        response = await http.patch(rejectUrl, headers: headers, body: body);
+      }
+
+      // 3. Fallback to PUT /api/admin/students/:id with inactive/rejected payload
+      if (response.statusCode == 404 || response.statusCode == 405) {
+        final fallbackBody = json.encode({
+          'status': 'Inactive',
+          'accountStatus': 'Rejected',
+          'isApproved': false,
+        });
+        response = await http.put(
+          updateUrl,
+          headers: headers,
+          body: fallbackBody,
+        );
+      }
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        invalidateCache();
+        final Map<String, dynamic> responseData = json.decode(response.body);
+        final dynamic studentJson =
+            responseData['student'] ??
+            responseData['data']?['student'] ??
+            responseData['data'];
+        if (studentJson is Map<String, dynamic>) {
+          return StudentModel.fromJson(studentJson);
+        }
+      } else if (response.statusCode == 401) {
+        await _handleUnauthorized(response);
+      } else {
+        String errorMessage =
+            'Failed to reject student (Status: ${response.statusCode})';
+        try {
+          final Map<String, dynamic> errorData = json.decode(response.body);
+          errorMessage =
+              errorData['message'] ?? errorData['error'] ?? errorMessage;
+        } catch (_) {}
+        throw Exception(errorMessage);
+      }
+    } on Exception {
+      rethrow;
+    } catch (e) {
+      debugPrint('StudentApiService.rejectStudent error: $e');
+      throw Exception('Unable to reach server to reject student account.');
+    }
+
+    return StudentModel(
+      id: cleanId,
+      name: '',
+      email: '',
+      phone: '',
+      isApproved: false,
+      accountStatus: 'Rejected',
+      status: 'Inactive',
+    );
+  }
+
+  /// Fetches exported student list from GET /api/admin/students/export.
+  /// If the backend returns JSON, parses and returns the StudentModel list.
+  Future<List<StudentModel>> fetchExportStudents({
+    String? search,
+    String? course,
+    String? status,
+  }) async {
+    final Map<String, String> queryParams = {};
+    if (search != null && search.trim().isNotEmpty) {
+      queryParams['search'] = search.trim();
+    }
+    if (course != null &&
+        course.trim().isNotEmpty &&
+        course != 'All' &&
+        course != 'All Courses') {
+      queryParams['course'] = course.trim();
+    }
+    if (status != null &&
+        status.trim().isNotEmpty &&
+        status != 'All' &&
+        status != 'All Status') {
+      queryParams['status'] = status.trim();
+    }
+
+    final baseUri = Uri.parse(ApiConstants.adminStudentsExport);
+    final url = Uri(
+      scheme: baseUri.scheme,
+      host: baseUri.host,
+      port: baseUri.hasPort ? baseUri.port : null,
+      path: baseUri.path,
+      queryParameters: queryParams.isNotEmpty ? queryParams : null,
+    );
+
+    try {
+      final headers = await _getHeaders();
+      final response = await http.get(url, headers: headers);
+      if (response.statusCode == 200) {
+        final decoded = json.decode(response.body);
+        List<dynamic> list = [];
+        if (decoded is Map<String, dynamic>) {
+          if (decoded['data'] is List) {
+            list = decoded['data'] as List<dynamic>;
+          } else if (decoded['students'] is List) {
+            list = decoded['students'] as List<dynamic>;
+          }
+        } else if (decoded is List) {
+          list = decoded;
+        }
+        return list
+            .whereType<Map<String, dynamic>>()
+            .map((item) => StudentModel.fromJson(item))
+            .toList();
+      }
+    } catch (e) {
+      debugPrint('StudentApiService.fetchExportStudents error: $e');
+    }
+    return [];
+  }
+
   /// Exports student records as file bytes from GET /api/admin/students/export
   Future<List<int>> exportStudentsBytes({
     String? search,
@@ -475,7 +704,7 @@ class StudentApiService {
       queryParams['status'] = status.trim();
     }
 
-    final baseUri = Uri.parse('$_adminStudentsUrl/export');
+    final baseUri = Uri.parse(ApiConstants.adminStudentsExport);
     final url = Uri(
       scheme: baseUri.scheme,
       host: baseUri.host,

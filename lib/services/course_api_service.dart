@@ -606,7 +606,9 @@ class CourseApiService {
   }
 
   Future<List<CourseModel>> _getCoursesInternal() async {
-    final url = Uri.parse(_baseUrl);
+    final url = Uri.parse(_baseUrl).replace(
+      queryParameters: {'page': '1', 'limit': '20'},
+    );
     final headers = await _getAuthHeaders();
     _logRequest('GET', url.toString(), headers: headers);
 
@@ -1610,7 +1612,9 @@ class CourseApiService {
 
   Future<List<LiveRecordModel>> _loadLiveRecordsInternal() async {
     final headers = await _getAuthHeaders();
-    final url = ApiConstants.liveRecordings;
+    final url = Uri.parse(ApiConstants.liveRecordings).replace(
+      queryParameters: {'page': '1', 'limit': '20'},
+    ).toString();
     _logRequest('GET LiveRecords', url, headers: headers);
 
     try {

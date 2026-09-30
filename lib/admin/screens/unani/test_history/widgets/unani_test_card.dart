@@ -121,20 +121,8 @@ class UnaniTestCard extends StatelessWidget {
                   ),
                 );
 
-                final rankButton = OutlinedButton.icon(
+                final rankButtonWidget = OutlinedButton(
                   onPressed: onRank,
-                  icon: const Icon(
-                    Icons.emoji_events_outlined,
-                    size: 16,
-                    color: unaniPrimaryColor,
-                  ),
-                  label: const Text(
-                    'Rank',
-                    style: TextStyle(
-                      color: unaniPrimaryColor,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: unaniPrimaryColor,
                     side: const BorderSide(color: unaniPrimaryColor, width: 1.5),
@@ -142,28 +130,49 @@ class UnaniTestCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
+                      horizontal: 14,
                       vertical: 9,
                     ),
                   ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.emoji_events_outlined,
+                        size: 16,
+                        color: unaniPrimaryColor,
+                      ),
+                      SizedBox(width: 6),
+                      Text(
+                        'Rank',
+                        style: TextStyle(
+                          color: unaniPrimaryColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
                 );
 
-                // Action Column placing [ Rank ] directly BELOW [ View ] [ Delete ]
-                final actionColumn = Column(
-                  crossAxisAlignment: isNarrow ? CrossAxisAlignment.start : CrossAxisAlignment.end,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        viewButton,
-                        const SizedBox(width: 8),
-                        deleteButton,
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    // Rank button placed BELOW View/Delete
-                    rankButton,
-                  ],
+                // Right-aligned action Column: [ View ] [ Delete ] top, [ Rank ] bottom spanning full combined width
+                final actionColumn = IntrinsicWidth(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          viewButton,
+                          const SizedBox(width: 8),
+                          deleteButton,
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      rankButtonWidget,
+                    ],
+                  ),
                 );
 
                 if (isNarrow) {

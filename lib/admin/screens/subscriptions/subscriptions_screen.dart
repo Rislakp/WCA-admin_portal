@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/providers/subscription_plan_provider.dart';
-import 'package:homeopathy/admin/screens/live_classes/widgets/loading_widget.dart';
 import 'package:homeopathy/admin/screens/subscriptions/widgets/add_subscription_dialog.dart';
 import 'package:homeopathy/admin/screens/subscriptions/widgets/empty_subscription_widget.dart';
 import 'package:homeopathy/admin/screens/subscriptions/widgets/subscription_card.dart';
 import 'package:homeopathy/admin/screens/subscriptions/widgets/subscription_header.dart';
+import 'package:homeopathy/admin/widgets/common/app_shimmer.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 
@@ -68,10 +68,20 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
   }
 
   Widget _buildBody(SubscriptionPlanProvider provider, ScaffoldMessengerState messenger) {
-    if (provider.isLoading) {
-      return const LoadingWidget(
-        key: ValueKey('loading'),
-        message: 'Fetching subscription pricing tiers...',
+    if (provider.isLoading && provider.plans.isEmpty) {
+      return LayoutBuilder(
+        key: const ValueKey('loading'),
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth < 650
+              ? 1
+              : constraints.maxWidth < 1050
+              ? 2
+              : 3;
+          return AdminPlanGridShimmer(
+            crossAxisCount: columns,
+            itemCount: columns,
+          );
+        },
       );
     }
 

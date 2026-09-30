@@ -4,7 +4,7 @@ import 'utils/screen_recorder_helper.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../widgets/common/shimmer_loading_widgets.dart';
+import '../../widgets/common/app_shimmer.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:universal_html/html.dart' as html;
@@ -618,7 +618,7 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
 
   Widget _buildBody() {
     if (_isLoading) {
-      return ShimmerListBlock(itemCount: 8);
+      return const AdminCardListShimmer(itemCount: 6);
     }
 
     if (_errorMessage != null) {

@@ -29,6 +29,7 @@ class StudentProvider extends ChangeNotifier {
   Timer? _debounceTimer;
 
   final Set<String> _approvingStudentIds = {};
+  final Set<String> _deletingStudentIds = {};
 
   // Getters
   List<StudentModel> get students => _students;
@@ -46,6 +47,9 @@ class StudentProvider extends ChangeNotifier {
 
   /// Checks whether a specific student is currently undergoing approval API request.
   bool isStudentApproving(String id) => _approvingStudentIds.contains(id);
+
+  /// Checks whether a specific student is currently undergoing deletion API request.
+  bool isStudentDeleting(String id) => _deletingStudentIds.contains(id);
 
   bool _disposed = false;
   int _searchRequestId = 0;
@@ -168,8 +172,8 @@ class StudentProvider extends ChangeNotifier {
       _errorMessage = null;
       notifyListeners();
 
-      // Calls your api service to execute the POST /api/auth/register request
-      final newStudent = await _apiService.registerStudent(
+      // Calls admin create endpoint (POST /api/admin/students with fallback to /api/auth/register)
+      final newStudent = await _apiService.createStudent(
         name: name,
         email: email,
         password: password,
@@ -234,6 +238,16 @@ class StudentProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Fetches single student details (including attended exams and stats) from backend.
+  Future<StudentModel?> getStudentDetails(String studentId) async {
+    try {
+      return await _apiService.getStudentById(studentId);
+    } catch (e) {
+      debugPrint('Error getting student details: $e');
+      return null;
+    }
+  }
+
   /// Edit student locally and persist via API.
   Future<void> editStudent(StudentModel updatedStudent) async {
     final index = _students.indexWhere((s) => s.id == updatedStudent.id);
@@ -284,23 +298,95 @@ class StudentProvider extends ChangeNotifier {
     }
   }
 
-  /// Rejects a student and updates list view & backend API.
-  Future<void> rejectStudent(StudentModel student) async {
-    final updated = student.copyWith(status: 'Rejected');
-    await editStudent(updated);
+  /// Rejects a student account via backend API (PUT /api/admin/students/:id/reject)
+  /// and updates list view & state instantly.
+  Future<void> rejectStudent(StudentModel student, {String? reason}) async {
+    final studentId = student.id;
+    if (studentId.isEmpty) return;
+
+    _approvingStudentIds.add(studentId);
+    notifyListeners();
+
+    try {
+      final updatedStudent = await _apiService.rejectStudent(
+        studentId,
+        reason: reason,
+      );
+
+      final index = _students.indexWhere((s) => s.id == studentId);
+      if (index != -1) {
+        _students[index] = _students[index].copyWith(
+          isApproved: false,
+          accountStatus: 'Rejected',
+          status: 'Inactive',
+          name: updatedStudent.name.isNotEmpty
+              ? updatedStudent.name
+              : _students[index].name,
+          email: updatedStudent.email.isNotEmpty
+              ? updatedStudent.email
+              : _students[index].email,
+        );
+      } else {
+        await fetchStudents(showLoading: false);
+      }
+    } catch (e) {
+      debugPrint('Error rejecting student $studentId: $e');
+      rethrow;
+    } finally {
+      _approvingStudentIds.remove(studentId);
+      notifyListeners();
+    }
   }
 
   /// Permanently delete student via API and refresh the list upon success.
   Future<bool> deleteStudent(String id) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return false;
+
+    // Prevent double-delete / duplicate in-flight requests
+    if (_deletingStudentIds.contains(cleanId)) {
+      debugPrint('[StudentProvider] Delete already in progress for $cleanId');
+      return false;
+    }
+
+    _deletingStudentIds.add(cleanId);
+    debugPrint('DELETE START: $cleanId');
+    notifyListeners();
+
     try {
       _isLoading = true;
       _errorMessage = null;
-      notifyListeners();
 
-      final bool success = await _apiService.deleteStudent(id);
+      final bool success = await _apiService.deleteStudent(cleanId);
       if (success) {
-        // Refresh student list from API to reflect the deletion
-        await fetchStudents(showLoading: false);
+        debugPrint('DELETE SUCCESS: $cleanId');
+
+        // Immediately mutate provider state to remove the student from local list
+        _students.removeWhere((s) => s.id == cleanId);
+        if (_totalStudents > 0) {
+          _totalStudents--;
+        }
+
+        // Adjust pagination page if needed
+        final effectiveTotal = _totalStudents;
+        final newTotalPages =
+            effectiveTotal > 0 ? (effectiveTotal / _pageSize).ceil() : 1;
+        _totalPages = newTotalPages;
+
+        int targetPage = _currentPage;
+        if (targetPage > newTotalPages) {
+          targetPage = newTotalPages;
+        }
+        if (_students.isEmpty && targetPage > 1) {
+          targetPage = targetPage - 1;
+        }
+        _currentPage = targetPage;
+        notifyListeners();
+
+        // Refresh student list from server exactly once with force: true
+        debugPrint('STUDENT LIST REFRESH START');
+        await fetchStudents(showLoading: false, page: targetPage, force: true);
+        debugPrint('STUDENT LIST UPDATED: ${_students.length}');
       }
       return success;
     } catch (e) {
@@ -308,31 +394,32 @@ class StudentProvider extends ChangeNotifier {
       _errorMessage = e.toString().replaceAll('Exception: ', '');
       rethrow;
     } finally {
+      _deletingStudentIds.remove(cleanId);
       _isLoading = false;
       notifyListeners();
     }
   }
 
   /// Handles exporting student records: calls backend endpoint /api/admin/students/export,
-  /// falls back to generating a formatted CSV from current filtered list,
-  /// and downloads directly to the admin's device via browser file stream.
+  /// parses full export dataset, generates a clean CSV, and downloads directly to the device.
   Future<void> exportStudentsData(BuildContext context) async {
     if (_isExporting) return;
     _isExporting = true;
     notifyListeners();
 
     try {
-      List<int> bytes = await _apiService.exportStudentsBytes(
+      // 1. Fetch complete filtered data from backend export endpoint
+      final exportedStudents = await _apiService.fetchExportStudents(
         search: _searchQuery,
         course: _selectedCourse,
         status: _selectedStatus,
       );
 
-      // Fallback: If backend stream is empty, generate CSV dynamically from current loaded list
-      if (bytes.isEmpty) {
-        final csvContent = _generateCsvContent(_students);
-        bytes = utf8.encode(csvContent);
-      }
+      // 2. Fall back to current list if export returned empty
+      final listToExport =
+          exportedStudents.isNotEmpty ? exportedStudents : _students;
+      final csvContent = _generateCsvContent(listToExport);
+      final bytes = utf8.encode(csvContent);
 
       final now = DateTime.now();
       final dateStr =

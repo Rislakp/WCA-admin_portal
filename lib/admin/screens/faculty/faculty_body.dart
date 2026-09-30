@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../widgets/common/shimmer_loading_widgets.dart';
+import '../../widgets/common/app_shimmer.dart';
 import '../../../admin/theme/admin_colors.dart';
 import '../../../responsive/extensions.dart';
 import 'provider/faculty_provider.dart';
 import 'model/faculty_model.dart';
+import 'utils/faculty_trace.dart';
 import 'widgets/search_filter_bar.dart';
 import 'widgets/faculty_table.dart';
 import 'widgets/add_edit_faculty_dialog.dart';
@@ -47,7 +48,9 @@ class FacultyBody extends StatelessWidget {
     BuildContext context,
     FacultyModel faculty,
   ) async {
+    traceFacultyObject('[FACULTY TRACE 002] EDIT CLICK', faculty);
     final provider = context.read<FacultyProvider>();
+    traceFacultyObject('[FACULTY TRACE 002] BEFORE DIALOG CONSTRUCTION', faculty);
     final FacultyModel? result = await showDialog<FacultyModel>(
       context: context,
       builder: (dialogContext) => ChangeNotifierProvider.value(
@@ -173,7 +176,13 @@ class FacultyBody extends StatelessWidget {
     final textMutedColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280);
 
     if (provider.isLoading && provider.facultyList.isEmpty) {
-      return ShimmerListBlock(itemCount: 8);
+      return const AdminTableShimmer(
+        columns: [
+          'Profile', 'Name', 'Email', 'Phone', 'Department / Subject',
+          'Role / Access', 'Status', 'Actions',
+        ],
+        rowCount: 8,
+      );
     }
 
     if (provider.errorMessage != null && provider.facultyList.isEmpty) {
