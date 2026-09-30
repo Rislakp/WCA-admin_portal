@@ -26,7 +26,7 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
   final List<String> _statuses = [
     'All Status',
     'Active',
-    
+    'Pending',
     'Expired',
     'Inactive',
   ];
