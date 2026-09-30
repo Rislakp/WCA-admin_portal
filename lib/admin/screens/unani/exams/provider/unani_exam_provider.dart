@@ -557,6 +557,7 @@ class UnaniExamProvider extends ChangeNotifier {
         'marksPerQuestion': _marksPerQuestion,
         'negativeMark': _negativeMarks,
         'durationMinutes': _durationMinutes,
+        'totalQuestions': _questions.length,
         'courseId': 'unani',
         'examType': 'grand_mock_test',
         'status': _status,
@@ -724,3 +725,5 @@ class UnaniExamProvider extends ChangeNotifier {
     notifyListeners();
   }
 }
+
+

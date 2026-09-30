@@ -4,6 +4,7 @@ import 'package:homeopathy/admin/providers/video_provider.dart';
 import 'package:homeopathy/admin/providers/course_management_provider.dart';
 import 'package:homeopathy/admin/providers/live_class_provider.dart';
 import 'package:homeopathy/admin/providers/subscription_plan_provider.dart';
+import 'package:homeopathy/admin/screens/unani/subscriptions/provider/unani_subscription_provider.dart';
 import 'package:homeopathy/admin/screens/auth/login/screen/admin_login_screen.dart';
 import 'package:homeopathy/admin/screens/auth/provider/auth_provider.dart';
 import 'package:homeopathy/admin/screens/grandmocktest/provider/test_provider.dart';
@@ -31,6 +32,7 @@ class WhiteCoatAdminPortal extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => VideoProvider()),
         ChangeNotifierProvider(create: (_) => LiveClassProvider()),
         ChangeNotifierProvider(create: (_) => SubscriptionPlanProvider()),
+        ChangeNotifierProvider(create: (_) => UnaniSubscriptionProvider()),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => GrandMockProvider()),
         ChangeNotifierProvider(create: (_) => TestHistoryProvider()),
@@ -114,3 +116,4 @@ class WhiteCoatAdminPortal extends StatelessWidget {
     );
   }
 }
+
