@@ -16,6 +16,7 @@ import 'widgets/responsive/responsive_layout.dart';
 
 import 'screens/unani/exams/unani_exams_screen.dart';
 import 'screens/unani/test_history/unani_test_history_screen.dart';
+import 'screens/unani/subscriptions/unani_subscription_screen.dart';
 
 class AdminShellLayout extends StatelessWidget {
   const AdminShellLayout({super.key});
@@ -124,9 +125,12 @@ class AdminShellLayout extends StatelessWidget {
         return const UnaniExamsScreen();
       case AdminMenuItem.unaniTestHistory:
         return const UnaniTestHistoryScreen();
+      case AdminMenuItem.unaniSubscriptions:
+        return const UnaniSubscriptionPlansScreen();
       
     }
 
     
   }
 }
+

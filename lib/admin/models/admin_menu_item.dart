@@ -24,7 +24,8 @@ enum AdminMenuItem {
 
   // UNANI
   unaniExams(AdminMenuSection.unani, 'Exams', Icons.assignment_outlined),
-  unaniTestHistory(AdminMenuSection.unani, 'Test History', Icons.history_rounded);
+  unaniTestHistory(AdminMenuSection.unani, 'Test History', Icons.history_rounded),
+  unaniSubscriptions(AdminMenuSection.unani, 'Subscription Plans', Icons.card_membership_rounded);
 
   final AdminMenuSection section;
   final String label;
@@ -32,3 +33,4 @@ enum AdminMenuItem {
 
   const AdminMenuItem(this.section, this.label, this.icon);
 }
+
