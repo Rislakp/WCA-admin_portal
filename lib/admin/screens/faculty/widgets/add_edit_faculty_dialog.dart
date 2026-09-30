@@ -1,10 +1,12 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../../../admin/theme/admin_colors.dart';
+import '../../../../services/cloudinary_upload_service.dart';
 import '../model/faculty_model.dart';
 import '../provider/faculty_provider.dart';
+import '../services/faculty_image_update_flow.dart';
+import '../utils/faculty_trace.dart';
 
 class AddEditFacultyDialog extends StatefulWidget {
   final FacultyModel? faculty;
@@ -33,8 +35,7 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
   String _selectedStatus = 'Active';
   bool _isLoading = false;
 
-  Uint8List? _selectedImageBytes;
-  String? _selectedProfileImageUrl;
+  late FacultyImageEditDraft _imageDraft;
 
   final List<String> _roles = [
     'Senior Professor',
@@ -50,6 +51,20 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
   void initState() {
     super.initState();
     final item = widget.faculty;
+    final existingAvatarUrl = item?.profileImage?.trim();
+    if (item != null) {
+      traceFacultyObject('[FACULTY TRACE 003] DIALOG', item);
+      debugPrint('[FACULTY TRACE 003] widget.faculty.fullName=<not defined; use name>');
+      debugPrint('[FACULTY TRACE 003] widget.faculty.avatarUrl=<not defined; use profileImage>');
+    } else {
+      debugPrint('[FACULTY TRACE 003] widget.faculty is null (add dialog)');
+    }
+    _imageDraft = FacultyImageEditDraft(
+      avatarUrl: existingAvatarUrl?.isNotEmpty == true ? existingAvatarUrl : null,
+    );
+    debugPrint('[FACULTY TRACE 004] existingAvatarUrl=${describeFacultyTraceValue(_imageDraft.avatarUrl)}');
+    debugPrint('[FACULTY TRACE 004] selectedFile=${_imageDraft.selectedFile?.name}');
+    debugPrint('[FACULTY TRACE 004] removeAvatar=${_imageDraft.avatarUrl?.isEmpty == true}');
     _nameController = TextEditingController(text: item?.name ?? '');
     _emailController = TextEditingController(text: item?.email ?? '');
     _phoneController = TextEditingController(text: item?.phone ?? '');
@@ -59,9 +74,6 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
     if (item != null) {
       if (_roles.contains(item.role)) _selectedRole = item.role;
       if (_statuses.contains(item.status)) _selectedStatus = item.status;
-      if (item.profileImage != null && item.profileImage!.trim().isNotEmpty) {
-        _selectedProfileImageUrl = item.profileImage;
-      }
     }
 
     _nameController.addListener(() {
@@ -78,14 +90,13 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
 
       if (result != null && result.files.isNotEmpty) {
         final file = result.files.first;
-        if (file.bytes != null) {
-          final extension = file.extension ?? 'png';
-          final base64String = 'data:image/$extension;base64,${base64Encode(file.bytes!)}';
-          setState(() {
-            _selectedImageBytes = file.bytes;
-            _selectedProfileImageUrl = base64String;
-          });
-        }
+        setState(() {
+          _imageDraft.select(file);
+        });
+        debugPrint('[FACULTY IMAGE] selectedFile assigned: ${file.name} (${file.size} bytes)');
+        debugPrint('[FACULTY IMAGE] hasNewImage=${_imageDraft.selectedFile != null}');
+        debugPrint('[FACULTY IMAGE] draft.file=${_imageDraft.selectedFile?.name}');
+        debugPrint('[FACULTY IMAGE] draft.avatarUrl=${_imageDraft.avatarUrl ?? '(none)'}');
       }
     } catch (e) {
       debugPrint('Error picking profile image: $e');
@@ -111,26 +122,92 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
   }
 
   Future<void> _save() async {
+    if (_isLoading) {
+      debugPrint('[FACULTY UPDATE] Duplicate save ignored while update is in progress');
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
 
     try {
+      final facultyId = widget.faculty?.id;
+      final facultyName = _nameController.text.trim();
+      debugPrint('[FACULTY UPDATE] START');
+      debugPrint('[FACULTY UPDATE] Faculty ID: ${facultyId ?? '(new faculty)'}');
+      debugPrint('[FACULTY UPDATE] Faculty name: $facultyName');
+      debugPrint('[FACULTY UPDATE] hasNewImage=${_imageDraft.selectedFile != null}');
+      debugPrint('[FACULTY IMAGE] Editing faculty: $facultyName');
+      debugPrint('[FACULTY IMAGE] Faculty ID: ${facultyId ?? '(new faculty)'}');
+      debugPrint('[FACULTY IMAGE] Existing avatarUrl: ${_imageDraft.avatarUrl ?? '(none)'}');
+
       final isEdit = widget.faculty != null;
       FacultyModel resultModel;
 
       if (isEdit) {
-        resultModel = await widget.facultyProvider.updateFaculty(
-          id: widget.faculty!.id,
-          fullName: _nameController.text.trim(),
-          email: _emailController.text.trim(),
-          phoneNumber: _phoneController.text.trim(),
-          department: _departmentController.text.trim(),
-          role: _selectedRole,
-          status: _selectedStatus,
-          qualification: _qualificationController.text.trim(),
-          profileImage: _selectedProfileImageUrl,
+        final selectedFile = _imageDraft.selectedFile;
+        if (selectedFile != null) {
+          debugPrint('[FACULTY UPDATE] save sees selectedFile=${selectedFile.name}');
+          debugPrint('[FACULTY UPDATE] File size: ${selectedFile.size}');
+        }
+        resultModel = await uploadAndUpdateFacultyImage(
+          facultyId: facultyId!,
+          selectedFile: selectedFile,
+          existingAvatarUrl: _imageDraft.avatarUrl,
+          upload: ({required file, required folder, required filenameOverride, required publicIdOverride}) async {
+            debugPrint('[FACULTY IMAGE] Upload asset identity: $publicIdOverride');
+            final asset = await CloudinaryUploadService.uploadFile(
+              file: file,
+              folder: folder,
+              resourceTypeOverride: 'image',
+              filenameOverride: filenameOverride,
+              publicIdOverride: publicIdOverride,
+            );
+            debugPrint('[FACULTY IMAGE] Cloudinary publicId: ${asset.publicId}');
+            debugPrint('[FACULTY IMAGE] Cloudinary secureUrl: ${asset.secureUrl}');
+            return asset;
+          },
+          update: ({required facultyId, required avatarUrl}) async {
+            if (!mounted) {
+              throw StateError('Faculty dialog closed before the update was sent.');
+            }
+            debugPrint('[FACULTY UPDATE] Starting API update');
+            debugPrint('[FACULTY IMAGE] Updating faculty ID: $facultyId');
+            debugPrint('[FACULTY IMAGE] avatarUrl sent: ${avatarUrl ?? '(unchanged/none)'}');
+            final updated = await widget.facultyProvider.updateFaculty(
+              id: facultyId,
+              fullName: _nameController.text.trim(),
+              email: _emailController.text.trim(),
+              phoneNumber: _phoneController.text.trim(),
+              department: _departmentController.text.trim(),
+              role: _selectedRole,
+              status: _selectedStatus,
+              qualification: _qualificationController.text.trim(),
+              profileImage: avatarUrl,
+            );
+            debugPrint('[FACULTY UPDATE] API update completed');
+            return updated;
+          },
         );
       } else {
+        var finalAvatarUrl = _imageDraft.avatarUrl;
+        if (_imageDraft.selectedFile != null) {
+          final selectedFile = _imageDraft.selectedFile!;
+          final uploadId = createFacultyImageUploadId('new');
+          final extension = selectedFile.name.contains('.')
+              ? '.${selectedFile.name.split('.').last}'
+              : '';
+          final asset = await CloudinaryUploadService.uploadFile(
+            file: selectedFile,
+            folder: 'homeopathy/faculty/avatars',
+            resourceTypeOverride: 'image',
+            filenameOverride: '$uploadId$extension',
+            publicIdOverride: uploadId,
+          );
+          finalAvatarUrl = asset.secureUrl.isNotEmpty ? asset.secureUrl : asset.url;
+          if (finalAvatarUrl.trim().isEmpty) {
+            throw StateError('Image upload did not return a usable URL.');
+          }
+        }
         resultModel = await widget.facultyProvider.createFaculty(
           fullName: _nameController.text.trim(),
           email: _emailController.text.trim(),
@@ -139,7 +216,7 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
           role: _selectedRole,
           status: _selectedStatus,
           qualification: _qualificationController.text.trim(),
-          profileImage: _selectedProfileImageUrl,
+          profileImage: finalAvatarUrl,
         );
       }
 
@@ -181,17 +258,17 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
     }
 
     ImageProvider? imageProvider;
-    if (_selectedImageBytes != null) {
-      imageProvider = MemoryImage(_selectedImageBytes!);
-    } else if (_selectedProfileImageUrl != null && _selectedProfileImageUrl!.isNotEmpty) {
-      if (_selectedProfileImageUrl!.startsWith('data:image')) {
+    if (_imageDraft.previewBytes != null) {
+      imageProvider = MemoryImage(_imageDraft.previewBytes!);
+    } else if (_imageDraft.avatarUrl != null && _imageDraft.avatarUrl!.isNotEmpty) {
+      if (_imageDraft.avatarUrl!.startsWith('data:image')) {
         try {
-          final base64Data = _selectedProfileImageUrl!.split(',').last;
+          final base64Data = _imageDraft.avatarUrl!.split(',').last;
           final bytes = base64Decode(base64Data);
           imageProvider = MemoryImage(bytes);
         } catch (_) {}
-      } else if (_selectedProfileImageUrl!.startsWith('http')) {
-        imageProvider = NetworkImage(_selectedProfileImageUrl!);
+      } else if (_imageDraft.avatarUrl!.startsWith('http')) {
+        imageProvider = NetworkImage(_imageDraft.avatarUrl!);
       }
     }
 
@@ -302,8 +379,7 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
                             ? null
                             : () {
                                 setState(() {
-                                  _selectedImageBytes = null;
-                                  _selectedProfileImageUrl = null;
+                                  _imageDraft.clear();
                                 });
                               },
                         icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFEF4444)),

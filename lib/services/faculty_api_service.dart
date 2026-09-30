@@ -6,12 +6,22 @@ import 'package:homeopathy/models/pagination_meta.dart';
 import 'package:homeopathy/utils/perf_logger.dart';
 import '../core/constants/api_constants.dart';
 import '../admin/screens/faculty/model/faculty_model.dart';
+import '../admin/screens/faculty/utils/faculty_trace.dart';
 
 class FacultyApiService {
+  FacultyApiService({
+    http.Client? client,
+    Future<String?> Function()? tokenProvider,
+  }) : _client = client,
+       _tokenProvider = tokenProvider;
+
+  final http.Client? _client;
+  final Future<String?> Function()? _tokenProvider;
+
   static String get _adminFacultyUrl => '${ApiConstants.baseUrl}/admin/faculty';
 
   Future<Map<String, String>> _getHeaders() async {
-    final token = await AuthService().getToken();
+    final token = await (_tokenProvider?.call() ?? AuthService().getToken());
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
@@ -48,7 +58,7 @@ class FacultyApiService {
       }
     }
 
-    if (_inFlightFetch.containsKey(cacheKey)) {
+    if (!forceRefresh && _inFlightFetch.containsKey(cacheKey)) {
       debugPrint('[FacultyApiService] Deduplicating in-flight fetchFaculty request: $cacheKey');
       return _inFlightFetch[cacheKey]!;
     }
@@ -64,11 +74,17 @@ class FacultyApiService {
     _inFlightFetch[cacheKey] = future;
     try {
       final result = await future;
-      _cache[cacheKey] = result;
-      _cacheTime[cacheKey] = DateTime.now();
+      // A forced refresh may have replaced this future while it was running.
+      // Older responses must not overwrite the newer result in the cache.
+      if (identical(_inFlightFetch[cacheKey], future)) {
+        _cache[cacheKey] = result;
+        _cacheTime[cacheKey] = DateTime.now();
+      }
       return result;
     } finally {
-      _inFlightFetch.remove(cacheKey);
+      if (identical(_inFlightFetch[cacheKey], future)) {
+        _inFlightFetch.remove(cacheKey);
+      }
     }
   }
 
@@ -106,7 +122,8 @@ class FacultyApiService {
     final stopwatch = Stopwatch()..start();
     try {
       final headers = await _getHeaders();
-      final response = await http.get(url, headers: headers).timeout(const Duration(seconds: 15));
+      final response = await (_client?.get(url, headers: headers) ?? http.get(url, headers: headers))
+          .timeout(const Duration(seconds: 15));
       stopwatch.stop();
       PerfLogger.logApi('GET', url.toString(), stopwatch.elapsed, statusCode: response.statusCode);
 
@@ -134,7 +151,21 @@ class FacultyApiService {
         }
 
         rawPagination ??= responseData['pagination'] ?? responseData['meta'];
-        final facultyList = list.map((item) => FacultyModel.fromJson(item as Map<String, dynamic>)).toList();
+        final facultyList = list.map((item) {
+          final json = item as Map<String, dynamic>;
+          final member = FacultyModel.fromJson(json);
+          if (member.id == '6ab235367673467c98bb3829' ||
+              member.id == '6ab0e514c4462b7d9aa36fbf') {
+            debugPrint('[FACULTY TRACE 001] API avatarUrl=${describeFacultyTraceValue(json['avatarUrl']?.toString())}');
+            traceFacultyObject('[FACULTY TRACE 001] MODEL', member);
+          }
+          return member;
+        }).toList();
+        for (final member in facultyList.where((member) =>
+            member.id == '6ab235367673467c98bb3829' ||
+            member.id == '6ab0e514c4462b7d9aa36fbf')) {
+          debugPrint('[FACULTY TRACE 001] model.profileImage=${describeFacultyTraceValue(member.profileImage)}');
+        }
         final pagination = PaginationMeta.fromJson(rawPagination, defaultLimit: limit, fallbackTotal: facultyList.length);
 
         return PaginatedResponse<FacultyModel>(
@@ -177,9 +208,7 @@ class FacultyApiService {
       'role': role,
       'status': status,
       'qualification': qualification,
-      if (profileImage != null) 'avatarUrl': profileImage,
-      if (profileImage != null) 'profileImage': profileImage,
-      if (profileImage != null) 'avatar': profileImage,
+      if (profileImage != null && profileImage.trim().isNotEmpty) 'avatarUrl': profileImage.trim(),
     });
 
     final response = await http.post(url, headers: headers, body: body);
@@ -253,19 +282,30 @@ class FacultyApiService {
       'role': role,
       'status': status,
       'qualification': qualification,
-      if (profileImage != null) 'avatarUrl': profileImage,
-      if (profileImage != null) 'profileImage': profileImage,
-      if (profileImage != null) 'avatar': profileImage,
+      if (profileImage != null) 'avatarUrl': profileImage.trim(),
     });
 
-    final response = await http.put(url, headers: headers, body: body);
+    final avatarForLog = profileImage == null
+        ? '(not supplied)'
+        : profileImage.length > 512
+            ? '${profileImage.substring(0, 80)}... (${profileImage.length} chars)'
+            : profileImage;
+    debugPrint('[FACULTY IMAGE] PUT ${url.toString()}');
+    debugPrint('[FACULTY IMAGE] PUT body facultyId=$id avatarUrl=$avatarForLog');
+    final stopwatch = Stopwatch()..start();
+    final response = await (_client?.put(url, headers: headers, body: body) ??
+        http.put(url, headers: headers, body: body));
+    stopwatch.stop();
+    debugPrint('[FACULTY IMAGE] PUT response status=${response.statusCode} time=${stopwatch.elapsedMilliseconds}ms');
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       invalidateCache();
       final decoded = json.decode(response.body);
       final item = decoded['data'] ?? decoded['faculty'] ?? decoded;
       if (item is Map<String, dynamic>) {
-        return FacultyModel.fromJson(item);
+        final returned = FacultyModel.fromJson(item);
+        debugPrint('[FACULTY IMAGE] PUT response ID=${returned.id}, avatarUrl=${returned.profileImage ?? '(none)'}');
+        return returned;
       }
       return FacultyModel(
         id: id,

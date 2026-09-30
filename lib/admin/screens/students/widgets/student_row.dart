@@ -49,6 +49,7 @@ class StudentRow {
     VoidCallback? onApprove,
     VoidCallback? onReject,
     bool isApproving = false,
+    bool isDeleting = false,
   }) {
     final avatarColor = getAvatarBgColor(student.name);
     final theme = Theme.of(context);
@@ -200,11 +201,13 @@ class StudentRow {
         // Actions
         DataCell(
           ActionButtons(
+            onViewPressed: onView,
             onEditPressed: onEdit,
             onDeletePressed: onDelete,
             onApprovePressed: onApprove,
             onRejectPressed: onReject,
             isApproving: isApproving,
+            isDeleting: isDeleting,
           ),
         ),
       ],

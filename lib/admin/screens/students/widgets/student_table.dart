@@ -72,6 +72,7 @@ class _StudentTableState extends State<StudentTable> {
         itemBuilder: (context, index) {
           final student = widget.students[index];
           final isApproving = studentProvider.isStudentApproving(student.id);
+          final isDeleting = studentProvider.isStudentDeleting(student.id);
           return StudentMobileCard(
             student: student,
             onView: widget.onView != null ? () => widget.onView!(student) : null,
@@ -80,6 +81,7 @@ class _StudentTableState extends State<StudentTable> {
             onApprove: widget.onApprove != null ? () => widget.onApprove!(student) : null,
             onReject: widget.onReject != null ? () => widget.onReject!(student) : null,
             isApproving: isApproving,
+            isDeleting: isDeleting,
           );
         },
       );
@@ -182,6 +184,7 @@ class _StudentTableState extends State<StudentTable> {
                             ],
                             rows: widget.students.map((student) {
                               final isApproving = studentProvider.isStudentApproving(student.id);
+                              final isDeleting = studentProvider.isStudentDeleting(student.id);
                               return StudentRow.buildDataRow(
                                 context,
                                 student,
@@ -191,6 +194,7 @@ class _StudentTableState extends State<StudentTable> {
                                 onApprove: widget.onApprove != null ? () => widget.onApprove!(student) : null,
                                 onReject: widget.onReject != null ? () => widget.onReject!(student) : null,
                                 isApproving: isApproving,
+                                isDeleting: isDeleting,
                               );
                             }).toList(),
                           ),

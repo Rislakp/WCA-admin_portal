@@ -1,10 +1,18 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../model/faculty_model.dart';
+import '../utils/faculty_trace.dart';
 import '../../../../services/faculty_api_service.dart';
 
 class FacultyProvider with ChangeNotifier {
-  final FacultyApiService _apiService = FacultyApiService();
+  FacultyProvider({
+    FacultyApiService? apiService,
+    bool fetchOnCreate = true,
+  }) : _apiService = apiService ?? FacultyApiService() {
+    if (fetchOnCreate) fetchFaculty();
+  }
+
+  final FacultyApiService _apiService;
 
   List<FacultyModel> _facultyList = [];
   List<FacultyModel> _allFacultyList = [];
@@ -39,10 +47,6 @@ class FacultyProvider with ChangeNotifier {
     }
   }
 
-  FacultyProvider() {
-    fetchFaculty();
-  }
-
   List<FacultyModel> get facultyList => _facultyList;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
@@ -62,14 +66,20 @@ class FacultyProvider with ChangeNotifier {
     if (!force && _allFacultyList.isNotEmpty && page == null && _inFlightFetch == null) {
       return Future.value();
     }
-    if (_inFlightFetch != null) {
+    if (!force && _inFlightFetch != null) {
       debugPrint('[FacultyProvider] Deduplicating in-flight fetchFaculty request');
       return _inFlightFetch!;
     }
-    _inFlightFetch = _fetchFacultyInternal(showLoading: showLoading, page: page).whenComplete(() {
-      _inFlightFetch = null;
+    late final Future<void> trackedFetch;
+    trackedFetch = _fetchFacultyInternal(
+      showLoading: showLoading,
+      page: page,
+      force: force,
+    ).whenComplete(() {
+      if (identical(_inFlightFetch, trackedFetch)) _inFlightFetch = null;
     });
-    return _inFlightFetch!;
+    _inFlightFetch = trackedFetch;
+    return trackedFetch;
   }
 
   int _searchRequestId = 0;
@@ -95,6 +105,7 @@ class FacultyProvider with ChangeNotifier {
         search: searchParam,
         department: deptParam,
         status: statusParam,
+        forceRefresh: force,
       );
 
       if (_disposed || currentRequestId != _searchRequestId) {
@@ -102,6 +113,11 @@ class FacultyProvider with ChangeNotifier {
       }
 
       _allFacultyList = res.data;
+      for (final member in _allFacultyList.where((member) =>
+          member.id == '6ab235367673467c98bb3829' ||
+          member.id == '6ab0e514c4462b7d9aa36fbf')) {
+        traceFacultyObject('[FACULTY TRACE 001] PROVIDER STORED', member);
+      }
       _currentPage = res.pagination.page;
       _pageSize = res.pagination.limit;
       _totalFaculty = res.pagination.total;

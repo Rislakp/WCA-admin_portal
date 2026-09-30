@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../admin/theme/admin_colors.dart';
 import '../../../../responsive/extensions.dart';
 import '../model/faculty_model.dart';
+import '../utils/faculty_trace.dart';
 import 'faculty_row.dart';
 import 'faculty_mobile_card.dart';
 
@@ -67,7 +68,10 @@ class _FacultyTableState extends State<FacultyTable> {
           return FacultyMobileCard(
             faculty: item,
             onView: () => widget.onView(item),
-            onEdit: () => widget.onEdit(item),
+            onEdit: () {
+              traceFacultyObject('[FACULTY TRACE 002] TABLE EDIT CALLBACK', item);
+              widget.onEdit(item);
+            },
             onDelete: () => widget.onDelete(item),
             onStatusTap: widget.onStatusTap != null ? () => widget.onStatusTap!(item) : null,
           );
@@ -178,7 +182,10 @@ class _FacultyTableState extends State<FacultyTable> {
                               context,
                               faculty,
                               onView: () => widget.onView(faculty),
-                              onEdit: () => widget.onEdit(faculty),
+                              onEdit: () {
+                                traceFacultyObject('[FACULTY TRACE 002] TABLE EDIT CALLBACK', faculty);
+                                widget.onEdit(faculty);
+                              },
                               onDelete: () => widget.onDelete(faculty),
                               onStatusTap: () {
                                 if (widget.onStatusTap != null) {

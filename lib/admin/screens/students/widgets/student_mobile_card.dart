@@ -13,6 +13,7 @@ class StudentMobileCard extends StatelessWidget {
   final VoidCallback? onApprove;
   final VoidCallback? onReject;
   final bool isApproving;
+  final bool isDeleting;
 
   const StudentMobileCard({
     super.key,
@@ -23,6 +24,7 @@ class StudentMobileCard extends StatelessWidget {
     this.onApprove,
     this.onReject,
     this.isApproving = false,
+    this.isDeleting = false,
   });
 
   static void _copyToClipboard(BuildContext context, String text, String label) {
@@ -164,11 +166,13 @@ class StudentMobileCard extends StatelessWidget {
                   ),
                 ),
                 ActionButtons(
+                  onViewPressed: onView,
                   onEditPressed: onEdit,
                   onDeletePressed: onDelete,
                   onApprovePressed: onApprove,
                   onRejectPressed: onReject,
                   isApproving: isApproving,
+                  isDeleting: isDeleting,
                 ),
               ],
             ),

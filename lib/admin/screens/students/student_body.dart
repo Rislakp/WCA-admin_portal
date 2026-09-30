@@ -74,6 +74,7 @@ class StudentBody extends StatelessWidget {
     final provider = context.read<StudentProvider>();
     final bool? confirm = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (dialogContext) => DeleteConfirmationDialog(
         studentName: student.name,
         onConfirm: () => provider.deleteStudent(student.id),

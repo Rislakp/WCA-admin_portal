@@ -974,9 +974,11 @@ class CloudinaryUploadService {
     required PlatformFile file,
     required String folder,
     String? resourceTypeOverride,
+    String? filenameOverride,
+    String? publicIdOverride,
     Function(double progress)? onProgress,
   }) async {
-    final fileName = file.name;
+    final fileName = filenameOverride ?? file.name;
     final ext = (fileName.contains('.') ? fileName.split('.').last : '').toLowerCase();
 
     // Cloudinary accepts any bytes for a raw upload. Reject an incorrectly
@@ -1014,6 +1016,9 @@ class CloudinaryUploadService {
       final request = http.MultipartRequest('POST', uploadUrl);
       request.fields['upload_preset'] = uploadPreset;
       request.fields['folder'] = folder;
+      if (publicIdOverride != null && publicIdOverride.trim().isNotEmpty) {
+        request.fields['public_id'] = publicIdOverride.trim();
+      }
 
       if (kIsWeb || file.bytes != null) {
         if (file.bytes != null) {
@@ -1089,6 +1094,10 @@ class CloudinaryUploadService {
         request.fields['folder'] = folder;
         request.fields['resourceType'] = resourceType;
         request.fields['resource_type'] = resourceType;
+        if (publicIdOverride != null && publicIdOverride.trim().isNotEmpty) {
+          request.fields['public_id'] = publicIdOverride.trim();
+          request.fields['publicId'] = publicIdOverride.trim();
+        }
 
         if (kIsWeb || file.bytes != null) {
           if (file.bytes == null) {

@@ -7,6 +7,7 @@ class ActionButtons extends StatelessWidget {
   final VoidCallback? onApprovePressed;
   final VoidCallback? onRejectPressed;
   final bool isApproving;
+  final bool isDeleting;
 
   const ActionButtons({
     super.key,
@@ -16,6 +17,7 @@ class ActionButtons extends StatelessWidget {
     this.onApprovePressed,
     this.onRejectPressed,
     this.isApproving = false,
+    this.isDeleting = false,
   });
 
   @override
@@ -74,13 +76,27 @@ class ActionButtons extends StatelessWidget {
           onPressed: onEditPressed,
         ),
         const SizedBox(width: 6),
-        _buildActionButton(
-          context: context,
-          icon: Icons.delete_outline_rounded,
-          color: const Color(0xFFEF4444), // Red
-          tooltip: 'Delete Student',
-          onPressed: onDeletePressed,
-        ),
+        if (isDeleting) ...[
+          Container(
+            padding: const EdgeInsets.all(7.0),
+            child: const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.2,
+                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFEF4444)),
+              ),
+            ),
+          ),
+        ] else ...[
+          _buildActionButton(
+            context: context,
+            icon: Icons.delete_outline_rounded,
+            color: const Color(0xFFEF4444), // Red
+            tooltip: 'Delete Student',
+            onPressed: onDeletePressed,
+          ),
+        ],
       ],
     );
   }

@@ -21,6 +21,7 @@ class _DeleteConfirmationDialogState extends State<DeleteConfirmationDialog> {
   String? _errorMessage;
 
   Future<void> _handleDelete() async {
+    if (_isDeleting) return;
     if (widget.onConfirm != null) {
       setState(() {
         _isDeleting = true;

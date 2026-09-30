@@ -5,6 +5,7 @@ import '../../../admin/theme/admin_colors.dart';
 import '../../../responsive/extensions.dart';
 import 'provider/faculty_provider.dart';
 import 'model/faculty_model.dart';
+import 'utils/faculty_trace.dart';
 import 'widgets/search_filter_bar.dart';
 import 'widgets/faculty_table.dart';
 import 'widgets/add_edit_faculty_dialog.dart';
@@ -47,7 +48,9 @@ class FacultyBody extends StatelessWidget {
     BuildContext context,
     FacultyModel faculty,
   ) async {
+    traceFacultyObject('[FACULTY TRACE 002] EDIT CLICK', faculty);
     final provider = context.read<FacultyProvider>();
+    traceFacultyObject('[FACULTY TRACE 002] BEFORE DIALOG CONSTRUCTION', faculty);
     final FacultyModel? result = await showDialog<FacultyModel>(
       context: context,
       builder: (dialogContext) => ChangeNotifierProvider.value(
