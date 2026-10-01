@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/service/course/course_api_service.dart';
 import 'package:homeopathy/services/cloudinary_upload_service.dart';
+import 'package:homeopathy/services/s3_media_upload_service.dart';
+import 'package:dio/dio.dart';
 import 'package:homeopathy/utils/app_colors.dart';
 import 'package:universal_html/html.dart' as html;
 import '../course_content_screen.dart';
@@ -75,6 +77,8 @@ class LessonAttachmentItem {
   String? publicId;
   String? secureUrl;
   String? resourceType;
+  Map<String, dynamic>? s3Metadata;
+  CancelToken? s3CancelToken;
   bool isUploaded;
   bool isUploading;
 
@@ -99,6 +103,7 @@ class LessonAttachmentItem {
     this.publicId,
     this.secureUrl,
     this.resourceType,
+    this.s3Metadata,
     this.isUploaded = false,
     this.isUploading = false,
     this.uploadState = VideoUploadState.selected,
@@ -245,10 +250,24 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       String? publicId;
       String? secureUrl;
       String? resType;
+      Map<String, dynamic>? storageMetadata;
       if (item is Map) {
         publicId = (item['public_id'] ?? item['publicId'])?.toString();
         secureUrl = (item['secure_url'] ?? item['secureUrl'] ?? item['url'])?.toString();
         resType = (item['resource_type'] ?? item['resourceType'])?.toString();
+        final provider = (item['storageProvider'] ?? item['storage_provider'])?.toString();
+        final s3Key = (item['s3Key'] ?? item['key'])?.toString();
+        if (provider == 's3' || (s3Key != null && s3Key.isNotEmpty)) {
+          storageMetadata = {
+            'storageProvider': 's3',
+            if (s3Key != null && s3Key.isNotEmpty) 's3Key': s3Key,
+            if (resType != null) 'resourceType': resType,
+            if (secureUrl != null && secureUrl.isNotEmpty) 'secureUrl': secureUrl,
+            if (item['url'] != null) 'url': item['url'],
+            if (item['fileName'] != null) 'fileName': item['fileName'],
+            if (item['contentType'] != null) 'contentType': item['contentType'],
+          };
+        }
         if (secureUrl != null && secureUrl.isNotEmpty) {
           final parsed = CloudinaryUploadService.parseCloudinaryUrl(secureUrl);
           if (publicId == null || publicId.isEmpty) {
@@ -283,6 +302,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           publicId: publicId,
           secureUrl: secureUrl,
           resourceType: resType,
+          s3Metadata: storageMetadata,
           isUploaded: secureUrl != null && secureUrl.isNotEmpty,
         ));
       }
@@ -483,6 +503,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
 
     final cancelToken = CloudinaryCancelToken();
     item.cancelToken = cancelToken;
+    final s3Cancel = CancelToken();
+    item.s3CancelToken = s3Cancel;
 
     if (mounted) {
       setState(() {
@@ -493,17 +515,14 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     try {
       debugPrint('[AddLessonDialog] Starting direct signed video upload for ${file.name} (${file.size} bytes)');
 
-      final metadata = await CloudinaryUploadService.uploadVideoDirectSigned(
+      final metadata = await S3MediaUploadService.instance.uploadVideo(
         file: file,
-        folder: 'homeopathy-media/videos',
-        cancelToken: cancelToken,
+        cancelToken: s3Cancel,
         onProgress: (progress) {
           if (mounted) {
             setState(() {
-              item.uploadPercent = progress.percent;
-              item.bytesUploaded = progress.bytesUploaded;
-              item.uploadSpeedBytesPerSec = progress.speedBytesPerSec;
-              item.etaSeconds = progress.etaSeconds;
+              item.uploadPercent = progress * 100;
+              item.bytesUploaded = (file.size * progress).round();
             });
           }
         },
@@ -528,10 +547,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         // State 3: Ready
         if (mounted && !cancelToken.isCancelled) {
           setState(() {
-            item.videoMetadata = metadata;
-            item.publicId = metadata.videoPublicId;
-            item.secureUrl = metadata.videoUrl;
-            item.resourceType = metadata.videoResourceType;
+            item.s3Metadata = metadata;
+            item.secureUrl = (metadata['secureUrl'] ?? metadata['url'])?.toString();
+            item.resourceType = 'video';
             item.isUploaded = true;
             item.isUploading = false;
             item.localPath = null;
@@ -552,7 +570,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           );
         }
       }
-      debugPrint('[AddLessonDialog] Direct signed upload completed: ${metadata.videoUrl}');
+      debugPrint('[AddLessonDialog] S3 multipart video upload completed.');
     } catch (e) {
       debugPrint('[AddLessonDialog] Direct signed upload error for ${item.name}: $e');
       if (mounted) {
@@ -578,6 +596,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     if (item.cancelToken != null && !item.cancelToken!.isCancelled) {
       item.cancelToken!.cancel();
     }
+    item.s3CancelToken?.cancel('Upload cancelled');
     setState(() {
       item.isUploading = false;
       item.uploadState = VideoUploadState.cancelled;
@@ -617,20 +636,33 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'].contains(ext);
       final isPdf = ext == 'pdf';
       final isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].contains(ext);
-      final asset = await CloudinaryUploadService.uploadFile(
-        file: file,
-        folder: folder,
-        resourceTypeOverride: isVideo
-            ? 'video'
-            : (isPdf || isImage)
-            ? 'image'
-            : 'raw',
-      );
+      final Map<String, dynamic> metadata;
+      if (!isVideo && !isPdf && !isImage) {
+        final legacy = await CloudinaryUploadService.uploadFile(file: file, folder: folder, resourceTypeOverride: 'raw');
+        metadata = {
+          'url': legacy.url, 'secureUrl': legacy.secureUrl, 'title': file.name,
+          'fileName': file.name, 'resourceType': legacy.resourceType,
+          'resource_type': legacy.resourceType, 'public_id': legacy.publicId,
+          'storageProvider': 'cloudinary',
+        };
+      } else {
+        metadata = isVideo
+            ? await S3MediaUploadService.instance.uploadVideo(
+                file: file,
+                onProgress: (progress) { if (mounted) setState(() => item.uploadPercent = progress * 100); },
+              )
+            : await S3MediaUploadService.instance.uploadObject(
+                file: file,
+                resourceType: isPdf ? 'pdf' : 'image',
+                onProgress: (progress) { if (mounted) setState(() => item.uploadPercent = progress * 100); },
+              );
+      }
       if (mounted) {
         setState(() {
-          item.publicId = asset.publicId;
-          item.secureUrl = asset.secureUrl;
-          item.resourceType = asset.resourceType;
+          if (metadata['storageProvider'] == 's3') item.s3Metadata = metadata;
+          if (metadata['public_id'] != null) item.publicId = metadata['public_id'].toString();
+          item.secureUrl = (metadata['secureUrl'] ?? metadata['url'])?.toString();
+          item.resourceType = metadata['resourceType']?.toString();
           item.isUploaded = true;
           item.isUploading = false;
           _isUploading = _attachments.any((a) => a.isUploading) ||
@@ -642,7 +674,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           ScaffoldMessenger.of(context).hideCurrentSnackBar();
         }
       }
-      debugPrint("Uploaded to Cloudinary: ${item.name} -> ${item.secureUrl} (id: ${item.publicId})");
+      debugPrint("Uploaded media to S3: ${item.name}");
     } catch (e) {
       debugPrint("Cloudinary upload error for ${item.name}: $e");
       if (mounted) {
@@ -678,7 +710,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         type: FileType.custom,
         allowedExtensions: const ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'],
         allowMultiple: true,
-        withData: true,
+        withData: false,
+        withReadStream: true,
       );
       if (result != null && result.files.isNotEmpty) {
         final newItems = <LessonAttachmentItem>[];
@@ -716,7 +749,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
             category: 'Video Part ${_videoAttachments.length + newItems.length + 1}',
             sizeInBytes: file.size,
             localPath: filePath,
-            bytes: file.bytes,
+          bytes: null,
             originalFile: file,
             localBlobUrl: blobUrl,
             uploadState: VideoUploadState.selected,
@@ -770,7 +803,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         type: FileType.custom,
         allowedExtensions: const ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'txt', 'jpg', 'jpeg', 'png', 'webp'],
         allowMultiple: false,
-        withData: true,
+        withData: false,
+        withReadStream: true,
       );
       if (result != null && result.files.isNotEmpty) {
         final newItems = <LessonAttachmentItem>[];
@@ -827,7 +861,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         type: FileType.custom,
         allowedExtensions: const ['pdf', 'doc', 'docx', 'zip', 'rar', 'txt', 'jpg', 'jpeg', 'png', 'webp'],
         allowMultiple: false,
-        withData: true,
+        withData: kIsWeb,
+        withReadStream: true,
       );
       if (result != null && result.files.isNotEmpty) {
         final newItems = <LessonAttachmentItem>[];
@@ -893,7 +928,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       final result = await FilePicker.platform.pickFiles(
         type: allowedExts != null ? FileType.custom : FileType.any,
         allowedExtensions: allowedExts,
-        withData: true,
+        withData: kIsWeb,
+        withReadStream: true,
       );
 
       if (result != null && result.files.isNotEmpty) {
@@ -3150,6 +3186,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                           'videoUrl': a.secureUrl ?? '',
                                           'videoPublicId': a.publicId ?? a.videoMetadata?.videoPublicId ?? '',
                                           'videoResourceType': a.resourceType ?? 'video',
+                                          if (a.s3Metadata != null) ...a.s3Metadata!,
                                           if (a.videoMetadata != null && a.videoMetadata!.videoDuration > 0)
                                             'videoDuration': a.videoMetadata!.videoDuration,
                                           if (a.videoMetadata != null && a.videoMetadata!.videoWidth > 0)
@@ -3189,6 +3226,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                       if (effectiveUrl.isNotEmpty)
                                         'secure_url': effectiveUrl,
                                       'resource_type': selectedAttachment?.resourceType ?? 'video',
+                                      if (selectedAttachment?.s3Metadata != null) ...selectedAttachment!.s3Metadata!,
                                       'videoUrl': effectiveUrl,
                                       'videoPublicId': selectedAttachment?.publicId ?? vMeta?.videoPublicId ?? '',
                                       'videoResourceType': selectedAttachment?.resourceType ?? 'video',
@@ -3232,6 +3270,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                           if (a.publicId != null && a.publicId!.isNotEmpty) 'public_id': a.publicId!,
                                           if (a.secureUrl != null && a.secureUrl!.isNotEmpty) 'secure_url': a.secureUrl!,
                                           'resource_type': a.resourceType ?? 'raw',
+                                          if (a.s3Metadata != null) ...a.s3Metadata!,
                                           if (a.localPath != null)
                                             'localPath': a.localPath!,
                                           if (a.bytes != null) 'bytes': a.bytes,
@@ -3248,6 +3287,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                           if (a.publicId != null && a.publicId!.isNotEmpty) 'public_id': a.publicId!,
                                           if (a.secureUrl != null && a.secureUrl!.isNotEmpty) 'secure_url': a.secureUrl!,
                                           'resource_type': a.resourceType ?? 'raw',
+                                          if (a.s3Metadata != null) ...a.s3Metadata!,
                                           if (a.localPath != null)
                                             'localPath': a.localPath!,
                                           if (a.bytes != null) 'bytes': a.bytes,
@@ -3280,6 +3320,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                           if (a.publicId != null && a.publicId!.isNotEmpty) 'public_id': a.publicId!,
                                           if (a.secureUrl != null && a.secureUrl!.isNotEmpty) 'secure_url': a.secureUrl!,
                                           'resource_type': a.resourceType ?? 'raw',
+                                          if (a.s3Metadata != null) ...a.s3Metadata!,
                                           if (a.localPath != null)
                                             'localPath': a.localPath!,
                                           if (a.bytes != null) 'bytes': a.bytes,
