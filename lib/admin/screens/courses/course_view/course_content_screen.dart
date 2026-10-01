@@ -2306,10 +2306,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             isPdf: false,
             onAction: () {
               final target = vpUrl.isNotEmpty ? vpUrl : lesson.mediaUrlOrPath;
-              final fullVideoUrl = DocumentViewerUtils.getFileUrl(target);
               VideoPlayerModal.show(
                 context,
-                videoUrl: fullVideoUrl,
+                videoUrl: target,
+                s3Key: (vp['s3Key'] ?? vp['key'])?.toString(),
                 title: vpTitle,
               );
             },

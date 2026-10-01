@@ -423,14 +423,18 @@ class UnifiedLessonActionModal {
                                               video['path'] ??
                                               video['mediaUrlOrPath'] ??
                                               '';
+                                          final s3Key =
+                                              (video['s3Key'] ?? video['key'])
+                                                  ?.toString();
                                           final fullVideoUrl =
-                                              DocumentViewerUtils.getFileUrl(
-                                                rawVideoUrl,
-                                              );
+                                              rawVideoUrl.toString().trim().isEmpty
+                                              ? (s3Key ?? '')
+                                              : rawVideoUrl.toString();
                                           if (fullVideoUrl.isNotEmpty) {
                                             VideoPlayerModal.show(
                                               context,
                                               videoUrl: fullVideoUrl,
+                                              s3Key: s3Key,
                                               title: video['title'] ?? title,
                                             );
                                           } else {

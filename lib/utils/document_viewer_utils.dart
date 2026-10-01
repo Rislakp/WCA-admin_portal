@@ -149,6 +149,27 @@ class DocumentViewerUtils {
     return '$origin$relativePath';
   }
 
+  /// Extracts a video object key from an S3 key or S3 object URL. This returns
+  /// only the key; private media must be authorized by the backend before use.
+  static String? extractS3VideoKey(String? reference) {
+    final value = reference?.trim() ?? '';
+    if (value.startsWith('videos/')) return value;
+
+    final uri = Uri.tryParse(value);
+    if (uri == null) return null;
+    final host = uri.host.toLowerCase();
+    final isS3Host = host.endsWith('.amazonaws.com') &&
+        (host.contains('.s3.') || host.startsWith('s3.'));
+    if (!isS3Host) return null;
+
+    final segments = uri.pathSegments;
+    final videoIndex = segments.indexOf('videos');
+    if (videoIndex < 0 || videoIndex > 1 || videoIndex == segments.length - 1) {
+      return null;
+    }
+    return segments.skip(videoIndex).join('/');
+  }
+
   /// Resolves a raw path to an absolute URL **and** percent-encodes it
   /// exactly once, even if the input already contains percent-encoded
   /// characters (avoids the double-encoding bug).

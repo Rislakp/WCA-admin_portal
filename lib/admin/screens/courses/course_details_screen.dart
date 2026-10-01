@@ -2129,13 +2129,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       ),
                       TextButton.icon(
                         onPressed: () {
+                          final s3Key =
+                              (vp['s3Key'] ?? vp['key'])?.toString();
                           final rawTarget = urlStr.isNotEmpty
                               ? urlStr
-                              : mediaUrlOrPath;
-                          final fullVideoUrl = DocumentViewerUtils.getFileUrl(
-                            rawTarget,
-                          );
-                          if (fullVideoUrl.trim().isEmpty) {
+                              : (s3Key ?? mediaUrlOrPath);
+                          if (rawTarget.trim().isEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(
@@ -2147,7 +2146,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                           }
                           VideoPlayerModal.show(
                             context,
-                            videoUrl: fullVideoUrl,
+                            videoUrl: rawTarget,
+                            s3Key: s3Key,
                             title: titleStr,
                           );
                         },
@@ -3412,7 +3412,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       if (isVideo) {
         VideoPlayerModal.show(
           context,
-          videoUrl: DocumentViewerUtils.getFileUrl(safeUrl),
+          videoUrl: primaryUrl,
+          s3Key: (lesson['videoS3Key'] ?? lesson['s3Key'])?.toString(),
           title: lessonTitle,
         );
         return;
@@ -3570,7 +3571,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             '$lessonTitle - Video';
         VideoPlayerModal.show(
           context,
-          videoUrl: DocumentViewerUtils.getFileUrl(vpUrl),
+          videoUrl: vpUrl,
+          s3Key: firstVp is Map
+              ? (firstVp['s3Key'] ?? firstVp['key'])?.toString()
+              : null,
           title: title,
         );
         return;

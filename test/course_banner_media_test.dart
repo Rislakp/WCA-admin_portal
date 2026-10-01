@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:homeopathy/models/course_model.dart';
 import 'package:homeopathy/services/course_api_service.dart';
+import 'package:homeopathy/utils/document_viewer_utils.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -75,6 +76,66 @@ void main() {
     expect(course.toJson(), isNot(contains('thumbnail')));
   });
 
+  test('extracts S3 video keys without converting legacy media', () {
+    const key =
+        'videos/1790869459766-e523705a-Recording-2026-08-20-135459.mp4';
+
+    expect(DocumentViewerUtils.extractS3VideoKey(key), key);
+    expect(
+      DocumentViewerUtils.extractS3VideoKey(
+        'https://whitecoat-media-prod.s3.us-east-1.amazonaws.com/$key',
+      ),
+      key,
+    );
+    expect(
+      DocumentViewerUtils.extractS3VideoKey(
+        'https://res.cloudinary.com/example/video/upload/legacy.mp4',
+      ),
+      isNull,
+    );
+    expect(
+      DocumentViewerUtils.extractS3VideoKey(
+        'https://homeopathybackend-1.onrender.com/uploads/videos/legacy.mp4',
+      ),
+      isNull,
+    );
+  });
+
+  test('requests fresh signed S3 access URL using the backend endpoint', () async {
+    const key =
+        'videos/1790869459766-e523705a-Recording-2026-08-20-135459.mp4';
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          's3Key': key,
+          'expiresIn': 900,
+          'url':
+              'https://whitecoat-media-prod.s3.us-east-1.amazonaws.com/$key?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=test-signature&X-Amz-Expires=900',
+        }),
+        200,
+      );
+    });
+
+    final signedUrl = await http.runWithClient(
+      () => CourseApiService().getS3MediaAccessUrl(key),
+      () => client,
+    );
+
+    expect(requests, hasLength(1));
+    expect(requests.single.method, 'GET');
+    expect(
+      requests.single.url.path,
+      '/api/s3-upload/media/access-url',
+    );
+    expect(requests.single.url.queryParameters['s3Key'], key);
+    expect(requests.single.headers.keys, isNot(contains('AWS_ACCESS_KEY_ID')));
+    expect(requests.single.headers.keys, isNot(contains('AWS_SECRET_ACCESS_KEY')));
+    expect(Uri.parse(signedUrl).queryParameters['X-Amz-Signature'], 'test-signature');
+  });
+
   test('course create and update requests use canonical S3 media fields', () async {
     final requests = <http.Request>[];
     final client = MockClient((request) async {
@@ -138,5 +199,64 @@ void main() {
     expect(createdBody, isNot(contains('bannerUrl')));
     expect(legacyBody['courseBanner'], legacyCourse.courseBanner);
     expect(legacyBody, isNot(contains('thumbnailMedia')));
+  });
+
+  test('lesson create preserves S3 video and PDF keys in request metadata', () async {
+    const videoKey = 'videos/module-video.mp4';
+    const pdfKey = 'pdfs/module-notes.pdf';
+    late Map<String, dynamic> requestBody;
+    final client = MockClient((request) async {
+      requestBody = jsonDecode(request.body) as Map<String, dynamic>;
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': {
+            '_id': 'lesson-1',
+            'lessonTitle': 'S3 lesson',
+            'videoParts': requestBody['videoParts'],
+            'pdfNotes': requestBody['pdfNotes'],
+          },
+        }),
+        201,
+      );
+    });
+
+    await http.runWithClient(
+      () => CourseApiService().addLesson(
+        courseId: 'CRS-000040',
+        moduleId: 'module-1',
+        lessonTitle: 'S3 lesson',
+        lessonType: 'Recorded Video',
+        videoParts: const [
+          {
+            'storageProvider': 's3',
+            's3Key': videoKey,
+            'resourceType': 'video',
+            'contentType': 'video/mp4',
+            'title': 'module-video.mp4',
+          },
+        ],
+        pdfNotes: const [
+          {
+            'storageProvider': 's3',
+            's3Key': pdfKey,
+            'resourceType': 'pdf',
+            'contentType': 'application/pdf',
+            'title': 'module-notes.pdf',
+          },
+        ],
+      ),
+      () => client,
+    );
+
+    final videoParts = requestBody['videoParts'] as List;
+    final pdfNotes = requestBody['pdfNotes'] as List;
+    expect(videoParts.single['storageProvider'], 's3');
+    expect(videoParts.single['s3Key'], videoKey);
+    expect(videoParts.single.containsKey('url'), isFalse);
+    expect(pdfNotes.single['storageProvider'], 's3');
+    expect(pdfNotes.single['s3Key'], pdfKey);
+    expect(pdfNotes.single.containsKey('url'), isFalse);
+    expect(requestBody['mediaUrlOrPath'], '');
   });
 }

@@ -3343,8 +3343,27 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         effectiveCategory,
                                       );
 
+                                  final allMediaItems = <Map<String, dynamic>>[
+                                    ...videoPartsList,
+                                    ...pdfNotesList,
+                                    ...assignmentFilesList,
+                                    ...pureAttachmentsList,
+                                  ];
+                                  final hasS3Media = allMediaItems.any((item) {
+                                    final s3Key =
+                                        (item['s3Key'] ?? item['key'] ?? '')
+                                            .toString()
+                                            .trim();
+                                    return s3Key.isNotEmpty &&
+                                        (item['storageProvider']?.toString().toLowerCase() == 's3' ||
+                                            item['s3Key'] != null ||
+                                            item['key'] != null);
+                                  });
+
                                   String mediaUrlOrPath = '';
-                                  if (meetingUrl.isNotEmpty) {
+                                  if (hasS3Media) {
+                                    mediaUrlOrPath = '';
+                                  } else if (meetingUrl.isNotEmpty) {
                                     mediaUrlOrPath = meetingUrl;
                                   } else if (effectiveCategory == 'Recorded Video' && videoPartsList.isNotEmpty) {
                                     mediaUrlOrPath =

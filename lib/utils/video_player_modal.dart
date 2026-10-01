@@ -5,21 +5,25 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:universal_html/html.dart' as html;
 import 'package:video_player/video_player.dart';
 
+import '../services/course_api_service.dart';
 import 'document_viewer_utils.dart';
 
 class VideoPlayerModal extends StatefulWidget {
   final String videoUrl;
+  final String? s3Key;
   final String title;
 
   const VideoPlayerModal({
     super.key,
     required this.videoUrl,
+    this.s3Key,
     required this.title,
   });
 
   static Future<void> show(
     BuildContext context, {
     required String videoUrl,
+    String? s3Key,
     required String title,
   }) {
     return showDialog(
@@ -27,6 +31,7 @@ class VideoPlayerModal extends StatefulWidget {
       barrierDismissible: true,
       builder: (context) => VideoPlayerModal(
         videoUrl: videoUrl,
+        s3Key: s3Key,
         title: title,
       ),
     );
@@ -42,29 +47,25 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
   bool _hasError = false;
   String _errorMessage = '';
 
-  /// Single resolved + encoded URL used for all operations in this widget.
-  late final String _resolvedUrl;
+  /// The resolved URL used for playback and the modal's external actions.
+  String _resolvedUrl = '';
 
   @override
   void initState() {
     super.initState();
-    // Resolve ONCE — handles bare filenames, relative paths, and absolute URLs.
-    _resolvedUrl = normalizeAndResolveUrl(widget.videoUrl);
     _initPlayer();
   }
 
   Future<void> _initPlayer() async {
-    if (_resolvedUrl.isEmpty) {
-      if (mounted) {
-        setState(() {
-          _hasError = true;
-          _errorMessage = 'No video URL available.';
-        });
-      }
-      return;
-    }
-
     try {
+      final s3Key = _s3KeyForPlayback();
+      if (s3Key != null) {
+        _resolvedUrl = await CourseApiService().getS3MediaAccessUrl(s3Key);
+      } else {
+        _resolvedUrl = normalizeAndResolveUrl(widget.videoUrl);
+      }
+      if (_resolvedUrl.isEmpty) throw Exception('No video URL is available.');
+
       final uri = Uri.parse(_resolvedUrl);
       _controller = VideoPlayerController.networkUrl(
         uri,
@@ -79,14 +80,27 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
         _controller!.play();
       }
     } catch (e) {
-      debugPrint('VideoPlayerModal init error: $e\nURL: $_resolvedUrl');
+      debugPrint('VideoPlayerModal init error: $e');
       if (mounted) {
         setState(() {
           _hasError = true;
-          _errorMessage = e.toString();
+          _errorMessage =
+              _s3KeyForPlayback() != null
+              ? 'Could not get secure access to this S3 video. $e'
+              : e.toString();
         });
       }
     }
+  }
+
+  String? _s3KeyForPlayback() {
+    final explicitKey = widget.s3Key?.trim() ?? '';
+    if (explicitKey.isNotEmpty) {
+      return DocumentViewerUtils.extractS3VideoKey(explicitKey);
+    }
+    final uri = Uri.tryParse(widget.videoUrl.trim());
+    if (uri == null || !uri.hasAuthority) return null;
+    return DocumentViewerUtils.extractS3VideoKey(widget.videoUrl);
   }
 
   // --- External open / download -------------------------------------------
@@ -306,6 +320,8 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
               ),
               TextButton.icon(
                 onPressed: () {
+                  _controller?.dispose();
+                  _controller = null;
                   setState(() {
                     _hasError = false;
                     _errorMessage = '';

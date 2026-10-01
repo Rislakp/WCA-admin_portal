@@ -172,6 +172,8 @@ class CourseApiService {
   static bool _hasLocalFile(List<dynamic>? items) {
     return items?.any((item) {
           if (item is! Map) return false;
+          final s3Key = (item['s3Key'] ?? item['key'])?.toString().trim();
+          if (s3Key != null && s3Key.isNotEmpty) return false;
           final path = (item['localPath'] ?? item['path'])?.toString().trim();
           final bytes = item['bytes'];
           final secureUrl =
@@ -200,6 +202,41 @@ class CourseApiService {
 
     for (final item in items) {
       if (item is Map) {
+        final s3Key = (item['s3Key'] ?? item['key'])?.toString().trim() ?? '';
+        final storageProvider =
+            (item['storageProvider'] ?? item['storage_provider'] ?? '')
+                .toString()
+                .trim()
+                .toLowerCase();
+        if (s3Key.isNotEmpty &&
+            (storageProvider == 's3' || item['s3Key'] != null || item['key'] != null)) {
+          final title = (item['title'] ?? item['name'] ?? item['fileName'] ?? 'Resource')
+              .toString()
+              .trim();
+          result.add({
+            'title': title.isNotEmpty ? title : 'Resource',
+            'storageProvider': 's3',
+            's3Key': s3Key,
+            'resourceType': (item['resourceType'] ??
+                    item['resource_type'] ??
+                    item['type'] ??
+                    'auto')
+                .toString(),
+            if (item['contentType'] != null)
+              'contentType': item['contentType'].toString(),
+            if (item['mimetype'] != null)
+              'mimetype': item['mimetype'].toString(),
+            if (item['fileName'] != null)
+              'fileName': item['fileName'].toString(),
+            if (item['fileSize'] != null)
+              'fileSize': item['fileSize'].toString(),
+            if (item['size'] != null) 'size': item['size'].toString(),
+            if (item['uploadStatus'] != null)
+              'uploadStatus': item['uploadStatus'].toString(),
+          });
+          continue;
+        }
+
         final localPath = (item['localPath'] ?? item['path'])
             ?.toString()
             .trim();
@@ -277,6 +314,8 @@ class CourseApiService {
 
     for (final item in items) {
       if (item is! Map) continue;
+      final s3Key = (item['s3Key'] ?? item['key'])?.toString().trim() ?? '';
+      if (s3Key.isNotEmpty) continue;
       final path = (item['localPath'] ?? item['path'])?.toString().trim();
       final bytes = item['bytes'];
       final rawUrl =
@@ -604,6 +643,52 @@ class CourseApiService {
   // ═══════════════════════════════════════════════════════════════════════════
 
   static Future<List<CourseModel>>? _inFlightCourses;
+
+  /// Fetches a temporary playback URL for a private S3 video. This is not
+  /// cached so retries and later playback requests receive a fresh signature.
+  Future<String> getS3MediaAccessUrl(String s3Key) async {
+    final key = s3Key.trim();
+    if (!key.startsWith('videos/') ||
+        key.contains('..') ||
+        key.contains('//') ||
+        key.contains('\\') ||
+        key.contains('\n') ||
+        key.contains('\r')) {
+      throw ArgumentError.value(s3Key, 's3Key', 'Invalid S3 video key.');
+    }
+
+    final url = Uri.parse(
+      '${ApiConstants.baseUrl}/s3-upload/media/access-url',
+    ).replace(queryParameters: {'s3Key': key});
+    final headers = await _getAuthHeaders();
+    try {
+      final response = await http.get(url, headers: headers).timeout(_timeout);
+      if (response.statusCode != 200) {
+        throw Exception(
+          _extractErrorMessage(
+            response,
+            defaultMsg: 'Failed to authorize S3 video playback',
+          ),
+        );
+      }
+
+      final decoded = json.decode(response.body);
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('The S3 media API returned an invalid response.');
+      }
+      final signedUrl = (decoded['url'] ?? '').toString().trim();
+      final signedUri = Uri.tryParse(signedUrl);
+      if (signedUri == null ||
+          !signedUri.hasScheme ||
+          signedUri.queryParameters['X-Amz-Signature']?.isNotEmpty != true) {
+        throw Exception('The S3 media API did not return a signed access URL.');
+      }
+      return signedUrl;
+    } catch (error) {
+      debugPrint('[CourseApiService] S3 video access URL failed: $error');
+      rethrow;
+    }
+  }
 
   // GET: Fetch all courses GET /api/courses
   Future<List<CourseModel>> getCourses() async {
