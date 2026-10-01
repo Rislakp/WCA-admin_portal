@@ -1,12 +1,14 @@
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/services/cloudinary_upload_service.dart';
+import 'package:homeopathy/services/s3_media_upload_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 
 /// Neutral color constants for charcoal / dark slate professional styling
@@ -83,7 +85,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
   final List<PlatformFile> _pdfFiles = [];
   final List<PlatformFile> _assignmentFiles = [];
 
-  final Map<String, CloudinaryAsset> _uploadedAssets = {};
+  final Map<String, Map<String, dynamic>> _uploadedAssets = {};
   final Set<String> _uploadingFileNames = {};
 
   Future<void> _uploadPickedFile(
@@ -95,11 +97,21 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
       _uploadingFileNames.add(file.name);
     });
     try {
-      final asset = await CloudinaryUploadService.uploadFile(
-        file: file,
-        folder: folder,
-        resourceTypeOverride: resourceType,
-      );
+      final Map<String, dynamic> asset;
+      final extension = (file.extension ?? '').toLowerCase();
+      if (resourceType == 'video') {
+        asset = await S3MediaUploadService.instance.uploadVideo(file: file);
+      } else if (resourceType == 'raw' || (resourceType == 'pdf' && extension != 'pdf')) {
+        final legacy = await CloudinaryUploadService.uploadFile(file: file, folder: folder, resourceTypeOverride: 'raw');
+        asset = {
+          'url': legacy.url, 'secureUrl': legacy.secureUrl, 'title': file.name,
+          'fileName': file.name, 'resourceType': legacy.resourceType,
+          'resource_type': legacy.resourceType, 'public_id': legacy.publicId,
+          'storageProvider': 'cloudinary',
+        };
+      } else {
+        asset = await S3MediaUploadService.instance.uploadObject(file: file, resourceType: resourceType);
+      }
       if (mounted) {
         setState(() {
           _uploadedAssets[file.name] = asset;
@@ -109,9 +121,9 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           ScaffoldMessenger.of(context).hideCurrentSnackBar();
         }
       }
-      debugPrint("Uploaded ${file.name} to Cloudinary: ${asset.secureUrl}");
+      debugPrint("Uploaded ${file.name}.");
     } catch (e) {
-      debugPrint("Error uploading ${file.name} to Cloudinary: $e");
+      debugPrint("Error uploading ${file.name}: $e");
     } finally {
       if (mounted) {
         setState(() {
@@ -363,7 +375,8 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
         type: FileType.custom,
         allowedExtensions: ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'],
         allowMultiple: true,
-        withData: true,
+        withData: false,
+        withReadStream: true,
       );
 
       if (result != null && result.files.isNotEmpty) {
@@ -389,7 +402,8 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
         type: FileType.custom,
         allowedExtensions: ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'txt'],
         allowMultiple: true,
-        withData: true,
+        withData: kIsWeb,
+        withReadStream: true,
       );
 
       if (result != null && result.files.isNotEmpty) {
@@ -398,7 +412,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           for (var file in result.files) {
             if (!existingNames.contains(file.name.toLowerCase())) {
               _pdfFiles.add(file);
-              _uploadPickedFile(file, 'homeopathy/lessons/notes', 'image');
+              _uploadPickedFile(file, 'homeopathy/lessons/notes', 'pdf');
             }
           }
         });
@@ -415,7 +429,8 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
         type: FileType.custom,
         allowedExtensions: ['pdf', 'doc', 'docx', 'zip', 'rar', 'txt'],
         allowMultiple: true,
-        withData: true,
+        withData: kIsWeb,
+        withReadStream: true,
       );
 
       if (result != null && result.files.isNotEmpty) {
@@ -453,7 +468,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
     if (_uploadingFileNames.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text("Files are still uploading to Cloudinary, please wait a moment..."),
+          content: Text("Files are still uploading to S3, please wait a moment..."),
           backgroundColor: Colors.orange,
           behavior: SnackBarBehavior.floating,
         ),
@@ -480,7 +495,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
       final timeStr = _selectedTime.format(context);
       final meetingUrl = _meetingUrlController.text.trim();
 
-    // Merge existing server items with newly picked files with full Cloudinary references
+    // Merge existing server items with newly picked files with full S3 references
     final List<Map<String, dynamic>> videoParts = [
       ..._existingVideoParts.map((vp) {
         final url = (vp['secure_url'] ?? vp['secureUrl'] ?? vp['url'] ?? '').toString();
@@ -491,16 +506,21 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           'public_id': (vp['public_id'] ?? vp['publicId'] ?? parsed?['public_id'] ?? '').toString(),
           'secure_url': url,
           'resource_type': (vp['resource_type'] ?? vp['resourceType'] ?? parsed?['resource_type'] ?? 'video').toString(),
+          if (vp['storageProvider'] == 's3') 'storageProvider': 's3',
+          if (vp['s3Key'] != null) 's3Key': vp['s3Key'],
+          if (vp['fileName'] != null) 'fileName': vp['fileName'],
+          if (vp['contentType'] != null) 'contentType': vp['contentType'],
         };
       }),
       ..._videoFiles.map((f) {
         final asset = _uploadedAssets[f.name];
         return <String, dynamic>{
-          'url': asset?.secureUrl ?? f.name,
+          'url': asset?['secureUrl'] ?? f.name,
           'title': f.name,
-          if (asset?.publicId != null && asset!.publicId.isNotEmpty) 'public_id': asset.publicId,
-          if (asset?.secureUrl != null && asset!.secureUrl.isNotEmpty) 'secure_url': asset.secureUrl,
-          'resource_type': asset?.resourceType ?? 'video',
+          if (asset?['storageProvider'] == 's3') 'storageProvider': 's3',
+          if (asset?['s3Key'] != null) 's3Key': asset!['s3Key'],
+          if (asset != null) ...asset,
+          'resource_type': asset?['resourceType'] ?? 'video',
         };
       }),
     ];
@@ -525,16 +545,21 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           'public_id': (p['public_id'] ?? p['publicId'] ?? parsed?['public_id'] ?? '').toString(),
           'secure_url': url,
           'resource_type': (p['resource_type'] ?? p['resourceType'] ?? parsed?['resource_type'] ?? 'raw').toString(),
+          if (p['storageProvider'] == 's3') 'storageProvider': 's3',
+          if (p['s3Key'] != null) 's3Key': p['s3Key'],
+          if (p['fileName'] != null) 'fileName': p['fileName'],
+          if (p['contentType'] != null) 'contentType': p['contentType'],
         };
       }),
       ..._pdfFiles.map((f) {
         final asset = _uploadedAssets[f.name];
         return <String, dynamic>{
-          'url': asset?.secureUrl ?? f.name,
+          'url': asset?['secureUrl'] ?? f.name,
           'title': f.name,
-          if (asset?.publicId != null && asset!.publicId.isNotEmpty) 'public_id': asset.publicId,
-          if (asset?.secureUrl != null && asset!.secureUrl.isNotEmpty) 'secure_url': asset.secureUrl,
-          'resource_type': asset?.resourceType ?? 'raw',
+          if (asset?['storageProvider'] == 's3') 'storageProvider': 's3',
+          if (asset?['s3Key'] != null) 's3Key': asset!['s3Key'],
+          if (asset != null) ...asset,
+          'resource_type': asset?['resourceType'] ?? 'raw',
         };
       }),
     ];
@@ -559,16 +584,21 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           'public_id': (a['public_id'] ?? a['publicId'] ?? parsed?['public_id'] ?? '').toString(),
           'secure_url': url,
           'resource_type': (a['resource_type'] ?? a['resourceType'] ?? parsed?['resource_type'] ?? 'raw').toString(),
+          if (a['storageProvider'] == 's3') 'storageProvider': 's3',
+          if (a['s3Key'] != null) 's3Key': a['s3Key'],
+          if (a['fileName'] != null) 'fileName': a['fileName'],
+          if (a['contentType'] != null) 'contentType': a['contentType'],
         };
       }),
       ..._assignmentFiles.map((f) {
         final asset = _uploadedAssets[f.name];
         return <String, dynamic>{
-          'url': asset?.secureUrl ?? f.name,
+          'url': asset?['secureUrl'] ?? f.name,
           'title': f.name,
-          if (asset?.publicId != null && asset!.publicId.isNotEmpty) 'public_id': asset.publicId,
-          if (asset?.secureUrl != null && asset!.secureUrl.isNotEmpty) 'secure_url': asset.secureUrl,
-          'resource_type': asset?.resourceType ?? 'raw',
+          if (asset?['storageProvider'] == 's3') 'storageProvider': 's3',
+          if (asset?['s3Key'] != null) 's3Key': asset!['s3Key'],
+          if (asset != null) ...asset,
+          'resource_type': asset?['resourceType'] ?? 'raw',
         };
       }),
     ];
@@ -1045,7 +1075,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Text(
-                                      "Files are still uploading to Cloudinary, please wait a moment...",
+                                      "Files are still uploading to S3, please wait a moment...",
                                       style: GoogleFonts.inter(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
@@ -1640,7 +1670,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                               children: [
                                 Text(
                                   _uploadingFileNames.contains(file.name)
-                                      ? 'Uploading to Cloudinary...'
+                                      ? 'Uploading to S3...'
                                       : (_uploadedAssets.containsKey(file.name) ? 'Uploaded' : 'New file'),
                                   style: TextStyle(
                                     fontSize: 10,
@@ -1653,7 +1683,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                                 if (_uploadedAssets.containsKey(file.name)) ...[
                                   const SizedBox(width: 4),
                                   Text(
-                                    '(${_uploadedAssets[file.name]!.publicId})',
+                                    '(${_uploadedAssets[file.name]!['s3Key']})',
                                     style: TextStyle(fontSize: 10, color: Colors.green.shade700),
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -1674,7 +1704,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         )
                       else if (_uploadedAssets.containsKey(file.name))
                         Tooltip(
-                          message: "Synced to Cloudinary (${_uploadedAssets[file.name]!.publicId})",
+                          message: "Synced to S3 (${_uploadedAssets[file.name]!['s3Key']})",
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             child: Icon(
@@ -1881,7 +1911,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                               children: [
                                 Text(
                                   _uploadingFileNames.contains(file.name)
-                                      ? 'Uploading to Cloudinary...'
+                                      ? 'Uploading to S3...'
                                       : (_uploadedAssets.containsKey(file.name) ? 'Uploaded' : 'New file'),
                                   style: TextStyle(
                                     fontSize: 10,
@@ -1894,7 +1924,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                                 if (_uploadedAssets.containsKey(file.name)) ...[
                                   const SizedBox(width: 4),
                                   Text(
-                                    '(${_uploadedAssets[file.name]!.publicId})',
+                                    '(${_uploadedAssets[file.name]!['s3Key']})',
                                     style: TextStyle(fontSize: 10, color: Colors.green.shade700),
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -1915,7 +1945,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         )
                       else if (_uploadedAssets.containsKey(file.name))
                         Tooltip(
-                          message: "Synced to Cloudinary (${_uploadedAssets[file.name]!.publicId})",
+                          message: "Synced to S3 (${_uploadedAssets[file.name]!['s3Key']})",
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             child: Icon(
@@ -2122,7 +2152,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                               children: [
                                 Text(
                                   _uploadingFileNames.contains(file.name)
-                                      ? 'Uploading to Cloudinary...'
+                                      ? 'Uploading to S3...'
                                       : (_uploadedAssets.containsKey(file.name) ? 'Uploaded' : 'New file'),
                                   style: TextStyle(
                                     fontSize: 10,
@@ -2135,7 +2165,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                                 if (_uploadedAssets.containsKey(file.name)) ...[
                                   const SizedBox(width: 4),
                                   Text(
-                                    '(${_uploadedAssets[file.name]!.publicId})',
+                                    '(${_uploadedAssets[file.name]!['s3Key']})',
                                     style: TextStyle(fontSize: 10, color: Colors.green.shade700),
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -2156,7 +2186,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         )
                       else if (_uploadedAssets.containsKey(file.name))
                         Tooltip(
-                          message: "Synced to Cloudinary (${_uploadedAssets[file.name]!.publicId})",
+                          message: "Synced to S3 (${_uploadedAssets[file.name]!['s3Key']})",
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             child: Icon(

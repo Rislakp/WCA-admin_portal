@@ -25,6 +25,8 @@ enum AdminMenuItem {
   // UNANI
   unaniExams(AdminMenuSection.unani, 'Exams', Icons.assignment_outlined),
   unaniTestHistory(AdminMenuSection.unani, 'Test History', Icons.history_rounded),
+  unaniSubscriptions(AdminMenuSection.unani, 'Subscription Plans', Icons.card_membership_rounded),
+  unaniRankHolders(AdminMenuSection.unani, 'Rank Holders', Icons.emoji_events_outlined);
   unaniRankHolders(AdminMenuSection.unani, 'Rank Holders', Icons.emoji_events_outlined),
   unaniReviews(AdminMenuSection.unani, 'Reviews', Icons.rate_review_outlined),
   unaniSubscriptions(AdminMenuSection.unani, 'Subscription Plans', Icons.card_membership_rounded);

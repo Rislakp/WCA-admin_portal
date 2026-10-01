@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/models/course_model.dart';
-import 'package:homeopathy/services/cloudinary_upload_service.dart';
+import 'package:homeopathy/services/s3_media_upload_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:provider/provider.dart';
 import '../provider/course_provider.dart';
@@ -12,10 +12,7 @@ import '../provider/course_provider.dart';
 class AddEditCourseDialog extends StatefulWidget {
   final CourseModel? course;
 
-  const AddEditCourseDialog({
-    super.key,
-    this.course,
-  });
+  const AddEditCourseDialog({super.key, this.course});
 
   @override
   State<AddEditCourseDialog> createState() => _AddEditCourseDialogState();
@@ -31,6 +28,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
   late TextEditingController _descriptionController;
 
   String? _bannerFileName;
+  Map<String, dynamic>? _bannerMedia;
   Uint8List? _pickedBannerBytes;
   String _status = 'Published';
   bool _isSaving = false;
@@ -52,6 +50,9 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
     );
     _descriptionController = TextEditingController(text: c?.description ?? '');
     _bannerFileName = c?.courseBanner ?? c?.bannerUrl ?? c?.thumbnail;
+    _bannerMedia = c?.bannerMedia == null
+        ? null
+        : Map<String, dynamic>.from(c!.bannerMedia!);
     _status = c != null && c.status.isNotEmpty ? c.status : 'Published';
   }
 
@@ -72,7 +73,9 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
     if (_isUploadingBanner) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text("Banner image is still uploading to Cloudinary, please wait a moment..."),
+          content: Text(
+            "Banner image is still uploading to Cloudinary, please wait a moment...",
+          ),
           backgroundColor: Colors.orange,
           behavior: SnackBarBehavior.floating,
         ),
@@ -103,6 +106,8 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
           description: description,
           status: _status,
           courseBanner: _bannerFileName,
+          bannerMedia: _bannerMedia,
+          clearBannerMedia: _bannerMedia == null,
         );
 
         await provider.updateCourse(updatedCourse);
@@ -130,6 +135,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
           category: '',
           image: 'menu_book',
           courseBanner: _bannerFileName,
+          bannerMedia: _bannerMedia,
         );
 
         await provider.addCourse(newCourse);
@@ -167,7 +173,8 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.image,
         allowMultiple: false,
-        withData: true,
+        withData: kIsWeb,
+        withReadStream: true,
       );
       if (result != null && result.files.isNotEmpty) {
         final file = result.files.first;
@@ -177,14 +184,21 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
         });
 
         try {
-          final asset = await CloudinaryUploadService.uploadFile(
+          final asset = await S3MediaUploadService.instance.uploadObject(
             file: file,
-            folder: 'homeopathy/courses/banners',
-            resourceTypeOverride: 'image',
+            resourceType: 'image',
           );
           if (mounted) {
             setState(() {
-              _bannerFileName = asset.secureUrl;
+              _bannerFileName =
+                  [asset['secureUrl'], asset['url'], asset['s3Key']]
+                      .whereType<String>()
+                      .map((value) => value.trim())
+                      .firstWhere(
+                        (value) => value.isNotEmpty,
+                        orElse: () => '',
+                      );
+              _bannerMedia = Map<String, dynamic>.from(asset);
               _isUploadingBanner = false;
             });
             ScaffoldMessenger.of(context).showSnackBar(
@@ -195,7 +209,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        "Course banner uploaded to Cloudinary successfully!",
+                        "Course banner uploaded successfully!",
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -216,7 +230,9 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
             });
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text("Failed to upload banner to Cloudinary: $uploadErr"),
+                content: Text(
+                  "Failed to upload banner to Cloudinary: $uploadErr",
+                ),
                 backgroundColor: AppColors.danger,
                 behavior: SnackBarBehavior.floating,
                 duration: const Duration(seconds: 4),
@@ -234,10 +250,12 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
   }
 
   Widget _buildBannerPickerAndPreview() {
-    final bool hasImage = (_pickedBannerBytes != null) ||
+    final bool hasImage =
+        (_pickedBannerBytes != null) ||
         (_bannerFileName != null && _bannerFileName!.trim().isNotEmpty);
 
-    final String? bannerUrl = (_bannerFileName != null && _bannerFileName!.trim().isNotEmpty)
+    final String? bannerUrl =
+        (_bannerFileName != null && _bannerFileName!.trim().isNotEmpty)
         ? resolveUrl(_bannerFileName!.trim())
         : null;
 
@@ -258,10 +276,16 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
               TextButton.icon(
                 onPressed: _isSaving ? null : _pickBannerImage,
                 icon: const Icon(Icons.change_circle_outlined, size: 16),
-                label: const Text('Change Image', style: TextStyle(fontSize: 12)),
+                label: const Text(
+                  'Change Image',
+                  style: TextStyle(fontSize: 12),
+                ),
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                 ),
               ),
           ],
@@ -274,7 +298,9 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
             color: Theme.of(context).scaffoldBackgroundColor,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: hasImage ? AppColors.primary.withValues(alpha: 0.5) : Theme.of(context).dividerColor,
+              color: hasImage
+                  ? AppColors.primary.withValues(alpha: 0.5)
+                  : Theme.of(context).dividerColor,
               width: hasImage ? 1.5 : 1.0,
             ),
           ),
@@ -300,7 +326,8 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                     return Center(
                       child: CircularProgressIndicator(
                         value: progress.expectedTotalBytes != null
-                            ? progress.cumulativeBytesLoaded / progress.expectedTotalBytes!
+                            ? progress.cumulativeBytesLoaded /
+                                  progress.expectedTotalBytes!
                             : null,
                         strokeWidth: 2,
                       ),
@@ -310,11 +337,18 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.broken_image_outlined, size: 36, color: Colors.grey),
+                        const Icon(
+                          Icons.broken_image_outlined,
+                          size: 36,
+                          color: Colors.grey,
+                        ),
                         const SizedBox(height: 6),
                         Text(
                           'Could not load preview',
-                          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade600,
+                          ),
                         ),
                       ],
                     ),
@@ -322,7 +356,9 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                 )
               else
                 InkWell(
-                  onTap: (_isSaving || _isUploadingBanner) ? null : _pickBannerImage,
+                  onTap: (_isSaving || _isUploadingBanner)
+                      ? null
+                      : _pickBannerImage,
                   child: Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -340,7 +376,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        const Text(
+                        Text(
                           'Choose & Upload Course Banner',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
@@ -350,10 +386,11 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Supported: JPG, PNG, WEBP • Uploads directly to Cloudinary',
+                          'Supported: JPG, PNG, WEBP • Uploads securely',
                           style: TextStyle(
                             fontSize: 11,
-                            color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.6),
+                            color: Theme.of(context).textTheme.bodySmall?.color
+                                ?.withValues(alpha: 0.6),
                           ),
                         ),
                       ],
@@ -375,7 +412,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                         ),
                         SizedBox(height: 12),
                         Text(
-                          'Uploading Image to Cloudinary...',
+                          'Uploading Image...',
                           style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
@@ -398,13 +435,21 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: IconButton(
-                      icon: const Icon(Icons.delete_outline, color: Colors.white, size: 18),
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: Colors.white,
+                        size: 18,
+                      ),
                       tooltip: 'Remove banner image',
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
                       padding: const EdgeInsets.all(6),
                       onPressed: () {
                         setState(() {
                           _bannerFileName = '';
+                          _bannerMedia = null;
                           _pickedBannerBytes = null;
                         });
                       },
@@ -412,25 +457,38 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                   ),
                 ),
 
-              // Cloudinary Badge pill at bottom-left when an image is uploaded
+              // Storage badge pill at bottom-left when an image is uploaded
               if (hasImage && !_isUploadingBanner)
                 Positioned(
                   bottom: 8,
                   left: 8,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.65),
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.cloud_done_rounded, color: Colors.greenAccent, size: 13),
+                        Icon(
+                          Icons.cloud_done_rounded,
+                          color: Colors.greenAccent,
+                          size: 13,
+                        ),
                         SizedBox(width: 4),
                         Text(
-                          'Cloudinary Image',
-                          style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600),
+                          _bannerMedia?['storageProvider']?.toString() == 's3'
+                              ? 'S3 Image'
+                              : 'Course Image',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ],
                     ),
@@ -449,9 +507,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
     final bool isMobile = width < 600;
 
     return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 6,
       backgroundColor: Theme.of(context).cardColor,
       clipBehavior: Clip.antiAlias,
@@ -496,9 +552,13 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                     ],
                   ),
                   IconButton(
-                    onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+                    onPressed: _isSaving
+                        ? null
+                        : () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close_rounded),
-                    color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                    color: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                     tooltip: 'Close',
                   ),
                 ],
@@ -535,39 +595,58 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                           decoration: BoxDecoration(
                             color: Theme.of(context).scaffoldBackgroundColor,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Theme.of(context).dividerColor),
+                            border: Border.all(
+                              color: Theme.of(context).dividerColor,
+                            ),
                           ),
                           child: Row(
                             children: [
                               Expanded(
                                 child: InkWell(
-                                  onTap: () => setState(() => _status = 'Published'),
+                                  onTap: () =>
+                                      setState(() => _status = 'Published'),
                                   borderRadius: BorderRadius.circular(8),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                    ),
                                     decoration: BoxDecoration(
-                                      color: _status.toLowerCase() == 'published'
+                                      color:
+                                          _status.toLowerCase() == 'published'
                                           ? Colors.green.shade600
                                           : Colors.transparent,
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
                                         Icon(
                                           Icons.check_circle_rounded,
                                           size: 16,
-                                          color: _status.toLowerCase() == 'published'
+                                          color:
+                                              _status.toLowerCase() ==
+                                                  'published'
                                               ? Colors.white
-                                              : Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                                              : Theme.of(context)
+                                                    .textTheme
+                                                    .bodyMedium
+                                                    ?.color
+                                                    ?.withValues(alpha: 0.7),
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
                                           'Published (Live)',
                                           style: TextStyle(
-                                            color: _status.toLowerCase() == 'published'
+                                            color:
+                                                _status.toLowerCase() ==
+                                                    'published'
                                                 ? Colors.white
-                                                : Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                                                : Theme.of(context)
+                                                      .textTheme
+                                                      .bodyMedium
+                                                      ?.color
+                                                      ?.withValues(alpha: 0.7),
                                             fontWeight: FontWeight.w600,
                                             fontSize: 12,
                                           ),
@@ -579,33 +658,50 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                               ),
                               Expanded(
                                 child: InkWell(
-                                  onTap: () => setState(() => _status = 'Draft'),
+                                  onTap: () =>
+                                      setState(() => _status = 'Draft'),
                                   borderRadius: BorderRadius.circular(8),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                    ),
                                     decoration: BoxDecoration(
-                                      color: _status.toLowerCase() != 'published'
+                                      color:
+                                          _status.toLowerCase() != 'published'
                                           ? Colors.amber.shade700
                                           : Colors.transparent,
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
                                         Icon(
                                           Icons.edit_note_rounded,
                                           size: 16,
-                                          color: _status.toLowerCase() != 'published'
+                                          color:
+                                              _status.toLowerCase() !=
+                                                  'published'
                                               ? Colors.white
-                                              : Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                                              : Theme.of(context)
+                                                    .textTheme
+                                                    .bodyMedium
+                                                    ?.color
+                                                    ?.withValues(alpha: 0.7),
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
                                           'Draft (Hidden)',
                                           style: TextStyle(
-                                            color: _status.toLowerCase() != 'published'
+                                            color:
+                                                _status.toLowerCase() !=
+                                                    'published'
                                                 ? Colors.white
-                                                : Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                                                : Theme.of(context)
+                                                      .textTheme
+                                                      .bodyMedium
+                                                      ?.color
+                                                      ?.withValues(alpha: 0.7),
                                             fontWeight: FontWeight.w600,
                                             fontSize: 12,
                                           ),
@@ -634,29 +730,44 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                           controller: _titleController,
                           enabled: !_isSaving,
                           decoration: InputDecoration(
-                            hintText: 'e.g. Advanced Materia Medica & Clinical Practice',
+                            hintText:
+                                'e.g. Advanced Materia Medica & Clinical Practice',
                             hintStyle: AppTextStyles.bodyMedium.copyWith(
-                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
+                              color: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.color
+                                  ?.withValues(alpha: 0.5),
                               fontSize: 13,
                             ),
                             prefixIcon: Icon(
                               Icons.book_outlined,
                               size: 18,
-                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
+                              color: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.color
+                                  ?.withValues(alpha: 0.5),
                             ),
                             filled: true,
-                            fillColor: Theme.of(context).scaffoldBackgroundColor,
+                            fillColor: Theme.of(
+                              context,
+                            ).scaffoldBackgroundColor,
                             contentPadding: const EdgeInsets.symmetric(
                               vertical: 12,
                               horizontal: 14,
                             ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                              borderSide: BorderSide(
+                                color: Theme.of(context).dividerColor,
+                              ),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                              borderSide: BorderSide(
+                                color: Theme.of(context).dividerColor,
+                              ),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -692,27 +803,41 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                             decoration: InputDecoration(
                               hintText: 'e.g. Dr. A. K. Sharma',
                               hintStyle: AppTextStyles.bodyMedium.copyWith(
-                                color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.color
+                                    ?.withValues(alpha: 0.5),
                                 fontSize: 13,
                               ),
                               prefixIcon: Icon(
                                 Icons.person_outline_rounded,
                                 size: 18,
-                                color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.color
+                                    ?.withValues(alpha: 0.5),
                               ),
                               filled: true,
-                              fillColor: Theme.of(context).scaffoldBackgroundColor,
+                              fillColor: Theme.of(
+                                context,
+                              ).scaffoldBackgroundColor,
                               contentPadding: const EdgeInsets.symmetric(
                                 vertical: 12,
                                 horizontal: 14,
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
-                                borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                                borderSide: BorderSide(
+                                  color: Theme.of(context).dividerColor,
+                                ),
                               ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
-                                borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                                borderSide: BorderSide(
+                                  color: Theme.of(context).dividerColor,
+                                ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
@@ -749,27 +874,41 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                           decoration: InputDecoration(
                             hintText: 'e.g. 4999',
                             hintStyle: AppTextStyles.bodyMedium.copyWith(
-                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
+                              color: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.color
+                                  ?.withValues(alpha: 0.5),
                               fontSize: 13,
                             ),
                             prefixIcon: Icon(
                               Icons.currency_rupee_rounded,
                               size: 18,
-                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
+                              color: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.color
+                                  ?.withValues(alpha: 0.5),
                             ),
                             filled: true,
-                            fillColor: Theme.of(context).scaffoldBackgroundColor,
+                            fillColor: Theme.of(
+                              context,
+                            ).scaffoldBackgroundColor,
                             contentPadding: const EdgeInsets.symmetric(
                               vertical: 12,
                               horizontal: 14,
                             ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                              borderSide: BorderSide(
+                                color: Theme.of(context).dividerColor,
+                              ),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                              borderSide: BorderSide(
+                                color: Theme.of(context).dividerColor,
+                              ),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -807,27 +946,41 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                           decoration: InputDecoration(
                             hintText: 'e.g. ~6 Months',
                             hintStyle: AppTextStyles.bodyMedium.copyWith(
-                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
+                              color: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.color
+                                  ?.withValues(alpha: 0.5),
                               fontSize: 13,
                             ),
                             prefixIcon: Icon(
                               Icons.timer_outlined,
                               size: 20,
-                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
+                              color: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.color
+                                  ?.withValues(alpha: 0.5),
                             ),
                             filled: true,
-                            fillColor: Theme.of(context).scaffoldBackgroundColor,
+                            fillColor: Theme.of(
+                              context,
+                            ).scaffoldBackgroundColor,
                             contentPadding: const EdgeInsets.symmetric(
                               vertical: 12,
                               horizontal: 14,
                             ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                              borderSide: BorderSide(
+                                color: Theme.of(context).dividerColor,
+                              ),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                              borderSide: BorderSide(
+                                color: Theme.of(context).dividerColor,
+                              ),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -857,23 +1010,33 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                           decoration: InputDecoration(
                             hintText: 'Enter course overview and summary...',
                             hintStyle: AppTextStyles.bodyMedium.copyWith(
-                              color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
+                              color: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.color
+                                  ?.withValues(alpha: 0.5),
                               fontSize: 13,
                             ),
                             alignLabelWithHint: true,
                             filled: true,
-                            fillColor: Theme.of(context).scaffoldBackgroundColor,
+                            fillColor: Theme.of(
+                              context,
+                            ).scaffoldBackgroundColor,
                             contentPadding: const EdgeInsets.symmetric(
                               vertical: 12,
                               horizontal: 14,
                             ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                              borderSide: BorderSide(
+                                color: Theme.of(context).dividerColor,
+                              ),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                              borderSide: BorderSide(
+                                color: Theme.of(context).dividerColor,
+                              ),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -899,9 +1062,13 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   OutlinedButton(
-                    onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+                    onPressed: _isSaving
+                        ? null
+                        : () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                      foregroundColor: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                       side: BorderSide(color: Theme.of(context).dividerColor),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
@@ -925,7 +1092,10 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                               strokeWidth: 2,
                             ),
                           )
-                        : const Icon(Icons.check_circle_outline_rounded, size: 18),
+                        : const Icon(
+                            Icons.check_circle_outline_rounded,
+                            size: 18,
+                          ),
                     label: Text(
                       _isSaving
                           ? 'Saving...'
