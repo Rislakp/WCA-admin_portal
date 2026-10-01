@@ -20,6 +20,7 @@ import 'theme/admin_theme.dart';
 
 import 'screens/faculty/provider/faculty_provider.dart';
 import 'screens/unani/exams/provider/unani_exam_provider.dart';
+import 'screens/unani/rank/provider/unani_rank_provider.dart';
 
 class WhiteCoatAdminPortal extends StatelessWidget {
   const WhiteCoatAdminPortal({super.key});
@@ -41,6 +42,7 @@ class WhiteCoatAdminPortal extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => TestHistoryProvider()),
         ChangeNotifierProvider(create: (_) => FacultyProvider()),
         ChangeNotifierProvider(create: (_) => UnaniExamProvider()),
+        ChangeNotifierProvider(create: (_) => UnaniRankProvider()),
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, themeProvider, _) {
@@ -107,6 +109,16 @@ class WhiteCoatAdminPortal extends StatelessWidget {
               '/unani/test-history': (context) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   context.read<DrawerProvider>().selectMenu(AdminMenuItem.unaniTestHistory);
+                });
+                return const RoleGuard(
+                  requiredRole: 'admin',
+                  fallback: AdminLoginScreen(),
+                  child: AdminShellLayout(),
+                );
+              },
+              '/unani/rank-holders': (context) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  context.read<DrawerProvider>().selectMenu(AdminMenuItem.unaniRankHolders);
                 });
                 return const RoleGuard(
                   requiredRole: 'admin',

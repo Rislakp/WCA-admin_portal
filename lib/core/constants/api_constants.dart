@@ -89,5 +89,12 @@ class ApiConstants {
   static String unaniExamBulkQuestions(String examId) => '$baseUrl/unani-exams/${examId.trim()}/questions/bulk';
   static String unaniExamQuestionById(String examId, String questionId) => '$baseUrl/unani-exams/${examId.trim()}/questions/${questionId.trim()}';
   static String unaniExamStart(String id) => '$baseUrl/unani-exams/${id.trim()}/start';
+
+  /// Unani Independent Rank Holder Endpoints
+  static String get adminUnaniRanks => '$baseUrl/admin/unani/ranks';
+  static String adminUnaniRankById(String id) => '$baseUrl/admin/unani/ranks/${id.trim()}';
+  static String adminUnaniRankStatus(String id) => '$baseUrl/admin/unani/ranks/${id.trim()}/status';
+  static String get publicUnaniRanks => '$baseUrl/unani/ranks';
 }
+
 

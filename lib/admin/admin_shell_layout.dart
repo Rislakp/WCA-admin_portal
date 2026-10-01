@@ -17,6 +17,7 @@ import 'widgets/responsive/responsive_layout.dart';
 import 'screens/unani/exams/unani_exams_screen.dart';
 import 'screens/unani/test_history/unani_test_history_screen.dart';
 import 'screens/unani/subscriptions/unani_subscription_screen.dart';
+import 'screens/unani/rank/unani_rank_screen.dart';
 
 class AdminShellLayout extends StatelessWidget {
   const AdminShellLayout({super.key});
@@ -49,12 +50,16 @@ class AdminShellLayout extends StatelessWidget {
                   children: [
                     // Top AppBar Header
                     AdminHeader(
-                      title: selectedMenu.section == AdminMenuSection.unani
-                          ? 'Unani ${selectedMenu.label}'
-                          : selectedMenu.label,
-                      subtitle: selectedMenu == AdminMenuItem.courses
-                          ? 'Browse and manage your course catalog.'
-                          : '',
+                      title: selectedMenu == AdminMenuItem.unaniRankHolders
+                          ? 'Unani Rank Holders'
+                          : (selectedMenu.section == AdminMenuSection.unani
+                              ? 'Unani ${selectedMenu.label}'
+                              : selectedMenu.label),
+                      subtitle: selectedMenu == AdminMenuItem.unaniRankHolders
+                          ? 'Manage rank holder profiles displayed on the Guide House & Academy Unani website and Student Portal.'
+                          : (selectedMenu == AdminMenuItem.courses
+                              ? 'Browse and manage your course catalog.'
+                              : ''),
                       showMenuButton: isMobile,
                       onMenuPressed: () {
                         Scaffold.of(scaffoldContext).openDrawer();
@@ -127,10 +132,9 @@ class AdminShellLayout extends StatelessWidget {
         return const UnaniTestHistoryScreen();
       case AdminMenuItem.unaniSubscriptions:
         return const UnaniSubscriptionPlansScreen();
-      
+      case AdminMenuItem.unaniRankHolders:
+        return const UnaniRankScreen();
     }
-
-    
   }
 }
 
