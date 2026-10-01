@@ -109,7 +109,6 @@ class _UnaniRankScreenState extends State<UnaniRankScreen> {
               icon: Icons.cancel_rounded,
               iconColor: const Color(0xFFEF4444),
               width: isMobile ? (constraints.maxWidth - 12) / 2 : 240,
-              trailingAction: _buildAddRankHolderButton(isMobile),
             ),
           ],
         );
@@ -124,7 +123,6 @@ class _UnaniRankScreenState extends State<UnaniRankScreen> {
     required IconData icon,
     required Color iconColor,
     required double width,
-    Widget? trailingAction,
   }) {
     final isDark = theme.brightness == Brightness.dark;
 
@@ -143,55 +141,13 @@ class _UnaniRankScreenState extends State<UnaniRankScreen> {
           ),
         ],
       ),
-      child: trailingAction == null
-          ? Row(
-              children: [
-                _buildMetricIcon(icon, iconColor),
-                const SizedBox(width: 14),
-                Expanded(child: _buildMetricText(title, value)),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    _buildMetricIcon(icon, iconColor),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          color: _secondaryText,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  alignment: WrapAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      value,
-                      style: GoogleFonts.inter(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    trailingAction,
-                  ],
-                ),
-              ],
-            ),
+      child: Row(
+        children: [
+          _buildMetricIcon(icon, iconColor),
+          const SizedBox(width: 14),
+          Expanded(child: _buildMetricText(title, value)),
+        ],
+      ),
     );
   }
 
@@ -230,25 +186,23 @@ class _UnaniRankScreenState extends State<UnaniRankScreen> {
     );
   }
 
-  Widget _buildAddRankHolderButton(bool isMobile) {
+  Widget _buildAddRankHolderButton() {
     return ElevatedButton.icon(
       onPressed: _openAddDialog,
       style: ElevatedButton.styleFrom(
         backgroundColor: _primaryColor,
         foregroundColor: Colors.white,
-        padding: EdgeInsets.symmetric(
-          horizontal: isMobile ? 8 : 10,
-          vertical: 8,
-        ),
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         elevation: 2,
       ),
-      icon: const Icon(Icons.add, size: 16),
+      icon: const Icon(Icons.add_rounded, size: 20),
       label: Text(
         'Add Rank Holder',
         style: GoogleFonts.inter(
           fontWeight: FontWeight.bold,
-          fontSize: isMobile ? 11 : 12,
+          fontSize: 13,
         ),
       ),
     );
@@ -259,72 +213,100 @@ class _UnaniRankScreenState extends State<UnaniRankScreen> {
     UnaniRankProvider provider,
     bool isMobile,
   ) {
-    return Row(
-      children: [
-        // Search Input Field
-        Expanded(
-          child: TextField(
-            controller: _searchController,
-            onChanged: (val) => provider.setSearchQuery(val),
-            decoration: InputDecoration(
-              hintText: 'Search rank holders...',
-              prefixIcon: const Icon(
-                Icons.search_rounded,
-                color: _secondaryText,
-              ),
-              suffixIcon: _searchController.text.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () {
-                        _searchController.clear();
-                        provider.setSearchQuery('');
-                      },
-                    )
-                  : null,
-              filled: true,
-              fillColor: theme.cardColor,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 12,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: theme.dividerColor),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: theme.dividerColor),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = isDark ? (theme.cardTheme.color ?? theme.colorScheme.surface) : Colors.white;
+    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E)) : Colors.grey[300]!;
 
-        // Status Filter Dropdown
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: theme.cardColor,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: theme.dividerColor),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: provider.statusFilter,
-              items: const [
-                DropdownMenuItem(value: 'All', child: Text('All Status')),
-                DropdownMenuItem(value: 'Active', child: Text('Active')),
-                DropdownMenuItem(value: 'Inactive', child: Text('Inactive')),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor),
+      ),
+      child: isMobile
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildSearchTextField(theme, provider),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(child: _buildStatusDropdown(theme, provider, isDark, borderColor)),
+                    const SizedBox(width: 12),
+                    _buildAddRankHolderButton(),
+                  ],
+                ),
               ],
-              onChanged: (val) {
-                if (val != null) provider.setStatusFilter(val);
-              },
+            )
+          : Row(
+              children: [
+                Expanded(child: _buildSearchTextField(theme, provider)),
+                const SizedBox(width: 16),
+                _buildStatusDropdown(theme, provider, isDark, borderColor),
+                const SizedBox(width: 16),
+                _buildAddRankHolderButton(),
+              ],
             ),
-          ),
-        ),
-      ],
     );
   }
+
+  Widget _buildSearchTextField(ThemeData theme, UnaniRankProvider provider) {
+    return SizedBox(
+      height: 44,
+      child: TextField(
+        controller: _searchController,
+        onChanged: (val) => provider.setSearchQuery(val),
+        decoration: InputDecoration(
+          hintText: 'Search rank holders...',
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            color: _secondaryText,
+            size: 20,
+          ),
+          suffixIcon: _searchController.text.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear, size: 18),
+                  onPressed: () {
+                    _searchController.clear();
+                    provider.setSearchQuery('');
+                  },
+                )
+              : null,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 0,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatusDropdown(ThemeData theme, UnaniRankProvider provider, bool isDark, Color borderColor) {
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: isDark ? theme.scaffoldBackgroundColor : Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: borderColor),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: provider.statusFilter,
+          items: const [
+            DropdownMenuItem(value: 'All', child: Text('All Status')),
+            DropdownMenuItem(value: 'Active', child: Text('Active')),
+            DropdownMenuItem(value: 'Inactive', child: Text('Inactive')),
+          ],
+          onChanged: (val) {
+            if (val != null) provider.setStatusFilter(val);
+          },
+        ),
+      ),
+    );
+  }
+
 
   Widget _buildMainContent(
     ThemeData theme,

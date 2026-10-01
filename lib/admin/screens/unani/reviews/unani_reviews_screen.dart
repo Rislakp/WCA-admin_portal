@@ -281,7 +281,7 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
                     ElevatedButton.icon(
                       onPressed: () => _showAddDialog(context, provider),
                       icon: const Icon(Icons.add_rounded, size: 20),
-                      label: const Text('+ Add Review'),
+                      label: const Text('Add Review'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF5F0515),
                         foregroundColor: Colors.white,
@@ -301,7 +301,7 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
                 ElevatedButton.icon(
                   onPressed: () => _showAddDialog(context, provider),
                   icon: const Icon(Icons.add_rounded, size: 20),
-                  label: const Text('+ Add Review'),
+                  label: const Text('Add Review'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF5F0515),
                     foregroundColor: Colors.white,
@@ -310,6 +310,7 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
                 ),
               ],
             ),
+
     );
   }
 
