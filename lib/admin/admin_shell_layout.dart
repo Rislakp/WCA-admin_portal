@@ -18,7 +18,6 @@ import 'screens/unani/exams/unani_exams_screen.dart';
 import 'screens/unani/test_history/unani_test_history_screen.dart';
 import 'screens/unani/subscriptions/unani_subscription_screen.dart';
 import 'screens/unani/rank/unani_rank_screen.dart';
-import 'screens/unani/rank/unani_rank_screen.dart';
 import 'screens/unani/reviews/unani_reviews_screen.dart';
 
 class AdminShellLayout extends StatelessWidget {
@@ -138,8 +137,6 @@ class AdminShellLayout extends StatelessWidget {
         return const UnaniReviewsScreen();
       case AdminMenuItem.unaniSubscriptions:
         return const UnaniSubscriptionPlansScreen();
-      case AdminMenuItem.unaniRankHolders:
-        return const UnaniRankScreen();
     }
   }
 }

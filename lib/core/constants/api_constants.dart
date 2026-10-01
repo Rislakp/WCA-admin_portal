@@ -95,8 +95,6 @@ class ApiConstants {
   static String adminUnaniRankById(String id) => '$baseUrl/admin/unani/ranks/${id.trim()}';
   static String adminUnaniRankStatus(String id) => '$baseUrl/admin/unani/ranks/${id.trim()}/status';
   static String get publicUnaniRanks => '$baseUrl/unani/ranks';
-}
-
 
   /// Unani Review Endpoints
   static String get unaniReviews => '$baseUrl/unani/reviews';
@@ -104,5 +102,6 @@ class ApiConstants {
   static String adminUnaniReviewById(String id) => '$baseUrl/admin/unani/reviews/${id.trim()}';
   static String adminUnaniReviewStatus(String id) => '$baseUrl/admin/unani/reviews/${id.trim()}/status';
 }
+
 
 
