@@ -12,7 +12,9 @@ class CourseModel {
   final String description;
   final String image; // Icon or illustration code/identifier
   final String? _courseBanner;
-  final Map<String, dynamic>? bannerMedia;
+  final Map<String, dynamic>? thumbnailMedia;
+
+  Map<String, dynamic>? get bannerMedia => thumbnailMedia;
 
   String? get bannerUrl => courseBanner;
   String? get thumbnail => courseBanner;
@@ -52,9 +54,11 @@ class CourseModel {
     required this.description,
     required this.image,
     String? courseBanner,
-    this.bannerMedia,
+    Map<String, dynamic>? thumbnailMedia,
+    Map<String, dynamic>? bannerMedia,
     // ignore: prefer_initializing_formals
-  }) : _courseBanner = courseBanner;
+  }) : _courseBanner = courseBanner,
+       thumbnailMedia = thumbnailMedia ?? bannerMedia;
 
   CourseModel copyWith({
     String? id,
@@ -68,6 +72,7 @@ class CourseModel {
     String? description,
     String? image,
     String? courseBanner,
+    Map<String, dynamic>? thumbnailMedia,
     Map<String, dynamic>? bannerMedia,
     bool clearBannerMedia = false,
   }) {
@@ -83,7 +88,9 @@ class CourseModel {
       description: description ?? this.description,
       image: image ?? this.image,
       courseBanner: courseBanner ?? _courseBanner,
-      bannerMedia: clearBannerMedia ? null : (bannerMedia ?? this.bannerMedia),
+      thumbnailMedia: clearBannerMedia
+          ? null
+          : (thumbnailMedia ?? bannerMedia ?? this.thumbnailMedia),
     );
   }
 
@@ -102,12 +109,7 @@ class CourseModel {
       'description': description,
       'image': image,
       'courseBanner': courseBanner,
-      'banner': courseBanner,
-      'bannerUrl': courseBanner,
-      'thumbnail': courseBanner,
-      'thumbnailUrl': courseBanner,
-      'imageUrl': courseBanner,
-      'bannerMedia': bannerMedia,
+      'thumbnailMedia': thumbnailMedia,
     };
   }
 
@@ -187,7 +189,9 @@ class CourseModel {
       description: (json['description'] ?? '') as String,
       image: (json['image'] ?? '') as String,
       courseBanner: rawBanner,
-      bannerMedia: json['bannerMedia'] is Map
+      thumbnailMedia: json['thumbnailMedia'] is Map
+          ? Map<String, dynamic>.from(json['thumbnailMedia'] as Map)
+          : json['bannerMedia'] is Map
           ? Map<String, dynamic>.from(json['bannerMedia'] as Map)
           : null,
     );

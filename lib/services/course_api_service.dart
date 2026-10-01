@@ -742,19 +742,16 @@ class CourseApiService {
       'status': stat,
       'description': desc,
     };
-    if (banner != null && banner.trim().isNotEmpty) {
-      final cleanBanner = banner.trim();
-      bodyData['courseBanner'] = cleanBanner;
-      bodyData['banner'] = cleanBanner;
-      bodyData['bannerUrl'] = cleanBanner;
-      bodyData['thumbnail'] = cleanBanner;
-      bodyData['thumbnailUrl'] = cleanBanner;
-      bodyData['imageUrl'] = cleanBanner;
-      bodyData['image'] = cleanBanner;
+    final thumbnailMedia = course?.thumbnailMedia;
+    final hasS3Banner = thumbnailMedia?['storageProvider']
+            ?.toString()
+            .toLowerCase() ==
+        's3';
+    if (!hasS3Banner && banner != null && banner.trim().isNotEmpty) {
+      bodyData['courseBanner'] = banner.trim();
     }
-    final bannerMedia = course?.bannerMedia;
-    if (bannerMedia != null) {
-      bodyData['bannerMedia'] = Map<String, dynamic>.from(bannerMedia);
+    if (thumbnailMedia != null) {
+      bodyData['thumbnailMedia'] = Map<String, dynamic>.from(thumbnailMedia);
     }
 
     _logRequest('POST', url.toString(), headers: headers, body: bodyData);
@@ -833,20 +830,19 @@ class CourseApiService {
     if (dur != null) bodyData['duration'] = dur.trim();
     if (stat != null) bodyData['status'] = stat.trim();
     if (desc != null) bodyData['description'] = desc.trim();
-    if (banner != null && banner.trim().isNotEmpty) {
+    final thumbnailMedia = course?.thumbnailMedia;
+    final hasS3Banner = thumbnailMedia?['storageProvider']
+            ?.toString()
+            .toLowerCase() ==
+        's3';
+    if (!hasS3Banner && banner != null && banner.trim().isNotEmpty) {
       final cleanBanner = banner.trim();
       bodyData['courseBanner'] = cleanBanner;
-      bodyData['banner'] = cleanBanner;
-      bodyData['bannerUrl'] = cleanBanner;
-      bodyData['thumbnail'] = cleanBanner;
-      bodyData['thumbnailUrl'] = cleanBanner;
-      bodyData['imageUrl'] = cleanBanner;
-      bodyData['image'] = cleanBanner;
     }
     if (course != null) {
-      bodyData['bannerMedia'] = course.bannerMedia == null
+      bodyData['thumbnailMedia'] = thumbnailMedia == null
           ? null
-          : Map<String, dynamic>.from(course.bannerMedia!);
+          : Map<String, dynamic>.from(thumbnailMedia);
     }
 
     _logRequest('PUT', url.toString(), headers: headers, body: bodyData);

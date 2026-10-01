@@ -74,7 +74,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            "Banner image is still uploading to Cloudinary, please wait a moment...",
+            "Banner image is still uploading to S3, please wait a moment...",
           ),
           backgroundColor: Colors.orange,
           behavior: SnackBarBehavior.floating,
@@ -106,7 +106,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
           description: description,
           status: _status,
           courseBanner: _bannerFileName,
-          bannerMedia: _bannerMedia,
+          thumbnailMedia: _bannerMedia,
           clearBannerMedia: _bannerMedia == null,
         );
 
@@ -135,7 +135,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
           category: '',
           image: 'menu_book',
           courseBanner: _bannerFileName,
-          bannerMedia: _bannerMedia,
+          thumbnailMedia: _bannerMedia,
         );
 
         await provider.addCourse(newCourse);
@@ -189,9 +189,15 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
             resourceType: 'image',
           );
           if (mounted) {
+            final s3Key = asset['s3Key']?.toString().trim();
+            final hasS3Key =
+                asset['storageProvider']?.toString().toLowerCase() == 's3' &&
+                s3Key != null &&
+                s3Key.isNotEmpty;
             setState(() {
-              _bannerFileName =
-                  [asset['secureUrl'], asset['url'], asset['s3Key']]
+              _bannerFileName = hasS3Key
+                  ? s3Key
+                  : [asset['secureUrl'], asset['url'], asset['s3Key']]
                       .whereType<String>()
                       .map((value) => value.trim())
                       .firstWhere(
@@ -231,7 +237,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
-                  "Failed to upload banner to Cloudinary: $uploadErr",
+                  "Failed to upload banner to S3: $uploadErr",
                 ),
                 backgroundColor: AppColors.danger,
                 behavior: SnackBarBehavior.floating,

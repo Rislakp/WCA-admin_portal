@@ -24,9 +24,9 @@ void main() {
     if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
   });
 
-  const bannerMedia = <String, dynamic>{
+  const thumbnailMedia = <String, dynamic>{
     'storageProvider': 's3',
-    's3Key': 'courses/course-1/banner.png',
+    's3Key': 'images/course-1-banner.png',
     'url': 'https://media.example.test/banner.png',
   };
 
@@ -41,25 +41,45 @@ void main() {
     description: 'Course description',
     image: 'menu_book',
     courseBanner: 'https://media.example.test/banner.png',
-    bannerMedia: bannerMedia,
+    thumbnailMedia: thumbnailMedia,
   );
 
-  test('CourseModel preserves bannerMedia through JSON and copyWith', () {
+  test('CourseModel preserves thumbnailMedia through JSON and copyWith', () {
     final model = courseWithMedia();
     final parsed = CourseModel.fromJson(model.toJson());
 
-    expect(model.toJson()['bannerMedia'], bannerMedia);
-    expect(parsed.bannerMedia, bannerMedia);
-    expect(parsed.copyWith(title: 'Edited').bannerMedia, bannerMedia);
-    expect(parsed.copyWith(clearBannerMedia: true).bannerMedia, isNull);
-    expect(CourseModel.fromJson({'bannerMedia': null}).bannerMedia, isNull);
+    expect(model.toJson()['thumbnailMedia'], thumbnailMedia);
+    expect(parsed.thumbnailMedia, thumbnailMedia);
+    expect(parsed.bannerMedia, thumbnailMedia);
+    expect(parsed.copyWith(title: 'Edited').thumbnailMedia, thumbnailMedia);
+    expect(parsed.copyWith(clearBannerMedia: true).thumbnailMedia, isNull);
+    expect(CourseModel.fromJson({'thumbnailMedia': null}).thumbnailMedia, isNull);
+    expect(
+      CourseModel.fromJson({'bannerMedia': thumbnailMedia}).thumbnailMedia,
+      thumbnailMedia,
+    );
   });
 
-  test('course create and update requests send bannerMedia once', () async {
+  test('parses a signed S3 banner returned by the course API', () {
+    final course = CourseModel.fromJson({
+      'courseId': 'course-1',
+      'courseTitle': 'Banner Course',
+      'courseBanner': 'https://media.example.test/signed-banner.png',
+      'thumbnailMedia': thumbnailMedia,
+      'image': 'menu_book',
+    });
+
+    expect(course.courseBanner, 'https://media.example.test/signed-banner.png');
+    expect(course.thumbnailMedia?['s3Key'], 'images/course-1-banner.png');
+    expect(course.toJson(), isNot(contains('bannerUrl')));
+    expect(course.toJson(), isNot(contains('thumbnail')));
+  });
+
+  test('course create and update requests use canonical S3 media fields', () async {
     final requests = <http.Request>[];
     final client = MockClient((request) async {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
-      requests.add(request as http.Request);
+      requests.add(request);
       return http.Response(
         jsonEncode({
           'data': {
@@ -80,6 +100,18 @@ void main() {
       );
     });
     final service = CourseApiService();
+    final legacyCourse = CourseModel(
+      id: 'legacy-course',
+      title: 'Legacy Banner Course',
+      instructor: 'Admin',
+      price: 10,
+      duration: '6 months',
+      students: 0,
+      status: 'Published',
+      description: 'Legacy Cloudinary image',
+      image: 'menu_book',
+      courseBanner: 'https://res.cloudinary.com/example/image/upload/banner.png',
+    );
 
     await http.runWithClient(() async {
       final created = await service.createCourse(course: courseWithMedia());
@@ -87,14 +119,24 @@ void main() {
       await service.updateCourse(
         course: created.copyWith(clearBannerMedia: true),
       );
+      await service.createCourse(course: legacyCourse);
     }, () => client);
 
-    expect(requests, hasLength(3));
+    expect(requests, hasLength(4));
     expect(requests[0].method, 'POST');
     expect(requests[1].method, 'PUT');
     expect(requests[2].method, 'PUT');
-    expect(jsonDecode(requests[0].body)['bannerMedia'], bannerMedia);
-    expect(jsonDecode(requests[1].body)['bannerMedia'], bannerMedia);
-    expect(jsonDecode(requests[2].body), containsPair('bannerMedia', null));
+    final createdBody = jsonDecode(requests[0].body) as Map<String, dynamic>;
+    final updatedBody = jsonDecode(requests[1].body) as Map<String, dynamic>;
+    final clearedBody = jsonDecode(requests[2].body) as Map<String, dynamic>;
+    final legacyBody = jsonDecode(requests[3].body) as Map<String, dynamic>;
+    expect(createdBody['thumbnailMedia'], thumbnailMedia);
+    expect(updatedBody['thumbnailMedia'], thumbnailMedia);
+    expect(clearedBody, containsPair('thumbnailMedia', null));
+    expect(createdBody, isNot(contains('bannerMedia')));
+    expect(createdBody, isNot(contains('thumbnail')));
+    expect(createdBody, isNot(contains('bannerUrl')));
+    expect(legacyBody['courseBanner'], legacyCourse.courseBanner);
+    expect(legacyBody, isNot(contains('thumbnailMedia')));
   });
 }
