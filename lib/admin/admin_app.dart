@@ -21,6 +21,7 @@ import 'theme/admin_theme.dart';
 import 'screens/faculty/provider/faculty_provider.dart';
 import 'screens/unani/exams/provider/unani_exam_provider.dart';
 import 'screens/unani/rank/provider/unani_rank_provider.dart';
+import 'screens/unani/reviews/provider/unani_review_provider.dart';
 
 class WhiteCoatAdminPortal extends StatelessWidget {
   const WhiteCoatAdminPortal({super.key});
@@ -43,7 +44,9 @@ class WhiteCoatAdminPortal extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => FacultyProvider()),
         ChangeNotifierProvider(create: (_) => UnaniExamProvider()),
         ChangeNotifierProvider(create: (_) => UnaniRankProvider()),
+        ChangeNotifierProvider(create: (_) => UnaniReviewProvider()),
       ],
+
       child: Consumer<ThemeProvider>(
         builder: (context, themeProvider, _) {
           return MaterialApp(
@@ -68,7 +71,9 @@ class WhiteCoatAdminPortal extends StatelessWidget {
               ),
               '/students': (context) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  context.read<DrawerProvider>().selectMenu(AdminMenuItem.students);
+                  context.read<DrawerProvider>().selectMenu(
+                    AdminMenuItem.students,
+                  );
                 });
                 return const RoleGuard(
                   requiredRole: 'admin',
@@ -78,7 +83,9 @@ class WhiteCoatAdminPortal extends StatelessWidget {
               },
               '/courses': (context) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  context.read<DrawerProvider>().selectMenu(AdminMenuItem.courses);
+                  context.read<DrawerProvider>().selectMenu(
+                    AdminMenuItem.courses,
+                  );
                 });
                 return const RoleGuard(
                   requiredRole: 'admin',
@@ -88,7 +95,9 @@ class WhiteCoatAdminPortal extends StatelessWidget {
               },
               '/live-records': (context) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  context.read<DrawerProvider>().selectMenu(AdminMenuItem.liveRecords);
+                  context.read<DrawerProvider>().selectMenu(
+                    AdminMenuItem.liveRecords,
+                  );
                 });
                 return const RoleGuard(
                   requiredRole: 'admin',
@@ -98,7 +107,9 @@ class WhiteCoatAdminPortal extends StatelessWidget {
               },
               '/unani/exams': (context) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  context.read<DrawerProvider>().selectMenu(AdminMenuItem.unaniExams);
+                  context.read<DrawerProvider>().selectMenu(
+                    AdminMenuItem.unaniExams,
+                  );
                 });
                 return const RoleGuard(
                   requiredRole: 'admin',
@@ -108,7 +119,9 @@ class WhiteCoatAdminPortal extends StatelessWidget {
               },
               '/unani/test-history': (context) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  context.read<DrawerProvider>().selectMenu(AdminMenuItem.unaniTestHistory);
+                  context.read<DrawerProvider>().selectMenu(
+                    AdminMenuItem.unaniTestHistory,
+                  );
                 });
                 return const RoleGuard(
                   requiredRole: 'admin',
@@ -118,7 +131,21 @@ class WhiteCoatAdminPortal extends StatelessWidget {
               },
               '/unani/rank-holders': (context) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  context.read<DrawerProvider>().selectMenu(AdminMenuItem.unaniRankHolders);
+                  context.read<DrawerProvider>().selectMenu(
+                    AdminMenuItem.unaniRankHolders,
+                  );
+                });
+                return const RoleGuard(
+                  requiredRole: 'admin',
+                  fallback: AdminLoginScreen(),
+                  child: AdminShellLayout(),
+                );
+              },
+              '/unani/reviews': (context) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  context.read<DrawerProvider>().selectMenu(
+                    AdminMenuItem.unaniReviews,
+                  );
                 });
                 return const RoleGuard(
                   requiredRole: 'admin',
@@ -133,4 +160,3 @@ class WhiteCoatAdminPortal extends StatelessWidget {
     );
   }
 }
-
