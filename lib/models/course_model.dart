@@ -12,6 +12,7 @@ class CourseModel {
   final String description;
   final String image; // Icon or illustration code/identifier
   final String? _courseBanner;
+  final Map<String, dynamic>? bannerMedia;
 
   String? get bannerUrl => courseBanner;
   String? get thumbnail => courseBanner;
@@ -51,6 +52,7 @@ class CourseModel {
     required this.description,
     required this.image,
     String? courseBanner,
+    this.bannerMedia,
     // ignore: prefer_initializing_formals
   }) : _courseBanner = courseBanner;
 
@@ -66,6 +68,8 @@ class CourseModel {
     String? description,
     String? image,
     String? courseBanner,
+    Map<String, dynamic>? bannerMedia,
+    bool clearBannerMedia = false,
   }) {
     return CourseModel(
       id: id ?? this.id,
@@ -79,6 +83,7 @@ class CourseModel {
       description: description ?? this.description,
       image: image ?? this.image,
       courseBanner: courseBanner ?? _courseBanner,
+      bannerMedia: clearBannerMedia ? null : (bannerMedia ?? this.bannerMedia),
     );
   }
 
@@ -102,6 +107,7 @@ class CourseModel {
       'thumbnail': courseBanner,
       'thumbnailUrl': courseBanner,
       'imageUrl': courseBanner,
+      'bannerMedia': bannerMedia,
     };
   }
 
@@ -127,7 +133,7 @@ class CourseModel {
       'secureUrl',
       'documentUrl',
       'path',
-      'image',  // last resort: some backends return URL in the image field
+      'image', // last resort: some backends return URL in the image field
     ]) {
       final v = json[key];
       if (v is String && v.trim().isNotEmpty) {
@@ -169,7 +175,9 @@ class CourseModel {
 
     return CourseModel(
       id: (json['courseId'] ?? json['id'] ?? json['_id'] ?? '') as String,
-      title: (json['courseTitle'] ?? json['title'] ?? json['name'] ?? '') as String,
+      title:
+          (json['courseTitle'] ?? json['title'] ?? json['name'] ?? '')
+              as String,
       instructor: (json['instructor'] ?? '') as String,
       category: (json['category'] ?? '') as String,
       price: (json['price'] as num?)?.toDouble() ?? 0.0,
@@ -179,7 +187,9 @@ class CourseModel {
       description: (json['description'] ?? '') as String,
       image: (json['image'] ?? '') as String,
       courseBanner: rawBanner,
+      bannerMedia: json['bannerMedia'] is Map
+          ? Map<String, dynamic>.from(json['bannerMedia'] as Map)
+          : null,
     );
   }
 }
-

@@ -752,6 +752,10 @@ class CourseApiService {
       bodyData['imageUrl'] = cleanBanner;
       bodyData['image'] = cleanBanner;
     }
+    final bannerMedia = course?.bannerMedia;
+    if (bannerMedia != null) {
+      bodyData['bannerMedia'] = Map<String, dynamic>.from(bannerMedia);
+    }
 
     _logRequest('POST', url.toString(), headers: headers, body: bodyData);
 
@@ -780,6 +784,7 @@ class CourseApiService {
           description: desc,
           image: '',
           courseBanner: banner,
+          bannerMedia: course?.bannerMedia,
         );
       } else {
         final errorMessage = _extractErrorMessage(
@@ -837,6 +842,11 @@ class CourseApiService {
       bodyData['thumbnailUrl'] = cleanBanner;
       bodyData['imageUrl'] = cleanBanner;
       bodyData['image'] = cleanBanner;
+    }
+    if (course != null) {
+      bodyData['bannerMedia'] = course.bannerMedia == null
+          ? null
+          : Map<String, dynamic>.from(course.bannerMedia!);
     }
 
     _logRequest('PUT', url.toString(), headers: headers, body: bodyData);
