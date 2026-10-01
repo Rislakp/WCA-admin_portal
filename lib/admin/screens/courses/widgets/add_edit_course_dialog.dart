@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/models/course_model.dart';
-import 'package:homeopathy/services/cloudinary_upload_service.dart';
+import 'package:homeopathy/services/s3_media_upload_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:provider/provider.dart';
 import '../provider/course_provider.dart';
@@ -31,6 +31,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
   late TextEditingController _descriptionController;
 
   String? _bannerFileName;
+  Map<String, dynamic>? _bannerMedia;
   Uint8List? _pickedBannerBytes;
   String _status = 'Published';
   bool _isSaving = false;
@@ -52,6 +53,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
     );
     _descriptionController = TextEditingController(text: c?.description ?? '');
     _bannerFileName = c?.courseBanner ?? c?.bannerUrl ?? c?.thumbnail;
+    _bannerMedia = c?.bannerMedia == null ? null : Map<String, dynamic>.from(c!.bannerMedia!);
     _status = c != null && c.status.isNotEmpty ? c.status : 'Published';
   }
 
@@ -103,6 +105,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
           description: description,
           status: _status,
           courseBanner: _bannerFileName,
+          bannerMedia: _bannerMedia,
         );
 
         await provider.updateCourse(updatedCourse);
@@ -130,6 +133,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
           category: '',
           image: 'menu_book',
           courseBanner: _bannerFileName,
+          bannerMedia: _bannerMedia,
         );
 
         await provider.addCourse(newCourse);
@@ -167,7 +171,8 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.image,
         allowMultiple: false,
-        withData: true,
+        withData: kIsWeb,
+        withReadStream: true,
       );
       if (result != null && result.files.isNotEmpty) {
         final file = result.files.first;
@@ -177,14 +182,17 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
         });
 
         try {
-          final asset = await CloudinaryUploadService.uploadFile(
+          final asset = await S3MediaUploadService.instance.uploadObject(
             file: file,
-            folder: 'homeopathy/courses/banners',
-            resourceTypeOverride: 'image',
+            resourceType: 'image',
           );
           if (mounted) {
             setState(() {
-              _bannerFileName = asset.secureUrl;
+              _bannerFileName = [asset['secureUrl'], asset['url'], asset['s3Key']]
+                  .whereType<String>()
+                  .map((value) => value.trim())
+                  .firstWhere((value) => value.isNotEmpty, orElse: () => '');
+              _bannerMedia = Map<String, dynamic>.from(asset);
               _isUploadingBanner = false;
             });
             ScaffoldMessenger.of(context).showSnackBar(
@@ -195,7 +203,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        "Course banner uploaded to Cloudinary successfully!",
+                        "Course banner uploaded successfully!",
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -350,7 +358,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Supported: JPG, PNG, WEBP • Uploads directly to Cloudinary',
+                          'Supported: JPG, PNG, WEBP • Uploads securely',
                           style: TextStyle(
                             fontSize: 11,
                             color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.6),
@@ -375,7 +383,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                         ),
                         SizedBox(height: 12),
                         Text(
-                          'Uploading Image to Cloudinary...',
+                          'Uploading Image...',
                           style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
@@ -405,6 +413,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                       onPressed: () {
                         setState(() {
                           _bannerFileName = '';
+                          _bannerMedia = null;
                           _pickedBannerBytes = null;
                         });
                       },
@@ -412,7 +421,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                   ),
                 ),
 
-              // Cloudinary Badge pill at bottom-left when an image is uploaded
+              // Storage badge pill at bottom-left when an image is uploaded
               if (hasImage && !_isUploadingBanner)
                 Positioned(
                   bottom: 8,
@@ -429,7 +438,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
                         Icon(Icons.cloud_done_rounded, color: Colors.greenAccent, size: 13),
                         SizedBox(width: 4),
                         Text(
-                          'Cloudinary Image',
+                          _bannerMedia?['storageProvider']?.toString() == 's3' ? 'S3 Image' : 'Course Image',
                           style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600),
                         ),
                       ],
