@@ -184,7 +184,7 @@ class StudentProvider extends ChangeNotifier {
       );
 
       // Refresh the student list so the new record immediately shows up in the admin table
-      await fetchStudents(showLoading: false);
+      await fetchStudents(showLoading: false, force: true);
       return newStudent;
     } catch (e) {
       debugPrint('Error registering student: $e');
