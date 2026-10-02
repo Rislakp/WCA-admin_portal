@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 class CourseTreeItem extends StatelessWidget {
   final String label;
@@ -41,7 +41,9 @@ class CourseTreeItem extends StatelessWidget {
               GestureDetector(
                 onTap: onToggle,
                 child: Icon(
-                  isExpanded ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
+                  isExpanded
+                      ? Icons.expand_more_rounded
+                      : Icons.chevron_right_rounded,
                   size: 18,
                   color: isSelected ? primaryGreen : const Color(0xFF667085),
                 ),

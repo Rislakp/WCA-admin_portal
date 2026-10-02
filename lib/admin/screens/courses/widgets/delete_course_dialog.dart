@@ -8,10 +8,7 @@ import '../provider/course_provider.dart';
 class DeleteCourseConfirmationDialog extends StatefulWidget {
   final CourseModel course;
 
-  const DeleteCourseConfirmationDialog({
-    super.key,
-    required this.course,
-  });
+  const DeleteCourseConfirmationDialog({super.key, required this.course});
 
   @override
   State<DeleteCourseConfirmationDialog> createState() =>
@@ -33,8 +30,9 @@ class _DeleteCourseConfirmationDialogState
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content:
-                Text('Course "${widget.course.title}" deleted successfully.'),
+            content: Text(
+              'Course "${widget.course.title}" deleted successfully.',
+            ),
             backgroundColor: AppColors.primary,
             behavior: SnackBarBehavior.floating,
           ),
@@ -66,7 +64,9 @@ class _DeleteCourseConfirmationDialogState
       backgroundColor: Theme.of(context).cardColor,
       child: Container(
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width < 500 ? MediaQuery.of(context).size.width * 0.9 : 440,
+          maxWidth: MediaQuery.of(context).size.width < 500
+              ? MediaQuery.of(context).size.width * 0.9
+              : 440,
         ),
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -104,7 +104,9 @@ class _DeleteCourseConfirmationDialogState
                       Text(
                         'ID: ${course.id}',
                         style: AppTextStyles.caption.copyWith(
-                          color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                          color: Theme.of(
+                            context,
+                          ).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                           fontSize: 12,
                         ),
                       ),
@@ -119,13 +121,16 @@ class _DeleteCourseConfirmationDialogState
             RichText(
               text: TextSpan(
                 style: AppTextStyles.bodyMedium.copyWith(
-                  color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.8),
+                  color: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.color?.withValues(alpha: 0.8),
                   fontSize: 14,
                   height: 1.5,
                 ),
                 children: [
                   const TextSpan(
-                      text: 'Are you sure you want to permanently delete '),
+                    text: 'Are you sure you want to permanently delete ',
+                  ),
                   TextSpan(
                     text: '"${course.title}"',
                     style: AppTextStyles.titleSmall.copyWith(
@@ -134,8 +139,9 @@ class _DeleteCourseConfirmationDialogState
                     ),
                   ),
                   const TextSpan(
-                      text:
-                          '? This will remove the course record and all associated metadata from the system.'),
+                    text:
+                        '? This will remove the course record and all associated metadata from the system.',
+                  ),
                 ],
               ),
             ),
@@ -148,11 +154,14 @@ class _DeleteCourseConfirmationDialogState
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 OutlinedButton(
-                  onPressed:
-                      _isDeleting ? null : () => Navigator.of(context).pop(),
+                  onPressed: _isDeleting
+                      ? null
+                      : () => Navigator.of(context).pop(),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 14),
+                      horizontal: 20,
+                      vertical: 14,
+                    ),
                     side: BorderSide(color: Theme.of(context).dividerColor),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -161,7 +170,9 @@ class _DeleteCourseConfirmationDialogState
                   child: Text(
                     'Cancel',
                     style: AppTextStyles.button.copyWith(
-                      color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                      color: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -184,7 +195,9 @@ class _DeleteCourseConfirmationDialogState
                     backgroundColor: AppColors.dangerText,
                     foregroundColor: AppColors.textOnPrimary,
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 24, vertical: 14),
+                      horizontal: 24,
+                      vertical: 14,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),

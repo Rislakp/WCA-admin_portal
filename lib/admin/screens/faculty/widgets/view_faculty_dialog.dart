@@ -7,10 +7,7 @@ import 'status_chip.dart';
 class ViewFacultyDialog extends StatelessWidget {
   final FacultyModel faculty;
 
-  const ViewFacultyDialog({
-    super.key,
-    required this.faculty,
-  });
+  const ViewFacultyDialog({super.key, required this.faculty});
 
   static Future<void> show(BuildContext context, FacultyModel faculty) {
     return showDialog(
@@ -29,10 +26,10 @@ class ViewFacultyDialog extends StatelessWidget {
       backgroundColor: Colors.white,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       child: Container(
-        width: MediaQuery.of(context).size.width < 580 ? MediaQuery.of(context).size.width * 0.9 : 520,
-        constraints: BoxConstraints(
-          maxHeight: screenHeight * 0.85,
-        ),
+        width: MediaQuery.of(context).size.width < 580
+            ? MediaQuery.of(context).size.width * 0.9
+            : 520,
+        constraints: BoxConstraints(maxHeight: screenHeight * 0.85),
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -74,7 +71,11 @@ class ViewFacultyDialog extends StatelessWidget {
                 FacultyStatusChip(status: faculty.status),
                 const SizedBox(width: 4),
                 IconButton(
-                  icon: const Icon(Icons.close, color: Color(0xFF9CA3AF), size: 20),
+                  icon: const Icon(
+                    Icons.close,
+                    color: Color(0xFF9CA3AF),
+                    size: 20,
+                  ),
                   onPressed: () => Navigator.of(context).pop(),
                   tooltip: 'Close',
                   splashRadius: 20,
@@ -92,17 +93,41 @@ class ViewFacultyDialog extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _buildInfoTile('Email Address', faculty.email, Icons.email_outlined),
+                    _buildInfoTile(
+                      'Email Address',
+                      faculty.email,
+                      Icons.email_outlined,
+                    ),
                     const SizedBox(height: 10),
-                    _buildInfoTile('Phone Number', faculty.phone, Icons.phone_outlined),
+                    _buildInfoTile(
+                      'Phone Number',
+                      faculty.phone,
+                      Icons.phone_outlined,
+                    ),
                     const SizedBox(height: 10),
-                    _buildInfoTile('Department / Subject', faculty.department, Icons.school_outlined),
+                    _buildInfoTile(
+                      'Department / Subject',
+                      faculty.department,
+                      Icons.school_outlined,
+                    ),
                     const SizedBox(height: 10),
-                    _buildInfoTile('Role / Access', faculty.role, Icons.badge_outlined),
+                    _buildInfoTile(
+                      'Role / Access',
+                      faculty.role,
+                      Icons.badge_outlined,
+                    ),
                     const SizedBox(height: 10),
-                    _buildInfoTile('Qualification', faculty.qualification ?? 'N/A', Icons.workspace_premium_outlined),
+                    _buildInfoTile(
+                      'Qualification',
+                      faculty.qualification ?? 'N/A',
+                      Icons.workspace_premium_outlined,
+                    ),
                     const SizedBox(height: 10),
-                    _buildInfoTile('Assigned Classes / Lectures', '${faculty.totalClasses} Active Classes', Icons.cast_for_education_outlined),
+                    _buildInfoTile(
+                      'Assigned Classes / Lectures',
+                      '${faculty.totalClasses} Active Classes',
+                      Icons.cast_for_education_outlined,
+                    ),
                   ],
                 ),
               ),
@@ -120,11 +145,19 @@ class ViewFacultyDialog extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 22,
+                    vertical: 10,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                   elevation: 0,
                 ),
-                child: const Text('Close', style: TextStyle(fontWeight: FontWeight.w600)),
+                child: const Text(
+                  'Close',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
               ),
             ),
           ],
@@ -151,12 +184,20 @@ class ViewFacultyDialog extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF6B7280)),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF6B7280),
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF111827)),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF111827),
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -168,4 +209,3 @@ class ViewFacultyDialog extends StatelessWidget {
     );
   }
 }
-

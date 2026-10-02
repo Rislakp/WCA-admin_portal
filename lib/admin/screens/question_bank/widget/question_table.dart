@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/question_bank/widget/model/question_model.dart';
 import 'package:homeopathy/admin/screens/question_bank/widget/table_row.dart';
 
@@ -17,9 +17,11 @@ class QuestionTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isAllSelected = questions.isNotEmpty &&
+    final bool isAllSelected =
+        questions.isNotEmpty &&
         questions.every((q) => selectedQuestionIds.contains(q.id));
-    final bool isAnySelected = questions.isNotEmpty &&
+    final bool isAnySelected =
+        questions.isNotEmpty &&
         questions.any((q) => selectedQuestionIds.contains(q.id));
 
     return Container(
@@ -53,7 +55,9 @@ class QuestionTable extends StatelessWidget {
                         topLeft: Radius.circular(14),
                         topRight: Radius.circular(14),
                       ),
-                      border: Border(bottom: BorderSide(color: Color(0xFFE1E7EC))),
+                      border: Border(
+                        bottom: BorderSide(color: Color(0xFFE1E7EC)),
+                      ),
                     ),
                     child: Row(
                       children: [
@@ -63,7 +67,9 @@ class QuestionTable extends StatelessWidget {
                             value: isAllSelected,
                             tristate: isAnySelected && !isAllSelected,
                             activeColor: const Color(0xFF08A653),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4),
+                            ),
                             onChanged: (val) => onSelectAll(val ?? false),
                           ),
                         ),
@@ -133,7 +139,10 @@ class QuestionTable extends StatelessWidget {
                       alignment: Alignment.center,
                       child: const Text(
                         "No questions matched active filter selection.",
-                        style: TextStyle(fontSize: 15.5, color: Color(0xFF667085)),
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          color: Color(0xFF667085),
+                        ),
                       ),
                     )
                   else
@@ -167,11 +176,21 @@ class QuestionTable extends StatelessWidget {
               children: [
                 Text(
                   "Showing 1-${questions.length} of ${questions.length} entries",
-                  style: const TextStyle(fontSize: 14.5, color: Color(0xFF667085), fontWeight: FontWeight.w500),
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    color: Color(0xFF667085),
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
                 Row(
                   children: [
-                    const Text("Rows per page: 10 ", style: TextStyle(fontSize: 14.5, color: Color(0xFF667085))),
+                    const Text(
+                      "Rows per page: 10 ",
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        color: Color(0xFF667085),
+                      ),
+                    ),
                     const SizedBox(width: 8),
                     IconButton(
                       icon: const Icon(Icons.arrow_back_ios_rounded, size: 12),
@@ -180,10 +199,17 @@ class QuestionTable extends StatelessWidget {
                     ),
                     const Text(
                       "Page 1",
-                      style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Color(0xFF172033)),
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF172033),
+                      ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.arrow_forward_ios_rounded, size: 12),
+                      icon: const Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 12,
+                      ),
                       color: const Color(0xFF667085),
                       onPressed: () {},
                     ),

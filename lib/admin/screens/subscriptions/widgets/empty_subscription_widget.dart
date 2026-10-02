@@ -4,10 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 class EmptySubscriptionWidget extends StatelessWidget {
   final VoidCallback onAddPressed;
 
-  const EmptySubscriptionWidget({
-    super.key,
-    required this.onAddPressed,
-  });
+  const EmptySubscriptionWidget({super.key, required this.onAddPressed});
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +58,9 @@ class EmptySubscriptionWidget extends StatelessWidget {
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
                 fontSize: 15,
-                color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? const Color(0xFF4B5563),
+                color:
+                    theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ??
+                    const Color(0xFF4B5563),
                 height: 1.5,
               ),
             ),
@@ -77,7 +76,10 @@ class EmptySubscriptionWidget extends StatelessWidget {
                 backgroundColor: const Color(0xFF5F0515),
                 foregroundColor: Colors.white,
                 elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 22,
+                  vertical: 14,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                   side: const BorderSide(color: Color(0xFFBD851E)),
@@ -90,4 +92,3 @@ class EmptySubscriptionWidget extends StatelessWidget {
     );
   }
 }
-

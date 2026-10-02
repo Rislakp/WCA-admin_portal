@@ -18,12 +18,20 @@ class UnaniDeleteSubscriptionDialog extends StatelessWidget {
     return AlertDialog(
       backgroundColor: theme.cardColor,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      titlePadding: const EdgeInsets.only(
+        left: 24,
+        right: 24,
+        top: 24,
+        bottom: 8,
       ),
-      titlePadding: const EdgeInsets.only(left: 24, right: 24, top: 24, bottom: 8),
       contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-      actionsPadding: const EdgeInsets.only(left: 24, right: 24, bottom: 20, top: 16),
+      actionsPadding: const EdgeInsets.only(
+        left: 24,
+        right: 24,
+        bottom: 20,
+        top: 16,
+      ),
       title: Row(
         children: [
           Container(
@@ -75,7 +83,9 @@ class UnaniDeleteSubscriptionDialog extends StatelessWidget {
             'Students will no longer be able to subscribe to this plan. This action is permanent.',
             style: GoogleFonts.inter(
               fontSize: 15,
-              color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? const Color(0xFF9CA3AF),
+              color:
+                  theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ??
+                  const Color(0xFF9CA3AF),
             ),
           ),
         ],
@@ -92,7 +102,8 @@ class UnaniDeleteSubscriptionDialog extends StatelessWidget {
           child: Text(
             'Cancel',
             style: GoogleFonts.inter(
-              color: theme.textTheme.bodyMedium?.color ?? const Color(0xFF4B5563),
+              color:
+                  theme.textTheme.bodyMedium?.color ?? const Color(0xFF4B5563),
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -113,15 +124,10 @@ class UnaniDeleteSubscriptionDialog extends StatelessWidget {
           ),
           child: Text(
             'Delete',
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.bold,
-            ),
+            style: GoogleFonts.inter(fontWeight: FontWeight.bold),
           ),
         ),
       ],
     );
   }
 }
-
-
-

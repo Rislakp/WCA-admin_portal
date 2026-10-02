@@ -131,11 +131,7 @@ class ActionButtons extends StatelessWidget {
             splashColor: color.withValues(alpha: 0.12),
             child: Padding(
               padding: const EdgeInsets.all(7.0),
-              child: Icon(
-                icon,
-                size: 18,
-                color: color,
-              ),
+              child: Icon(icon, size: 18, color: color),
             ),
           ),
         ),

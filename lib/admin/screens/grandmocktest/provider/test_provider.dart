@@ -386,15 +386,12 @@ class GrandMockProvider extends ChangeNotifier {
         );
       } else {
         final asset = await CloudinaryUploadService.uploadFile(
-          file: PlatformFile(
-            name: fileName,
-            size: 0,
-            path: localPath,
-          ),
+          file: PlatformFile(name: fileName, size: 0, path: localPath),
           folder: 'grand_mock_questions',
           resourceTypeOverride: 'image',
         );
-        final urlCandidate = CloudinaryUploadService.extractCloudinaryUrl(asset.toMap()) ??
+        final urlCandidate =
+            CloudinaryUploadService.extractCloudinaryUrl(asset.toMap()) ??
             (asset.secureUrl.isNotEmpty ? asset.secureUrl : asset.url);
 
         if (urlCandidate.trim().isEmpty) {
@@ -411,14 +408,11 @@ class GrandMockProvider extends ChangeNotifier {
       );
       return uploadedUrl;
     } catch (e, stackTrace) {
-      debugPrint(
-        '[ImageResolve] Q$questionNumber: ✗ upload EXCEPTION → $e',
-      );
+      debugPrint('[ImageResolve] Q$questionNumber: ✗ upload EXCEPTION → $e');
       debugPrint('[ImageResolve] StackTrace:\n$stackTrace');
       rethrow;
     }
   }
-
 
   Future<void> extractQuestionsFromPdf() async {
     if (isParsing) return;
@@ -491,7 +485,8 @@ class GrandMockProvider extends ChangeNotifier {
 
       for (int qIdx = 0; qIdx < questions.length; qIdx++) {
         final q = questions[qIdx];
-        final hasImageSource = (q.imageBytes != null && q.imageBytes!.isNotEmpty) ||
+        final hasImageSource =
+            (q.imageBytes != null && q.imageBytes!.isNotEmpty) ||
             (q.imagePath != null && q.imagePath!.trim().isNotEmpty);
 
         // Resolve and persist the Cloudinary URL before creating the JSON item.
@@ -508,7 +503,9 @@ class GrandMockProvider extends ChangeNotifier {
 
         final currentUrl = q.imageUrl?.trim();
         if (hasImageSource &&
-            (currentUrl == null || currentUrl.isEmpty || !currentUrl.startsWith('http'))) {
+            (currentUrl == null ||
+                currentUrl.isEmpty ||
+                !currentUrl.startsWith('http'))) {
           throw Exception(
             'Image upload failed for Question ${qIdx + 1}. Please try again.',
           );
@@ -523,8 +520,8 @@ class GrandMockProvider extends ChangeNotifier {
         }
         final correctLetter =
             (q.correctAnswer >= 0 && q.correctAnswer < optionLetters.length)
-                ? optionLetters[q.correctAnswer]
-                : 'A';
+            ? optionLetters[q.correctAnswer]
+            : 'A';
 
         final Map<String, dynamic> item = {
           'questionText': q.question,
@@ -554,7 +551,9 @@ class GrandMockProvider extends ChangeNotifier {
       for (int i = 0; i < mappedQuestions.length; i++) {
         final qItem = mappedQuestions[i];
         final img = qItem['imageUrl'];
-        debugPrint('Question ${i + 1} imageUrl = ${img != null && img.toString().isNotEmpty ? img : 'null'}');
+        debugPrint(
+          'Question ${i + 1} imageUrl = ${img != null && img.toString().isNotEmpty ? img : 'null'}',
+        );
       }
       debugPrint('==========================================================');
 

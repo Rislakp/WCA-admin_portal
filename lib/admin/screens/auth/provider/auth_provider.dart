@@ -47,12 +47,17 @@ class AuthProvider extends ChangeNotifier {
         } catch (_) {}
       }
 
-      debugPrint('[AUTH] Provider: login success (role: $_userRole, user: ${_currentUser?.name ?? _currentUser?.email ?? 'N/A'})');
+      debugPrint(
+        '[AUTH] Provider: login success (role: $_userRole, user: ${_currentUser?.name ?? _currentUser?.email ?? 'N/A'})',
+      );
 
       _errorMessage = null;
       return true;
     } catch (e) {
-      _errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '').trim();
+      _errorMessage = e
+          .toString()
+          .replaceFirst(RegExp(r'^Exception:\s*'), '')
+          .trim();
       if (_errorMessage == null || _errorMessage!.isEmpty) {
         _errorMessage = 'Login failed. Please check your credentials.';
       }
@@ -76,7 +81,8 @@ class AuthProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final savedRole = prefs.getString('user_role')?.toLowerCase().trim();
 
-    if (prefs.containsKey('admin_token') || (savedRole == 'admin' || savedRole == 'superadmin')) {
+    if (prefs.containsKey('admin_token') ||
+        (savedRole == 'admin' || savedRole == 'superadmin')) {
       _token = prefs.getString('admin_token') ?? prefs.getString('auth_token');
       _userRole = savedRole ?? 'admin';
       final userDataStr = prefs.getString('user_data');

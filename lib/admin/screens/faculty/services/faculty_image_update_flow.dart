@@ -6,17 +6,19 @@ import 'package:flutter/foundation.dart';
 import 'package:homeopathy/admin/screens/faculty/model/faculty_model.dart';
 import 'package:homeopathy/services/cloudinary_upload_service.dart';
 
-typedef FacultyImageUploader = Future<CloudinaryAsset> Function({
-  required PlatformFile file,
-  required String folder,
-  required String filenameOverride,
-  required String publicIdOverride,
-});
+typedef FacultyImageUploader =
+    Future<CloudinaryAsset> Function({
+      required PlatformFile file,
+      required String folder,
+      required String filenameOverride,
+      required String publicIdOverride,
+    });
 
-typedef FacultyImageUpdater = Future<FacultyModel> Function({
-  required String facultyId,
-  required String? avatarUrl,
-});
+typedef FacultyImageUpdater =
+    Future<FacultyModel> Function({
+      required String facultyId,
+      required String? avatarUrl,
+    });
 
 /// Image selection state owned by one add/edit dialog instance.
 class FacultyImageEditDraft {
@@ -98,4 +100,3 @@ Future<FacultyModel> uploadAndUpdateFacultyImage({
 
   return update(facultyId: facultyId, avatarUrl: avatarUrl);
 }
-

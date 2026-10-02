@@ -13,7 +13,8 @@ class SubscriptionPlansScreen extends StatefulWidget {
   const SubscriptionPlansScreen({super.key});
 
   @override
-  State<SubscriptionPlansScreen> createState() => _SubscriptionPlansScreenState();
+  State<SubscriptionPlansScreen> createState() =>
+      _SubscriptionPlansScreenState();
 }
 
 class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
@@ -67,7 +68,10 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
     );
   }
 
-  Widget _buildBody(SubscriptionPlanProvider provider, ScaffoldMessengerState messenger) {
+  Widget _buildBody(
+    SubscriptionPlanProvider provider,
+    ScaffoldMessengerState messenger,
+  ) {
     if (provider.isLoading && provider.plans.isEmpty) {
       return LayoutBuilder(
         key: const ValueKey('loading'),
@@ -129,7 +133,8 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: 24,
             mainAxisSpacing: 24,
-            mainAxisExtent: 530, // ample fixed height ensuring bottom action bar is fully visible
+            mainAxisExtent:
+                530, // ample fixed height ensuring bottom action bar is fully visible
           ),
           itemBuilder: (gridCtx, index) {
             final plan = provider.plans[index];

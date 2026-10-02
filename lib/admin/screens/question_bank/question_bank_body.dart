@@ -1,4 +1,3 @@
-﻿
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/question_bank/add_questions1.dart';
 import 'package:homeopathy/admin/screens/question_bank/mockdata/mock_data.dart';
@@ -44,51 +43,35 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
     List<Question> list = List.from(_allQuestions);
 
     if (_selectedCourse != null) {
-      list = list
-          .where((q) => q.course == _selectedCourse)
-          .toList();
+      list = list.where((q) => q.course == _selectedCourse).toList();
     }
 
     if (_selectedSubject != null) {
-      list = list
-          .where((q) => q.subject == _selectedSubject)
-          .toList();
+      list = list.where((q) => q.subject == _selectedSubject).toList();
     }
 
     if (_selectedModule != null) {
-      list = list
-          .where((q) => q.module == _selectedModule)
-          .toList();
+      list = list.where((q) => q.module == _selectedModule).toList();
     }
 
     if (_selectedChapter != null) {
-      list = list
-          .where((q) => q.chapter == _selectedChapter)
-          .toList();
+      list = list.where((q) => q.chapter == _selectedChapter).toList();
     }
 
     if (_selectedTopic != null) {
-      list = list
-          .where((q) => q.topic == _selectedTopic)
-          .toList();
+      list = list.where((q) => q.topic == _selectedTopic).toList();
     }
 
     if (_selectedDifficulty != null) {
-      list = list
-          .where((q) => q.difficulty == _selectedDifficulty)
-          .toList();
+      list = list.where((q) => q.difficulty == _selectedDifficulty).toList();
     }
 
     if (_selectedType != null) {
-      list = list
-          .where((q) => q.type == _selectedType)
-          .toList();
+      list = list.where((q) => q.type == _selectedType).toList();
     }
 
     if (_selectedStatus != null) {
-      list = list
-          .where((q) => q.status == _selectedStatus)
-          .toList();
+      list = list.where((q) => q.status == _selectedStatus).toList();
     }
 
     // Search
@@ -116,18 +99,11 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          msg,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+        content: Text(msg, style: const TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: const Color(0xFF08A653),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
     );
   }
@@ -208,10 +184,7 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
 
             Text(
               "$filteredCount of ${_allQuestions.length} questions",
-              style: const TextStyle(
-                fontSize: 16,
-                color: Color(0xFF667085),
-              ),
+              style: const TextStyle(fontSize: 16, color: Color(0xFF667085)),
             ),
           ],
         ),
@@ -278,9 +251,7 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0xFFE1E7EC),
-        ),
+        border: Border.all(color: const Color(0xFFE1E7EC)),
       ),
       child: Column(
         children: [
@@ -289,9 +260,7 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: const Color(0xFFE1E7EC),
-              ),
+              border: Border.all(color: const Color(0xFFE1E7EC)),
             ),
             child: TextField(
               onChanged: (value) {
@@ -301,10 +270,7 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
               },
               decoration: const InputDecoration(
                 hintText: "Search question text or ID...",
-                hintStyle: TextStyle(
-                  color: Color(0xFF667085),
-                  fontSize: 15,
-                ),
+                hintStyle: TextStyle(color: Color(0xFF667085), fontSize: 15),
                 prefixIcon: Icon(
                   Icons.search_rounded,
                   color: Color(0xFF08A653),
@@ -312,23 +278,16 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
                 ),
                 filled: true,
                 fillColor: Colors.white,
-                contentPadding: EdgeInsets.symmetric(
-                  vertical: 12,
-                ),
+                contentPadding: EdgeInsets.symmetric(vertical: 12),
                 border: InputBorder.none,
               ),
-              style: const TextStyle(
-                fontSize: 15,
-                color: Color(0xFF172033),
-              ),
+              style: const TextStyle(fontSize: 15, color: Color(0xFF172033)),
             ),
           ),
 
           const SizedBox(height: 16),
 
-          _buildDropdownGrid(
-            MediaQuery.of(context).size.width,
-          ),
+          _buildDropdownGrid(MediaQuery.of(context).size.width),
         ],
       ),
     );
@@ -351,8 +310,7 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
         ],
         onChanged: (val) {
           setState(() {
-            _selectedCourse =
-                val == "All Courses" ? null : val;
+            _selectedCourse = val == "All Courses" ? null : val;
           });
         },
       ),
@@ -360,15 +318,10 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
       FilterDropdown(
         label: "Subject",
         value: _selectedSubject,
-        items: const [
-          "All Subjects",
-          "Medicine",
-          "Surgery",
-        ],
+        items: const ["All Subjects", "Medicine", "Surgery"],
         onChanged: (val) {
           setState(() {
-            _selectedSubject =
-                val == "All Subjects" ? null : val;
+            _selectedSubject = val == "All Subjects" ? null : val;
           });
         },
       ),
@@ -376,15 +329,10 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
       FilterDropdown(
         label: "Module",
         value: _selectedModule,
-        items: const [
-          "All Modules",
-          "Cardiology",
-          "Neurology",
-        ],
+        items: const ["All Modules", "Cardiology", "Neurology"],
         onChanged: (val) {
           setState(() {
-            _selectedModule =
-                val == "All Modules" ? null : val;
+            _selectedModule = val == "All Modules" ? null : val;
           });
         },
       ),
@@ -392,13 +340,10 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
       FilterDropdown(
         label: "Chapter",
         value: _selectedChapter,
-        items: const [
-          "All Chapters",
-        ],
+        items: const ["All Chapters"],
         onChanged: (val) {
           setState(() {
-            _selectedChapter =
-                val == "All Chapters" ? null : val;
+            _selectedChapter = val == "All Chapters" ? null : val;
           });
         },
       ),
@@ -406,13 +351,10 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
       FilterDropdown(
         label: "Topic",
         value: _selectedTopic,
-        items: const [
-          "All Topics",
-        ],
+        items: const ["All Topics"],
         onChanged: (val) {
           setState(() {
-            _selectedTopic =
-                val == "All Topics" ? null : val;
+            _selectedTopic = val == "All Topics" ? null : val;
           });
         },
       ),
@@ -420,16 +362,10 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
       FilterDropdown(
         label: "Difficulty",
         value: _selectedDifficulty,
-        items: const [
-          "All",
-          "Easy",
-          "Medium",
-          "Hard",
-        ],
+        items: const ["All", "Easy", "Medium", "Hard"],
         onChanged: (val) {
           setState(() {
-            _selectedDifficulty =
-                val == "All" ? null : val;
+            _selectedDifficulty = val == "All" ? null : val;
           });
         },
       ),
@@ -437,16 +373,10 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
       FilterDropdown(
         label: "Question Type",
         value: _selectedType,
-        items: const [
-          "All Types",
-          "MCQ",
-          "Multiple Select",
-          "True/False",
-        ],
+        items: const ["All Types", "MCQ", "Multiple Select", "True/False"],
         onChanged: (val) {
           setState(() {
-            _selectedType =
-                val == "All Types" ? null : val;
+            _selectedType = val == "All Types" ? null : val;
           });
         },
       ),
@@ -454,33 +384,23 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
       FilterDropdown(
         label: "Status",
         value: _selectedStatus,
-        items: const [
-          "All Statuses",
-          "Active",
-          "Draft",
-          "Archived",
-        ],
+        items: const ["All Statuses", "Active", "Draft", "Archived"],
         onChanged: (val) {
           setState(() {
-            _selectedStatus =
-                val == "All Statuses" ? null : val;
+            _selectedStatus = val == "All Statuses" ? null : val;
           });
         },
       ),
     ];
 
-    int cols = width > 1100
-        ? 4
-        : (width > 700 ? 2 : 1);
+    int cols = width > 1100 ? 4 : (width > 700 ? 2 : 1);
 
     if (cols == 1) {
       return Column(
         children: dropdowns
             .map(
               (widget) => Padding(
-                padding: const EdgeInsets.only(
-                  bottom: 12,
-                ),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: widget,
               ),
             )
@@ -495,42 +415,23 @@ class _QuestionBankBodyState extends State<QuestionBankBody> {
 
       for (int j = 0; j < cols; j++) {
         if (i + j < dropdowns.length) {
-          rowItems.add(
-            Expanded(
-              child: dropdowns[i + j],
-            ),
-          );
+          rowItems.add(Expanded(child: dropdowns[i + j]));
         } else {
-          rowItems.add(
-            Expanded(
-              child: Container(),
-            ),
-          );
+          rowItems.add(Expanded(child: Container()));
         }
 
         if (j < cols - 1) {
-          rowItems.add(
-            const SizedBox(width: 12),
-          );
+          rowItems.add(const SizedBox(width: 12));
         }
       }
 
-      rows.add(
-        Row(
-          children: rowItems,
-        ),
-      );
+      rows.add(Row(children: rowItems));
 
       if (i + cols < dropdowns.length) {
-        rows.add(
-          const SizedBox(height: 12),
-        );
+        rows.add(const SizedBox(height: 12));
       }
     }
 
-    return Column(
-      children: rows,
-    );
+    return Column(children: rows);
   }
 }
-

@@ -220,8 +220,8 @@ class UnaniExamModel {
     final Map<String, dynamic> data = (json['data'] is Map<String, dynamic>)
         ? json['data'] as Map<String, dynamic>
         : (json['exam'] is Map<String, dynamic>)
-            ? json['exam'] as Map<String, dynamic>
-            : json;
+        ? json['exam'] as Map<String, dynamic>
+        : json;
 
     final rawQuestions = data['questions'];
     List<UnaniMCQQuestion> parsedQuestions = [];
@@ -238,7 +238,8 @@ class UnaniExamModel {
           .toList();
     }
 
-    final rawNeg = data['negativeMark'] ??
+    final rawNeg =
+        data['negativeMark'] ??
         data['negative_mark'] ??
         data['negativeMarks'] ??
         1.0;
@@ -248,13 +249,14 @@ class UnaniExamModel {
 
     final int duration =
         (data['durationMinutes'] ?? data['duration'] ?? 180) is int
-            ? (data['durationMinutes'] ?? data['duration'] ?? 180)
-            : int.tryParse(
-                    (data['durationMinutes'] ?? data['duration'] ?? 180).toString(),
-                  ) ??
-                  180;
+        ? (data['durationMinutes'] ?? data['duration'] ?? 180)
+        : int.tryParse(
+                (data['durationMinutes'] ?? data['duration'] ?? 180).toString(),
+              ) ??
+              180;
 
-    final rawTotal = data['totalQuestions'] ??
+    final rawTotal =
+        data['totalQuestions'] ??
         data['total_questions'] ??
         data['questionsCount'] ??
         parsedQuestions.length;
@@ -267,7 +269,8 @@ class UnaniExamModel {
       title: (data['title'] ?? '').toString(),
       description: data['description']?.toString(),
       courseId: (data['courseId'] ?? 'unani').toString(),
-      examType: (data['examType'] ?? data['testType'] ?? 'grand_mock_test').toString(),
+      examType: (data['examType'] ?? data['testType'] ?? 'grand_mock_test')
+          .toString(),
       marksPerQuestion: marksPerQ,
       negativeMark: negMark,
       durationMinutes: duration,
@@ -730,5 +733,3 @@ class UnaniExamProvider extends ChangeNotifier {
 
   void reset() => clearAll();
 }
-
-

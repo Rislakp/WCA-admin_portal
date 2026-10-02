@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/utils/app_colors.dart';
 
@@ -64,10 +64,14 @@ class LeftBrandPanel extends StatelessWidget {
               // 2. Main Content Column
               SafeArea(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 36),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 48,
+                    vertical: 36,
+                  ),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight - 72, // minus safe area padding
+                      minHeight:
+                          constraints.maxHeight - 72, // minus safe area padding
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -89,7 +93,9 @@ class LeftBrandPanel extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(12),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.06),
+                                        color: Colors.black.withValues(
+                                          alpha: 0.06,
+                                        ),
                                         blurRadius: 10,
                                         offset: const Offset(0, 4),
                                       ),
@@ -122,7 +128,9 @@ class LeftBrandPanel extends StatelessWidget {
                                       style: GoogleFonts.inter(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w500,
-                                        color: Colors.white.withValues(alpha: 0.8),
+                                        color: Colors.white.withValues(
+                                          alpha: 0.8,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -135,9 +143,7 @@ class LeftBrandPanel extends StatelessWidget {
                         // Center Illustration (Medical card illustration)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 40.0),
-                          child: Center(
-                            child: _buildMedicalCardIllustration(),
-                          ),
+                          child: Center(child: _buildMedicalCardIllustration()),
                         ),
 
                         // Bottom Text
@@ -269,15 +275,12 @@ class LeftBrandPanel extends StatelessWidget {
                             ),
                           ],
                         ),
-                      )
+                      ),
                     ],
                   ),
 
                   // Divider
-                  Container(
-                    height: 1,
-                    color: const Color(0xFFF2F4F7),
-                  ),
+                  Container(height: 1, color: const Color(0xFFF2F4F7)),
 
                   // Lower Card Section (Medical cross badge & details)
                   Row(
@@ -326,7 +329,7 @@ class LeftBrandPanel extends StatelessWidget {
                         ),
                       ),
                     ],
-                  )
+                  ),
                 ],
               ),
             ),
@@ -349,11 +352,7 @@ class LeftBrandPanel extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Icon(
-                Icons.add_rounded,
-                color: goldColor,
-                size: 20,
-              ),
+              child: Icon(Icons.add_rounded, color: goldColor, size: 20),
             ),
           ),
 

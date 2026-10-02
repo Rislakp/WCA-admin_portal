@@ -101,9 +101,7 @@ class _SubscriptionCardState extends State<SubscriptionCard> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      Expanded(
-                        child: _FeatureList(features: p.features),
-                      ),
+                      Expanded(child: _FeatureList(features: p.features)),
                     ],
                   ),
                 ),
@@ -175,7 +173,10 @@ class _HeaderBar extends StatelessWidget {
               if (isPopular) ...[
                 const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: _gold.withValues(alpha: 0.20),
                     borderRadius: BorderRadius.circular(20),
@@ -187,7 +188,11 @@ class _HeaderBar extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.star_rounded, size: 9, color: _gold.withValues(alpha: 0.9)),
+                      Icon(
+                        Icons.star_rounded,
+                        size: 9,
+                        color: _gold.withValues(alpha: 0.9),
+                      ),
                       const SizedBox(width: 3),
                       Text(
                         'POPULAR',
@@ -306,7 +311,10 @@ class _FeatureList extends StatelessWidget {
               decoration: BoxDecoration(
                 color: const Color(0xFFDCFCE7),
                 shape: BoxShape.circle,
-                border: Border.all(color: _green.withValues(alpha: 0.35), width: 0.8),
+                border: Border.all(
+                  color: _green.withValues(alpha: 0.35),
+                  width: 0.8,
+                ),
               ),
               child: const Icon(Icons.check, size: 10, color: _green),
             ),
@@ -357,22 +365,25 @@ class _AdminActionBar extends StatelessWidget {
               onPressed: () {
                 showDialog(
                   context: context,
-                  builder: (ctx) => EditSubscriptionDialog(
-                    plan: plan,
-                    onUpdate: onUpdate,
-                  ),
+                  builder: (ctx) =>
+                      EditSubscriptionDialog(plan: plan, onUpdate: onUpdate),
                 );
               },
               icon: const Icon(Icons.edit_outlined, size: 15),
               label: Text(
                 'Edit Plan',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
               ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: _burgundy,
                 side: BorderSide(color: _burgundy.withValues(alpha: 0.35)),
                 padding: const EdgeInsets.symmetric(vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
             ),
           ),
@@ -395,8 +406,12 @@ class _AdminActionBar extends StatelessWidget {
               color: const Color(0xFFEF4444),
               padding: EdgeInsets.zero,
               style: IconButton.styleFrom(
-                backgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                backgroundColor: const Color(
+                  0xFFEF4444,
+                ).withValues(alpha: 0.10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
             ),
           ),

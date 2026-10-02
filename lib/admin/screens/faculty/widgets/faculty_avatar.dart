@@ -16,17 +16,14 @@ class FacultyAvatar extends StatelessWidget {
   final FacultyModel faculty;
   final double radius;
 
-  const FacultyAvatar({
-    super.key,
-    required this.faculty,
-    this.radius = 18,
-  });
+  const FacultyAvatar({super.key, required this.faculty, this.radius = 18});
 
   @override
   Widget build(BuildContext context) {
     final avatarColor = FacultyRow.getAvatarBgColor(faculty.name);
     final imgUrl = faculty.profileImage?.trim();
-    final hasValidUrl = imgUrl != null && imgUrl.isNotEmpty && imgUrl.startsWith('http');
+    final hasValidUrl =
+        imgUrl != null && imgUrl.isNotEmpty && imgUrl.startsWith('http');
 
     final initialsWidget = CircleAvatar(
       radius: radius,

@@ -427,7 +427,10 @@ class UnifiedLessonActionModal {
                                               (video['s3Key'] ?? video['key'])
                                                   ?.toString();
                                           final fullVideoUrl =
-                                              rawVideoUrl.toString().trim().isEmpty
+                                              rawVideoUrl
+                                                  .toString()
+                                                  .trim()
+                                                  .isEmpty
                                               ? (s3Key ?? '')
                                               : rawVideoUrl.toString();
                                           if (fullVideoUrl.isNotEmpty) {

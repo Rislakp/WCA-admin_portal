@@ -46,87 +46,87 @@ class UnaniExamHeader extends StatelessWidget {
             spacing: 12,
             runSpacing: 8,
             children: [
-                Text(
-                  provider.activeExamId != null
-                      ? 'Edit Unani Grand Mock Test'
-                      : 'Unani Grand Mock Test Builder',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 28,
-                    letterSpacing: -0.4,
+              Text(
+                provider.activeExamId != null
+                    ? 'Edit Unani Grand Mock Test'
+                    : 'Unani Grand Mock Test Builder',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 28,
+                  letterSpacing: -0.4,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF5F0515)
+                      : unaniPrimaryColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: unaniPrimaryColor.withValues(alpha: 0.25),
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF5F0515)
-                        : unaniPrimaryColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: unaniPrimaryColor.withValues(alpha: 0.25),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: unaniAccentGold,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: const Text(
-                          'UNANI',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        provider.activeExamId != null
-                            ? 'Editing Existing Test'
-                            : 'Unani Grand Mock Test',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: isDark
-                              ? const Color(0xFFFCA5A5)
-                              : unaniPrimaryColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (provider.activeExamId != null) ...[
-                  OutlinedButton.icon(
-                    onPressed: () => provider.reset(),
-                    icon: const Icon(Icons.add, size: 16),
-                    label: const Text('Create New Instead'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: unaniPrimaryColor,
-                      side: const BorderSide(color: unaniPrimaryColor),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
+                        horizontal: 6,
+                        vertical: 2,
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                      decoration: BoxDecoration(
+                        color: unaniAccentGold,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: const Text(
+                        'UNANI',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                          letterSpacing: 0.5,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 6),
+                    Text(
+                      provider.activeExamId != null
+                          ? 'Editing Existing Test'
+                          : 'Unani Grand Mock Test',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: isDark
+                            ? const Color(0xFFFCA5A5)
+                            : unaniPrimaryColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (provider.activeExamId != null) ...[
+                OutlinedButton.icon(
+                  onPressed: () => provider.reset(),
+                  icon: const Icon(Icons.add, size: 16),
+                  label: const Text('Create New Instead'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: unaniPrimaryColor,
+                    side: const BorderSide(color: unaniPrimaryColor),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
-                ],
+                ),
+              ],
             ],
           ),
         ],
@@ -161,8 +161,8 @@ class UnaniExamHeader extends StatelessWidget {
                   color: isSelected
                       ? unaniPrimaryColor
                       : (isDark
-                          ? const Color(0xFF64748B)
-                          : const Color(0xFF9CA3AF)),
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF9CA3AF)),
                   width: 2,
                 ),
               ),

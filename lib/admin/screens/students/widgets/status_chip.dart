@@ -42,10 +42,7 @@ class StatusChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(100),
-        border: Border.all(
-          color: dotColor.withOpacity(0.15),
-          width: 1,
-        ),
+        border: Border.all(color: dotColor.withOpacity(0.15), width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -53,10 +50,7 @@ class StatusChip extends StatelessWidget {
           Container(
             width: 6,
             height: 6,
-            decoration: BoxDecoration(
-              color: dotColor,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
           Text(
@@ -72,4 +66,3 @@ class StatusChip extends StatelessWidget {
     );
   }
 }
-

@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 class FilterDropdown extends StatelessWidget {
   final String label;
@@ -40,7 +40,10 @@ class FilterDropdown extends StatelessWidget {
               isExpanded: true,
               hint: Text(
                 "Select $label",
-                style: const TextStyle(fontSize: 14.5, color: Color(0xFF667085)),
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  color: Color(0xFF667085),
+                ),
               ),
               style: const TextStyle(
                 fontSize: 14.5,
@@ -62,4 +65,3 @@ class FilterDropdown extends StatelessWidget {
     );
   }
 }
-

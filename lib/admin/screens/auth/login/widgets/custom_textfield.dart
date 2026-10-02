@@ -34,7 +34,8 @@ class CustomTextField extends StatefulWidget {
 
 class _CustomTextFieldState extends State<CustomTextField> {
   FocusNode? _internalFocusNode;
-  FocusNode get _effectiveFocusNode => widget.focusNode ?? (_internalFocusNode ??= FocusNode());
+  FocusNode get _effectiveFocusNode =>
+      widget.focusNode ?? (_internalFocusNode ??= FocusNode());
   bool _isFocused = false;
   bool _obscureText = true;
 
@@ -48,7 +49,9 @@ class _CustomTextFieldState extends State<CustomTextField> {
   void didUpdateWidget(CustomTextField oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.focusNode != oldWidget.focusNode) {
-      (oldWidget.focusNode ?? _internalFocusNode)?.removeListener(_onFocusChange);
+      (oldWidget.focusNode ?? _internalFocusNode)?.removeListener(
+        _onFocusChange,
+      );
       _effectiveFocusNode.addListener(_onFocusChange);
     }
   }
@@ -79,7 +82,9 @@ class _CustomTextFieldState extends State<CustomTextField> {
     const Color labelColor = Color(0xFF344054);
     const Color darkColor = Color(0xFF101828);
     const Color textGrey = Color(0xFF667085);
-    final Color borderColor = widget.errorText != null ? Colors.red.shade400 : const Color(0xFFD0D5DD);
+    final Color borderColor = widget.errorText != null
+        ? Colors.red.shade400
+        : const Color(0xFFD0D5DD);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -102,13 +107,18 @@ class _CustomTextFieldState extends State<CustomTextField> {
             color: Colors.white,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: _isFocused ? (widget.errorText != null ? Colors.red.shade600 : primaryColor) : borderColor,
+              color: _isFocused
+                  ? (widget.errorText != null
+                        ? Colors.red.shade600
+                        : primaryColor)
+                  : borderColor,
               width: _isFocused ? 1.8 : 1.0,
             ),
             boxShadow: [
               if (_isFocused)
                 BoxShadow(
-                  color: (widget.errorText != null ? Colors.red : primaryColor).withValues(alpha: 0.08),
+                  color: (widget.errorText != null ? Colors.red : primaryColor)
+                      .withValues(alpha: 0.08),
                   blurRadius: 4,
                   spreadRadius: 3,
                   offset: const Offset(0, 1),
@@ -135,8 +145,10 @@ class _CustomTextFieldState extends State<CustomTextField> {
               ),
               prefixIcon: Icon(
                 widget.prefixIcon,
-                color: _isFocused 
-                    ? (widget.errorText != null ? Colors.red.shade600 : primaryColor) 
+                color: _isFocused
+                    ? (widget.errorText != null
+                          ? Colors.red.shade600
+                          : primaryColor)
                     : textGrey,
                 size: 20,
               ),

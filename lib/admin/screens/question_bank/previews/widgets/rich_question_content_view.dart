@@ -56,7 +56,11 @@ class RichQuestionContentView extends StatelessWidget {
               children: [
                 Row(
                   children: const [
-                    Icon(Icons.menu_book_rounded, size: 16, color: passageBorder),
+                    Icon(
+                      Icons.menu_book_rounded,
+                      size: 16,
+                      color: passageBorder,
+                    ),
                     SizedBox(width: 6),
                     Text(
                       "PASSAGE / REFERENCE BLOCK",
@@ -87,9 +91,7 @@ class RichQuestionContentView extends StatelessWidget {
 
         // 2. Main Question Prompt Text
         Text(
-          questionText.isEmpty
-              ? "Question text prompt..."
-              : questionText,
+          questionText.isEmpty ? "Question text prompt..." : questionText,
           style: const TextStyle(
             fontSize: 16.5,
             fontWeight: FontWeight.bold,
@@ -112,7 +114,9 @@ class RichQuestionContentView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(12),
+                  ),
                   child: Image.network(
                     imageUrl!.trim(),
                     fit: BoxFit.contain,
@@ -123,11 +127,18 @@ class RichQuestionContentView extends StatelessWidget {
                         alignment: Alignment.center,
                         child: Column(
                           children: [
-                            const Icon(Icons.image_not_supported_outlined, size: 36, color: Color(0xFF94A3B8)),
+                            const Icon(
+                              Icons.image_not_supported_outlined,
+                              size: 36,
+                              color: Color(0xFF94A3B8),
+                            ),
                             const SizedBox(height: 8),
                             Text(
                               "Attached Diagram (${imageUrl!.trim()})",
-                              style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFF64748B),
+                              ),
                             ),
                           ],
                         ),
@@ -135,12 +146,18 @@ class RichQuestionContentView extends StatelessWidget {
                     },
                   ),
                 ),
-                if (imageCaption != null && imageCaption!.trim().isNotEmpty) ...[
+                if (imageCaption != null &&
+                    imageCaption!.trim().isNotEmpty) ...[
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     decoration: const BoxDecoration(
                       color: Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.vertical(bottom: Radius.circular(12)),
+                      borderRadius: BorderRadius.vertical(
+                        bottom: Radius.circular(12),
+                      ),
                     ),
                     child: Text(
                       imageCaption!.trim(),
@@ -171,14 +188,23 @@ class RichQuestionContentView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   decoration: const BoxDecoration(
                     color: Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(10),
+                    ),
                   ),
                   child: Row(
                     children: const [
-                      Icon(Icons.table_chart_outlined, size: 16, color: brandPrimary),
+                      Icon(
+                        Icons.table_chart_outlined,
+                        size: 16,
+                        color: brandPrimary,
+                      ),
                       SizedBox(width: 8),
                       Text(
                         "REFERENCE DATA TABLE",
@@ -196,14 +222,22 @@ class RichQuestionContentView extends StatelessWidget {
                   scrollDirection: Axis.horizontal,
                   child: Table(
                     defaultColumnWidth: const IntrinsicColumnWidth(),
-                    border: TableBorder.all(color: const Color(0xFFE2E8F0), width: 1),
+                    border: TableBorder.all(
+                      color: const Color(0xFFE2E8F0),
+                      width: 1,
+                    ),
                     children: [
                       // Header Row
                       TableRow(
-                        decoration: const BoxDecoration(color: Color(0xFFF8FAFC)),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFF8FAFC),
+                        ),
                         children: tableHeaders!.map((h) {
                           return Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
                             child: Text(
                               h,
                               style: const TextStyle(
@@ -223,12 +257,21 @@ class RichQuestionContentView extends StatelessWidget {
 
                         return TableRow(
                           decoration: BoxDecoration(
-                            color: isEven ? Colors.white : const Color(0xFFFAFAFA),
+                            color: isEven
+                                ? Colors.white
+                                : const Color(0xFFFAFAFA),
                           ),
-                          children: List.generate(tableHeaders!.length, (colIdx) {
-                            final String text = (colIdx < rowCells.length) ? rowCells[colIdx] : "";
+                          children: List.generate(tableHeaders!.length, (
+                            colIdx,
+                          ) {
+                            final String text = (colIdx < rowCells.length)
+                                ? rowCells[colIdx]
+                                : "";
                             return Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
                               child: Text(
                                 text,
                                 style: const TextStyle(

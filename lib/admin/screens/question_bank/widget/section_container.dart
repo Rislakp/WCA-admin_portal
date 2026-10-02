@@ -1,13 +1,10 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 class SectionCard extends StatelessWidget {
   final String title;
   final Widget child;
 
-  const SectionCard({
-    required this.title,
-    required this.child,
-  });
+  const SectionCard({required this.title, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -44,5 +41,3 @@ class SectionCard extends StatelessWidget {
     );
   }
 }
-
-

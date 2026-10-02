@@ -83,10 +83,7 @@ class RichPassageEditor extends StatelessWidget {
                           enabled
                               ? "Add a reference passage, case study, or context box"
                               : "Optional: Enable to add reference text above the question",
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: labelColor,
-                          ),
+                          style: TextStyle(fontSize: 13, color: labelColor),
                         ),
                       ],
                     ),
@@ -126,13 +123,23 @@ class RichPassageEditor extends StatelessWidget {
                             controller.clear();
                             onChanged('');
                           },
-                          icon: const Icon(Icons.clear, size: 14, color: Color(0xFFEF4444)),
+                          icon: const Icon(
+                            Icons.clear,
+                            size: 14,
+                            color: Color(0xFFEF4444),
+                          ),
                           label: const Text(
                             "Clear Passage",
-                            style: TextStyle(fontSize: 12, color: Color(0xFFEF4444)),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFFEF4444),
+                            ),
                           ),
                           style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
@@ -153,7 +160,10 @@ class RichPassageEditor extends StatelessWidget {
                     decoration: InputDecoration(
                       hintText:
                           "Enter clinical case vignette, medical story, or reading comprehension passage here...",
-                      hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
+                      hintStyle: const TextStyle(
+                        color: Color(0xFF94A3B8),
+                        fontSize: 14,
+                      ),
                       filled: true,
                       fillColor: const Color(0xFFF8FAFC),
                       contentPadding: const EdgeInsets.all(14),
@@ -163,7 +173,10 @@ class RichPassageEditor extends StatelessWidget {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: brandGreen, width: 1.5),
+                        borderSide: const BorderSide(
+                          color: brandGreen,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),

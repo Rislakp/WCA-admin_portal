@@ -32,7 +32,9 @@ class FacultyModel {
 
   /// Get initials for avatar badge (e.g., "Dr. Albert Allen" -> "AA")
   String get avatarText {
-    final cleanName = name.replaceAll(RegExp(r'^(Dr\.|Prof\.|Mr\.|Mrs\.|Ms\.)\s+'), '').trim();
+    final cleanName = name
+        .replaceAll(RegExp(r'^(Dr\.|Prof\.|Mr\.|Mrs\.|Ms\.)\s+'), '')
+        .trim();
     final parts = cleanName.split(RegExp(r'\s+'));
     if (parts.isEmpty || parts.first.isEmpty) return 'F';
     if (parts.length == 1) return parts.first[0].toUpperCase();
@@ -41,7 +43,14 @@ class FacultyModel {
 
   /// Returns a non-empty HTTP image URL from the JSON map, or null if absent / empty.
   static String? _parseImageUrl(Map<String, dynamic> json) {
-    for (final key in const ['avatarUrl', 'profileImage', 'avatar', 'image', 'imageUrl', 'photo']) {
+    for (final key in const [
+      'avatarUrl',
+      'profileImage',
+      'avatar',
+      'image',
+      'imageUrl',
+      'photo',
+    ]) {
       final val = json[key]?.toString().trim();
       if (val != null && val.isNotEmpty) return val;
     }
@@ -67,17 +76,33 @@ class FacultyModel {
 
     return FacultyModel(
       id: json['id']?.toString() ?? json['_id']?.toString() ?? '',
-      name: json['fullName']?.toString() ?? json['name']?.toString() ?? json['full_name']?.toString() ?? 'Unknown',
+      name:
+          json['fullName']?.toString() ??
+          json['name']?.toString() ??
+          json['full_name']?.toString() ??
+          'Unknown',
       email: json['email']?.toString() ?? '',
-      phone: json['phone']?.toString() ?? json['contactNumber']?.toString() ?? json['phoneNumber']?.toString() ?? '',
-      department: json['department']?.toString() ?? json['subject']?.toString() ?? 'Classical Homeopathy',
-      role: json['role']?.toString() ?? json['designation']?.toString() ?? 'Lecturer',
+      phone:
+          json['phone']?.toString() ??
+          json['contactNumber']?.toString() ??
+          json['phoneNumber']?.toString() ??
+          '',
+      department:
+          json['department']?.toString() ??
+          json['subject']?.toString() ??
+          'Classical Homeopathy',
+      role:
+          json['role']?.toString() ??
+          json['designation']?.toString() ??
+          'Lecturer',
       status: json['status']?.toString() ?? 'Active',
       qualification: json['qualification']?.toString(),
       dateOfBirth: parseDate(json['dateOfBirth'] ?? json['dob']),
       profileImage: _parseImageUrl(json),
       joinedDate: parseDateTime(json['joinedDate'] ?? json['createdAt']),
-      totalClasses: json['totalClasses'] is num ? (json['totalClasses'] as num).toInt() : 0,
+      totalClasses: json['totalClasses'] is num
+          ? (json['totalClasses'] as num).toInt()
+          : 0,
     );
   }
 

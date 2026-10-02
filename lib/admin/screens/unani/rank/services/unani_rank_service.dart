@@ -47,8 +47,11 @@ class UnaniRankService {
           serverMsg = decoded['message'].toString();
         } else if (decoded['error'] != null) {
           serverMsg = decoded['error'].toString();
-        } else if (decoded['errors'] is List && (decoded['errors'] as List).isNotEmpty) {
-          serverMsg = (decoded['errors'] as List).map((e) => e.toString()).join('\n');
+        } else if (decoded['errors'] is List &&
+            (decoded['errors'] as List).isNotEmpty) {
+          serverMsg = (decoded['errors'] as List)
+              .map((e) => e.toString())
+              .join('\n');
         }
       }
     } catch (_) {}
@@ -56,28 +59,33 @@ class UnaniRankService {
     switch (response.statusCode) {
       case 401:
         throw UnaniRankServiceException(
-          serverMsg ?? 'Session expired or unauthorized (401). Please log in again.',
+          serverMsg ??
+              'Session expired or unauthorized (401). Please log in again.',
           401,
         );
       case 403:
         throw UnaniRankServiceException(
-          serverMsg ?? 'Permission denied (403). You do not have permission to perform this action.',
+          serverMsg ??
+              'Permission denied (403). You do not have permission to perform this action.',
           403,
         );
       case 400:
         throw UnaniRankServiceException(
-          serverMsg ?? 'Invalid data submitted (400). Please check your inputs.',
+          serverMsg ??
+              'Invalid data submitted (400). Please check your inputs.',
           400,
         );
       case 404:
         throw UnaniRankServiceException(
-          serverMsg ?? 'Route not found (404): The requested Unani rank endpoint was not found on the server.',
+          serverMsg ??
+              'Route not found (404): The requested Unani rank endpoint was not found on the server.',
           404,
         );
       case 500:
       default:
         throw UnaniRankServiceException(
-          serverMsg ?? 'Server error (${response.statusCode}) while attempting to $actionDescription.',
+          serverMsg ??
+              'Server error (${response.statusCode}) while attempting to $actionDescription.',
           response.statusCode,
         );
     }
@@ -110,7 +118,9 @@ class UnaniRankService {
       final headers = await _getHeaders();
       final response = await http.get(url, headers: headers);
 
-      debugPrint('[UNANI RANK API]\nMETHOD: GET\nURL: $url\nSTATUS: ${response.statusCode}');
+      debugPrint(
+        '[UNANI RANK API]\nMETHOD: GET\nURL: $url\nSTATUS: ${response.statusCode}',
+      );
 
       if (response.statusCode == 200) {
         final dynamic decoded = json.decode(response.body);
@@ -133,10 +143,20 @@ class UnaniRankService {
             final pag = decoded['pagination'] as Map<String, dynamic>;
             resPage = (pag['page'] as num?)?.toInt() ?? page;
             resLimit = (pag['limit'] as num?)?.toInt() ?? limit;
-            resTotal = (pag['total'] as num?)?.toInt() ?? (pag['count'] as num?)?.toInt() ?? listRaw.length;
-            resTotalPages = (pag['totalPages'] as num?)?.toInt() ?? (resTotal > 0 && resLimit > 0 ? (resTotal / resLimit).ceil() : 1);
+            resTotal =
+                (pag['total'] as num?)?.toInt() ??
+                (pag['count'] as num?)?.toInt() ??
+                listRaw.length;
+            resTotalPages =
+                (pag['totalPages'] as num?)?.toInt() ??
+                (resTotal > 0 && resLimit > 0
+                    ? (resTotal / resLimit).ceil()
+                    : 1);
           } else {
-            resTotal = (decoded['count'] as num?)?.toInt() ?? (decoded['total'] as num?)?.toInt() ?? listRaw.length;
+            resTotal =
+                (decoded['count'] as num?)?.toInt() ??
+                (decoded['total'] as num?)?.toInt() ??
+                listRaw.length;
             resTotalPages = (decoded['totalPages'] as num?)?.toInt() ?? 1;
           }
         } else if (decoded is List) {
@@ -145,7 +165,10 @@ class UnaniRankService {
         }
 
         final ranks = listRaw
-            .map((item) => UnaniRankHolderModel.fromJson(item as Map<String, dynamic>))
+            .map(
+              (item) =>
+                  UnaniRankHolderModel.fromJson(item as Map<String, dynamic>),
+            )
             .toList();
 
         return UnaniRankFetchResponse(
@@ -169,7 +192,9 @@ class UnaniRankService {
       rethrow;
     } catch (e) {
       debugPrint('[UnaniRankService] fetchRanks error: $e');
-      throw UnaniRankServiceException('Network error: Unable to connect to server ($e)');
+      throw UnaniRankServiceException(
+        'Network error: Unable to connect to server ($e)',
+      );
     }
   }
 
@@ -183,7 +208,9 @@ class UnaniRankService {
       final headers = await _getHeaders();
       final response = await http.get(url, headers: headers);
 
-      debugPrint('[UNANI RANK API]\nMETHOD: GET\nURL: $url\nSTATUS: ${response.statusCode}');
+      debugPrint(
+        '[UNANI RANK API]\nMETHOD: GET\nURL: $url\nSTATUS: ${response.statusCode}',
+      );
 
       if (response.statusCode == 200) {
         final decoded = json.decode(response.body);
@@ -198,7 +225,9 @@ class UnaniRankService {
       rethrow;
     } catch (e) {
       debugPrint('[UnaniRankService] fetchRankById error: $e');
-      throw UnaniRankServiceException('Network error: Unable to fetch rank holder details ($e)');
+      throw UnaniRankServiceException(
+        'Network error: Unable to fetch rank holder details ($e)',
+      );
     }
     return null;
   }
@@ -221,7 +250,9 @@ class UnaniRankService {
         body: json.encode(payload),
       );
 
-      debugPrint('[UNANI RANK API]\nMETHOD: POST\nURL: $url\nSTATUS: ${response.statusCode}');
+      debugPrint(
+        '[UNANI RANK API]\nMETHOD: POST\nURL: $url\nSTATUS: ${response.statusCode}',
+      );
 
       _handleStatusCode(response, 'create rank holder');
 
@@ -242,7 +273,10 @@ class UnaniRankService {
   }
 
   /// PUT /api/admin/unani/ranks/:id
-  Future<UnaniRankHolderModel> updateRank(String id, Map<String, dynamic> data) async {
+  Future<UnaniRankHolderModel> updateRank(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
     final url = Uri.parse('$_adminRanksUrl/${id.trim()}');
     final headers = await _getHeaders();
 
@@ -259,7 +293,9 @@ class UnaniRankService {
         body: json.encode(payload),
       );
 
-      debugPrint('[UNANI RANK API]\nMETHOD: PUT\nURL: $url\nSTATUS: ${response.statusCode}');
+      debugPrint(
+        '[UNANI RANK API]\nMETHOD: PUT\nURL: $url\nSTATUS: ${response.statusCode}',
+      );
 
       _handleStatusCode(response, 'update rank holder');
 
@@ -286,13 +322,11 @@ class UnaniRankService {
     final body = json.encode({'isActive': isActive});
 
     try {
-      final response = await http.patch(
-        url,
-        headers: headers,
-        body: body,
-      );
+      final response = await http.patch(url, headers: headers, body: body);
 
-      debugPrint('[UNANI RANK API]\nMETHOD: PATCH\nURL: $url\nSTATUS: ${response.statusCode}');
+      debugPrint(
+        '[UNANI RANK API]\nMETHOD: PATCH\nURL: $url\nSTATUS: ${response.statusCode}',
+      );
 
       _handleStatusCode(response, 'update status');
       return true;
@@ -312,7 +346,9 @@ class UnaniRankService {
     try {
       final response = await http.delete(url, headers: headers);
 
-      debugPrint('[UNANI RANK API]\nMETHOD: DELETE\nURL: $url\nSTATUS: ${response.statusCode}');
+      debugPrint(
+        '[UNANI RANK API]\nMETHOD: DELETE\nURL: $url\nSTATUS: ${response.statusCode}',
+      );
 
       _handleStatusCode(response, 'delete rank holder');
       return true;

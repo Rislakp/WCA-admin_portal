@@ -8,9 +8,7 @@ class FacultyScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: const SafeArea(
-        child: FacultyBody(),
-      ),
+      body: const SafeArea(child: FacultyBody()),
     );
   }
 }

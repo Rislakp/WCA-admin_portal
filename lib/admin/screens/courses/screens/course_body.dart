@@ -7,7 +7,6 @@ import '../../../../utils/app_colors.dart';
 import '../widgets/course_grid.dart';
 import '../widgets/course_search_filter.dart';
 
-
 class CourseBody extends StatefulWidget {
   const CourseBody({super.key});
 
@@ -38,15 +37,12 @@ class _CourseBodyState extends State<CourseBody> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Top title and subtitle description
-           
 
             // Search input field, category drop-down, and add button
             const CourseSearchFilter(),
 
             // Loader or Empty catalog illustration or the responsive GridView
-            Expanded(
-              child: _buildMainContent(provider),
-            ),
+            Expanded(child: _buildMainContent(provider)),
           ],
         ),
       ),
@@ -66,8 +62,6 @@ class _CourseBodyState extends State<CourseBody> {
       return EmptyCourseWidget(onClear: provider.clearFilters);
     }
 
-    return SingleChildScrollView(
-      child: CourseGrid(courses: provider.courses),
-    );
+    return SingleChildScrollView(child: CourseGrid(courses: provider.courses));
   }
 }

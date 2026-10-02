@@ -4,10 +4,7 @@ import 'package:homeopathy/models/unani_review_model.dart';
 class UnaniDeleteReviewDialog extends StatelessWidget {
   final UnaniReview review;
 
-  const UnaniDeleteReviewDialog({
-    super.key,
-    required this.review,
-  });
+  const UnaniDeleteReviewDialog({super.key, required this.review});
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +20,11 @@ class UnaniDeleteReviewDialog extends StatelessWidget {
               color: Colors.red.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 28),
+            child: const Icon(
+              Icons.warning_amber_rounded,
+              color: Colors.red,
+              size: 28,
+            ),
           ),
           const SizedBox(width: 12),
           const Text('Delete Review?'),

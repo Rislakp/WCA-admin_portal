@@ -1,12 +1,9 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 class McqStepper extends StatelessWidget {
   final double parentWidth;
 
-  const McqStepper({
-    super.key,
-    required this.parentWidth,
-  });
+  const McqStepper({super.key, required this.parentWidth});
 
   @override
   Widget build(BuildContext context) {
@@ -54,11 +51,7 @@ class McqStepper extends StatelessWidget {
             color: Color(0xFF5F0515),
             shape: BoxShape.circle,
           ),
-          child: const Icon(
-            Icons.check_rounded,
-            color: Colors.white,
-            size: 16,
-          ),
+          child: const Icon(Icons.check_rounded, color: Colors.white, size: 16),
         ),
         const SizedBox(width: 8),
         Text(
@@ -154,4 +147,3 @@ class McqStepper extends StatelessWidget {
     );
   }
 }
-

@@ -9,10 +9,10 @@ class CourseProvider extends ChangeNotifier {
 
   List<CourseModel> _allCourses = [];
   List<CourseModel> _filteredCourses = [];
-  
+
   CourseModel? _selectedCourse;
   bool _isLoading = false;
-  bool _isCreating = false; 
+  bool _isCreating = false;
   bool _isFetchingSingle = false;
   String? _errorMessage;
 
@@ -81,9 +81,10 @@ class CourseProvider extends ChangeNotifier {
     if (_inFlightFetchCourses != null) {
       return _inFlightFetchCourses!;
     }
-    _inFlightFetchCourses = _fetchCoursesInternal(forceRefresh: forceRefresh).whenComplete(() {
-      _inFlightFetchCourses = null;
-    });
+    _inFlightFetchCourses = _fetchCoursesInternal(forceRefresh: forceRefresh)
+        .whenComplete(() {
+          _inFlightFetchCourses = null;
+        });
     return _inFlightFetchCourses!;
   }
 
@@ -187,7 +188,9 @@ class CourseProvider extends ChangeNotifier {
   // Toggle Publish / Draft Status
   // ==========================================
   Future<CourseModel> toggleCourseStatus(CourseModel course) async {
-    final newStatus = (course.status.toLowerCase() == 'published') ? 'Draft' : 'Published';
+    final newStatus = (course.status.toLowerCase() == 'published')
+        ? 'Draft'
+        : 'Published';
     final updatedCourse = course.copyWith(status: newStatus);
 
     // Optimistic local update

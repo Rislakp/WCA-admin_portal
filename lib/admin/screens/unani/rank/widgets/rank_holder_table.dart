@@ -21,7 +21,9 @@ class RankHolderTable extends StatelessWidget {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: ConstrainedBox(
-        constraints: BoxConstraints(minWidth: MediaQuery.of(context).size.width - 320),
+        constraints: BoxConstraints(
+          minWidth: MediaQuery.of(context).size.width - 320,
+        ),
         child: DataTable(
           headingRowColor: WidgetStateProperty.all(
             _primaryColor.withValues(alpha: 0.05),
@@ -66,7 +68,10 @@ class RankHolderTable extends StatelessWidget {
                       if (item.category.isNotEmpty)
                         Text(
                           item.category,
-                          style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[500]),
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            color: Colors.grey[500],
+                          ),
                         ),
                     ],
                   ),
@@ -75,7 +80,10 @@ class RankHolderTable extends StatelessWidget {
                 // 3. Exam
                 DataCell(
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: _primaryColor.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(6),
@@ -98,7 +106,10 @@ class RankHolderTable extends StatelessWidget {
                 DataCell(
                   Text(
                     item.year.toString(),
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w500, fontSize: 13),
+                    style: GoogleFonts.inter(
+                      fontWeight: FontWeight.w500,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
 
@@ -106,7 +117,10 @@ class RankHolderTable extends StatelessWidget {
                 DataCell(
                   Text(
                     item.score != null ? item.score.toString() : '-',
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+                    style: GoogleFonts.inter(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
 
@@ -127,14 +141,20 @@ class RankHolderTable extends StatelessWidget {
                 // 8. Order
                 DataCell(
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: isDark ? Colors.grey[800] : Colors.grey[200],
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
                       '#${item.displayOrder}',
-                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500),
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ),
@@ -191,16 +211,22 @@ class RankHolderTable extends StatelessWidget {
     IconData? icon = Icons.workspace_premium_rounded;
 
     final lower = rankLabel.toLowerCase();
-    if (lower.contains('1') || lower.contains('air 01') || lower.contains('air 1')) {
+    if (lower.contains('1') ||
+        lower.contains('air 01') ||
+        lower.contains('air 1')) {
       badgeBg = const Color(0xFFFEF3C7);
       badgeBorder = const Color(0xFFD97706);
       textColor = const Color(0xFFB45309);
-    } else if (lower.contains('2') || lower.contains('air 02') || lower.contains('air 2')) {
+    } else if (lower.contains('2') ||
+        lower.contains('air 02') ||
+        lower.contains('air 2')) {
       badgeBg = const Color(0xFFF3F4F6);
       badgeBorder = const Color(0xFF9CA3AF);
       textColor = const Color(0xFF4B5563);
       icon = Icons.emoji_events_rounded;
-    } else if (lower.contains('3') || lower.contains('air 03') || lower.contains('air 3')) {
+    } else if (lower.contains('3') ||
+        lower.contains('air 03') ||
+        lower.contains('air 3')) {
       badgeBg = const Color(0xFFFFEDD5);
       badgeBorder = const Color(0xFFF97316);
       textColor = const Color(0xFFC2410C);
@@ -228,7 +254,11 @@ class RankHolderTable extends StatelessWidget {
           ],
           Text(
             rankLabel,
-            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: textColor),
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: textColor,
+            ),
           ),
         ],
       ),
@@ -246,7 +276,11 @@ class RankHolderTable extends StatelessWidget {
         ),
         child: Text(
           'Active',
-          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF047857)),
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            color: const Color(0xFF047857),
+          ),
         ),
       );
     }
@@ -260,7 +294,11 @@ class RankHolderTable extends StatelessWidget {
       ),
       child: Text(
         'Inactive',
-        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFFB91C1C)),
+        style: GoogleFonts.inter(
+          fontSize: 12,
+          fontWeight: FontWeight.bold,
+          color: const Color(0xFFB91C1C),
+        ),
       ),
     );
   }
@@ -284,7 +322,9 @@ class RankHolderTable extends StatelessWidget {
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('Rank holder status set to ${newStatus ? "Active" : "Inactive"}.'),
+                  content: Text(
+                    'Rank holder status set to ${newStatus ? "Active" : "Inactive"}.',
+                  ),
                   backgroundColor: const Color(0xFF10B981),
                 ),
               );
@@ -293,7 +333,9 @@ class RankHolderTable extends StatelessWidget {
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('Failed to update status: ${e.toString().replaceAll('Exception: ', '')}'),
+                  content: Text(
+                    'Failed to update status: ${e.toString().replaceAll('Exception: ', '')}',
+                  ),
                   backgroundColor: const Color(0xFFEF4444),
                 ),
               );
@@ -322,7 +364,9 @@ class RankHolderTable extends StatelessWidget {
           child: Row(
             children: [
               Icon(
-                item.isActive ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                item.isActive
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
                 size: 18,
                 color: item.isActive ? Colors.orange : Colors.green,
               ),
@@ -335,7 +379,11 @@ class RankHolderTable extends StatelessWidget {
           value: 'delete',
           child: Row(
             children: [
-              Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFEF4444)),
+              Icon(
+                Icons.delete_outline_rounded,
+                size: 18,
+                color: Color(0xFFEF4444),
+              ),
               SizedBox(width: 8),
               Text('Delete', style: TextStyle(color: Color(0xFFEF4444))),
             ],

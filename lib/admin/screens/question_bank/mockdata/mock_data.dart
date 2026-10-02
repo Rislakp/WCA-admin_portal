@@ -3,7 +3,8 @@ import 'package:homeopathy/admin/screens/question_bank/widget/model/question_mod
 final List<Question> dummyQuestions = [
   Question(
     id: "Q-10241",
-    question: "A 58-year-old man presents with acute chest pain radiating to his left arm. What is the most appropriate next pharmacological step?",
+    question:
+        "A 58-year-old man presents with acute chest pain radiating to his left arm. What is the most appropriate next pharmacological step?",
     course: "MBBS Final Year",
     subject: "Medicine",
     module: "Cardiology",
@@ -15,7 +16,8 @@ final List<Question> dummyQuestions = [
   ),
   Question(
     id: "Q-10242",
-    question: "Which of the following ECG changes is most characteristic of acute pericarditis?",
+    question:
+        "Which of the following ECG changes is most characteristic of acute pericarditis?",
     course: "MBBS Final Year",
     subject: "Medicine",
     module: "Cardiology",
@@ -27,7 +29,8 @@ final List<Question> dummyQuestions = [
   ),
   Question(
     id: "Q-10243",
-    question: "Select all drugs that are contraindicated in patients with myasthenia gravis.",
+    question:
+        "Select all drugs that are contraindicated in patients with myasthenia gravis.",
     course: "MBBS Final Year",
     subject: "Medicine",
     module: "Neurology",
@@ -39,7 +42,8 @@ final List<Question> dummyQuestions = [
   ),
   Question(
     id: "Q-10244",
-    question: "A 45-year-old female presents with sudden onset of severe headache, described as the worst headache of her life.",
+    question:
+        "A 45-year-old female presents with sudden onset of severe headache, described as the worst headache of her life.",
     course: "MBBS Final Year",
     subject: "Medicine",
     module: "Neurology",
@@ -51,7 +55,8 @@ final List<Question> dummyQuestions = [
   ),
   Question(
     id: "Q-10245",
-    question: "True or False: Symphytum officinale is primary remedy for accelerating union of fractured bones.",
+    question:
+        "True or False: Symphytum officinale is primary remedy for accelerating union of fractured bones.",
     course: "MBBS Final Year",
     subject: "Surgery",
     module: "Orthopaedics",
@@ -63,7 +68,8 @@ final List<Question> dummyQuestions = [
   ),
   Question(
     id: "Q-10246",
-    question: "A patient presents with sharp, stitching pain in the chest, worse from any movement. Which homeopathic remedy is indicated?",
+    question:
+        "A patient presents with sharp, stitching pain in the chest, worse from any movement. Which homeopathic remedy is indicated?",
     course: "MBBS Final Year",
     subject: "Medicine",
     module: "Cardiology",
@@ -75,7 +81,8 @@ final List<Question> dummyQuestions = [
   ),
   Question(
     id: "Q-10247",
-    question: "Explain the initial nursing management protocol for hypovolemic shock in post-operative patients.",
+    question:
+        "Explain the initial nursing management protocol for hypovolemic shock in post-operative patients.",
     course: "Nursing (BSc)",
     subject: "Medicine",
     module: "Cardiology",
@@ -87,7 +94,8 @@ final List<Question> dummyQuestions = [
   ),
   Question(
     id: "Q-10248",
-    question: "Which cranial nerve is primarily affected in a patient presenting with Bell's palsy?",
+    question:
+        "Which cranial nerve is primarily affected in a patient presenting with Bell's palsy?",
     course: "Nursing (BSc)",
     subject: "Medicine",
     module: "Neurology",
@@ -99,7 +107,8 @@ final List<Question> dummyQuestions = [
   ),
   Question(
     id: "Q-10249",
-    question: "Which of the following is the most common cause of high fever with delirium in pediatric patients?",
+    question:
+        "Which of the following is the most common cause of high fever with delirium in pediatric patients?",
     course: "NEET PG",
     subject: "Medicine",
     module: "Neurology",
@@ -111,7 +120,8 @@ final List<Question> dummyQuestions = [
   ),
   Question(
     id: "Q-10250",
-    question: "Select the most appropriate remedy for post-extraction neuralgic dental pain which is worse from cold air.",
+    question:
+        "Select the most appropriate remedy for post-extraction neuralgic dental pain which is worse from cold air.",
     course: "NEET PG",
     subject: "Surgery",
     module: "ENT",

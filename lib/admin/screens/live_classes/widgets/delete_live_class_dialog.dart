@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class DeleteLiveClassDialog extends StatelessWidget {
@@ -16,12 +16,20 @@ class DeleteLiveClassDialog extends StatelessWidget {
     return AlertDialog(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      titlePadding: const EdgeInsets.only(
+        left: 24,
+        right: 24,
+        top: 24,
+        bottom: 8,
       ),
-      titlePadding: const EdgeInsets.only(left: 24, right: 24, top: 24, bottom: 8),
       contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-      actionsPadding: const EdgeInsets.only(left: 24, right: 24, bottom: 20, top: 16),
+      actionsPadding: const EdgeInsets.only(
+        left: 24,
+        right: 24,
+        bottom: 20,
+        top: 16,
+      ),
       title: Row(
         children: [
           Container(
@@ -111,13 +119,10 @@ class DeleteLiveClassDialog extends StatelessWidget {
           ),
           child: Text(
             'Delete',
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.bold,
-            ),
+            style: GoogleFonts.inter(fontWeight: FontWeight.bold),
           ),
         ),
       ],
     );
   }
 }
-

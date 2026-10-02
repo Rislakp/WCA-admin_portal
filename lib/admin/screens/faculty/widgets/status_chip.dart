@@ -1,14 +1,10 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 class FacultyStatusChip extends StatelessWidget {
   final String status;
   final VoidCallback? onTap;
 
-  const FacultyStatusChip({
-    super.key,
-    required this.status,
-    this.onTap,
-  });
+  const FacultyStatusChip({super.key, required this.status, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -46,10 +42,7 @@ class FacultyStatusChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(100),
-        border: Border.all(
-          color: dotColor.withValues(alpha: 0.2),
-          width: 1,
-        ),
+        border: Border.all(color: dotColor.withValues(alpha: 0.2), width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -57,10 +50,7 @@ class FacultyStatusChip extends StatelessWidget {
           Container(
             width: 6,
             height: 6,
-            decoration: BoxDecoration(
-              color: dotColor,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
           Text(
@@ -86,4 +76,3 @@ class FacultyStatusChip extends StatelessWidget {
     return chipWidget;
   }
 }
-

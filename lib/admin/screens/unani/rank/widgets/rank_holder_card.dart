@@ -31,7 +31,8 @@ class RankHolderCard extends StatelessWidget {
           Row(
             children: [
               // Avatar
-              if (item.profileImage != null && item.profileImage!.trim().isNotEmpty)
+              if (item.profileImage != null &&
+                  item.profileImage!.trim().isNotEmpty)
                 CircleAvatar(
                   radius: 20,
                   backgroundColor: Colors.grey[200],
@@ -41,7 +42,11 @@ class RankHolderCard extends StatelessWidget {
                 CircleAvatar(
                   radius: 20,
                   backgroundColor: _primaryColor.withValues(alpha: 0.12),
-                  child: const Icon(Icons.person, size: 22, color: _primaryColor),
+                  child: const Icon(
+                    Icons.person,
+                    size: 22,
+                    color: _primaryColor,
+                  ),
                 ),
               const SizedBox(width: 12),
 
@@ -51,13 +56,19 @@ class RankHolderCard extends StatelessWidget {
                   children: [
                     Text(
                       item.name,
-                      style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15),
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
                       '${item.examName} (${item.year}) • ${item.category}',
-                      style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: Colors.grey[600],
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -111,9 +122,20 @@ class RankHolderCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildInfoTile('Rank', item.rankLabel, isBold: true, textColor: _primaryColor),
-              _buildInfoTile('Score', item.score != null ? item.score.toString() : '-'),
-              _buildInfoTile('Percentage', item.percentage != null ? '${item.percentage}%' : '-'),
+              _buildInfoTile(
+                'Rank',
+                item.rankLabel,
+                isBold: true,
+                textColor: _primaryColor,
+              ),
+              _buildInfoTile(
+                'Score',
+                item.score != null ? item.score.toString() : '-',
+              ),
+              _buildInfoTile(
+                'Percentage',
+                item.percentage != null ? '${item.percentage}%' : '-',
+              ),
               _buildInfoTile('Order', '#${item.displayOrder}'),
             ],
           ),
@@ -122,7 +144,12 @@ class RankHolderCard extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoTile(String label, String value, {bool isBold = false, Color? textColor}) {
+  Widget _buildInfoTile(
+    String label,
+    String value, {
+    bool isBold = false,
+    Color? textColor,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

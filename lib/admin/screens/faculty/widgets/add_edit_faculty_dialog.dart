@@ -54,21 +54,35 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
     final existingAvatarUrl = item?.profileImage?.trim();
     if (item != null) {
       traceFacultyObject('[FACULTY TRACE 003] DIALOG', item);
-      debugPrint('[FACULTY TRACE 003] widget.faculty.fullName=<not defined; use name>');
-      debugPrint('[FACULTY TRACE 003] widget.faculty.avatarUrl=<not defined; use profileImage>');
+      debugPrint(
+        '[FACULTY TRACE 003] widget.faculty.fullName=<not defined; use name>',
+      );
+      debugPrint(
+        '[FACULTY TRACE 003] widget.faculty.avatarUrl=<not defined; use profileImage>',
+      );
     } else {
       debugPrint('[FACULTY TRACE 003] widget.faculty is null (add dialog)');
     }
     _imageDraft = FacultyImageEditDraft(
-      avatarUrl: existingAvatarUrl?.isNotEmpty == true ? existingAvatarUrl : null,
+      avatarUrl: existingAvatarUrl?.isNotEmpty == true
+          ? existingAvatarUrl
+          : null,
     );
-    debugPrint('[FACULTY TRACE 004] existingAvatarUrl=${describeFacultyTraceValue(_imageDraft.avatarUrl)}');
-    debugPrint('[FACULTY TRACE 004] selectedFile=${_imageDraft.selectedFile?.name}');
-    debugPrint('[FACULTY TRACE 004] removeAvatar=${_imageDraft.avatarUrl?.isEmpty == true}');
+    debugPrint(
+      '[FACULTY TRACE 004] existingAvatarUrl=${describeFacultyTraceValue(_imageDraft.avatarUrl)}',
+    );
+    debugPrint(
+      '[FACULTY TRACE 004] selectedFile=${_imageDraft.selectedFile?.name}',
+    );
+    debugPrint(
+      '[FACULTY TRACE 004] removeAvatar=${_imageDraft.avatarUrl?.isEmpty == true}',
+    );
     _nameController = TextEditingController(text: item?.name ?? '');
     _emailController = TextEditingController(text: item?.email ?? '');
     _phoneController = TextEditingController(text: item?.phone ?? '');
-    _qualificationController = TextEditingController(text: item?.qualification ?? 'MD (Hom)');
+    _qualificationController = TextEditingController(
+      text: item?.qualification ?? 'MD (Hom)',
+    );
     _departmentController = TextEditingController(text: item?.department ?? '');
 
     if (item != null) {
@@ -93,10 +107,18 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
         setState(() {
           _imageDraft.select(file);
         });
-        debugPrint('[FACULTY IMAGE] selectedFile assigned: ${file.name} (${file.size} bytes)');
-        debugPrint('[FACULTY IMAGE] hasNewImage=${_imageDraft.selectedFile != null}');
-        debugPrint('[FACULTY IMAGE] draft.file=${_imageDraft.selectedFile?.name}');
-        debugPrint('[FACULTY IMAGE] draft.avatarUrl=${_imageDraft.avatarUrl ?? '(none)'}');
+        debugPrint(
+          '[FACULTY IMAGE] selectedFile assigned: ${file.name} (${file.size} bytes)',
+        );
+        debugPrint(
+          '[FACULTY IMAGE] hasNewImage=${_imageDraft.selectedFile != null}',
+        );
+        debugPrint(
+          '[FACULTY IMAGE] draft.file=${_imageDraft.selectedFile?.name}',
+        );
+        debugPrint(
+          '[FACULTY IMAGE] draft.avatarUrl=${_imageDraft.avatarUrl ?? '(none)'}',
+        );
       }
     } catch (e) {
       debugPrint('Error picking profile image: $e');
@@ -123,7 +145,9 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
 
   Future<void> _save() async {
     if (_isLoading) {
-      debugPrint('[FACULTY UPDATE] Duplicate save ignored while update is in progress');
+      debugPrint(
+        '[FACULTY UPDATE] Duplicate save ignored while update is in progress',
+      );
       return;
     }
     if (!_formKey.currentState!.validate()) return;
@@ -133,12 +157,18 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
       final facultyId = widget.faculty?.id;
       final facultyName = _nameController.text.trim();
       debugPrint('[FACULTY UPDATE] START');
-      debugPrint('[FACULTY UPDATE] Faculty ID: ${facultyId ?? '(new faculty)'}');
+      debugPrint(
+        '[FACULTY UPDATE] Faculty ID: ${facultyId ?? '(new faculty)'}',
+      );
       debugPrint('[FACULTY UPDATE] Faculty name: $facultyName');
-      debugPrint('[FACULTY UPDATE] hasNewImage=${_imageDraft.selectedFile != null}');
+      debugPrint(
+        '[FACULTY UPDATE] hasNewImage=${_imageDraft.selectedFile != null}',
+      );
       debugPrint('[FACULTY IMAGE] Editing faculty: $facultyName');
       debugPrint('[FACULTY IMAGE] Faculty ID: ${facultyId ?? '(new faculty)'}');
-      debugPrint('[FACULTY IMAGE] Existing avatarUrl: ${_imageDraft.avatarUrl ?? '(none)'}');
+      debugPrint(
+        '[FACULTY IMAGE] Existing avatarUrl: ${_imageDraft.avatarUrl ?? '(none)'}',
+      );
 
       final isEdit = widget.faculty != null;
       FacultyModel resultModel;
@@ -146,33 +176,51 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
       if (isEdit) {
         final selectedFile = _imageDraft.selectedFile;
         if (selectedFile != null) {
-          debugPrint('[FACULTY UPDATE] save sees selectedFile=${selectedFile.name}');
+          debugPrint(
+            '[FACULTY UPDATE] save sees selectedFile=${selectedFile.name}',
+          );
           debugPrint('[FACULTY UPDATE] File size: ${selectedFile.size}');
         }
         resultModel = await uploadAndUpdateFacultyImage(
           facultyId: facultyId!,
           selectedFile: selectedFile,
           existingAvatarUrl: _imageDraft.avatarUrl,
-          upload: ({required file, required folder, required filenameOverride, required publicIdOverride}) async {
-            debugPrint('[FACULTY IMAGE] Upload asset identity: $publicIdOverride');
-            final asset = await CloudinaryUploadService.uploadFile(
-              file: file,
-              folder: folder,
-              resourceTypeOverride: 'image',
-              filenameOverride: filenameOverride,
-              publicIdOverride: publicIdOverride,
-            );
-            debugPrint('[FACULTY IMAGE] Cloudinary publicId: ${asset.publicId}');
-            debugPrint('[FACULTY IMAGE] Cloudinary secureUrl: ${asset.secureUrl}');
-            return asset;
-          },
+          upload:
+              ({
+                required file,
+                required folder,
+                required filenameOverride,
+                required publicIdOverride,
+              }) async {
+                debugPrint(
+                  '[FACULTY IMAGE] Upload asset identity: $publicIdOverride',
+                );
+                final asset = await CloudinaryUploadService.uploadFile(
+                  file: file,
+                  folder: folder,
+                  resourceTypeOverride: 'image',
+                  filenameOverride: filenameOverride,
+                  publicIdOverride: publicIdOverride,
+                );
+                debugPrint(
+                  '[FACULTY IMAGE] Cloudinary publicId: ${asset.publicId}',
+                );
+                debugPrint(
+                  '[FACULTY IMAGE] Cloudinary secureUrl: ${asset.secureUrl}',
+                );
+                return asset;
+              },
           update: ({required facultyId, required avatarUrl}) async {
             if (!mounted) {
-              throw StateError('Faculty dialog closed before the update was sent.');
+              throw StateError(
+                'Faculty dialog closed before the update was sent.',
+              );
             }
             debugPrint('[FACULTY UPDATE] Starting API update');
             debugPrint('[FACULTY IMAGE] Updating faculty ID: $facultyId');
-            debugPrint('[FACULTY IMAGE] avatarUrl sent: ${avatarUrl ?? '(unchanged/none)'}');
+            debugPrint(
+              '[FACULTY IMAGE] avatarUrl sent: ${avatarUrl ?? '(unchanged/none)'}',
+            );
             final updated = await widget.facultyProvider.updateFaculty(
               id: facultyId,
               fullName: _nameController.text.trim(),
@@ -203,7 +251,9 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
             filenameOverride: '$uploadId$extension',
             publicIdOverride: uploadId,
           );
-          finalAvatarUrl = asset.secureUrl.isNotEmpty ? asset.secureUrl : asset.url;
+          finalAvatarUrl = asset.secureUrl.isNotEmpty
+              ? asset.secureUrl
+              : asset.url;
           if (finalAvatarUrl.trim().isEmpty) {
             throw StateError('Image upload did not return a usable URL.');
           }
@@ -246,7 +296,9 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
     String initials = 'FM';
     final nameText = _nameController.text.trim();
     if (nameText.isNotEmpty) {
-      final cleanName = nameText.replaceAll(RegExp(r'^(Dr\.|Prof\.|Mr\.|Mrs\.|Ms\.)\s+'), '').trim();
+      final cleanName = nameText
+          .replaceAll(RegExp(r'^(Dr\.|Prof\.|Mr\.|Mrs\.|Ms\.)\s+'), '')
+          .trim();
       final parts = cleanName.split(RegExp(r'\s+'));
       if (parts.isNotEmpty && parts.first.isNotEmpty) {
         if (parts.length == 1) {
@@ -260,7 +312,8 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
     ImageProvider? imageProvider;
     if (_imageDraft.previewBytes != null) {
       imageProvider = MemoryImage(_imageDraft.previewBytes!);
-    } else if (_imageDraft.avatarUrl != null && _imageDraft.avatarUrl!.isNotEmpty) {
+    } else if (_imageDraft.avatarUrl != null &&
+        _imageDraft.avatarUrl!.isNotEmpty) {
       if (_imageDraft.avatarUrl!.startsWith('data:image')) {
         try {
           final base64Data = _imageDraft.avatarUrl!.split(',').last;
@@ -295,8 +348,16 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: AppColors.primary.withValues(alpha: 0.1),
-                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.3), width: 2),
-                    image: hasImage ? DecorationImage(image: imageProvider, fit: BoxFit.cover) : null,
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.3),
+                      width: 2,
+                    ),
+                    image: hasImage
+                        ? DecorationImage(
+                            image: imageProvider,
+                            fit: BoxFit.cover,
+                          )
+                        : null,
                   ),
                   child: !hasImage
                       ? Center(
@@ -349,10 +410,7 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
                 const SizedBox(height: 2),
                 const Text(
                   'JPG, PNG or WEBP (Max 5MB)',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF64748B),
-                  ),
+                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
@@ -365,12 +423,20 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
                       icon: const Icon(Icons.upload_file_rounded, size: 16),
                       label: Text(
                         hasImage ? 'Change Avatar' : 'Upload Photo',
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         side: const BorderSide(color: Color(0xFFCBD5E1)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6),
+                        ),
                       ),
                     ),
                     if (hasImage)
@@ -382,13 +448,24 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
                                   _imageDraft.clear();
                                 });
                               },
-                        icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFEF4444)),
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 16,
+                          color: Color(0xFFEF4444),
+                        ),
                         label: const Text(
                           'Remove',
-                          style: TextStyle(fontSize: 13, color: Color(0xFFEF4444), fontWeight: FontWeight.w500),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFFEF4444),
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                         style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 8,
+                          ),
                         ),
                       ),
                   ],
@@ -429,12 +506,20 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
                 Expanded(
                   child: Text(
                     isEdit ? 'Edit Faculty Member' : '+ Add Faculty Member',
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF111827)),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF111827),
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, color: Color(0xFF9CA3AF), size: 20),
+                  icon: const Icon(
+                    Icons.close,
+                    color: Color(0xFF9CA3AF),
+                    size: 20,
+                  ),
                   onPressed: () => Navigator.of(context).pop(),
                   tooltip: 'Close',
                 ),
@@ -461,8 +546,13 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
                       _buildLabel('Full Name'),
                       TextFormField(
                         controller: _nameController,
-                        decoration: _inputDecoration('e.g. Dr. Samuel Hahnemann', Icons.person_outline),
-                        validator: (val) => val == null || val.trim().isEmpty ? 'Please enter full name' : null,
+                        decoration: _inputDecoration(
+                          'e.g. Dr. Samuel Hahnemann',
+                          Icons.person_outline,
+                        ),
+                        validator: (val) => val == null || val.trim().isEmpty
+                            ? 'Please enter full name'
+                            : null,
                       ),
                       const SizedBox(height: 14),
 
@@ -476,8 +566,14 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
                             TextFormField(
                               controller: _emailController,
                               keyboardType: TextInputType.emailAddress,
-                              decoration: _inputDecoration('faculty@example.com', Icons.email_outlined),
-                              validator: (val) => val == null || val.trim().isEmpty ? 'Please enter email' : null,
+                              decoration: _inputDecoration(
+                                'faculty@example.com',
+                                Icons.email_outlined,
+                              ),
+                              validator: (val) =>
+                                  val == null || val.trim().isEmpty
+                                  ? 'Please enter email'
+                                  : null,
                             ),
                           ],
                         ),
@@ -488,8 +584,14 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
                             TextFormField(
                               controller: _phoneController,
                               keyboardType: TextInputType.phone,
-                              decoration: _inputDecoration('+1 (555) 000-0000', Icons.phone_outlined),
-                              validator: (val) => val == null || val.trim().isEmpty ? 'Please enter phone' : null,
+                              decoration: _inputDecoration(
+                                '+1 (555) 000-0000',
+                                Icons.phone_outlined,
+                              ),
+                              validator: (val) =>
+                                  val == null || val.trim().isEmpty
+                                  ? 'Please enter phone'
+                                  : null,
                             ),
                           ],
                         ),
@@ -505,8 +607,14 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
                             _buildLabel('Department / Subject'),
                             TextFormField(
                               controller: _departmentController,
-                              decoration: _inputDecoration('e.g. Classical Homeopathy', Icons.school_outlined),
-                              validator: (val) => val == null || val.trim().isEmpty ? 'Please enter department / subject' : null,
+                              decoration: _inputDecoration(
+                                'e.g. Classical Homeopathy',
+                                Icons.school_outlined,
+                              ),
+                              validator: (val) =>
+                                  val == null || val.trim().isEmpty
+                                  ? 'Please enter department / subject'
+                                  : null,
                             ),
                           ],
                         ),
@@ -517,15 +625,23 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
                             DropdownButtonFormField<String>(
                               value: _selectedRole,
                               isExpanded: true,
-                              decoration: _inputDecoration('Select role', Icons.badge_outlined),
+                              decoration: _inputDecoration(
+                                'Select role',
+                                Icons.badge_outlined,
+                              ),
                               items: _roles.map((r) {
                                 return DropdownMenuItem(
                                   value: r,
-                                  child: Text(r, overflow: TextOverflow.ellipsis, maxLines: 1),
+                                  child: Text(
+                                    r,
+                                    overflow: TextOverflow.ellipsis,
+                                    maxLines: 1,
+                                  ),
                                 );
                               }).toList(),
                               onChanged: (val) {
-                                if (val != null) setState(() => _selectedRole = val);
+                                if (val != null)
+                                  setState(() => _selectedRole = val);
                               },
                             ),
                           ],
@@ -543,29 +659,44 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
                             DropdownButtonFormField<String>(
                               value: _selectedStatus,
                               isExpanded: true,
-                              decoration: _inputDecoration('Select status', Icons.toggle_on_outlined),
+                              decoration: _inputDecoration(
+                                'Select status',
+                                Icons.toggle_on_outlined,
+                              ),
                               items: _statuses.map((s) {
                                 Color dotColor = s == 'Active'
                                     ? const Color(0xFF10B981)
                                     : s == 'On Leave'
-                                        ? const Color(0xFFF59E0B)
-                                        : const Color(0xFF9CA3AF);
+                                    ? const Color(0xFFF59E0B)
+                                    : const Color(0xFF9CA3AF);
                                 return DropdownMenuItem(
                                   value: s,
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Container(width: 7, height: 7, decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle)),
+                                      Container(
+                                        width: 7,
+                                        height: 7,
+                                        decoration: BoxDecoration(
+                                          color: dotColor,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
                                       const SizedBox(width: 8),
                                       Expanded(
-                                        child: Text(s, overflow: TextOverflow.ellipsis, maxLines: 1),
+                                        child: Text(
+                                          s,
+                                          overflow: TextOverflow.ellipsis,
+                                          maxLines: 1,
+                                        ),
                                       ),
                                     ],
                                   ),
                                 );
                               }).toList(),
                               onChanged: (val) {
-                                if (val != null) setState(() => _selectedStatus = val);
+                                if (val != null)
+                                  setState(() => _selectedStatus = val);
                               },
                             ),
                           ],
@@ -576,7 +707,10 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
                             _buildLabel('Qualification'),
                             TextFormField(
                               controller: _qualificationController,
-                              decoration: _inputDecoration('e.g. MD (Hom)', Icons.workspace_premium_outlined),
+                              decoration: _inputDecoration(
+                                'e.g. MD (Hom)',
+                                Icons.workspace_premium_outlined,
+                              ),
                             ),
                           ],
                         ),
@@ -596,10 +730,17 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 OutlinedButton(
-                  onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
+                  onPressed: _isLoading
+                      ? null
+                      : () => Navigator.of(context).pop(),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                   child: const Text('Cancel'),
                 ),
@@ -609,13 +750,28 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                     elevation: 0,
                   ),
                   child: _isLoading
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation(Colors.white)))
-                      : Text(isEdit ? 'Update Faculty' : 'Save Faculty', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation(Colors.white),
+                          ),
+                        )
+                      : Text(
+                          isEdit ? 'Update Faculty' : 'Save Faculty',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
                 ),
               ],
             ),
@@ -625,15 +781,15 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
     );
   }
 
-  Widget _buildRowOrColumn({required bool isNarrow, required Widget child1, required Widget child2}) {
+  Widget _buildRowOrColumn({
+    required bool isNarrow,
+    required Widget child1,
+    required Widget child2,
+  }) {
     if (isNarrow) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          child1,
-          const SizedBox(height: 14),
-          child2,
-        ],
+        children: [child1, const SizedBox(height: 14), child2],
       );
     }
     return Row(
@@ -649,7 +805,14 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
   Widget _buildLabel(String text) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF374151))),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: Color(0xFF374151),
+        ),
+      ),
     );
   }
 
@@ -661,10 +824,18 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       filled: true,
       fillColor: const Color(0xFFF9FAFB),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFE5E7EB))),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFE5E7EB))),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.primary, width: 1.5)),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+      ),
     );
   }
 }
-

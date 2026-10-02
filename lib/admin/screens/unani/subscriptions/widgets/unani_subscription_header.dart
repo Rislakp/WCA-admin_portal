@@ -18,10 +18,7 @@ class UnaniSubscriptionHeader extends StatelessWidget {
 
         final textBlock = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 6),
-           
-          ],
+          children: [const SizedBox(height: 6)],
         );
 
         final addButton = ElevatedButton.icon(
@@ -39,7 +36,9 @@ class UnaniSubscriptionHeader extends StatelessWidget {
                       ),
                       backgroundColor: AppColors.primary,
                       behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                   );
                 },
@@ -74,26 +73,17 @@ class UnaniSubscriptionHeader extends StatelessWidget {
             children: [
               textBlock,
               const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: addButton,
-              ),
+              SizedBox(width: double.infinity, child: addButton),
             ],
           );
         } else {
           return Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              textBlock,
-              addButton,
-            ],
+            children: [textBlock, addButton],
           );
         }
       },
     );
   }
 }
-
-
-

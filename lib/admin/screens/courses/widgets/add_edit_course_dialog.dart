@@ -198,12 +198,12 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
               _bannerFileName = hasS3Key
                   ? s3Key
                   : [asset['secureUrl'], asset['url'], asset['s3Key']]
-                      .whereType<String>()
-                      .map((value) => value.trim())
-                      .firstWhere(
-                        (value) => value.isNotEmpty,
-                        orElse: () => '',
-                      );
+                        .whereType<String>()
+                        .map((value) => value.trim())
+                        .firstWhere(
+                          (value) => value.isNotEmpty,
+                          orElse: () => '',
+                        );
               _bannerMedia = Map<String, dynamic>.from(asset);
               _isUploadingBanner = false;
             });
@@ -236,9 +236,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
             });
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(
-                  "Failed to upload banner to S3: $uploadErr",
-                ),
+                content: Text("Failed to upload banner to S3: $uploadErr"),
                 backgroundColor: AppColors.danger,
                 behavior: SnackBarBehavior.floating,
                 duration: const Duration(seconds: 4),

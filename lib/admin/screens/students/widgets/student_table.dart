@@ -13,11 +13,11 @@ class AppScrollBehavior extends MaterialScrollBehavior {
 
   @override
   Set<PointerDeviceKind> get dragDevices => {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.trackpad,
-        PointerDeviceKind.stylus,
-      };
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+  };
 }
 
 class StudentTable extends StatefulWidget {
@@ -75,11 +75,17 @@ class _StudentTableState extends State<StudentTable> {
           final isDeleting = studentProvider.isStudentDeleting(student.id);
           return StudentMobileCard(
             student: student,
-            onView: widget.onView != null ? () => widget.onView!(student) : null,
+            onView: widget.onView != null
+                ? () => widget.onView!(student)
+                : null,
             onEdit: () => widget.onEdit(student),
             onDelete: () => widget.onDelete(student),
-            onApprove: widget.onApprove != null ? () => widget.onApprove!(student) : null,
-            onReject: widget.onReject != null ? () => widget.onReject!(student) : null,
+            onApprove: widget.onApprove != null
+                ? () => widget.onApprove!(student)
+                : null,
+            onReject: widget.onReject != null
+                ? () => widget.onReject!(student)
+                : null,
             isApproving: isApproving,
             isDeleting: isDeleting,
           );
@@ -89,9 +95,15 @@ class _StudentTableState extends State<StudentTable> {
       final theme = Theme.of(context);
       final isDark = theme.brightness == Brightness.dark;
       final cardBg = isDark ? theme.colorScheme.surface : Colors.white;
-      final headerBg = isDark ? theme.scaffoldBackgroundColor : const Color(0xFFF9FAFB);
-      final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF1E293B)) : const Color(0xFFE2E8F0);
-      final headerTextColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF4B5563);
+      final headerBg = isDark
+          ? theme.scaffoldBackgroundColor
+          : const Color(0xFFF9FAFB);
+      final borderColor = isDark
+          ? (theme.dividerTheme.color ?? const Color(0xFF1E293B))
+          : const Color(0xFFE2E8F0);
+      final headerTextColor = isDark
+          ? const Color(0xFF94A3B8)
+          : const Color(0xFF4B5563);
       final headerStyle = TextStyle(
         fontSize: 15,
         fontWeight: FontWeight.bold,
@@ -167,32 +179,109 @@ class _StudentTableState extends State<StudentTable> {
                             dividerThickness: 1,
                             border: TableBorder(
                               horizontalInside: BorderSide(
-                                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                                color: isDark
+                                    ? const Color(0xFF1E293B)
+                                    : const Color(0xFFF1F5F9),
                                 width: 1,
                               ),
                             ),
                             columns: [
-                              DataColumn(label: SizedBox(width: 50, child: Text('Profile', style: headerStyle))),
-                              DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 160), child: Text('Name', style: headerStyle))),
-                              DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 260), child: Text('Email', style: headerStyle))),
-                              DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 150), child: Text('Phone', style: headerStyle))),
-                              DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 180), child: Text('Qualification', style: headerStyle))),
-                              DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 160), child: Text('Course', style: headerStyle))),
-                              DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 140), child: Text('Subscription', style: headerStyle))),
-                              DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 120), child: Text('Status', style: headerStyle))),
-                              DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 180), child: Text('Actions', style: headerStyle))),
+                              DataColumn(
+                                label: SizedBox(
+                                  width: 50,
+                                  child: Text('Profile', style: headerStyle),
+                                ),
+                              ),
+                              DataColumn(
+                                label: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 160,
+                                  ),
+                                  child: Text('Name', style: headerStyle),
+                                ),
+                              ),
+                              DataColumn(
+                                label: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 260,
+                                  ),
+                                  child: Text('Email', style: headerStyle),
+                                ),
+                              ),
+                              DataColumn(
+                                label: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 150,
+                                  ),
+                                  child: Text('Phone', style: headerStyle),
+                                ),
+                              ),
+                              DataColumn(
+                                label: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 180,
+                                  ),
+                                  child: Text(
+                                    'Qualification',
+                                    style: headerStyle,
+                                  ),
+                                ),
+                              ),
+                              DataColumn(
+                                label: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 160,
+                                  ),
+                                  child: Text('Course', style: headerStyle),
+                                ),
+                              ),
+                              DataColumn(
+                                label: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 140,
+                                  ),
+                                  child: Text(
+                                    'Subscription',
+                                    style: headerStyle,
+                                  ),
+                                ),
+                              ),
+                              DataColumn(
+                                label: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 120,
+                                  ),
+                                  child: Text('Status', style: headerStyle),
+                                ),
+                              ),
+                              DataColumn(
+                                label: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 180,
+                                  ),
+                                  child: Text('Actions', style: headerStyle),
+                                ),
+                              ),
                             ],
                             rows: widget.students.map((student) {
-                              final isApproving = studentProvider.isStudentApproving(student.id);
-                              final isDeleting = studentProvider.isStudentDeleting(student.id);
+                              final isApproving = studentProvider
+                                  .isStudentApproving(student.id);
+                              final isDeleting = studentProvider
+                                  .isStudentDeleting(student.id);
                               return StudentRow.buildDataRow(
                                 context,
                                 student,
-                                onView: widget.onView != null ? () => widget.onView!(student) : null,
+                                onView: widget.onView != null
+                                    ? () => widget.onView!(student)
+                                    : null,
                                 onEdit: () => widget.onEdit(student),
                                 onDelete: () => widget.onDelete(student),
-                                onApprove: widget.onApprove != null ? () => widget.onApprove!(student) : null,
-                                onReject: widget.onReject != null ? () => widget.onReject!(student) : null,
+                                onApprove: widget.onApprove != null
+                                    ? () => widget.onApprove!(student)
+                                    : null,
+                                onReject: widget.onReject != null
+                                    ? () => widget.onReject!(student)
+                                    : null,
                                 isApproving: isApproving,
                                 isDeleting: isDeleting,
                               );
@@ -215,7 +304,9 @@ class _StudentTableState extends State<StudentTable> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final cardBg = isDark ? theme.colorScheme.surface : Colors.white;
-    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF1E293B)) : const Color(0xFFE2E8F0);
+    final borderColor = isDark
+        ? (theme.dividerTheme.color ?? const Color(0xFF1E293B))
+        : const Color(0xFFE2E8F0);
 
     return Container(
       width: double.infinity,
@@ -253,10 +344,7 @@ class _StudentTableState extends State<StudentTable> {
           const Text(
             'Try adjusting your search query or filter settings.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 16,
-              color: Color(0xFF6B7280),
-            ),
+            style: TextStyle(fontSize: 16, color: Color(0xFF6B7280)),
           ),
           const SizedBox(height: 20),
           ElevatedButton(

@@ -15,16 +15,26 @@ class UnaniStudentRankModel {
   });
 
   /// Calculates percentage score rounded to nearest whole percentage or 1 decimal.
-  double get percentage =>
-      totalMarks > 0 ? (score / totalMarks) * 100 : 0.0;
+  double get percentage => totalMarks > 0 ? (score / totalMarks) * 100 : 0.0;
 
   String get formattedPercentage =>
       '${percentage.toStringAsFixed(percentage.truncateToDouble() == percentage ? 0 : 1)}%';
 
-  factory UnaniStudentRankModel.fromJson(Map<String, dynamic> json, {double defaultTotalMarks = 300.0}) {
+  factory UnaniStudentRankModel.fromJson(
+    Map<String, dynamic> json, {
+    double defaultTotalMarks = 300.0,
+  }) {
     final double sc = double.tryParse(json['score']?.toString() ?? '0') ?? 0.0;
-    final double tm = double.tryParse(json['totalMarks']?.toString() ?? '$defaultTotalMarks') ?? defaultTotalMarks;
-    final rawImg = json['profileImage'] ?? json['profile_image'] ?? json['avatarUrl'] ?? json['avatar'];
+    final double tm =
+        double.tryParse(
+          json['totalMarks']?.toString() ?? '$defaultTotalMarks',
+        ) ??
+        defaultTotalMarks;
+    final rawImg =
+        json['profileImage'] ??
+        json['profile_image'] ??
+        json['avatarUrl'] ??
+        json['avatar'];
     return UnaniStudentRankModel(
       studentId: json['studentId']?.toString() ?? '',
       studentName: json['studentName']?.toString() ?? 'Anonymous Student',

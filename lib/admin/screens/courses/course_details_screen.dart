@@ -297,7 +297,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           }
           _versionHistory.addAll([
             {
-              'action': 'Curriculum loaded: ${loadedModules.length} module(s), $totalLessons lesson(s)',
+              'action':
+                  'Curriculum loaded: ${loadedModules.length} module(s), $totalLessons lesson(s)',
               'icon': Icons.account_tree_outlined,
               'time': 'Just now',
               'author': 'System',
@@ -577,8 +578,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              runSpacing: 8,
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(
@@ -976,7 +980,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                     );
                                     if (success == true) {
                                       _addVersionLog(
-                                        action: 'Added new lesson to module "${mod['title']}"',
+                                        action:
+                                            'Added new lesson to module "${mod['title']}"',
                                         icon: Icons.post_add_rounded,
                                       );
                                       await _fetchModules();
@@ -1002,9 +1007,16 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                       value: 'edit',
                                       child: Row(
                                         children: [
-                                          Icon(Icons.edit_outlined, size: 16, color: Color(0xFF4B5563)),
+                                          Icon(
+                                            Icons.edit_outlined,
+                                            size: 16,
+                                            color: Color(0xFF4B5563),
+                                          ),
                                           SizedBox(width: 8),
-                                          Text('Edit Module', style: TextStyle(fontSize: 13)),
+                                          Text(
+                                            'Edit Module',
+                                            style: TextStyle(fontSize: 13),
+                                          ),
                                         ],
                                       ),
                                     ),
@@ -1012,9 +1024,19 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                       value: 'delete',
                                       child: Row(
                                         children: [
-                                          Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFEF4444)),
+                                          Icon(
+                                            Icons.delete_outline_rounded,
+                                            size: 16,
+                                            color: Color(0xFFEF4444),
+                                          ),
                                           SizedBox(width: 8),
-                                          Text('Delete Module', style: TextStyle(fontSize: 13, color: Color(0xFFEF4444))),
+                                          Text(
+                                            'Delete Module',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              color: Color(0xFFEF4444),
+                                            ),
+                                          ),
                                         ],
                                       ),
                                     ),
@@ -1040,7 +1062,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                   );
                                   if (success == true) {
                                     _addVersionLog(
-                                      action: 'Added new lesson to module "${mod['title']}"',
+                                      action:
+                                          'Added new lesson to module "${mod['title']}"',
                                       icon: Icons.post_add_rounded,
                                     );
                                     await _fetchModules();
@@ -1535,10 +1558,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                                     ),
 
                                                     const SizedBox(width: 8),
-
-                                                    Row(
-                                                      mainAxisSize:
-                                                          MainAxisSize.min,
+                                                    Wrap(
+                                                      alignment:
+                                                          WrapAlignment.end,
+                                                      spacing: 2,
+                                                      runSpacing: 4,
                                                       children: [
                                                         IconButton(
                                                           constraints:
@@ -1688,16 +1712,17 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     final isVideoOrLive =
         rawType.toLowerCase().contains('video') ||
         rawType.toLowerCase().contains('live');
-    final mediaUrlOrPath = (lesson['mediaUrlOrPath'] ??
-            lesson['mediaUrl'] ??
-            lesson['fileUrl'] ??
-            lesson['documentUrl'] ??
-            lesson['document_url'] ??
-            lesson['url'] ??
-            lesson['secure_url'] ??
-            lesson['videoUrl'] ??
-            '')
-        .toString();
+    final mediaUrlOrPath =
+        (lesson['mediaUrlOrPath'] ??
+                lesson['mediaUrl'] ??
+                lesson['fileUrl'] ??
+                lesson['documentUrl'] ??
+                lesson['document_url'] ??
+                lesson['url'] ??
+                lesson['secure_url'] ??
+                lesson['videoUrl'] ??
+                '')
+            .toString();
     final fileOrLink = (lesson['fileOrLink'] ?? '').toString();
     final lessonTitle = (lesson['lessonTitle'] ?? lesson['title'] ?? 'Lesson')
         .toString();
@@ -1710,7 +1735,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                 '')
             .toString()
             .trim();
-            
+
     final meetingUrlLower = meetingUrl.toLowerCase();
     if (meetingUrlLower.contains('s3.amazonaws.com') ||
         meetingUrlLower.contains('whitecoat-media-prod') ||
@@ -1767,16 +1792,16 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       final id = item == null
           ? ''
           : (item['_id'] ??
-                  item['id'] ??
-                  item['documentId'] ??
-                  item['materialId'] ??
-                  item['attachmentId'] ??
-                  item['fileId'] ??
-                  item['public_id'] ??
-                  item['publicId'] ??
-                  '')
-              .toString()
-              .trim();
+                    item['id'] ??
+                    item['documentId'] ??
+                    item['materialId'] ??
+                    item['attachmentId'] ??
+                    item['fileId'] ??
+                    item['public_id'] ??
+                    item['publicId'] ??
+                    '')
+                .toString()
+                .trim();
       return id.isNotEmpty ? 'id:$id' : 'url:${url.trim().toLowerCase()}';
     }
 
@@ -1800,17 +1825,19 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       '')
                   .toString();
           normalized['url'] = url;
-          
+
           final key = getCanonicalKey(pdf, url);
           final isDuplicate = pdfNotes.any((p) {
-             return getCanonicalKey(p, (p['url'] ?? '').toString()) == key;
+            return getCanonicalKey(p, (p['url'] ?? '').toString()) == key;
           });
-          
+
           if (!isDuplicate) {
             pdfNotes.add(normalized);
           }
         } else if (pdf is String && pdf.isNotEmpty) {
-          final isDuplicate = pdfNotes.any((p) => (p['url'] ?? '').toString() == pdf);
+          final isDuplicate = pdfNotes.any(
+            (p) => (p['url'] ?? '').toString() == pdf,
+          );
           if (!isDuplicate) {
             pdfNotes.add({'name': pdf, 'size': 'PDF Notes', 'url': pdf});
           }
@@ -2049,11 +2076,16 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                     onPressed: () async {
                       final uri = Uri.tryParse(meetingUrl);
                       if (uri != null && await canLaunchUrl(uri)) {
-                        await launchUrl(uri, mode: LaunchMode.externalApplication);
+                        await launchUrl(
+                          uri,
+                          mode: LaunchMode.externalApplication,
+                        );
                       } else {
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Could not launch meeting link')),
+                            const SnackBar(
+                              content: Text('Could not launch meeting link'),
+                            ),
                           );
                         }
                       }
@@ -2142,86 +2174,155 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.play_circle_fill_rounded,
-                        size: 18,
-                        color: AppColors.primary,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              titleStr,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12.5,
-                                color: AppColors.textPrimary,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isNarrow = constraints.maxWidth < 450;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.play_circle_fill_rounded,
+                                size: 18,
+                                color: AppColors.primary,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      titleStr,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 12.5,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    if (subStr.isNotEmpty)
+                                      Text(
+                                        subStr,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.textMuted,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              if (!isNarrow)
+                                TextButton.icon(
+                                  onPressed: () {
+                                    final s3Key = (vp['s3Key'] ?? vp['key'])
+                                        ?.toString();
+                                    final rawTarget = urlStr.isNotEmpty
+                                        ? urlStr
+                                        : (s3Key ?? mediaUrlOrPath);
+                                    if (rawTarget.trim().isEmpty) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Video file path is empty or not available',
+                                          ),
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    VideoPlayerModal.show(
+                                      context,
+                                      videoUrl: rawTarget,
+                                      s3Key: s3Key,
+                                      title: titleStr,
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    Icons.play_arrow_rounded,
+                                    size: 16,
+                                    color: AppColors.primary,
+                                  ),
+                                  label: const Text(
+                                    'Play',
+                                    style: TextStyle(
+                                      color: AppColors.primary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (isNarrow) ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              alignment: WrapAlignment.end,
+                              children: [
+                                TextButton.icon(
+                                  onPressed: () {
+                                    final s3Key = (vp['s3Key'] ?? vp['key'])
+                                        ?.toString();
+                                    final rawTarget = urlStr.isNotEmpty
+                                        ? urlStr
+                                        : (s3Key ?? mediaUrlOrPath);
+                                    if (rawTarget.trim().isEmpty) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Video file path is empty or not available',
+                                          ),
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    VideoPlayerModal.show(
+                                      context,
+                                      videoUrl: rawTarget,
+                                      s3Key: s3Key,
+                                      title: titleStr,
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    Icons.play_arrow_rounded,
+                                    size: 16,
+                                    color: AppColors.primary,
+                                  ),
+                                  label: const Text(
+                                    'Play',
+                                    style: TextStyle(
+                                      color: AppColors.primary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                              ],
                             ),
-                            if (subStr.isNotEmpty)
-                              Text(
-                                subStr,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.textMuted,
-                                ),
-                              ),
                           ],
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () {
-                          final s3Key =
-                              (vp['s3Key'] ?? vp['key'])?.toString();
-                          final rawTarget = urlStr.isNotEmpty
-                              ? urlStr
-                              : (s3Key ?? mediaUrlOrPath);
-                          if (rawTarget.trim().isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Video file path is empty or not available',
-                                ),
-                              ),
-                            );
-                            return;
-                          }
-                          VideoPlayerModal.show(
-                            context,
-                            videoUrl: rawTarget,
-                            s3Key: s3Key,
-                            title: titleStr,
-                          );
-                        },
-                        icon: const Icon(
-                          Icons.play_arrow_rounded,
-                          size: 16,
-                          color: AppColors.primary,
-                        ),
-                        label: const Text(
-                          'Play',
-                          style: TextStyle(
-                            color: AppColors.primary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                      ),
-                    ],
+                        ],
+                      );
+                    },
                   ),
                 );
               },
@@ -2258,10 +2359,18 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               itemBuilder: (context, idx) {
                 final pdf = pdfNotes[idx];
                 final pdfModel = PdfNoteModel.fromJson(pdf);
-                final titleStr = (pdf['name'] ?? pdf['title'] ?? (pdfModel.name.isNotEmpty ? pdfModel.name : 'Notes ${idx + 1}'))
-                    .toString();
+                final titleStr =
+                    (pdf['name'] ??
+                            pdf['title'] ??
+                            (pdfModel.name.isNotEmpty
+                                ? pdfModel.name
+                                : 'Notes ${idx + 1}'))
+                        .toString();
                 final subStr = formatResourceSize(
-                  pdf['size'] ?? pdf['fileSize'] ?? pdf['bytes'] ?? pdf['subtitle'],
+                  pdf['size'] ??
+                      pdf['fileSize'] ??
+                      pdf['bytes'] ??
+                      pdf['subtitle'],
                   fallback: 'PDF Document',
                 );
                 // Priority: secure_url → secureUrl → url → path
@@ -2289,129 +2398,252 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.picture_as_pdf_rounded,
-                        size: 18,
-                        color: Colors.redAccent,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              titleStr,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12.5,
-                                color: AppColors.textPrimary,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isNarrow = constraints.maxWidth < 450;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.picture_as_pdf_rounded,
+                                size: 18,
+                                color: Colors.redAccent,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      titleStr,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 12.5,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    if (subStr.isNotEmpty)
+                                      Text(
+                                        subStr,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.textMuted,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              if (!isNarrow) ...[
+                                TextButton.icon(
+                                  onPressed: () {
+                                    final rawTarget = urlStr.isNotEmpty
+                                        ? urlStr
+                                        : mediaUrlOrPath;
+                                    final fullPdfUrl = getSafeFileUrl(
+                                      rawTarget,
+                                    );
+                                    if (fullPdfUrl.trim().isEmpty) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'PDF file path is empty or not available',
+                                          ),
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    PDFPreviewScreen.show(
+                                      context,
+                                      pdfUrl: fullPdfUrl,
+                                      title: titleStr,
+                                      mimeType: mimeType,
+                                      resourceType: resType,
+                                      publicId: publicId,
+                                      downloadUrl: downloadUrl,
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    Icons.visibility_rounded,
+                                    size: 16,
+                                    color: Colors.blueAccent,
+                                  ),
+                                  label: const Text(
+                                    'Preview',
+                                    style: TextStyle(
+                                      color: Colors.blueAccent,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                TextButton.icon(
+                                  onPressed: () {
+                                    final rawTarget = urlStr.isNotEmpty
+                                        ? urlStr
+                                        : mediaUrlOrPath;
+                                    final resolvedUrl =
+                                        DocumentViewerUtils.getFileUrl(
+                                          rawTarget,
+                                        );
+                                    final targetDownloadUrl =
+                                        downloadUrl.isNotEmpty
+                                        ? downloadUrl
+                                        : getDownloadUrl(resolvedUrl);
+                                    DocumentViewerUtils.downloadFile(
+                                      context,
+                                      targetDownloadUrl,
+                                      fileName: titleStr,
+                                      title: titleStr,
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    Icons.download_rounded,
+                                    size: 16,
+                                    color: Colors.redAccent,
+                                  ),
+                                  label: const Text(
+                                    'Download',
+                                    style: TextStyle(
+                                      color: Colors.redAccent,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          if (isNarrow) ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              alignment: WrapAlignment.end,
+                              spacing: 8,
+                              children: [
+                                TextButton.icon(
+                                  onPressed: () {
+                                    final rawTarget = urlStr.isNotEmpty
+                                        ? urlStr
+                                        : mediaUrlOrPath;
+                                    final fullPdfUrl = getSafeFileUrl(
+                                      rawTarget,
+                                    );
+                                    if (fullPdfUrl.trim().isEmpty) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'PDF file path is empty or not available',
+                                          ),
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    PDFPreviewScreen.show(
+                                      context,
+                                      pdfUrl: fullPdfUrl,
+                                      title: titleStr,
+                                      mimeType: mimeType,
+                                      resourceType: resType,
+                                      publicId: publicId,
+                                      downloadUrl: downloadUrl,
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    Icons.visibility_rounded,
+                                    size: 16,
+                                    color: Colors.blueAccent,
+                                  ),
+                                  label: const Text(
+                                    'Preview',
+                                    style: TextStyle(
+                                      color: Colors.blueAccent,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: () {
+                                    final rawTarget = urlStr.isNotEmpty
+                                        ? urlStr
+                                        : mediaUrlOrPath;
+                                    final resolvedUrl =
+                                        DocumentViewerUtils.getFileUrl(
+                                          rawTarget,
+                                        );
+                                    final targetDownloadUrl =
+                                        downloadUrl.isNotEmpty
+                                        ? downloadUrl
+                                        : getDownloadUrl(resolvedUrl);
+                                    DocumentViewerUtils.downloadFile(
+                                      context,
+                                      targetDownloadUrl,
+                                      fileName: titleStr,
+                                      title: titleStr,
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    Icons.download_rounded,
+                                    size: 16,
+                                    color: Colors.redAccent,
+                                  ),
+                                  label: const Text(
+                                    'Download',
+                                    style: TextStyle(
+                                      color: Colors.redAccent,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                              ],
                             ),
-                            if (subStr.isNotEmpty)
-                              Text(
-                                subStr,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.textMuted,
-                                ),
-                              ),
                           ],
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () {
-                          final rawTarget = urlStr.isNotEmpty
-                              ? urlStr
-                              : mediaUrlOrPath;
-                          final fullPdfUrl = getSafeFileUrl(rawTarget);
-                          if (fullPdfUrl.trim().isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'PDF file path is empty or not available',
-                                ),
-                              ),
-                            );
-                            return;
-                          }
-                          PDFPreviewScreen.show(
-                            context,
-                            pdfUrl: fullPdfUrl,
-                            title: titleStr,
-                            mimeType: mimeType,
-                            resourceType: resType,
-                            publicId: publicId,
-                            downloadUrl: downloadUrl,
-                          );
-                        },
-                        icon: const Icon(
-                          Icons.visibility_rounded,
-                          size: 16,
-                          color: Colors.blueAccent,
-                        ),
-                        label: const Text(
-                          'Preview',
-                          style: TextStyle(
-                            color: Colors.blueAccent,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      TextButton.icon(
-                        onPressed: () {
-                          final rawTarget = urlStr.isNotEmpty
-                              ? urlStr
-                              : mediaUrlOrPath;
-                          final resolvedUrl = DocumentViewerUtils.getFileUrl(
-                            rawTarget,
-                          );
-                          final targetDownloadUrl = downloadUrl.isNotEmpty
-                              ? downloadUrl
-                              : getDownloadUrl(resolvedUrl);
-                          DocumentViewerUtils.downloadFile(
-                            context,
-                            targetDownloadUrl,
-                            fileName: titleStr,
-                            title: titleStr,
-                          );
-                        },
-                        icon: const Icon(
-                          Icons.download_rounded,
-                          size: 16,
-                          color: Colors.redAccent,
-                        ),
-                        label: const Text(
-                          'Download',
-                          style: TextStyle(
-                            color: Colors.redAccent,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                      ),
-                    ],
+                        ],
+                      );
+                    },
                   ),
                 );
               },
@@ -2448,10 +2680,19 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               itemBuilder: (context, idx) {
                 final att = attachments[idx];
                 final resourceModel = ResourceModel.fromJson(att);
-                final titleStr = (att['name'] ?? att['title'] ?? (resourceModel.name.isNotEmpty ? resourceModel.name : 'Attachment ${idx + 1}'))
-                    .toString();
+                final titleStr =
+                    (att['name'] ??
+                            att['title'] ??
+                            (resourceModel.name.isNotEmpty
+                                ? resourceModel.name
+                                : 'Attachment ${idx + 1}'))
+                        .toString();
                 final subStr = formatResourceSize(
-                  att['size'] ?? att['fileSize'] ?? att['bytes'] ?? att['subtitle'] ?? att['category'],
+                  att['size'] ??
+                      att['fileSize'] ??
+                      att['bytes'] ??
+                      att['subtitle'] ??
+                      att['category'],
                   fallback: 'Resource Document',
                 );
                 // Priority: secure_url → secureUrl → url → path
@@ -2479,141 +2720,284 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.insert_drive_file_rounded,
-                        size: 18,
-                        color: Color(0xFFF59E0B),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              titleStr,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12.5,
-                                color: AppColors.textPrimary,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isNarrow = constraints.maxWidth < 450;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.insert_drive_file_rounded,
+                                size: 18,
+                                color: Color(0xFFF59E0B),
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      titleStr,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 12.5,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    if (subStr.isNotEmpty)
+                                      Text(
+                                        subStr,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.textMuted,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              if (!isNarrow) ...[
+                                TextButton.icon(
+                                  onPressed: () {
+                                    final rawTarget = urlStr.isNotEmpty
+                                        ? urlStr
+                                        : mediaUrlOrPath;
+                                    final resolvedUrl = getSafeFileUrl(
+                                      rawTarget,
+                                    );
+                                    if (resolvedUrl.trim().isEmpty) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Assignment file URL is empty or not available',
+                                          ),
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    final isPdf =
+                                        resolvedUrl.toLowerCase().contains(
+                                          '.pdf',
+                                        ) ||
+                                        titleStr.toLowerCase().contains(
+                                          '.pdf',
+                                        ) ||
+                                        mimeType.contains('pdf');
+                                    if (isPdf) {
+                                      PDFPreviewScreen.show(
+                                        context,
+                                        pdfUrl: resolvedUrl,
+                                        title: titleStr,
+                                        mimeType: mimeType,
+                                        resourceType: resType,
+                                        publicId: publicId,
+                                        downloadUrl: downloadUrl,
+                                      );
+                                    } else {
+                                      DocumentViewerUtils.launchDocumentUrl(
+                                        context,
+                                        resolvedUrl,
+                                        title: titleStr,
+                                      );
+                                    }
+                                  },
+                                  icon: const Icon(
+                                    Icons.visibility_rounded,
+                                    size: 16,
+                                    color: Color(0xFFF59E0B),
+                                  ),
+                                  label: const Text(
+                                    'Preview',
+                                    style: TextStyle(
+                                      color: Color(0xFFF59E0B),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                TextButton.icon(
+                                  onPressed: () {
+                                    final rawTarget = urlStr.isNotEmpty
+                                        ? urlStr
+                                        : mediaUrlOrPath;
+                                    final resolvedUrl =
+                                        DocumentViewerUtils.getFileUrl(
+                                          rawTarget,
+                                        );
+                                    final targetDownloadUrl =
+                                        downloadUrl.isNotEmpty
+                                        ? downloadUrl
+                                        : getDownloadUrl(resolvedUrl);
+                                    DocumentViewerUtils.downloadFile(
+                                      context,
+                                      targetDownloadUrl,
+                                      fileName: titleStr,
+                                      title: titleStr,
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    Icons.download_rounded,
+                                    size: 16,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                  label: const Text(
+                                    'Download',
+                                    style: TextStyle(
+                                      color: Color(0xFF64748B),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          if (isNarrow) ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              alignment: WrapAlignment.end,
+                              spacing: 8,
+                              children: [
+                                TextButton.icon(
+                                  onPressed: () {
+                                    final rawTarget = urlStr.isNotEmpty
+                                        ? urlStr
+                                        : mediaUrlOrPath;
+                                    final resolvedUrl = getSafeFileUrl(
+                                      rawTarget,
+                                    );
+                                    if (resolvedUrl.trim().isEmpty) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Assignment file URL is empty or not available',
+                                          ),
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    final isPdf =
+                                        resolvedUrl.toLowerCase().contains(
+                                          '.pdf',
+                                        ) ||
+                                        titleStr.toLowerCase().contains(
+                                          '.pdf',
+                                        ) ||
+                                        mimeType.contains('pdf');
+                                    if (isPdf) {
+                                      PDFPreviewScreen.show(
+                                        context,
+                                        pdfUrl: resolvedUrl,
+                                        title: titleStr,
+                                        mimeType: mimeType,
+                                        resourceType: resType,
+                                        publicId: publicId,
+                                        downloadUrl: downloadUrl,
+                                      );
+                                    } else {
+                                      DocumentViewerUtils.launchDocumentUrl(
+                                        context,
+                                        resolvedUrl,
+                                        title: titleStr,
+                                      );
+                                    }
+                                  },
+                                  icon: const Icon(
+                                    Icons.visibility_rounded,
+                                    size: 16,
+                                    color: Color(0xFFF59E0B),
+                                  ),
+                                  label: const Text(
+                                    'Preview',
+                                    style: TextStyle(
+                                      color: Color(0xFFF59E0B),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: () {
+                                    final rawTarget = urlStr.isNotEmpty
+                                        ? urlStr
+                                        : mediaUrlOrPath;
+                                    final resolvedUrl =
+                                        DocumentViewerUtils.getFileUrl(
+                                          rawTarget,
+                                        );
+                                    final targetDownloadUrl =
+                                        downloadUrl.isNotEmpty
+                                        ? downloadUrl
+                                        : getDownloadUrl(resolvedUrl);
+                                    DocumentViewerUtils.downloadFile(
+                                      context,
+                                      targetDownloadUrl,
+                                      fileName: titleStr,
+                                      title: titleStr,
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    Icons.download_rounded,
+                                    size: 16,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                  label: const Text(
+                                    'Download',
+                                    style: TextStyle(
+                                      color: Color(0xFF64748B),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                              ],
                             ),
-                            if (subStr.isNotEmpty)
-                              Text(
-                                subStr,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.textMuted,
-                                ),
-                              ),
                           ],
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () {
-                          final rawTarget = urlStr.isNotEmpty
-                              ? urlStr
-                              : mediaUrlOrPath;
-                          final resolvedUrl = getSafeFileUrl(rawTarget);
-                          if (resolvedUrl.trim().isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Assignment file URL is empty or not available',
-                                ),
-                              ),
-                            );
-                            return;
-                          }
-                          final isPdf =
-                              resolvedUrl.toLowerCase().contains('.pdf') ||
-                              titleStr.toLowerCase().contains('.pdf') ||
-                              mimeType.contains('pdf');
-                          if (isPdf) {
-                            PDFPreviewScreen.show(
-                              context,
-                              pdfUrl: resolvedUrl,
-                              title: titleStr,
-                              mimeType: mimeType,
-                              resourceType: resType,
-                              publicId: publicId,
-                              downloadUrl: downloadUrl,
-                            );
-                          } else {
-                            DocumentViewerUtils.launchDocumentUrl(
-                              context,
-                              resolvedUrl,
-                              title: titleStr,
-                            );
-                          }
-                        },
-                        icon: const Icon(
-                          Icons.visibility_rounded,
-                          size: 16,
-                          color: Color(0xFFF59E0B),
-                        ),
-                        label: const Text(
-                          'Preview',
-                          style: TextStyle(
-                            color: Color(0xFFF59E0B),
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      TextButton.icon(
-                        onPressed: () {
-                          final rawTarget = urlStr.isNotEmpty
-                              ? urlStr
-                              : mediaUrlOrPath;
-                          final resolvedUrl = DocumentViewerUtils.getFileUrl(
-                            rawTarget,
-                          );
-                          final targetDownloadUrl = downloadUrl.isNotEmpty
-                              ? downloadUrl
-                              : getDownloadUrl(resolvedUrl);
-                          DocumentViewerUtils.downloadFile(
-                            context,
-                            targetDownloadUrl,
-                            fileName: titleStr,
-                            title: titleStr,
-                          );
-                        },
-                        icon: const Icon(
-                          Icons.download_rounded,
-                          size: 16,
-                          color: Color(0xFF64748B),
-                        ),
-                        label: const Text(
-                          'Download',
-                          style: TextStyle(
-                            color: Color(0xFF64748B),
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                      ),
-                    ],
+                        ],
+                      );
+                    },
                   ),
                 );
               },
@@ -2757,9 +3141,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Padding(
-                              padding: EdgeInsets.only(
-                                bottom: isLast ? 0 : 16,
-                              ),
+                              padding: EdgeInsets.only(bottom: isLast ? 0 : 16),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -3410,32 +3792,35 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     BuildContext context,
     Map<String, dynamic> lesson,
   ) {
-    final lessonTitle =
-        (lesson['title'] ?? lesson['lessonTitle'] ?? 'Lesson').toString();
+    final lessonTitle = (lesson['title'] ?? lesson['lessonTitle'] ?? 'Lesson')
+        .toString();
 
     // 1. Direct document / media URL on the lesson
     final directDocUrl = getDocumentUrl(lesson);
-    final directMediaUrl = (lesson['mediaUrlOrPath'] ??
-            lesson['mediaUrl'] ??
-            lesson['fileUrl'] ??
-            lesson['documentUrl'] ??
-            lesson['document_url'] ??
-            lesson['url'] ??
-            lesson['videoUrl'] ??
-            '')
-        .toString()
-        .trim();
+    final directMediaUrl =
+        (lesson['mediaUrlOrPath'] ??
+                lesson['mediaUrl'] ??
+                lesson['fileUrl'] ??
+                lesson['documentUrl'] ??
+                lesson['document_url'] ??
+                lesson['url'] ??
+                lesson['videoUrl'] ??
+                '')
+            .toString()
+            .trim();
     final primaryUrl = (directDocUrl != null && directDocUrl.isNotEmpty)
         ? directDocUrl
         : directMediaUrl;
 
     if (primaryUrl.isNotEmpty) {
       final safeUrl = getSafeFileUrl(primaryUrl);
-      final isPdf = safeUrl.toLowerCase().contains('.pdf') ||
-          (lesson['mimeType'] ?? lesson['mimetype'] ?? '')
-              .toString()
-              .contains('pdf');
-      final isVideo = safeUrl.toLowerCase().contains('.mp4') ||
+      final isPdf =
+          safeUrl.toLowerCase().contains('.pdf') ||
+          (lesson['mimeType'] ?? lesson['mimetype'] ?? '').toString().contains(
+            'pdf',
+          );
+      final isVideo =
+          safeUrl.toLowerCase().contains('.mp4') ||
           safeUrl.toLowerCase().contains('.m3u8') ||
           safeUrl.toLowerCase().contains('.webm') ||
           (lesson['type'] ?? lesson['lessonType'] ?? '')
@@ -3449,11 +3834,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           pdfUrl: safeUrl,
           title: lessonTitle,
           mimeType: (lesson['mimeType'] ?? lesson['mimetype'] ?? '').toString(),
-          resourceType: (lesson['resource_type'] ??
-                  lesson['resourceType'] ??
-                  'raw')
+          resourceType:
+              (lesson['resource_type'] ?? lesson['resourceType'] ?? 'raw')
+                  .toString(),
+          publicId: (lesson['public_id'] ?? lesson['publicId'] ?? '')
               .toString(),
-          publicId: (lesson['public_id'] ?? lesson['publicId'] ?? '').toString(),
         );
         return;
       }
@@ -3475,36 +3860,37 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     }
 
     // 2. Check PDF Notes
-    final rawPdfList = lesson['pdfNotes'] ??
-        lesson['pdfFiles'] ??
-        lesson['pdfAttachments'];
+    final rawPdfList =
+        lesson['pdfNotes'] ?? lesson['pdfFiles'] ?? lesson['pdfAttachments'];
     if (rawPdfList is List && rawPdfList.isNotEmpty) {
       final firstPdf = rawPdfList.first;
       final pdfUrl = getDocumentUrl(firstPdf);
       if (pdfUrl.isNotEmpty) {
-        final title = (firstPdf is Map
-                ? (firstPdf['name'] ?? firstPdf['title'])
-                : null)
-            ?.toString() ??
+        final title =
+            (firstPdf is Map ? (firstPdf['name'] ?? firstPdf['title']) : null)
+                ?.toString() ??
             '$lessonTitle - Notes';
         PDFPreviewScreen.show(
           context,
           pdfUrl: getSafeFileUrl(pdfUrl),
           title: title,
-          mimeType: (firstPdf is Map
-                  ? (firstPdf['mimetype'] ?? firstPdf['mimeType'])
-                  : null)
-              ?.toString() ??
+          mimeType:
+              (firstPdf is Map
+                      ? (firstPdf['mimetype'] ?? firstPdf['mimeType'])
+                      : null)
+                  ?.toString() ??
               '',
-          resourceType: (firstPdf is Map
-                  ? (firstPdf['resource_type'] ?? firstPdf['resourceType'])
-                  : null)
-              ?.toString() ??
+          resourceType:
+              (firstPdf is Map
+                      ? (firstPdf['resource_type'] ?? firstPdf['resourceType'])
+                      : null)
+                  ?.toString() ??
               'raw',
-          publicId: (firstPdf is Map
-                  ? (firstPdf['public_id'] ?? firstPdf['publicId'])
-                  : null)
-              ?.toString() ??
+          publicId:
+              (firstPdf is Map
+                      ? (firstPdf['public_id'] ?? firstPdf['publicId'])
+                      : null)
+                  ?.toString() ??
               '',
         );
         return;
@@ -3517,12 +3903,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       final firstAtt = (lesson['attachments'] as List).first;
       final attUrl = getDocumentUrl(firstAtt);
       if (attUrl.isNotEmpty) {
-        final title = (firstAtt is Map
-                ? (firstAtt['name'] ?? firstAtt['title'])
-                : null)
-            ?.toString() ??
+        final title =
+            (firstAtt is Map ? (firstAtt['name'] ?? firstAtt['title']) : null)
+                ?.toString() ??
             '$lessonTitle - Attachment';
-        final isPdf = attUrl.toLowerCase().contains('.pdf') ||
+        final isPdf =
+            attUrl.toLowerCase().contains('.pdf') ||
             (firstAtt is Map &&
                 (firstAtt['mimeType'] ?? firstAtt['mimetype'] ?? '')
                     .toString()
@@ -3532,20 +3918,24 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             context,
             pdfUrl: getSafeFileUrl(attUrl),
             title: title,
-            mimeType: (firstAtt is Map
-                    ? (firstAtt['mimetype'] ?? firstAtt['mimeType'])
-                    : null)
-                ?.toString() ??
+            mimeType:
+                (firstAtt is Map
+                        ? (firstAtt['mimetype'] ?? firstAtt['mimeType'])
+                        : null)
+                    ?.toString() ??
                 '',
-            resourceType: (firstAtt is Map
-                    ? (firstAtt['resource_type'] ?? firstAtt['resourceType'])
-                    : null)
-                ?.toString() ??
+            resourceType:
+                (firstAtt is Map
+                        ? (firstAtt['resource_type'] ??
+                              firstAtt['resourceType'])
+                        : null)
+                    ?.toString() ??
                 'raw',
-            publicId: (firstAtt is Map
-                    ? (firstAtt['public_id'] ?? firstAtt['publicId'])
-                    : null)
-                ?.toString() ??
+            publicId:
+                (firstAtt is Map
+                        ? (firstAtt['public_id'] ?? firstAtt['publicId'])
+                        : null)
+                    ?.toString() ??
                 '',
           );
         } else {
@@ -3560,19 +3950,20 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     }
 
     // 3b. Check Assignment / Task Files
-    final rawAssList = lesson['assignmentFiles'] ??
+    final rawAssList =
+        lesson['assignmentFiles'] ??
         lesson['assignments'] ??
         lesson['taskFiles'];
     if (rawAssList is List && rawAssList.isNotEmpty) {
       final firstAss = rawAssList.first;
       final assUrl = getDocumentUrl(firstAss);
       if (assUrl.isNotEmpty) {
-        final title = (firstAss is Map
-                ? (firstAss['name'] ?? firstAss['title'])
-                : null)
-            ?.toString() ??
+        final title =
+            (firstAss is Map ? (firstAss['name'] ?? firstAss['title']) : null)
+                ?.toString() ??
             '$lessonTitle - Assignment';
-        final isPdf = assUrl.toLowerCase().contains('.pdf') ||
+        final isPdf =
+            assUrl.toLowerCase().contains('.pdf') ||
             (firstAss is Map &&
                 (firstAss['mimeType'] ?? firstAss['mimetype'] ?? '')
                     .toString()
@@ -3582,20 +3973,24 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             context,
             pdfUrl: getSafeFileUrl(assUrl),
             title: title,
-            mimeType: (firstAss is Map
-                    ? (firstAss['mimetype'] ?? firstAss['mimeType'])
-                    : null)
-                ?.toString() ??
+            mimeType:
+                (firstAss is Map
+                        ? (firstAss['mimetype'] ?? firstAss['mimeType'])
+                        : null)
+                    ?.toString() ??
                 '',
-            resourceType: (firstAss is Map
-                    ? (firstAss['resource_type'] ?? firstAss['resourceType'])
-                    : null)
-                ?.toString() ??
+            resourceType:
+                (firstAss is Map
+                        ? (firstAss['resource_type'] ??
+                              firstAss['resourceType'])
+                        : null)
+                    ?.toString() ??
                 'raw',
-            publicId: (firstAss is Map
-                    ? (firstAss['public_id'] ?? firstAss['publicId'])
-                    : null)
-                ?.toString() ??
+            publicId:
+                (firstAss is Map
+                        ? (firstAss['public_id'] ?? firstAss['publicId'])
+                        : null)
+                    ?.toString() ??
                 '',
           );
         } else {
@@ -3615,7 +4010,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       final firstVp = (lesson['videoParts'] as List).first;
       final vpUrl = getDocumentUrl(firstVp);
       if (vpUrl.isNotEmpty) {
-        final title = (firstVp is Map ? firstVp['title'] : null)?.toString() ??
+        final title =
+            (firstVp is Map ? firstVp['title'] : null)?.toString() ??
             '$lessonTitle - Video';
         VideoPlayerModal.show(
           context,
@@ -3630,12 +4026,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     }
 
     // 5. Check Live Stream Link
-    final meetingUrl = (lesson['meetingUrl'] ??
-            lesson['liveLink'] ??
-            lesson['meetingLink'] ??
-            '')
-        .toString()
-        .trim();
+    final meetingUrl =
+        (lesson['meetingUrl'] ??
+                lesson['liveLink'] ??
+                lesson['meetingLink'] ??
+                '')
+            .toString()
+            .trim();
     if (meetingUrl.isNotEmpty) {
       DocumentViewerUtils.launchDocumentUrl(
         context,
@@ -3647,7 +4044,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('No previewable media or document found for "$lessonTitle"'),
+        content: Text(
+          'No previewable media or document found for "$lessonTitle"',
+        ),
         backgroundColor: Colors.orangeAccent,
         behavior: SnackBarBehavior.floating,
       ),
@@ -3707,17 +4106,15 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 
     final docUrl = getDocumentUrl(lesson);
     if (pdfs.isEmpty && docUrl != null && docUrl.isNotEmpty) {
-      pdfs.add({
-        'title': lesson['title'] ?? 'Document Notes',
-        'url': docUrl,
-      });
+      pdfs.add({'title': lesson['title'] ?? 'Document Notes', 'url': docUrl});
     }
 
-    final meetingUrl = (lesson['meetingUrl'] ??
-            lesson['liveLink'] ??
-            lesson['meetingLink'] ??
-            '')
-        .toString();
+    final meetingUrl =
+        (lesson['meetingUrl'] ??
+                lesson['liveLink'] ??
+                lesson['meetingLink'] ??
+                '')
+            .toString();
 
     UnifiedLessonActionModal.showViewModal(
       context: context,
@@ -4024,7 +4421,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                 try {
                   if (widget.course.id.isNotEmpty) {
                     await CourseApiService().updateModule(
-                       courseId: widget.course.id,
+                      courseId: widget.course.id,
                       moduleId: mod['id'] ?? '',
                       moduleName: newTitle,
                     );

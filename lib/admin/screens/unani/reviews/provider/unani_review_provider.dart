@@ -7,7 +7,7 @@ class UnaniReviewProvider with ChangeNotifier {
   final UnaniReviewService _service;
 
   UnaniReviewProvider({UnaniReviewService? service})
-      : _service = service ?? UnaniReviewService();
+    : _service = service ?? UnaniReviewService();
 
   List<UnaniReview> _reviews = [];
   bool _isLoading = false;

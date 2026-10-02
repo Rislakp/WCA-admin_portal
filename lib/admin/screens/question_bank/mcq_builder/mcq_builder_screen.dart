@@ -40,7 +40,11 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
 
   // Table Builder State
   bool _hasTable = false;
-  List<String> _tableHeaders = ["Parameter", "Patient Value", "Reference Range"];
+  List<String> _tableHeaders = [
+    "Parameter",
+    "Patient Value",
+    "Reference Range",
+  ];
   List<List<String>> _tableRows = [
     ["Troponin I", "4.8 ng/mL", "< 0.04 ng/mL"],
     ["CK-MB", "32 U/L", "0 - 25 U/L"],
@@ -63,7 +67,8 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
           "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=800&auto=format&fit=crop&q=60",
     );
     _imageCaptionController = TextEditingController(
-      text: "Figure 1: 12-lead ECG displaying ST elevation in inferior leads II, III, and aVF.",
+      text:
+          "Figure 1: 12-lead ECG displaying ST elevation in inferior leads II, III, and aVF.",
     );
   }
 
@@ -132,7 +137,8 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
 
   void _onCellChanged(int rowIndex, int colIndex, String val) {
     setState(() {
-      if (rowIndex < _tableRows.length && colIndex < _tableRows[rowIndex].length) {
+      if (rowIndex < _tableRows.length &&
+          colIndex < _tableRows[rowIndex].length) {
         _tableRows[rowIndex][colIndex] = val;
       }
     });
@@ -141,7 +147,12 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
   void _applyLabPreset() {
     setState(() {
       _hasTable = true;
-      _tableHeaders = ["Test Parameter", "Patient Result", "Reference Range", "Interpretation"];
+      _tableHeaders = [
+        "Test Parameter",
+        "Patient Result",
+        "Reference Range",
+        "Interpretation",
+      ];
       _tableRows = [
         ["Troponin I", "4.8 ng/mL", "< 0.04 ng/mL", "Elevated"],
         ["CK-MB", "32 U/L", "0 - 25 U/L", "Elevated"],
@@ -203,16 +214,10 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Left Column: Question Editor (60%)
-                        Expanded(
-                          flex: 6,
-                          child: _buildEditorSection(),
-                        ),
+                        Expanded(flex: 6, child: _buildEditorSection()),
                         const SizedBox(width: 24),
                         // Right Column: Live Preview (40%)
-                        Expanded(
-                          flex: 4,
-                          child: _buildLivePreviewSection(),
-                        ),
+                        Expanded(flex: 4, child: _buildLivePreviewSection()),
                       ],
                     )
                   else // Stacked vertically on Mobile/Tablet Portrait
@@ -224,7 +229,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
                         _buildLivePreviewSection(),
                       ],
                     ),
-                  
+
                   const SizedBox(height: 32),
                   // 4. Bottom Navigation Action Buttons (Cancel / Continue)
                   _buildBottomNavigation(context),
@@ -261,10 +266,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
           ),
           child: const Text(
             "Cancel",
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
         ),
 
@@ -278,7 +280,9 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
               optionB: _options.length > 1 ? _options[1] : '',
               optionC: _options.length > 2 ? _options[2] : '',
               optionD: _options.length > 3 ? _options[3] : '',
-              correctAnswer: String.fromCharCode(65 + (_correctOptionIndex ?? 0)),
+              correctAnswer: String.fromCharCode(
+                65 + (_correctOptionIndex ?? 0),
+              ),
               passage: _hasPassage ? _passageController.text : null,
               imageUrl: _hasImage ? _imageUrlController.text : null,
               imageCaption: _hasImage ? _imageCaptionController.text : null,
@@ -304,10 +308,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
           ),
           child: const Text(
             "Continue",
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
         ),
       ],
@@ -361,11 +362,18 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
               children: [
                 _buildToolbarButton(Icons.format_bold_rounded, "Bold"),
                 _buildToolbarButton(Icons.format_italic_rounded, "Italic"),
-                _buildToolbarButton(Icons.format_list_bulleted_rounded, "Bullet List"),
+                _buildToolbarButton(
+                  Icons.format_list_bulleted_rounded,
+                  "Bullet List",
+                ),
                 _buildToolbarButton(Icons.functions_rounded, "Math Formula"),
-                _buildToolbarButton(Icons.image_outlined, "Insert Image", onPressed: () {
-                  setState(() => _hasImage = !_hasImage);
-                }),
+                _buildToolbarButton(
+                  Icons.image_outlined,
+                  "Insert Image",
+                  onPressed: () {
+                    setState(() => _hasImage = !_hasImage);
+                  },
+                ),
               ],
             ),
           ),
@@ -458,9 +466,16 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
           Column(
             children: List.generate(_options.length, (index) {
               final isCorrect = _correctOptionIndex == index;
-              final String letter = String.fromCharCode(65 + index); // A, B, C, D, E
+              final String letter = String.fromCharCode(
+                65 + index,
+              ); // A, B, C, D, E
 
-              return _buildOptionEditorTile(index, letter, _options[index], isCorrect);
+              return _buildOptionEditorTile(
+                index,
+                letter,
+                _options[index],
+                isCorrect,
+              );
             }),
           ),
         ],
@@ -468,7 +483,11 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
     );
   }
 
-  Widget _buildToolbarButton(IconData icon, String tooltip, {VoidCallback? onPressed}) {
+  Widget _buildToolbarButton(
+    IconData icon,
+    String tooltip, {
+    VoidCallback? onPressed,
+  }) {
     return IconButton(
       icon: Icon(icon, size: 20, color: const Color(0xFF667085)),
       tooltip: tooltip,
@@ -477,7 +496,12 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
     );
   }
 
-  Widget _buildOptionEditorTile(int index, String letter, String text, bool isCorrect) {
+  Widget _buildOptionEditorTile(
+    int index,
+    String letter,
+    String text,
+    bool isCorrect,
+  ) {
     const Color green = Color(0xFF08A653);
     const Color lightGreen = Color(0xFFDDF7E8);
     const Color borderCol = Color(0xFFE1E7EC);
@@ -617,7 +641,10 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF1F8F6),
                         borderRadius: BorderRadius.circular(6),
@@ -649,7 +676,9 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
                 // Pill Shaped Option Buttons
                 Column(
                   children: List.generate(_options.length, (index) {
-                    final String letter = String.fromCharCode(65 + index); // A, B, C, D, E
+                    final String letter = String.fromCharCode(
+                      65 + index,
+                    ); // A, B, C, D, E
                     return _buildPreviewPillButton(letter, _options[index]);
                   }),
                 ),
@@ -716,10 +745,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
         const SizedBox(height: 4),
         const Text(
           "Create a new question for the White Coat Academy question bank",
-          style: TextStyle(
-            fontSize: 15.5,
-            color: Color(0xFF667085),
-          ),
+          style: TextStyle(fontSize: 15.5, color: Color(0xFF667085)),
         ),
       ],
     );
@@ -754,10 +780,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
           ),
           child: const Text(
             "Save Draft",
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         const SizedBox(width: 12),
@@ -776,10 +799,7 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
           ),
           child: const Text(
             "Publish Question",
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
       ],
@@ -808,4 +828,3 @@ class _McqBuilderScreenState extends State<McqBuilderScreen> {
     );
   }
 }
-

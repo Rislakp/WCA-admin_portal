@@ -42,7 +42,6 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     'Quarterly',
     'Half Yearly',
     'Yearly',
-   
   ];
 
   final List<String> _statuses = ['Active', 'Expired', 'Inactive'];
@@ -256,7 +255,9 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
       child: Container(
         padding: const EdgeInsets.all(24),
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width < 600 ? MediaQuery.of(context).size.width * 0.9 : 580,
+          maxWidth: MediaQuery.of(context).size.width < 600
+              ? MediaQuery.of(context).size.width * 0.9
+              : 580,
           maxHeight: MediaQuery.of(context).size.height * 0.9,
         ),
         decoration: BoxDecoration(
@@ -583,7 +584,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
                     ElevatedButton(
                       onPressed: _isLoading ? null : _save,
                       style: ElevatedButton.styleFrom(
-                       backgroundColor: AppColors.primary,
+                        backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 24,

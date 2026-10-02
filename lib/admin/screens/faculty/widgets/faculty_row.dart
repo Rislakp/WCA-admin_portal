@@ -29,9 +29,7 @@ class FacultyRow {
     return DataRow(
       cells: [
         // PROFILE (Avatar/Initials badge)
-        DataCell(
-          FacultyAvatar(faculty: faculty, radius: 18),
-        ),
+        DataCell(FacultyAvatar(faculty: faculty, radius: 18)),
         // NAME (Faculty full name)
         DataCell(
           Text(
@@ -47,20 +45,14 @@ class FacultyRow {
         DataCell(
           Text(
             faculty.email,
-            style: const TextStyle(
-              color: Color(0xFF4B5563),
-              fontSize: 16,
-            ),
+            style: const TextStyle(color: Color(0xFF4B5563), fontSize: 16),
           ),
         ),
         // PHONE (Phone number)
         DataCell(
           Text(
             faculty.phone,
-            style: const TextStyle(
-              color: Color(0xFF4B5563),
-              fontSize: 16,
-            ),
+            style: const TextStyle(color: Color(0xFF4B5563), fontSize: 16),
           ),
         ),
         // DEPARTMENT / SUBJECT
@@ -111,4 +103,3 @@ class FacultyRow {
     );
   }
 }
-

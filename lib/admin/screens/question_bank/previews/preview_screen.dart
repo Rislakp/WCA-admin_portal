@@ -5,10 +5,7 @@ import 'widgets/rich_question_content_view.dart';
 class PreviewScreen extends StatefulWidget {
   final TestQuestionModel? questionModel;
 
-  const PreviewScreen({
-    super.key,
-    this.questionModel,
-  });
+  const PreviewScreen({super.key, this.questionModel});
 
   @override
   State<PreviewScreen> createState() => _PreviewScreenState();
@@ -77,9 +74,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     const SizedBox(height: 32),
 
                     // 2. Simulated device preview card
-                    Center(
-                      child: _buildPreviewCard(),
-                    ),
+                    Center(child: _buildPreviewCard()),
                   ],
                 ),
               ),
@@ -113,10 +108,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
         SizedBox(height: 4),
         Text(
           "Exactly how students will see this question.",
-          style: TextStyle(
-            fontSize: 15.5,
-            color: Color(0xFF667085),
-          ),
+          style: TextStyle(fontSize: 15.5, color: Color(0xFF667085)),
         ),
       ],
     );
@@ -179,7 +171,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
           ),
           child: Row(
             children: [
-              Icon(icon, size: 16, color: isActive ? green : const Color(0xFF667085)),
+              Icon(
+                icon,
+                size: 16,
+                color: isActive ? green : const Color(0xFF667085),
+              ),
               const SizedBox(width: 8),
               Text(
                 viewType,
@@ -240,7 +236,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFEFF6FF), // Light Blue
                   borderRadius: BorderRadius.circular(30),
@@ -255,7 +254,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFFF7ED), // Light Orange
                   borderRadius: BorderRadius.circular(30),
@@ -288,7 +290,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
           Column(
             children: List.generate(_options.length, (index) {
               final isSelected = _selectedOptionIndex == index;
-              final String letter = String.fromCharCode(65 + index); // A, B, C, D, E
+              final String letter = String.fromCharCode(
+                65 + index,
+              ); // A, B, C, D, E
 
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12.0),
@@ -301,12 +305,19 @@ class _PreviewScreenState extends State<PreviewScreen> {
                   borderRadius: BorderRadius.circular(10),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 150),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
                     decoration: BoxDecoration(
-                      color: isSelected ? const Color(0xFFDDF7E8) : Colors.white,
+                      color: isSelected
+                          ? const Color(0xFFDDF7E8)
+                          : Colors.white,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: isSelected ? const Color(0xFF08A653) : const Color(0xFFE1E7EC),
+                        color: isSelected
+                            ? const Color(0xFF08A653)
+                            : const Color(0xFFE1E7EC),
                         width: isSelected ? 1.5 : 1,
                       ),
                     ),
@@ -318,7 +329,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
                           height: 24,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: isSelected ? const Color(0xFF08A653) : const Color(0xFFF1F5F9),
+                            color: isSelected
+                                ? const Color(0xFF08A653)
+                                : const Color(0xFFF1F5F9),
                             shape: BoxShape.circle,
                           ),
                           child: Text(
@@ -326,7 +339,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
-                              color: isSelected ? Colors.white : const Color(0xFF667085),
+                              color: isSelected
+                                  ? Colors.white
+                                  : const Color(0xFF667085),
                             ),
                           ),
                         ),
@@ -361,9 +376,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(
-          top: BorderSide(color: Color(0xFFE1E7EC)),
-        ),
+        border: Border(top: BorderSide(color: Color(0xFFE1E7EC))),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -425,4 +438,3 @@ class _PreviewScreenState extends State<PreviewScreen> {
     );
   }
 }
-

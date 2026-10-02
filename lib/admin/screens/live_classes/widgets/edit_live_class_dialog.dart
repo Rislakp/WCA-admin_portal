@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/models/live_class_model.dart';
 import 'package:intl/intl.dart';
@@ -128,9 +128,7 @@ class _EditLiveClassDialogState extends State<EditLiveClassDialog> {
     return Dialog(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: Container(
         width: 550,
         height: MediaQuery.of(context).size.height * 0.9,
@@ -168,12 +166,19 @@ class _EditLiveClassDialogState extends State<EditLiveClassDialog> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Class Title
-                      Text('Class Title', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
+                      Text(
+                        'Class Title',
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                        ),
+                      ),
                       const SizedBox(height: 6),
                       TextFormField(
                         controller: _titleController,
                         decoration: _inputDecoration('Enter class title...'),
-                        validator: (value) => Validators.required(value, 'Class Title'),
+                        validator: (value) =>
+                            Validators.required(value, 'Class Title'),
                       ),
                       const SizedBox(height: 16),
 
@@ -184,12 +189,19 @@ class _EditLiveClassDialogState extends State<EditLiveClassDialog> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Instructor', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
+                                Text(
+                                  'Instructor',
+                                  style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 15,
+                                  ),
+                                ),
                                 const SizedBox(height: 6),
                                 TextFormField(
                                   controller: _instructorController,
                                   decoration: _inputDecoration('e.g. Dr. Kent'),
-                                  validator: (value) => Validators.required(value, 'Instructor'),
+                                  validator: (value) =>
+                                      Validators.required(value, 'Instructor'),
                                 ),
                               ],
                             ),
@@ -199,12 +211,21 @@ class _EditLiveClassDialogState extends State<EditLiveClassDialog> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Meeting Link', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
+                                Text(
+                                  'Meeting Link',
+                                  style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 15,
+                                  ),
+                                ),
                                 const SizedBox(height: 6),
                                 TextFormField(
                                   controller: _meetingLinkController,
-                                  decoration: _inputDecoration('https://meet.google.com/...'),
-                                  validator: (value) => Validators.meetingLink(value),
+                                  decoration: _inputDecoration(
+                                    'https://meet.google.com/...',
+                                  ),
+                                  validator: (value) =>
+                                      Validators.meetingLink(value),
                                 ),
                               ],
                             ),
@@ -214,13 +235,22 @@ class _EditLiveClassDialogState extends State<EditLiveClassDialog> {
                       const SizedBox(height: 16),
 
                       // Description
-                      Text('Description', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
+                      Text(
+                        'Description',
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                        ),
+                      ),
                       const SizedBox(height: 6),
                       TextFormField(
                         controller: _descriptionController,
                         maxLines: 2,
-                        decoration: _inputDecoration('Enter class description...'),
-                        validator: (value) => Validators.required(value, 'Description'),
+                        decoration: _inputDecoration(
+                          'Enter class description...',
+                        ),
+                        validator: (value) =>
+                            Validators.required(value, 'Description'),
                       ),
                       const SizedBox(height: 16),
 
@@ -231,31 +261,51 @@ class _EditLiveClassDialogState extends State<EditLiveClassDialog> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Date', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
+                                Text(
+                                  'Date',
+                                  style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 15,
+                                  ),
+                                ),
                                 const SizedBox(height: 6),
                                 InkWell(
                                   onTap: _pickDate,
                                   borderRadius: BorderRadius.circular(10),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 14,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: Colors.grey.withOpacity(0.03),
                                       borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: const Color(0xFFE5E7EB)),
+                                      border: Border.all(
+                                        color: const Color(0xFFE5E7EB),
+                                      ),
                                     ),
                                     child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           _selectedDate == null
                                               ? 'Select Date'
-                                              : DateFormat('dd MMM yyyy').format(_selectedDate!),
+                                              : DateFormat(
+                                                  'dd MMM yyyy',
+                                                ).format(_selectedDate!),
                                           style: GoogleFonts.inter(
-                                            color: _selectedDate == null ? const Color(0xFF9CA3AF) : const Color(0xFF111827),
+                                            color: _selectedDate == null
+                                                ? const Color(0xFF9CA3AF)
+                                                : const Color(0xFF111827),
                                             fontSize: 16,
                                           ),
                                         ),
-                                        const Icon(Icons.calendar_today_rounded, size: 16, color: Color(0xFF4B5563)),
+                                        const Icon(
+                                          Icons.calendar_today_rounded,
+                                          size: 16,
+                                          color: Color(0xFF4B5563),
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -268,12 +318,19 @@ class _EditLiveClassDialogState extends State<EditLiveClassDialog> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Duration', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
+                                Text(
+                                  'Duration',
+                                  style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 15,
+                                  ),
+                                ),
                                 const SizedBox(height: 6),
                                 TextFormField(
                                   controller: _durationController,
                                   decoration: _inputDecoration('e.g. 1h 30m'),
-                                  validator: (value) => Validators.duration(value),
+                                  validator: (value) =>
+                                      Validators.duration(value),
                                 ),
                               ],
                             ),
@@ -289,29 +346,49 @@ class _EditLiveClassDialogState extends State<EditLiveClassDialog> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Start Time', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
+                                Text(
+                                  'Start Time',
+                                  style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 15,
+                                  ),
+                                ),
                                 const SizedBox(height: 6),
                                 InkWell(
                                   onTap: _pickStartTime,
                                   borderRadius: BorderRadius.circular(10),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 14,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: Colors.grey.withOpacity(0.03),
                                       borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: const Color(0xFFE5E7EB)),
+                                      border: Border.all(
+                                        color: const Color(0xFFE5E7EB),
+                                      ),
                                     ),
                                     child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
-                                          _startTime == null ? 'Start' : _startTime!.format(context),
+                                          _startTime == null
+                                              ? 'Start'
+                                              : _startTime!.format(context),
                                           style: GoogleFonts.inter(
-                                            color: _startTime == null ? const Color(0xFF9CA3AF) : const Color(0xFF111827),
+                                            color: _startTime == null
+                                                ? const Color(0xFF9CA3AF)
+                                                : const Color(0xFF111827),
                                             fontSize: 16,
                                           ),
                                         ),
-                                        const Icon(Icons.access_time_rounded, size: 16, color: Color(0xFF4B5563)),
+                                        const Icon(
+                                          Icons.access_time_rounded,
+                                          size: 16,
+                                          color: Color(0xFF4B5563),
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -324,29 +401,49 @@ class _EditLiveClassDialogState extends State<EditLiveClassDialog> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('End Time', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
+                                Text(
+                                  'End Time',
+                                  style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 15,
+                                  ),
+                                ),
                                 const SizedBox(height: 6),
                                 InkWell(
                                   onTap: _pickEndTime,
                                   borderRadius: BorderRadius.circular(10),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 14,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: Colors.grey.withOpacity(0.03),
                                       borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: const Color(0xFFE5E7EB)),
+                                      border: Border.all(
+                                        color: const Color(0xFFE5E7EB),
+                                      ),
                                     ),
                                     child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
-                                          _endTime == null ? 'End' : _endTime!.format(context),
+                                          _endTime == null
+                                              ? 'End'
+                                              : _endTime!.format(context),
                                           style: GoogleFonts.inter(
-                                            color: _endTime == null ? const Color(0xFF9CA3AF) : const Color(0xFF111827),
+                                            color: _endTime == null
+                                                ? const Color(0xFF9CA3AF)
+                                                : const Color(0xFF111827),
                                             fontSize: 16,
                                           ),
                                         ),
-                                        const Icon(Icons.access_time_rounded, size: 16, color: Color(0xFF4B5563)),
+                                        const Icon(
+                                          Icons.access_time_rounded,
+                                          size: 16,
+                                          color: Color(0xFF4B5563),
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -365,13 +462,20 @@ class _EditLiveClassDialogState extends State<EditLiveClassDialog> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Max Students', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
+                                Text(
+                                  'Max Students',
+                                  style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 15,
+                                  ),
+                                ),
                                 const SizedBox(height: 6),
                                 TextFormField(
                                   controller: _maxStudentsController,
                                   decoration: _inputDecoration('e.g. 50'),
                                   keyboardType: TextInputType.number,
-                                  validator: (value) => Validators.maxStudents(value),
+                                  validator: (value) =>
+                                      Validators.maxStudents(value),
                                 ),
                               ],
                             ),
@@ -381,12 +485,21 @@ class _EditLiveClassDialogState extends State<EditLiveClassDialog> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Status', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
+                                Text(
+                                  'Status',
+                                  style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 15,
+                                  ),
+                                ),
                                 const SizedBox(height: 6),
                                 DropdownButtonFormField<String>(
                                   value: _selectedStatus,
                                   items: _statuses.map((status) {
-                                    return DropdownMenuItem(value: status, child: Text(status));
+                                    return DropdownMenuItem(
+                                      value: status,
+                                      child: Text(status),
+                                    );
                                   }).toList(),
                                   onChanged: (val) {
                                     if (val != null) {
@@ -417,7 +530,10 @@ class _EditLiveClassDialogState extends State<EditLiveClassDialog> {
                     onPressed: () => Navigator.pop(context),
                     child: Text(
                       'Cancel',
-                      style: GoogleFonts.inter(color: const Color(0xFF4B5563), fontWeight: FontWeight.w600),
+                      style: GoogleFonts.inter(
+                        color: const Color(0xFF4B5563),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -427,8 +543,13 @@ class _EditLiveClassDialogState extends State<EditLiveClassDialog> {
                       backgroundColor: const Color(0xFF16A34A),
                       foregroundColor: Colors.white,
                       elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 14,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                     child: Text(
                       'Update Class',
@@ -465,4 +586,3 @@ class _EditLiveClassDialogState extends State<EditLiveClassDialog> {
     );
   }
 }
-

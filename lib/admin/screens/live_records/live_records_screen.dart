@@ -437,8 +437,7 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
     }
 
     if (uploadResult == null) {
-      final errorMsg =
-          _recordsService.lastUploadError?.isNotEmpty == true
+      final errorMsg = _recordsService.lastUploadError?.isNotEmpty == true
           ? _recordsService.lastUploadError!
           : 'Recording upload failed. No video URL was returned.';
       if (mounted) {
@@ -456,9 +455,12 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
     // Extract URL and S3 metadata from the response
     final uploadedVideoUrl = (uploadResult['url'] as String? ?? '').trim();
     final uploadedS3Key = (uploadResult['s3Key'] as String? ?? '').trim();
-    final uploadedStorageProvider = (uploadResult['storageProvider'] as String? ?? '').trim();
+    final uploadedStorageProvider =
+        (uploadResult['storageProvider'] as String? ?? '').trim();
 
-    debugPrint('[LiveRecords] Upload success — url=$uploadedVideoUrl s3Key=$uploadedS3Key provider=$uploadedStorageProvider');
+    debugPrint(
+      '[LiveRecords] Upload success — url=$uploadedVideoUrl s3Key=$uploadedS3Key provider=$uploadedStorageProvider',
+    );
 
     // 6. Dynamic UI Update: Upon successful upload response, replace the stream text box
     // with HTML5 <video controls> element using recordedVideoUrl
@@ -472,7 +474,6 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
       fileSizeMb: sizeInMbNum,
       status: 'Completed',
     );
-
 
     setState(() {
       _allRecords = _allRecords

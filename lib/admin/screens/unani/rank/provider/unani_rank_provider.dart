@@ -135,7 +135,10 @@ class UnaniRankProvider extends ChangeNotifier {
   }
 
   /// Update existing rank holder
-  Future<UnaniRankHolderModel> updateRank(String id, Map<String, dynamic> data) async {
+  Future<UnaniRankHolderModel> updateRank(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
     _isLoading = true;
     notifyListeners();
     try {

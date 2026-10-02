@@ -13,7 +13,8 @@ class DeleteConfirmationDialog extends StatefulWidget {
   });
 
   @override
-  State<DeleteConfirmationDialog> createState() => _DeleteConfirmationDialogState();
+  State<DeleteConfirmationDialog> createState() =>
+      _DeleteConfirmationDialogState();
 }
 
 class _DeleteConfirmationDialogState extends State<DeleteConfirmationDialog> {
@@ -59,7 +60,9 @@ class _DeleteConfirmationDialogState extends State<DeleteConfirmationDialog> {
       child: Container(
         padding: const EdgeInsets.all(24),
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width < 450 ? MediaQuery.of(context).size.width * 0.9 : 400,
+          maxWidth: MediaQuery.of(context).size.width < 450
+              ? MediaQuery.of(context).size.width * 0.9
+              : 400,
         ),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -118,7 +121,10 @@ class _DeleteConfirmationDialogState extends State<DeleteConfirmationDialog> {
                   const TextSpan(text: 'Are you sure you want to delete '),
                   TextSpan(
                     text: widget.studentName,
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF111827)),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF111827),
+                    ),
                   ),
                   const TextSpan(text: '? This action cannot be undone.'),
                 ],
@@ -135,12 +141,19 @@ class _DeleteConfirmationDialogState extends State<DeleteConfirmationDialog> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline, size: 18, color: Color(0xFFEF4444)),
+                    const Icon(
+                      Icons.error_outline,
+                      size: 18,
+                      color: Color(0xFFEF4444),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(fontSize: 15, color: Color(0xFF991B1B)),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          color: Color(0xFF991B1B),
+                        ),
                       ),
                     ),
                   ],
@@ -152,9 +165,14 @@ class _DeleteConfirmationDialogState extends State<DeleteConfirmationDialog> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 OutlinedButton(
-                  onPressed: _isDeleting ? null : () => Navigator.of(context).pop(false),
+                  onPressed: _isDeleting
+                      ? null
+                      : () => Navigator.of(context).pop(false),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
                     side: const BorderSide(color: Color(0xFFE5E7EB)),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
@@ -174,7 +192,10 @@ class _DeleteConfirmationDialogState extends State<DeleteConfirmationDialog> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFEF4444),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
@@ -186,14 +207,14 @@ class _DeleteConfirmationDialogState extends State<DeleteConfirmationDialog> {
                           height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              Colors.white,
+                            ),
                           ),
                         )
                       : const Text(
                           'Delete',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: TextStyle(fontWeight: FontWeight.w600),
                         ),
                 ),
               ],
@@ -204,4 +225,3 @@ class _DeleteConfirmationDialogState extends State<DeleteConfirmationDialog> {
     );
   }
 }
-

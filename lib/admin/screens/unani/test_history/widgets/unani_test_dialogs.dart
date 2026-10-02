@@ -132,11 +132,7 @@ class UnaniViewTestDialog extends StatefulWidget {
   final UnaniTestHistoryItem test;
   final VoidCallback? onEdit;
 
-  const UnaniViewTestDialog({
-    super.key,
-    required this.test,
-    this.onEdit,
-  });
+  const UnaniViewTestDialog({super.key, required this.test, this.onEdit});
 
   @override
   State<UnaniViewTestDialog> createState() => _UnaniViewTestDialogState();
@@ -439,7 +435,8 @@ class _UnaniViewTestDialogState extends State<UnaniViewTestDialog> {
                                                     child,
                                                     loadingProgress,
                                                   ) {
-                                                    if (loadingProgress == null) {
+                                                    if (loadingProgress ==
+                                                        null) {
                                                       return child;
                                                     }
                                                     return Container(

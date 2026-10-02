@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/models/live_class_model.dart';
 import 'live_class_row.dart';
@@ -28,7 +28,10 @@ class LiveClassTable extends StatelessWidget {
             // Table Header (Hidden on Mobile)
             if (!isMobile)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 12,
+                ),
                 child: Row(
                   children: [
                     Expanded(flex: 3, child: _headerCell('Class')),
@@ -43,11 +46,17 @@ class LiveClassTable extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(flex: 2, child: _headerCell('Status')),
                     const SizedBox(width: 8),
-                    Expanded(flex: 2, child: Align(alignment: Alignment.centerRight, child: _headerCell('Actions'))),
+                    Expanded(
+                      flex: 2,
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: _headerCell('Actions'),
+                      ),
+                    ),
                   ],
                 ),
               ),
-            
+
             // List of Rows
             Expanded(
               child: ListView.builder(
@@ -81,4 +90,3 @@ class LiveClassTable extends StatelessWidget {
     );
   }
 }
-

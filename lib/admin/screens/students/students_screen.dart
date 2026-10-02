@@ -12,9 +12,7 @@ class StudentsScreen extends StatelessWidget {
       create: (_) => StudentProvider(),
       child: Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        body: const SafeArea(
-          child: StudentBody(),
-        ),
+        body: const SafeArea(child: StudentBody()),
       ),
     );
   }

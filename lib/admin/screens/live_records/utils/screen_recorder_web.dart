@@ -25,7 +25,9 @@ Future<html.MediaStream?> getDisplayMediaStream() async {
   );
   Object? initialResumeError;
   final initialResume = js_util
-      .promiseToFuture<void>(js_util.callMethod<Object>(audioContext, 'resume', []))
+      .promiseToFuture<void>(
+        js_util.callMethod<Object>(audioContext, 'resume', []),
+      )
       .catchError((Object error) {
         initialResumeError = error;
       })

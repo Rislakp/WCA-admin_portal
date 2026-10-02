@@ -2,19 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/courses/model/course_model.dart';
 import 'package:homeopathy/admin/screens/courses/provider/course_provider.dart';
 
-
 import 'package:provider/provider.dart';
 
 import '../../../../utils/app_colors.dart';
 
-
 class EditCourseDialog extends StatefulWidget {
   final CourseModel course;
 
-  const EditCourseDialog({
-    super.key,
-    required this.course,
-  });
+  const EditCourseDialog({super.key, required this.course});
 
   @override
   State<EditCourseDialog> createState() => _EditCourseDialogState();
@@ -44,11 +39,7 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
     'Organon',
   ];
 
-  final List<String> _statuses = [
-    'Published',
-    'Draft',
-    'Archived',
-  ];
+  final List<String> _statuses = ['Published', 'Draft', 'Archived'];
 
   final Map<String, IconData> _iconOptions = {
     'menu_book': Icons.menu_book,
@@ -152,11 +143,19 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
                 children: [
                   const Text(
                     'Edit Course',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close, size: 20, color: AppColors.textSecondary),
+                    icon: const Icon(
+                      Icons.close,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -169,7 +168,9 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
 
                       final categoryField = DropdownButtonFormField<String>(
                         value: _category,
-                        decoration: const InputDecoration(labelText: 'Category'),
+                        decoration: const InputDecoration(
+                          labelText: 'Category',
+                        ),
                         items: _categories.map((c) {
                           return DropdownMenuItem(value: c, child: Text(c));
                         }).toList(),
@@ -191,11 +192,16 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
 
                       final priceField = TextFormField(
                         initialValue: _price.toStringAsFixed(0),
-                        decoration: const InputDecoration(labelText: 'Price (₹)', prefixIcon: Icon(Icons.currency_rupee, size: 18)),
+                        decoration: const InputDecoration(
+                          labelText: 'Price (₹)',
+                          prefixIcon: Icon(Icons.currency_rupee, size: 18),
+                        ),
                         keyboardType: TextInputType.number,
                         validator: (v) {
-                          if (v == null || v.trim().isEmpty) return 'Price is required';
-                          if (double.tryParse(v.trim()) == null) return 'Enter valid price';
+                          if (v == null || v.trim().isEmpty)
+                            return 'Price is required';
+                          if (double.tryParse(v.trim()) == null)
+                            return 'Enter valid price';
                           return null;
                         },
                         onSaved: (v) => _price = double.parse(v!.trim()),
@@ -203,11 +209,16 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
 
                       final studentsField = TextFormField(
                         initialValue: _students.toString(),
-                        decoration: const InputDecoration(labelText: 'Student Count', prefixIcon: Icon(Icons.people_outline, size: 18)),
+                        decoration: const InputDecoration(
+                          labelText: 'Student Count',
+                          prefixIcon: Icon(Icons.people_outline, size: 18),
+                        ),
                         keyboardType: TextInputType.number,
                         validator: (v) {
-                          if (v == null || v.trim().isEmpty) return 'Student Count is required';
-                          if (int.tryParse(v.trim()) == null) return 'Enter valid integer';
+                          if (v == null || v.trim().isEmpty)
+                            return 'Student Count is required';
+                          if (int.tryParse(v.trim()) == null)
+                            return 'Enter valid integer';
                           return null;
                         },
                         onSaved: (v) => _students = int.parse(v!.trim()),
@@ -218,16 +229,26 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
                           // Title
                           TextFormField(
                             initialValue: _title,
-                            decoration: const InputDecoration(labelText: 'Course Name', prefixIcon: Icon(Icons.book_outlined, size: 18)),
-                            validator: (v) => v == null || v.trim().isEmpty ? 'Course Name is required' : null,
+                            decoration: const InputDecoration(
+                              labelText: 'Course Name',
+                              prefixIcon: Icon(Icons.book_outlined, size: 18),
+                            ),
+                            validator: (v) => v == null || v.trim().isEmpty
+                                ? 'Course Name is required'
+                                : null,
                             onSaved: (v) => _title = v ?? '',
                           ),
                           const SizedBox(height: 16),
                           // Instructor
                           TextFormField(
                             initialValue: _instructor,
-                            decoration: const InputDecoration(labelText: 'Instructor Name', prefixIcon: Icon(Icons.person_outline, size: 18)),
-                            validator: (v) => v == null || v.trim().isEmpty ? 'Instructor Name is required' : null,
+                            decoration: const InputDecoration(
+                              labelText: 'Instructor Name',
+                              prefixIcon: Icon(Icons.person_outline, size: 18),
+                            ),
+                            validator: (v) => v == null || v.trim().isEmpty
+                                ? 'Instructor Name is required'
+                                : null,
                             onSaved: (v) => _instructor = v ?? '',
                           ),
                           const SizedBox(height: 16),
@@ -264,13 +285,19 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
                           // Dropdown of Illustration Icon
                           DropdownButtonFormField<String>(
                             value: _image,
-                            decoration: const InputDecoration(labelText: 'Course Icon/Illustration'),
+                            decoration: const InputDecoration(
+                              labelText: 'Course Icon/Illustration',
+                            ),
                             items: _iconOptions.keys.map((k) {
                               return DropdownMenuItem(
                                 value: k,
                                 child: Row(
                                   children: [
-                                    Icon(_iconOptions[k], size: 18, color: AppColors.primary),
+                                    Icon(
+                                      _iconOptions[k],
+                                      size: 18,
+                                      color: AppColors.primary,
+                                    ),
                                     const SizedBox(width: 10),
                                     Text(k.replaceAll('_', ' ')),
                                   ],
@@ -288,7 +315,8 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
                             decoration: const InputDecoration(
                               labelText: 'Course Banner Image URL / Path',
                               prefixIcon: Icon(Icons.image_outlined, size: 18),
-                              hintText: 'e.g. banner.png or https://example.com/banner.jpg',
+                              hintText:
+                                  'e.g. banner.png or https://example.com/banner.jpg',
                             ),
                             onSaved: (v) => _courseBanner = v?.trim() ?? '',
                           ),
@@ -296,9 +324,14 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
                           // Description
                           TextFormField(
                             initialValue: _description,
-                            decoration: const InputDecoration(labelText: 'Description', alignLabelWithHint: true),
+                            decoration: const InputDecoration(
+                              labelText: 'Description',
+                              alignLabelWithHint: true,
+                            ),
                             maxLines: 3,
-                            validator: (v) => v == null || v.trim().isEmpty ? 'Description is required' : null,
+                            validator: (v) => v == null || v.trim().isEmpty
+                                ? 'Description is required'
+                                : null,
                             onSaved: (v) => _description = v ?? '',
                           ),
                         ],
@@ -312,13 +345,23 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   OutlinedButton(
-                    onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+                    onPressed: _isSaving
+                        ? null
+                        : () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: AppColors.border),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
-                    child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton(
@@ -326,8 +369,13 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                       elevation: 0,
                     ),
                     child: _isSaving
@@ -350,4 +398,3 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
     );
   }
 }
-

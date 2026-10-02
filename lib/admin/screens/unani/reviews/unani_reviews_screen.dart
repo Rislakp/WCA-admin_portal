@@ -36,7 +36,10 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
     super.dispose();
   }
 
-  void _showAddDialog(BuildContext context, UnaniReviewProvider provider) async {
+  void _showAddDialog(
+    BuildContext context,
+    UnaniReviewProvider provider,
+  ) async {
     final result = await showDialog<UnaniReview>(
       context: context,
       barrierDismissible: false,
@@ -48,14 +51,20 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
       if (mounted) {
         _showFeedbackSnackBar(
           context,
-          success ? 'Review added successfully' : (provider.errorMessage ?? 'Failed to add review'),
+          success
+              ? 'Review added successfully'
+              : (provider.errorMessage ?? 'Failed to add review'),
           isError: !success,
         );
       }
     }
   }
 
-  void _showEditDialog(BuildContext context, UnaniReviewProvider provider, UnaniReview review) async {
+  void _showEditDialog(
+    BuildContext context,
+    UnaniReviewProvider provider,
+    UnaniReview review,
+  ) async {
     final result = await showDialog<UnaniReview>(
       context: context,
       barrierDismissible: false,
@@ -67,14 +76,20 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
       if (mounted) {
         _showFeedbackSnackBar(
           context,
-          success ? 'Review updated successfully' : (provider.errorMessage ?? 'Failed to update review'),
+          success
+              ? 'Review updated successfully'
+              : (provider.errorMessage ?? 'Failed to update review'),
           isError: !success,
         );
       }
     }
   }
 
-  void _showDeleteDialog(BuildContext context, UnaniReviewProvider provider, UnaniReview review) async {
+  void _showDeleteDialog(
+    BuildContext context,
+    UnaniReviewProvider provider,
+    UnaniReview review,
+  ) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => UnaniDeleteReviewDialog(review: review),
@@ -85,14 +100,21 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
       if (mounted) {
         _showFeedbackSnackBar(
           context,
-          success ? 'Review deleted successfully' : (provider.errorMessage ?? 'Failed to delete review'),
+          success
+              ? 'Review deleted successfully'
+              : (provider.errorMessage ?? 'Failed to delete review'),
           isError: !success,
         );
       }
     }
   }
 
-  void _toggleStatus(BuildContext context, UnaniReviewProvider provider, UnaniReview review, bool newStatus) async {
+  void _toggleStatus(
+    BuildContext context,
+    UnaniReviewProvider provider,
+    UnaniReview review,
+    bool newStatus,
+  ) async {
     final success = await provider.toggleReviewStatus(review.id, newStatus);
     if (mounted) {
       _showFeedbackSnackBar(
@@ -105,7 +127,11 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
     }
   }
 
-  void _showFeedbackSnackBar(BuildContext context, String message, {bool isError = false}) {
+  void _showFeedbackSnackBar(
+    BuildContext context,
+    String message, {
+    bool isError = false,
+  }) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -157,7 +183,9 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
                   decoration: BoxDecoration(
                     color: Colors.red.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: Colors.red.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -241,7 +269,6 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
       ),
     ];
 
-
     return Wrap(
       spacing: 16,
       runSpacing: 16,
@@ -258,8 +285,12 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
     bool isMobile,
   ) {
     final isDark = theme.brightness == Brightness.dark;
-    final cardBg = isDark ? (theme.cardTheme.color ?? theme.colorScheme.surface) : Colors.white;
-    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E)) : Colors.grey[300]!;
+    final cardBg = isDark
+        ? (theme.cardTheme.color ?? theme.colorScheme.surface)
+        : Colors.white;
+    final borderColor = isDark
+        ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E))
+        : Colors.grey[300]!;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -276,7 +307,14 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(child: _buildStatusDropdown(theme, provider, isDark, borderColor)),
+                    Expanded(
+                      child: _buildStatusDropdown(
+                        theme,
+                        provider,
+                        isDark,
+                        borderColor,
+                      ),
+                    ),
                     const SizedBox(width: 12),
                     ElevatedButton.icon(
                       onPressed: () => _showAddDialog(context, provider),
@@ -310,11 +348,14 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
                 ),
               ],
             ),
-
     );
   }
 
-  Widget _buildSearchTextField(ThemeData theme, UnaniReviewProvider provider, bool isDark) {
+  Widget _buildSearchTextField(
+    ThemeData theme,
+    UnaniReviewProvider provider,
+    bool isDark,
+  ) {
     return SizedBox(
       height: 44,
       child: TextField(
@@ -328,13 +369,21 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
                   onPressed: () => provider.setSearchQuery(''),
                 )
               : null,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 0,
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildStatusDropdown(ThemeData theme, UnaniReviewProvider provider, bool isDark, Color borderColor) {
+  Widget _buildStatusDropdown(
+    ThemeData theme,
+    UnaniReviewProvider provider,
+    bool isDark,
+    Color borderColor,
+  ) {
     final statusOptions = ['All', 'Active', 'Inactive'];
     return Container(
       height: 44,
@@ -387,14 +436,54 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
                 const Color(0xFF5F0515).withValues(alpha: 0.05),
               ),
               columns: const [
-                DataColumn(label: Text('IMAGE', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                DataColumn(label: Text('STUDENT NAME', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                DataColumn(label: Text('SUBTITLE', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                DataColumn(label: Text('REVIEW', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                DataColumn(label: Text('RATING', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                DataColumn(label: Text('ORDER', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                DataColumn(label: Text('STATUS', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                DataColumn(label: Text('ACTIONS', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                DataColumn(
+                  label: Text(
+                    'IMAGE',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                ),
+                DataColumn(
+                  label: Text(
+                    'STUDENT NAME',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                ),
+                DataColumn(
+                  label: Text(
+                    'SUBTITLE',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                ),
+                DataColumn(
+                  label: Text(
+                    'REVIEW',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                ),
+                DataColumn(
+                  label: Text(
+                    'RATING',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                ),
+                DataColumn(
+                  label: Text(
+                    'ORDER',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                ),
+                DataColumn(
+                  label: Text(
+                    'STATUS',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                ),
+                DataColumn(
+                  label: Text(
+                    'ACTIONS',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                ),
               ],
               rows: provider.reviews.map((review) {
                 return DataRow(
@@ -404,11 +493,19 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
                       CircleAvatar(
                         radius: 20,
                         backgroundColor: Colors.grey[300],
-                        backgroundImage: (review.profileImage != null && review.profileImage!.isNotEmpty)
+                        backgroundImage:
+                            (review.profileImage != null &&
+                                review.profileImage!.isNotEmpty)
                             ? NetworkImage(review.profileImage!)
                             : null,
-                        child: (review.profileImage == null || review.profileImage!.isEmpty)
-                            ? const Icon(Icons.person, color: Colors.grey, size: 20)
+                        child:
+                            (review.profileImage == null ||
+                                review.profileImage!.isEmpty)
+                            ? const Icon(
+                                Icons.person,
+                                color: Colors.grey,
+                                size: 20,
+                              )
                             : null,
                       ),
                     ),
@@ -459,14 +556,21 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
                             value: review.isActive,
                             onChanged: provider.isTogglingStatus
                                 ? null
-                                : (val) => _toggleStatus(context, provider, review, val),
+                                : (val) => _toggleStatus(
+                                    context,
+                                    provider,
+                                    review,
+                                    val,
+                                  ),
                           ),
                           Text(
                             review.isActive ? 'Active' : 'Inactive',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: review.isActive ? Colors.green[700] : Colors.red[700],
+                              color: review.isActive
+                                  ? Colors.green[700]
+                                  : Colors.red[700],
                             ),
                           ),
                         ],
@@ -478,14 +582,24 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            icon: const Icon(Icons.edit_outlined, color: Colors.blue, size: 20),
+                            icon: const Icon(
+                              Icons.edit_outlined,
+                              color: Colors.blue,
+                              size: 20,
+                            ),
                             tooltip: 'Edit Review',
-                            onPressed: () => _showEditDialog(context, provider, review),
+                            onPressed: () =>
+                                _showEditDialog(context, provider, review),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              color: Colors.red,
+                              size: 20,
+                            ),
                             tooltip: 'Delete Review',
-                            onPressed: () => _showDeleteDialog(context, provider, review),
+                            onPressed: () =>
+                                _showDeleteDialog(context, provider, review),
                           ),
                         ],
                       ),
@@ -514,7 +628,9 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
         final review = provider.reviews[index];
         return Card(
           elevation: 2,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           child: Padding(
             padding: const EdgeInsets.all(16.0),
             child: Column(
@@ -525,11 +641,19 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
                     CircleAvatar(
                       radius: 24,
                       backgroundColor: Colors.grey[300],
-                      backgroundImage: (review.profileImage != null && review.profileImage!.isNotEmpty)
+                      backgroundImage:
+                          (review.profileImage != null &&
+                              review.profileImage!.isNotEmpty)
                           ? NetworkImage(review.profileImage!)
                           : null,
-                      child: (review.profileImage == null || review.profileImage!.isEmpty)
-                          ? const Icon(Icons.person, color: Colors.grey, size: 24)
+                      child:
+                          (review.profileImage == null ||
+                              review.profileImage!.isEmpty)
+                          ? const Icon(
+                              Icons.person,
+                              color: Colors.grey,
+                              size: 24,
+                            )
                           : null,
                     ),
                     const SizedBox(width: 12),
@@ -578,14 +702,21 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
                           value: review.isActive,
                           onChanged: provider.isTogglingStatus
                               ? null
-                              : (val) => _toggleStatus(context, provider, review, val),
+                              : (val) => _toggleStatus(
+                                  context,
+                                  provider,
+                                  review,
+                                  val,
+                                ),
                         ),
                         Text(
                           review.isActive ? 'Active' : 'Inactive',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: review.isActive ? Colors.green[700] : Colors.red[700],
+                            color: review.isActive
+                                ? Colors.green[700]
+                                : Colors.red[700],
                           ),
                         ),
                       ],
@@ -594,16 +725,29 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
                       children: [
                         Text(
                           'Order: ${review.displayOrder}',
-                          style: TextStyle(fontSize: 13, color: Colors.grey[700]),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.grey[700],
+                          ),
                         ),
                         const SizedBox(width: 8),
                         IconButton(
-                          icon: const Icon(Icons.edit_outlined, color: Colors.blue, size: 20),
-                          onPressed: () => _showEditDialog(context, provider, review),
+                          icon: const Icon(
+                            Icons.edit_outlined,
+                            color: Colors.blue,
+                            size: 20,
+                          ),
+                          onPressed: () =>
+                              _showEditDialog(context, provider, review),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
-                          onPressed: () => _showDeleteDialog(context, provider, review),
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: Colors.red,
+                            size: 20,
+                          ),
+                          onPressed: () =>
+                              _showDeleteDialog(context, provider, review),
                         ),
                       ],
                     ),

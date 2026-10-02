@@ -200,10 +200,7 @@ class _UnaniRankScreenState extends State<UnaniRankScreen> {
       icon: const Icon(Icons.add_rounded, size: 20),
       label: Text(
         'Add Rank Holder',
-        style: GoogleFonts.inter(
-          fontWeight: FontWeight.bold,
-          fontSize: 13,
-        ),
+        style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13),
       ),
     );
   }
@@ -214,8 +211,12 @@ class _UnaniRankScreenState extends State<UnaniRankScreen> {
     bool isMobile,
   ) {
     final isDark = theme.brightness == Brightness.dark;
-    final cardBg = isDark ? (theme.cardTheme.color ?? theme.colorScheme.surface) : Colors.white;
-    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E)) : Colors.grey[300]!;
+    final cardBg = isDark
+        ? (theme.cardTheme.color ?? theme.colorScheme.surface)
+        : Colors.white;
+    final borderColor = isDark
+        ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E))
+        : Colors.grey[300]!;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -232,7 +233,14 @@ class _UnaniRankScreenState extends State<UnaniRankScreen> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(child: _buildStatusDropdown(theme, provider, isDark, borderColor)),
+                    Expanded(
+                      child: _buildStatusDropdown(
+                        theme,
+                        provider,
+                        isDark,
+                        borderColor,
+                      ),
+                    ),
                     const SizedBox(width: 12),
                     _buildAddRankHolderButton(),
                   ],
@@ -282,7 +290,12 @@ class _UnaniRankScreenState extends State<UnaniRankScreen> {
     );
   }
 
-  Widget _buildStatusDropdown(ThemeData theme, UnaniRankProvider provider, bool isDark, Color borderColor) {
+  Widget _buildStatusDropdown(
+    ThemeData theme,
+    UnaniRankProvider provider,
+    bool isDark,
+    Color borderColor,
+  ) {
     return Container(
       height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -306,7 +319,6 @@ class _UnaniRankScreenState extends State<UnaniRankScreen> {
       ),
     );
   }
-
 
   Widget _buildMainContent(
     ThemeData theme,

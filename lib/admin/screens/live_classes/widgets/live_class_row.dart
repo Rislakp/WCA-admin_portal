@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/models/live_class_model.dart';
 import 'package:intl/intl.dart';
@@ -107,7 +107,7 @@ class _LiveClassRowState extends State<LiveClassRow> {
                     color: const Color(0xFF111827),
                   ),
                 ),
-          
+
                 const SizedBox(height: 2),
                 Text(
                   lc.description,
@@ -120,7 +120,6 @@ class _LiveClassRowState extends State<LiveClassRow> {
                 ),
               ],
             );
-          
 
             final instructorWidget = Row(
               children: [
@@ -129,7 +128,7 @@ class _LiveClassRowState extends State<LiveClassRow> {
                   size: 16,
                   color: Color(0xFF9CA3AF),
                 ),
-          
+
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
@@ -144,7 +143,7 @@ class _LiveClassRowState extends State<LiveClassRow> {
                 ),
               ],
             );
-          
+
             final dateTimeWidget = Row(
               children: [
                 const Icon(
@@ -275,7 +274,6 @@ class _LiveClassRowState extends State<LiveClassRow> {
                                     color: Color(0xFF9CA3AF),
                                   ),
                                   const SizedBox(width: 4),
-                                  
                                 ],
                               ),
                             ],
@@ -321,10 +319,7 @@ class _LiveClassRowState extends State<LiveClassRow> {
                     ),
                   ),
                   const SizedBox(width: 16),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: actionButtons,
-                  ),
+                  Align(alignment: Alignment.centerRight, child: actionButtons),
                 ],
               ),
             );
@@ -334,4 +329,3 @@ class _LiveClassRowState extends State<LiveClassRow> {
     );
   }
 }
-

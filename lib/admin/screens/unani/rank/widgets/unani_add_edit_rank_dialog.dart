@@ -44,13 +44,23 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
     _nameController = TextEditingController(text: r?.name ?? '');
     _examNameController = TextEditingController(text: r?.examName ?? '');
     _rankLabelController = TextEditingController(text: r?.rankLabel ?? '');
-    _yearController = TextEditingController(text: r?.year.toString() ?? DateTime.now().year.toString());
+    _yearController = TextEditingController(
+      text: r?.year.toString() ?? DateTime.now().year.toString(),
+    );
     _categoryController = TextEditingController(text: r?.category ?? '');
-    _scoreController = TextEditingController(text: r?.score != null ? r!.score.toString() : '');
-    _percentageController = TextEditingController(text: r?.percentage != null ? r!.percentage.toString() : '');
-    _profileImageController = TextEditingController(text: r?.profileImage ?? '');
+    _scoreController = TextEditingController(
+      text: r?.score != null ? r!.score.toString() : '',
+    );
+    _percentageController = TextEditingController(
+      text: r?.percentage != null ? r!.percentage.toString() : '',
+    );
+    _profileImageController = TextEditingController(
+      text: r?.profileImage ?? '',
+    );
     _descriptionController = TextEditingController(text: r?.description ?? '');
-    _displayOrderController = TextEditingController(text: r?.displayOrder.toString() ?? '1');
+    _displayOrderController = TextEditingController(
+      text: r?.displayOrder.toString() ?? '1',
+    );
     _isActive = r?.isActive ?? true;
   }
 
@@ -86,7 +96,8 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
 
         final uploadedUrl = await CloudinaryUploadService.uploadQuestionImage(
           bytes: file.bytes!,
-          fileName: 'unani_rank_${DateTime.now().millisecondsSinceEpoch}_${file.name}',
+          fileName:
+              'unani_rank_${DateTime.now().millisecondsSinceEpoch}_${file.name}',
           folder: 'unani_ranks',
         );
 
@@ -108,7 +119,9 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
         setState(() => _isUploadingImage = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to upload image: ${e.toString().replaceAll('Exception: ', '')}'),
+            content: Text(
+              'Failed to upload image: ${e.toString().replaceAll('Exception: ', '')}',
+            ),
             backgroundColor: const Color(0xFFEF4444),
           ),
         );
@@ -139,7 +152,8 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
 
     final String profileImage = _profileImageController.text.trim();
     final String description = _descriptionController.text.trim();
-    final int displayOrder = int.tryParse(_displayOrderController.text.trim()) ?? 1;
+    final int displayOrder =
+        int.tryParse(_displayOrderController.text.trim()) ?? 1;
 
     final Map<String, dynamic> payload = {
       'name': name,
@@ -189,7 +203,9 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
         setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: ${e.toString().replaceAll('Exception: ', '')}'),
+            content: Text(
+              'Error: ${e.toString().replaceAll('Exception: ', '')}',
+            ),
             backgroundColor: const Color(0xFFEF4444),
           ),
         );
@@ -208,7 +224,9 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
       elevation: 8,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width < 700 ? MediaQuery.of(context).size.width * 0.9 : 640,
+          maxWidth: MediaQuery.of(context).size.width < 700
+              ? MediaQuery.of(context).size.width * 0.9
+              : 640,
           maxHeight: MediaQuery.of(context).size.height * 0.9,
         ),
         child: Column(
@@ -219,11 +237,17 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
               decoration: BoxDecoration(
                 color: _primaryColor,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(16),
+                ),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 24),
+                  const Icon(
+                    Icons.emoji_events_rounded,
+                    color: Colors.white,
+                    size: 24,
+                  ),
                   const SizedBox(width: 12),
                   Text(
                     isEdit ? 'Edit Unani Rank Holder' : 'Add Unani Rank Holder',
@@ -374,7 +398,10 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
                               controller: _scoreController,
                               label: 'Score',
                               placeholder: '380',
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
                               validator: (val) {
                                 if (val != null && val.trim().isNotEmpty) {
                                   if (double.tryParse(val.trim()) == null) {
@@ -391,7 +418,10 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
                               controller: _percentageController,
                               label: 'Percentage (%)',
                               placeholder: '95',
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
                               validator: (val) {
                                 if (val != null && val.trim().isNotEmpty) {
                                   if (double.tryParse(val.trim()) == null) {
@@ -423,30 +453,50 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
                               controller: _profileImageController,
                               onChanged: (_) => setState(() {}),
                               decoration: InputDecoration(
-                                hintText: 'https://example.com/avatar.jpg or select image',
-                                hintStyle: GoogleFonts.inter(fontSize: 13, color: Colors.grey[400]),
+                                hintText:
+                                    'https://example.com/avatar.jpg or select image',
+                                hintStyle: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  color: Colors.grey[400],
+                                ),
                                 isDense: true,
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
                               ),
                             ),
                           ),
                           const SizedBox(width: 10),
                           ElevatedButton.icon(
-                            onPressed: _isUploadingImage ? null : _pickAndUploadImage,
+                            onPressed: _isUploadingImage
+                                ? null
+                                : _pickAndUploadImage,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: _accentGold,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                             ),
                             icon: _isUploadingImage
                                 ? const SizedBox(
                                     width: 16,
                                     height: 16,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
                                   )
                                 : const Icon(Icons.upload_rounded, size: 18),
-                            label: Text(_isUploadingImage ? 'Uploading...' : 'Upload Image'),
+                            label: Text(
+                              _isUploadingImage
+                                  ? 'Uploading...'
+                                  : 'Upload Image',
+                            ),
                           ),
                         ],
                       ),
@@ -466,7 +516,10 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
                                     width: 40,
                                     height: 40,
                                     color: Colors.grey[300],
-                                    child: const Icon(Icons.person, color: Colors.grey),
+                                    child: const Icon(
+                                      Icons.person,
+                                      color: Colors.grey,
+                                    ),
                                   );
                                 },
                               ),
@@ -475,7 +528,10 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
                             Expanded(
                               child: Text(
                                 _profileImageController.text.trim(),
-                                style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  color: Colors.grey[600],
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -486,7 +542,11 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
                                   _profileImageController.clear();
                                 });
                               },
-                              icon: const Icon(Icons.close, size: 16, color: Colors.red),
+                              icon: const Icon(
+                                Icons.close,
+                                size: 16,
+                                color: Colors.red,
+                              ),
                               tooltip: 'Clear image',
                             ),
                           ],
@@ -505,7 +565,10 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
 
                       // 7. Active Status Toggle
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           color: isDark ? theme.cardColor : Colors.grey[50],
                           borderRadius: BorderRadius.circular(8),
@@ -518,13 +581,19 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
                               children: [
                                 Text(
                                   'Active Status',
-                                  style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+                                  style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                  ),
                                 ),
                                 Text(
                                   _isActive
                                       ? 'Visible on public rank holders section'
                                       : 'Hidden from public rank holders section',
-                                  style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[600]),
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    color: Colors.grey[600],
+                                  ),
                                 ),
                               ],
                             ),
@@ -532,7 +601,8 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
                             Switch(
                               value: _isActive,
                               activeTrackColor: const Color(0xFF10B981),
-                              onChanged: (val) => setState(() => _isActive = val),
+                              onChanged: (val) =>
+                                  setState(() => _isActive = val),
                             ),
                           ],
                         ),
@@ -548,15 +618,22 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
               decoration: BoxDecoration(
                 color: isDark ? theme.cardColor : Colors.grey[100],
-                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(16),
+                ),
                 border: Border(top: BorderSide(color: theme.dividerColor)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
-                    onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
-                    child: Text('Cancel', style: GoogleFonts.inter(color: Colors.grey[700])),
+                    onPressed: _isSaving
+                        ? null
+                        : () => Navigator.of(context).pop(),
+                    child: Text(
+                      'Cancel',
+                      style: GoogleFonts.inter(color: Colors.grey[700]),
+                    ),
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton(
@@ -564,18 +641,28 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _primaryColor,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                     child: _isSaving
                         ? const SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
                         : Text(
                             isEdit ? 'Update Rank Holder' : 'Save Rank Holder',
-                            style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                   ),
                 ],
@@ -618,7 +705,10 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
           decoration: InputDecoration(
             hintText: placeholder,
             hintStyle: GoogleFonts.inter(fontSize: 13, color: Colors.grey[400]),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
             isDense: true,
           ),

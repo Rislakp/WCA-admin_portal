@@ -208,8 +208,10 @@ class _GrandMockPageState extends State<GrandMockPage> {
           ),
           const SizedBox(height: 10),
           // Builder Header (dynamically updates based on active radio selection)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
             children: [
               Text(
                 provider.testType == 'course_test'
@@ -222,7 +224,6 @@ class _GrandMockPageState extends State<GrandMockPage> {
                   letterSpacing: -0.4,
                 ),
               ),
-              const SizedBox(width: 12),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -233,9 +234,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
                       ? const Color(0xFF5F0515)
                       : primaryBlue.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: primaryBlue.withValues(alpha: 0.2),
-                  ),
+                  border: Border.all(color: primaryBlue.withValues(alpha: 0.2)),
                 ),
                 child: Text(
                   provider.testTypeDisplayName,
@@ -377,9 +376,8 @@ class _GrandMockPageState extends State<GrandMockPage> {
                                         : const Color(0xFFF1F5F9)),
                               border: isCurrent
                                   ? Border.all(
-                                      color: GrandMockPage.primaryBlue.withValues(
-                                        alpha: 0.3,
-                                      ),
+                                      color: GrandMockPage.primaryBlue
+                                          .withValues(alpha: 0.3),
                                       width: 4,
                                     )
                                   : null,
@@ -389,11 +387,12 @@ class _GrandMockPageState extends State<GrandMockPage> {
                               style: TextStyle(
                                 color: active
                                     ? Colors.white
-                                    : (Theme.of(
-                                              context,
-                                            ).textTheme.bodyMedium?.color
-                                            ?.withValues(alpha: 0.7) ??
-                                        GrandMockPage.secondaryText),
+                                    : (Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.color
+                                              ?.withValues(alpha: 0.7) ??
+                                          GrandMockPage.secondaryText),
                                 fontWeight: FontWeight.w700,
                                 fontSize: 15,
                               ),
@@ -405,14 +404,17 @@ class _GrandMockPageState extends State<GrandMockPage> {
                             style: TextStyle(
                               color: active
                                   ? Theme.of(context).colorScheme.onSurface
-                                  : (Theme.of(
-                                            context,
-                                          ).textTheme.bodyMedium?.color
-                                          ?.withValues(alpha: 0.7) ??
-                                      GrandMockPage.secondaryText),
+                                  : (Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.color
+                                            ?.withValues(alpha: 0.7) ??
+                                        GrandMockPage.secondaryText),
                               fontWeight: isCurrent
                                   ? FontWeight.w700
-                                  : (active ? FontWeight.w600 : FontWeight.w400),
+                                  : (active
+                                        ? FontWeight.w600
+                                        : FontWeight.w400),
                               fontSize: 16,
                             ),
                           ),
@@ -438,9 +440,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
                       ),
                     )
                   : const Icon(Icons.upload_file_outlined, size: 18),
-              label: Text(
-                provider.isParsing ? 'Importing...' : 'Import File',
-              ),
+              label: Text(provider.isParsing ? 'Importing...' : 'Import File'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: GrandMockPage.primaryBlue,
                 side: const BorderSide(
@@ -1108,11 +1108,15 @@ class _GrandMockPageState extends State<GrandMockPage> {
                         );
                         return;
                       }
-                      if ((provider.testType == 'course_test' || provider.testType == 'Course Test') &&
-                          (provider.selectedCourseId == null || provider.selectedCourseId!.trim().isEmpty)) {
+                      if ((provider.testType == 'course_test' ||
+                              provider.testType == 'Course Test') &&
+                          (provider.selectedCourseId == null ||
+                              provider.selectedCourseId!.trim().isEmpty)) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Please select a course for this Course Test.'),
+                            content: Text(
+                              'Please select a course for this Course Test.',
+                            ),
                             backgroundColor: dangerRed,
                           ),
                         );
@@ -1183,7 +1187,9 @@ class _GrandMockPageState extends State<GrandMockPage> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: Theme.of(context).brightness == Brightness.dark
+                                color:
+                                    Theme.of(context).brightness ==
+                                        Brightness.dark
                                     ? const Color(0xFF5F0515)
                                     : lightBlue,
                                 borderRadius: BorderRadius.circular(16),
@@ -1196,7 +1202,9 @@ class _GrandMockPageState extends State<GrandMockPage> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: Theme.of(context).brightness == Brightness.dark
+                                  color:
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark
                                       ? const Color(0xFFFCA5A5)
                                       : primaryBlue,
                                 ),
@@ -1370,8 +1378,12 @@ class _GrandMockPageState extends State<GrandMockPage> {
                               );
                               return;
                             }
-                            if ((provider.testType == 'course_test' || provider.testType == 'Course Test') &&
-                                (provider.selectedCourseId == null || provider.selectedCourseId!.trim().isEmpty)) {
+                            if ((provider.testType == 'course_test' ||
+                                    provider.testType == 'Course Test') &&
+                                (provider.selectedCourseId == null ||
+                                    provider.selectedCourseId!
+                                        .trim()
+                                        .isEmpty)) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
                                   content: Text(
@@ -1529,7 +1541,8 @@ class _GrandMockPageState extends State<GrandMockPage> {
           const SizedBox(height: 12),
 
           if (question.imageBytes != null ||
-              (question.imageUrl != null && question.imageUrl!.trim().isNotEmpty)) ...[
+              (question.imageUrl != null &&
+                  question.imageUrl!.trim().isNotEmpty)) ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: GrandMockPage.buildQuestionImageWidget(
@@ -1966,11 +1979,13 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
         try {
           final bytes = draft.image?.bytes ?? draft.imageBytes;
           if (bytes != null && bytes.isNotEmpty) {
-            final uploadedUrl = await CloudinaryUploadService.uploadQuestionImage(
-              bytes: bytes,
-              fileName: draft.image?.name ?? 'manual_question_${index + 1}.png',
-              folder: 'grand_mock_questions',
-            );
+            final uploadedUrl =
+                await CloudinaryUploadService.uploadQuestionImage(
+                  bytes: bytes,
+                  fileName:
+                      draft.image?.name ?? 'manual_question_${index + 1}.png',
+                  folder: 'grand_mock_questions',
+                );
             imageUrl = uploadedUrl;
             draft.imageUrl = uploadedUrl;
           } else {
@@ -1979,7 +1994,8 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
               folder: 'grand_mock_questions',
               resourceTypeOverride: 'image',
             );
-            final uploadedUrl = CloudinaryUploadService.extractCloudinaryUrl(asset.toMap()) ??
+            final uploadedUrl =
+                CloudinaryUploadService.extractCloudinaryUrl(asset.toMap()) ??
                 (asset.secureUrl.isNotEmpty ? asset.secureUrl : asset.url);
             if (uploadedUrl.isNotEmpty &&
                 (uploadedUrl.startsWith('http://') ||
@@ -2089,8 +2105,7 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
           physics: const NeverScrollableScrollPhysics(),
           itemCount: _drafts.length,
           separatorBuilder: (context, index) => const SizedBox(height: 14),
-          itemBuilder: (context, index) =>
-              _buildQuestionCard(context, index),
+          itemBuilder: (context, index) => _buildQuestionCard(context, index),
         ),
         const SizedBox(height: 14),
         OutlinedButton.icon(
@@ -2257,10 +2272,6 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
       });
     }
   }
-
-
-
-
 }
 
 class _ManualQuestionDraft {
@@ -2347,7 +2358,8 @@ class _CourseAndModuleDropdownsState extends State<_CourseAndModuleDropdowns> {
   @override
   void didUpdateWidget(covariant _CourseAndModuleDropdowns oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.provider.selectedCourseId != oldWidget.provider.selectedCourseId) {
+    if (widget.provider.selectedCourseId !=
+        oldWidget.provider.selectedCourseId) {
       if (widget.provider.selectedCourseId != null &&
           widget.provider.selectedCourseId!.isNotEmpty) {
         _fetchModules(widget.provider.selectedCourseId!);
@@ -2458,13 +2470,13 @@ class _CourseAndModuleDropdownsState extends State<_CourseAndModuleDropdowns> {
 
         final String? currentCourseId =
             _courses.any((c) => c.id == widget.provider.selectedCourseId)
-                ? widget.provider.selectedCourseId
-                : null;
+            ? widget.provider.selectedCourseId
+            : null;
 
         final String? currentModuleId =
             _modules.any((m) => m.id == widget.provider.selectedModuleId)
-                ? widget.provider.selectedModuleId
-                : null;
+            ? widget.provider.selectedModuleId
+            : null;
 
         final courseDropdown = DropdownButtonFormField<String>(
           initialValue: currentCourseId,
@@ -2478,10 +2490,7 @@ class _CourseAndModuleDropdownsState extends State<_CourseAndModuleDropdowns> {
           items: _courses.map((course) {
             return DropdownMenuItem<String>(
               value: course.id,
-              child: Text(
-                course.title,
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: Text(course.title, overflow: TextOverflow.ellipsis),
             );
           }).toList(),
           onChanged: (val) {
@@ -2501,19 +2510,16 @@ class _CourseAndModuleDropdownsState extends State<_CourseAndModuleDropdowns> {
             widget.provider.selectedCourseId == null
                 ? 'Select Course first'
                 : (_loadingModules
-                    ? 'Loading modules...'
-                    : (_modules.isEmpty
-                        ? 'No modules found'
-                        : 'Select a Module')),
+                      ? 'Loading modules...'
+                      : (_modules.isEmpty
+                            ? 'No modules found'
+                            : 'Select a Module')),
             isLoading: _loadingModules,
           ),
           items: _modules.map((module) {
             return DropdownMenuItem<String>(
               value: module.id,
-              child: Text(
-                module.title,
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: Text(module.title, overflow: TextOverflow.ellipsis),
             );
           }).toList(),
           onChanged: widget.provider.selectedCourseId == null
@@ -2596,4 +2602,3 @@ class _CourseAndModuleDropdownsState extends State<_CourseAndModuleDropdowns> {
     );
   }
 }
-

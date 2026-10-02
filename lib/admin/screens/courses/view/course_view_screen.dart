@@ -186,11 +186,18 @@ class CourseViewProvider extends ChangeNotifier {
       final videos = await CourseApiService().getDemoVideos(courseId: courseId);
       if (videos.isNotEmpty) {
         final latest = videos.first;
-        _demoVideoId = (latest['id'] ?? latest['_id'] ?? _demoVideoId).toString();
+        _demoVideoId = (latest['id'] ?? latest['_id'] ?? _demoVideoId)
+            .toString();
         _demoVideoTitle = (latest['title'] ?? _demoVideoTitle).toString();
-        _demoVideoDescription = (latest['description'] ?? _demoVideoDescription).toString();
+        _demoVideoDescription = (latest['description'] ?? _demoVideoDescription)
+            .toString();
         _demoVideoUrl = (latest['videoUrl'] ?? _demoVideoUrl).toString();
-        _demoVideoThumbnail = (latest['thumbnail'] ?? latest['thumbnailUrl'] ?? latest['coverImage'] ?? '').toString();
+        _demoVideoThumbnail =
+            (latest['thumbnail'] ??
+                    latest['thumbnailUrl'] ??
+                    latest['coverImage'] ??
+                    '')
+                .toString();
         _isDemoVideoDeleted = false;
         notifyListeners();
       }
@@ -198,6 +205,7 @@ class CourseViewProvider extends ChangeNotifier {
       debugPrint('Error in fetchDemoVideos: $e');
     }
   }
+
   List<VersionLog> get versionHistory => _versionHistory;
 
   List<Lesson> get lessons {
@@ -630,7 +638,6 @@ class CourseViewScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                   
                   ],
                 ),
               ),
@@ -1019,7 +1026,6 @@ class CourseViewScreen extends StatelessWidget {
           borderColor,
         ),
 
-
         const SizedBox(height: 20),
 
         // CARD 3: VERSION HISTORY CARD
@@ -1045,21 +1051,26 @@ class CourseViewScreen extends StatelessWidget {
     Color borderColor,
   ) {
     final effectiveThumbnail = () {
-            if (provider.demoVideoThumbnail.trim().isNotEmpty) {
-              return resolveUrl(provider.demoVideoThumbnail.trim());
-            }
-            if (provider.demoVideoUrl.trim().isNotEmpty) {
-              final trimmed = provider.demoVideoUrl.trim();
-              if (trimmed.contains('cloudinary.com') && (trimmed.contains('/video/upload/') || trimmed.contains('/upload/'))) {
-                final withoutExt = trimmed.replaceAll(
-                  RegExp(r'\.(mp4|mov|avi|mkv|flv|webm|wmv)(\?.*)?$', caseSensitive: false),
-                  '',
-                );
-                return '$withoutExt.jpg';
-              }
-            }
-            return '';
-          }();
+      if (provider.demoVideoThumbnail.trim().isNotEmpty) {
+        return resolveUrl(provider.demoVideoThumbnail.trim());
+      }
+      if (provider.demoVideoUrl.trim().isNotEmpty) {
+        final trimmed = provider.demoVideoUrl.trim();
+        if (trimmed.contains('cloudinary.com') &&
+            (trimmed.contains('/video/upload/') ||
+                trimmed.contains('/upload/'))) {
+          final withoutExt = trimmed.replaceAll(
+            RegExp(
+              r'\.(mp4|mov|avi|mkv|flv|webm|wmv)(\?.*)?$',
+              caseSensitive: false,
+            ),
+            '',
+          );
+          return '$withoutExt.jpg';
+        }
+      }
+      return '';
+    }();
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -1080,7 +1091,6 @@ class CourseViewScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          
 
           MouseRegion(
             cursor: SystemMouseCursors.click,
@@ -1108,10 +1118,7 @@ class CourseViewScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
                   gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFF0F172A),
-                      Color(0xFF1E293B),
-                    ],
+                    colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -1132,7 +1139,9 @@ class CourseViewScreen extends StatelessWidget {
                                 height: 24,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white70),
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    Colors.white70,
+                                  ),
                                 ),
                               ),
                             );
@@ -1312,7 +1321,9 @@ class CourseViewScreen extends StatelessWidget {
                     if (provider.isDemoVideoDeleted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('No demo video available to edit. Add one first.'),
+                          content: Text(
+                            'No demo video available to edit. Add one first.',
+                          ),
                           behavior: SnackBarBehavior.floating,
                         ),
                       );
@@ -1379,7 +1390,9 @@ class CourseViewScreen extends StatelessWidget {
                       context: context,
                       builder: (dialogContext) {
                         return AlertDialog(
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
                           title: Text(
                             'Delete Demo Video',
                             style: GoogleFonts.inter(
@@ -1393,16 +1406,26 @@ class CourseViewScreen extends StatelessWidget {
                           ),
                           actions: [
                             TextButton(
-                              onPressed: () => Navigator.pop(dialogContext, false),
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, false),
                               child: Text('Cancel', style: GoogleFonts.inter()),
                             ),
                             ElevatedButton(
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFFEF4444),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
                               ),
-                              onPressed: () => Navigator.pop(dialogContext, true),
-                              child: Text('Delete', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold)),
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, true),
+                              child: Text(
+                                'Delete',
+                                style: GoogleFonts.inter(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
                           ],
                         );
@@ -1468,7 +1491,6 @@ class CourseViewScreen extends StatelessWidget {
       ),
     );
   }
-
 
   Widget _buildVersionHistoryCard(
     BuildContext context,
@@ -1643,4 +1665,3 @@ class CourseViewScreen extends StatelessWidget {
     );
   }
 }
-

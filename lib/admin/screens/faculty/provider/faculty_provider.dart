@@ -5,10 +5,8 @@ import '../utils/faculty_trace.dart';
 import '../../../../services/faculty_api_service.dart';
 
 class FacultyProvider with ChangeNotifier {
-  FacultyProvider({
-    FacultyApiService? apiService,
-    bool fetchOnCreate = true,
-  }) : _apiService = apiService ?? FacultyApiService() {
+  FacultyProvider({FacultyApiService? apiService, bool fetchOnCreate = true})
+    : _apiService = apiService ?? FacultyApiService() {
     if (fetchOnCreate) fetchFaculty();
   }
 
@@ -61,30 +59,44 @@ class FacultyProvider with ChangeNotifier {
   Future<void>? _inFlightFetch;
 
   /// Fetches faculty list with server-side pagination support and in-flight deduplication.
-  Future<void> fetchFaculty({bool showLoading = true, int? page, bool force = false}) {
+  Future<void> fetchFaculty({
+    bool showLoading = true,
+    int? page,
+    bool force = false,
+  }) {
     if (_disposed) return Future.value();
-    if (!force && _allFacultyList.isNotEmpty && page == null && _inFlightFetch == null) {
+    if (!force &&
+        _allFacultyList.isNotEmpty &&
+        page == null &&
+        _inFlightFetch == null) {
       return Future.value();
     }
     if (!force && _inFlightFetch != null) {
-      debugPrint('[FacultyProvider] Deduplicating in-flight fetchFaculty request');
+      debugPrint(
+        '[FacultyProvider] Deduplicating in-flight fetchFaculty request',
+      );
       return _inFlightFetch!;
     }
     late final Future<void> trackedFetch;
-    trackedFetch = _fetchFacultyInternal(
-      showLoading: showLoading,
-      page: page,
-      force: force,
-    ).whenComplete(() {
-      if (identical(_inFlightFetch, trackedFetch)) _inFlightFetch = null;
-    });
+    trackedFetch =
+        _fetchFacultyInternal(
+          showLoading: showLoading,
+          page: page,
+          force: force,
+        ).whenComplete(() {
+          if (identical(_inFlightFetch, trackedFetch)) _inFlightFetch = null;
+        });
     _inFlightFetch = trackedFetch;
     return trackedFetch;
   }
 
   int _searchRequestId = 0;
 
-  Future<void> _fetchFacultyInternal({bool showLoading = true, int? page, bool force = false}) async {
+  Future<void> _fetchFacultyInternal({
+    bool showLoading = true,
+    int? page,
+    bool force = false,
+  }) async {
     final int currentRequestId = ++_searchRequestId;
     if (page != null) _currentPage = page;
 
@@ -95,9 +107,15 @@ class FacultyProvider with ChangeNotifier {
     }
 
     try {
-      final deptParam = _selectedDepartment == 'All Departments' ? null : _selectedDepartment;
-      final statusParam = _selectedStatus == 'All Status' ? null : _selectedStatus;
-      final searchParam = _searchQuery.trim().isEmpty ? null : _searchQuery.trim();
+      final deptParam = _selectedDepartment == 'All Departments'
+          ? null
+          : _selectedDepartment;
+      final statusParam = _selectedStatus == 'All Status'
+          ? null
+          : _selectedStatus;
+      final searchParam = _searchQuery.trim().isEmpty
+          ? null
+          : _searchQuery.trim();
 
       final res = await _apiService.fetchFaculty(
         page: _currentPage,
@@ -113,15 +131,19 @@ class FacultyProvider with ChangeNotifier {
       }
 
       _allFacultyList = res.data;
-      for (final member in _allFacultyList.where((member) =>
-          member.id == '6ab235367673467c98bb3829' ||
-          member.id == '6ab0e514c4462b7d9aa36fbf')) {
+      for (final member in _allFacultyList.where(
+        (member) =>
+            member.id == '6ab235367673467c98bb3829' ||
+            member.id == '6ab0e514c4462b7d9aa36fbf',
+      )) {
         traceFacultyObject('[FACULTY TRACE 001] PROVIDER STORED', member);
       }
       _currentPage = res.pagination.page;
       _pageSize = res.pagination.limit;
       _totalFaculty = res.pagination.total;
-      _totalPages = res.pagination.totalPages > 0 ? res.pagination.totalPages : 1;
+      _totalPages = res.pagination.totalPages > 0
+          ? res.pagination.totalPages
+          : 1;
 
       _applyLocalFilters();
       _errorMessage = null;
@@ -151,16 +173,19 @@ class FacultyProvider with ChangeNotifier {
 
   void _applyLocalFilters() {
     _facultyList = _allFacultyList.where((f) {
-      final matchesSearch = _searchQuery.trim().isEmpty ||
+      final matchesSearch =
+          _searchQuery.trim().isEmpty ||
           f.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           f.email.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           f.department.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           f.role.toLowerCase().contains(_searchQuery.toLowerCase());
 
-      final matchesDept = _selectedDepartment == 'All Departments' ||
+      final matchesDept =
+          _selectedDepartment == 'All Departments' ||
           f.department.toLowerCase() == _selectedDepartment.toLowerCase();
 
-      final matchesStatus = _selectedStatus == 'All Status' ||
+      final matchesStatus =
+          _selectedStatus == 'All Status' ||
           f.status.toLowerCase() == _selectedStatus.toLowerCase();
 
       return matchesSearch && matchesDept && matchesStatus;

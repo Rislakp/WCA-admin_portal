@@ -88,10 +88,7 @@ class _CourseSearchFilterState extends State<CourseSearchFilter> {
         onChanged: (val) => provider.searchCourses(val),
         decoration: InputDecoration(
           hintText: 'Search courses...',
-          hintStyle: const TextStyle(
-            fontSize: 15,
-            color: AppColors.textLight,
-          ),
+          hintStyle: const TextStyle(fontSize: 15, color: AppColors.textLight),
           prefixIcon: const Icon(
             Icons.search,
             size: 18,
@@ -117,10 +114,7 @@ class _CourseSearchFilterState extends State<CourseSearchFilter> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
-            borderSide: const BorderSide(
-              color: AppColors.primary,
-              width: 1.5,
-            ),
+            borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
           ),
         ),
         style: const TextStyle(fontSize: 15, color: AppColors.textPrimary),

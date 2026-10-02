@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/providers/course_management_provider.dart';
 import 'package:provider/provider.dart';
 import '../../../screen/course/course_details_screen.dart';
@@ -349,4 +349,3 @@ class CourseTableSection extends StatelessWidget {
     );
   }
 }
-

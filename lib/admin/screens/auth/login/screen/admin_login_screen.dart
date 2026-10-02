@@ -66,7 +66,6 @@ class AdminLoginScreen extends StatelessWidget {
             ),
           ),
 
-
           // Main Login Content
           Positioned.fill(
             child: TweenAnimationBuilder<double>(
@@ -85,7 +84,10 @@ class AdminLoginScreen extends StatelessWidget {
               child: const SafeArea(
                 child: Center(
                   child: SingleChildScrollView(
-                    padding: EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 24.0,
+                      vertical: 32.0,
+                    ),
                     physics: ClampingScrollPhysics(),
                     child: LoginForm(),
                   ),

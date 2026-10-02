@@ -54,10 +54,7 @@ class UnaniTestCard extends StatelessWidget {
       color: colorScheme.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: colorScheme.outlineVariant,
-          width: 1,
-        ),
+        side: BorderSide(color: colorScheme.outlineVariant, width: 1),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20.0),
@@ -85,7 +82,10 @@ class UnaniTestCard extends StatelessWidget {
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: unaniPrimaryColor,
-                    side: const BorderSide(color: unaniPrimaryColor, width: 1.2),
+                    side: const BorderSide(
+                      color: unaniPrimaryColor,
+                      width: 1.2,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -127,7 +127,10 @@ class UnaniTestCard extends StatelessWidget {
                   onPressed: onRank,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: unaniPrimaryColor,
-                    side: const BorderSide(color: unaniPrimaryColor, width: 1.5),
+                    side: const BorderSide(
+                      color: unaniPrimaryColor,
+                      width: 1.5,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -195,15 +198,13 @@ class UnaniTestCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.end,
                         children: [
                           viewButton,
-                          if (editButton != null) ...[
-                            const SizedBox(width: 8),
-                            editButton,
-                          ],
-                          const SizedBox(width: 8),
+                          if (editButton != null) editButton,
                           deleteButton,
                         ],
                       ),
@@ -274,9 +275,7 @@ class UnaniTestCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: badgeBg,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: badgeBorder,
-                      ),
+                      border: Border.all(color: badgeBorder),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,

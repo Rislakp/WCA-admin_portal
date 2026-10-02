@@ -20,9 +20,12 @@ class RichImageEditor extends StatelessWidget {
 
   // Preset sample images for quick testing by admin
   static const Map<String, String> _sampleDiagrams = {
-    "ECG Trace": "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=800&auto=format&fit=crop&q=60",
-    "Heart Anatomy": "https://images.unsplash.com/photo-1530026405186-ed1f139313f8?w=800&auto=format&fit=crop&q=60",
-    "Lab Chart": "https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&auto=format&fit=crop&q=60",
+    "ECG Trace":
+        "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=800&auto=format&fit=crop&q=60",
+    "Heart Anatomy":
+        "https://images.unsplash.com/photo-1530026405186-ed1f139313f8?w=800&auto=format&fit=crop&q=60",
+    "Lab Chart":
+        "https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&auto=format&fit=crop&q=60",
   };
 
   @override
@@ -96,10 +99,7 @@ class RichImageEditor extends StatelessWidget {
                           enabled
                               ? "Attach ECG, X-Ray, chart, or anatomical diagram"
                               : "Optional: Enable to add an image or diagram to this question",
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: labelColor,
-                          ),
+                          style: TextStyle(fontSize: 13, color: labelColor),
                         ),
                       ],
                     ),
@@ -140,12 +140,24 @@ class RichImageEditor extends StatelessWidget {
                       color: Color(0xFF1E293B),
                     ),
                     decoration: InputDecoration(
-                      hintText: "https://example.com/diagram.jpg or paste image link...",
-                      hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
-                      prefixIcon: const Icon(Icons.link_rounded, size: 18, color: Color(0xFF64748B)),
+                      hintText:
+                          "https://example.com/diagram.jpg or paste image link...",
+                      hintStyle: const TextStyle(
+                        color: Color(0xFF94A3B8),
+                        fontSize: 14,
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.link_rounded,
+                        size: 18,
+                        color: Color(0xFF64748B),
+                      ),
                       suffixIcon: currentUrl.isNotEmpty
                           ? IconButton(
-                              icon: const Icon(Icons.clear, size: 18, color: Color(0xFFEF4444)),
+                              icon: const Icon(
+                                Icons.clear,
+                                size: 18,
+                                color: Color(0xFFEF4444),
+                              ),
                               onPressed: () {
                                 urlController.clear();
                                 onUrlChanged('');
@@ -154,14 +166,20 @@ class RichImageEditor extends StatelessWidget {
                           : null,
                       filled: true,
                       fillColor: const Color(0xFFF8FAFC),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
                         borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: brandGreen, width: 1.5),
+                        borderSide: const BorderSide(
+                          color: brandGreen,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
@@ -187,8 +205,14 @@ class RichImageEditor extends StatelessWidget {
                               return Padding(
                                 padding: const EdgeInsets.only(right: 8.0),
                                 child: ActionChip(
-                                  label: Text(entry.key, style: const TextStyle(fontSize: 12)),
-                                  avatar: const Icon(Icons.add_photo_alternate_outlined, size: 14),
+                                  label: Text(
+                                    entry.key,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                  avatar: const Icon(
+                                    Icons.add_photo_alternate_outlined,
+                                    size: 14,
+                                  ),
                                   backgroundColor: const Color(0xFFF1F5F9),
                                   side: BorderSide.none,
                                   onPressed: () {
@@ -224,18 +248,28 @@ class RichImageEditor extends StatelessWidget {
                       color: Color(0xFF1E293B),
                     ),
                     decoration: InputDecoration(
-                      hintText: "e.g. Figure 1: 12-lead ECG showing ST elevations in II, III, aVF",
-                      hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
+                      hintText:
+                          "e.g. Figure 1: 12-lead ECG showing ST elevations in II, III, aVF",
+                      hintStyle: const TextStyle(
+                        color: Color(0xFF94A3B8),
+                        fontSize: 14,
+                      ),
                       filled: true,
                       fillColor: const Color(0xFFF8FAFC),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
                         borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: brandGreen, width: 1.5),
+                        borderSide: const BorderSide(
+                          color: brandGreen,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
@@ -261,11 +295,19 @@ class RichImageEditor extends StatelessWidget {
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  const Icon(Icons.broken_image_outlined, size: 36, color: Color(0xFF94A3B8)),
+                                  const Icon(
+                                    Icons.broken_image_outlined,
+                                    size: 36,
+                                    color: Color(0xFF94A3B8),
+                                  ),
                                   const SizedBox(height: 8),
                                   Text(
                                     "Could not load image from URL",
-                                    style: TextStyle(fontSize: 13, color: Colors.red.shade400, fontWeight: FontWeight.w500),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.red.shade400,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
                                 ],
                               ),

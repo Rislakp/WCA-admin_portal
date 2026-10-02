@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/question_bank/widget/model/question_model.dart';
 
 class QuestionTableRow extends StatelessWidget {
@@ -34,7 +34,9 @@ class QuestionTableRow extends StatelessWidget {
             child: Checkbox(
               value: isSelected,
               activeColor: primaryGreen,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(4),
+              ),
               onChanged: onSelectedChanged,
             ),
           ),
@@ -70,21 +72,33 @@ class QuestionTableRow extends StatelessWidget {
             flex: 2,
             child: Text(
               question.course,
-              style: const TextStyle(fontSize: 15, color: Color(0xFF172033), fontWeight: FontWeight.w500),
+              style: const TextStyle(
+                fontSize: 15,
+                color: Color(0xFF172033),
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
           Expanded(
             flex: 2,
             child: Text(
               question.subject,
-              style: const TextStyle(fontSize: 15, color: Color(0xFF172033), fontWeight: FontWeight.w500),
+              style: const TextStyle(
+                fontSize: 15,
+                color: Color(0xFF172033),
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
           Expanded(
             flex: 2,
             child: Text(
               question.module,
-              style: const TextStyle(fontSize: 15, color: Color(0xFF172033), fontWeight: FontWeight.w500),
+              style: const TextStyle(
+                fontSize: 15,
+                color: Color(0xFF172033),
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],
@@ -92,4 +106,3 @@ class QuestionTableRow extends StatelessWidget {
     );
   }
 }
-

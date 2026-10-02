@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/question_bank/mcq_builder/mcq_builder_screen.dart';
 
 class AddQuestionsScreen extends StatefulWidget {
@@ -557,4 +557,3 @@ class _AddQuestionsScreenState extends State<AddQuestionsScreen> {
     );
   }
 }
-

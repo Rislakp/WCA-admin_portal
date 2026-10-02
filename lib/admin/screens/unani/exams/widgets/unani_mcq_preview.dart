@@ -88,40 +88,52 @@ class UnaniMcqPreview extends StatelessWidget {
                             Text(
                               '${provider.durationMinutes} mins',
                               style: TextStyle(
-                                color: isDark ? const Color(0xFF94A3B8) : unaniSecondaryText,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : unaniSecondaryText,
                                 fontSize: 15,
                               ),
                             ),
                             Text(
                               '•',
                               style: TextStyle(
-                                color: isDark ? const Color(0xFF94A3B8) : unaniSecondaryText,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : unaniSecondaryText,
                               ),
                             ),
                             Text(
                               '${provider.marksPerQuestion} mark/question',
                               style: TextStyle(
-                                color: isDark ? const Color(0xFF94A3B8) : unaniSecondaryText,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : unaniSecondaryText,
                                 fontSize: 15,
                               ),
                             ),
                             Text(
                               '•',
                               style: TextStyle(
-                                color: isDark ? const Color(0xFF94A3B8) : unaniSecondaryText,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : unaniSecondaryText,
                               ),
                             ),
                             Text(
                               '-${provider.negativeMarks} negative mark',
                               style: TextStyle(
-                                color: isDark ? const Color(0xFF94A3B8) : unaniSecondaryText,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : unaniSecondaryText,
                                 fontSize: 15,
                               ),
                             ),
                             Text(
                               '•',
                               style: TextStyle(
-                                color: isDark ? const Color(0xFF94A3B8) : unaniSecondaryText,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : unaniSecondaryText,
                               ),
                             ),
                             Text(
@@ -166,7 +178,10 @@ class UnaniMcqPreview extends StatelessWidget {
                           const SizedBox(height: 12),
                           ElevatedButton.icon(
                             onPressed: provider.previousStep,
-                            icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                            icon: const Icon(
+                              Icons.arrow_back_rounded,
+                              size: 16,
+                            ),
                             label: const Text('Go back to Upload Step'),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: unaniPrimaryColor,
@@ -249,7 +264,9 @@ class UnaniMcqPreview extends StatelessWidget {
                             if (provider.title.trim().isEmpty) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('Please provide an exam title.'),
+                                  content: Text(
+                                    'Please provide an exam title.',
+                                  ),
                                   backgroundColor: unaniDangerRed,
                                 ),
                               );
@@ -267,7 +284,9 @@ class UnaniMcqPreview extends StatelessWidget {
                               return;
                             }
 
-                            final isUpdate = provider.activeExamId != null && provider.activeExamId!.isNotEmpty;
+                            final isUpdate =
+                                provider.activeExamId != null &&
+                                provider.activeExamId!.isNotEmpty;
                             try {
                               await provider.publishMockExam();
                               if (context.mounted) {
@@ -295,9 +314,13 @@ class UnaniMcqPreview extends StatelessWidget {
                               }
                             }
                           },
-                          icon: const Icon(Icons.check_circle_outline, size: 18),
+                          icon: const Icon(
+                            Icons.check_circle_outline,
+                            size: 18,
+                          ),
                           label: Text(
-                            (provider.activeExamId != null && provider.activeExamId!.isNotEmpty)
+                            (provider.activeExamId != null &&
+                                    provider.activeExamId!.isNotEmpty)
                                 ? 'Update ${provider.testTypeDisplayName}'
                                 : 'Publish ${provider.testTypeDisplayName}',
                             style: const TextStyle(fontWeight: FontWeight.w700),
@@ -372,7 +395,10 @@ class UnaniMcqPreview extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: isDark
                       ? const Color(0xFF5F0515)
@@ -407,7 +433,8 @@ class UnaniMcqPreview extends StatelessWidget {
                   size: 20,
                 ),
                 tooltip: 'Edit Question',
-                onPressed: () => _openEditDialog(context, provider, question, index),
+                onPressed: () =>
+                    _openEditDialog(context, provider, question, index),
               ),
               IconButton(
                 icon: const Icon(
@@ -446,15 +473,12 @@ class UnaniMcqPreview extends StatelessWidget {
             return Container(
               width: double.infinity,
               margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 10,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 color: isCorrect
                     ? (isDark
-                        ? unaniPrimaryColor.withValues(alpha: 0.2)
-                        : unaniLightBg)
+                          ? unaniPrimaryColor.withValues(alpha: 0.2)
+                          : unaniLightBg)
                     : theme.cardColor,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
@@ -473,8 +497,8 @@ class UnaniMcqPreview extends StatelessWidget {
                       color: isCorrect
                           ? unaniPrimaryColor
                           : (isDark
-                              ? theme.scaffoldBackgroundColor
-                              : const Color(0xFFF1F5F9)),
+                                ? theme.scaffoldBackgroundColor
+                                : const Color(0xFFF1F5F9)),
                     ),
                     child: Text(
                       String.fromCharCode(65 + optIdx),
@@ -484,7 +508,7 @@ class UnaniMcqPreview extends StatelessWidget {
                             : (theme.textTheme.bodyMedium?.color?.withValues(
                                     alpha: 0.8,
                                   ) ??
-                                unaniSecondaryText),
+                                  unaniSecondaryText),
                         fontWeight: FontWeight.w700,
                         fontSize: 14,
                       ),
@@ -497,8 +521,8 @@ class UnaniMcqPreview extends StatelessWidget {
                       style: TextStyle(
                         color: isCorrect
                             ? (isDark
-                                ? const Color(0xFF90CAF9)
-                                : unaniPrimaryColor)
+                                  ? const Color(0xFF90CAF9)
+                                  : unaniPrimaryColor)
                             : theme.colorScheme.onSurface,
                         fontWeight: isCorrect
                             ? FontWeight.w600
@@ -596,10 +620,7 @@ class UnaniMcqPreview extends StatelessWidget {
     );
   }
 
-  Widget _buildQuestionImage({
-    Uint8List? bytes,
-    String? url,
-  }) {
+  Widget _buildQuestionImage({Uint8List? bytes, String? url}) {
     if (bytes != null && bytes.isNotEmpty) {
       return Image.memory(
         bytes,
@@ -639,11 +660,10 @@ class UnaniMcqPreview extends StatelessWidget {
             child: Text(
               'Cancel',
               style: TextStyle(
-                color: Theme.of(dialogCtx)
-                        .textTheme
-                        .bodyMedium
-                        ?.color
-                        ?.withValues(alpha: 0.7) ??
+                color:
+                    Theme.of(
+                      dialogCtx,
+                    ).textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ??
                     unaniSecondaryText,
               ),
             ),
@@ -690,7 +710,9 @@ class UnaniMcqPreview extends StatelessWidget {
     int index,
   ) {
     final qController = TextEditingController(text: question.question);
-    final explController = TextEditingController(text: question.explanation ?? '');
+    final explController = TextEditingController(
+      text: question.explanation ?? '',
+    );
     final optControllers = question.options
         .map((opt) => TextEditingController(text: opt))
         .toList();
@@ -709,7 +731,9 @@ class UnaniMcqPreview extends StatelessWidget {
           final theme = Theme.of(ctx);
           return Dialog(
             backgroundColor: theme.cardColor,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Container(
               width: 580,
               padding: const EdgeInsets.all(22),
@@ -728,7 +752,8 @@ class UnaniMcqPreview extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     if (currentImageBytes != null ||
-                        (currentImageUrl != null && currentImageUrl!.isNotEmpty)) ...[
+                        (currentImageUrl != null &&
+                            currentImageUrl!.isNotEmpty)) ...[
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
                         child: _buildQuestionImage(
@@ -744,7 +769,12 @@ class UnaniMcqPreview extends StatelessWidget {
                           onPressed: () async {
                             final result = await FilePicker.platform.pickFiles(
                               type: FileType.custom,
-                              allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
+                              allowedExtensions: const [
+                                'png',
+                                'jpg',
+                                'jpeg',
+                                'webp',
+                              ],
                               withData: true,
                             );
                             if (result != null && result.files.isNotEmpty) {
@@ -758,13 +788,15 @@ class UnaniMcqPreview extends StatelessWidget {
                           icon: const Icon(Icons.image_outlined, size: 16),
                           label: Text(
                             (currentImageBytes == null &&
-                                    (currentImageUrl == null || currentImageUrl!.isEmpty))
+                                    (currentImageUrl == null ||
+                                        currentImageUrl!.isEmpty))
                                 ? 'Add Question Image'
                                 : 'Change Image',
                           ),
                         ),
                         if (currentImageBytes != null ||
-                            (currentImageUrl != null && currentImageUrl!.isNotEmpty)) ...[
+                            (currentImageUrl != null &&
+                                currentImageUrl!.isNotEmpty)) ...[
                           const SizedBox(width: 8),
                           TextButton.icon(
                             onPressed: () {
@@ -774,8 +806,15 @@ class UnaniMcqPreview extends StatelessWidget {
                                 pickedImage = null;
                               });
                             },
-                            icon: const Icon(Icons.close, size: 16, color: unaniDangerRed),
-                            label: const Text('Remove Image', style: TextStyle(color: unaniDangerRed)),
+                            icon: const Icon(
+                              Icons.close,
+                              size: 16,
+                              color: unaniDangerRed,
+                            ),
+                            label: const Text(
+                              'Remove Image',
+                              style: TextStyle(color: unaniDangerRed),
+                            ),
                           ),
                         ],
                       ],
@@ -802,7 +841,8 @@ class UnaniMcqPreview extends StatelessWidget {
                         child: Row(
                           children: [
                             InkWell(
-                              onTap: () => setModalState(() => selectedCorrect = i),
+                              onTap: () =>
+                                  setModalState(() => selectedCorrect = i),
                               child: Padding(
                                 padding: const EdgeInsets.all(4.0),
                                 child: Icon(
@@ -819,13 +859,16 @@ class UnaniMcqPreview extends StatelessWidget {
                             const SizedBox(width: 4),
                             Text(
                               '${String.fromCharCode(65 + i)}: ',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                             Expanded(
                               child: TextField(
                                 controller: ctrl,
                                 decoration: InputDecoration(
-                                  hintText: 'Option ${String.fromCharCode(65 + i)}',
+                                  hintText:
+                                      'Option ${String.fromCharCode(65 + i)}',
                                   isDense: true,
                                 ),
                               ),
@@ -855,7 +898,9 @@ class UnaniMcqPreview extends StatelessWidget {
                           onPressed: () async {
                             final updatedQ = question.copyWith(
                               question: qController.text.trim(),
-                              options: optControllers.map((c) => c.text.trim()).toList(),
+                              options: optControllers
+                                  .map((c) => c.text.trim())
+                                  .toList(),
                               correctAnswer: selectedCorrect,
                               explanation: explController.text.trim().isNotEmpty
                                   ? explController.text.trim()
@@ -872,7 +917,9 @@ class UnaniMcqPreview extends StatelessWidget {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('Question updated successfully!'),
+                                    content: Text(
+                                      'Question updated successfully!',
+                                    ),
                                     backgroundColor: unaniSuccessGreen,
                                   ),
                                 );
@@ -881,7 +928,9 @@ class UnaniMcqPreview extends StatelessWidget {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text('Failed to update question: $e'),
+                                    content: Text(
+                                      'Failed to update question: $e',
+                                    ),
                                     backgroundColor: unaniDangerRed,
                                   ),
                                 );

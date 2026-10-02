@@ -139,8 +139,8 @@ class CourseCard extends StatelessWidget {
         ? course.title.trim()
         : 'demo course';
     final rawInstructor = course.instructor.trim();
-    final bool showInstructor = rawInstructor.isNotEmpty &&
-        rawInstructor.toLowerCase() != 'unknown';
+    final bool showInstructor =
+        rawInstructor.isNotEmpty && rawInstructor.toLowerCase() != 'unknown';
     final displayDuration = course.duration.trim().isNotEmpty
         ? course.duration.trim()
         : '~10 Months';
@@ -200,8 +200,11 @@ class CourseCard extends StatelessWidget {
                   child: InkWell(
                     onTap: () async {
                       try {
-                        final updated = await context.read<CourseProvider>().toggleCourseStatus(course);
-                        final isLive = updated.status.toLowerCase() == 'published';
+                        final updated = await context
+                            .read<CourseProvider>()
+                            .toggleCourseStatus(course);
+                        final isLive =
+                            updated.status.toLowerCase() == 'published';
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
@@ -210,7 +213,9 @@ class CourseCard extends StatelessWidget {
                                     ? 'Course "${course.title}" is now Published (visible on Student Portal)!'
                                     : 'Course "${course.title}" moved to Draft (hidden from students).',
                               ),
-                              backgroundColor: isLive ? Colors.green.shade700 : const Color(0xFF1E293B),
+                              backgroundColor: isLive
+                                  ? Colors.green.shade700
+                                  : const Color(0xFF1E293B),
                               behavior: SnackBarBehavior.floating,
                               duration: const Duration(seconds: 2),
                             ),

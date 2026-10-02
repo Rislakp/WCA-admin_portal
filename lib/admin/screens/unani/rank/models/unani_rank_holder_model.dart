@@ -55,22 +55,32 @@ class UnaniRankHolderModel {
       return DateTime.tryParse(val.toString());
     }
 
-    final rawImage = json['profileImage'] ?? json['profile_image'] ?? json['avatarUrl'] ?? json['avatar'];
+    final rawImage =
+        json['profileImage'] ??
+        json['profile_image'] ??
+        json['avatarUrl'] ??
+        json['avatar'];
     String? imgStr = rawImage?.toString();
     if (imgStr != null && imgStr.trim().isEmpty) imgStr = null;
 
     return UnaniRankHolderModel(
       id: (json['_id'] ?? json['id'] ?? '').toString(),
-      name: (json['name'] ?? json['studentName'] ?? json['title'] ?? '').toString(),
-      examName: (json['examName'] ?? json['exam_name'] ?? json['exam'] ?? '').toString(),
-      rankLabel: (json['rankLabel'] ?? json['rank_label'] ?? json['rank'] ?? '').toString(),
+      name: (json['name'] ?? json['studentName'] ?? json['title'] ?? '')
+          .toString(),
+      examName: (json['examName'] ?? json['exam_name'] ?? json['exam'] ?? '')
+          .toString(),
+      rankLabel: (json['rankLabel'] ?? json['rank_label'] ?? json['rank'] ?? '')
+          .toString(),
       year: parseInt(json['year'], DateTime.now().year),
       category: (json['category'] ?? json['cat'] ?? '').toString(),
       score: parseDouble(json['score']),
       percentage: parseDouble(json['percentage']),
       profileImage: imgStr,
       description: json['description']?.toString(),
-      displayOrder: parseInt(json['displayOrder'] ?? json['display_order'] ?? json['order'], 1),
+      displayOrder: parseInt(
+        json['displayOrder'] ?? json['display_order'] ?? json['order'],
+        1,
+      ),
       isActive: json['isActive'] ?? json['is_active'] ?? json['active'] ?? true,
       courseId: (json['courseId'] ?? json['course_id'] ?? 'unani').toString(),
       createdAt: parseDate(json['createdAt']),
@@ -124,7 +134,9 @@ class UnaniRankHolderModel {
       category: category ?? this.category,
       score: clearScore ? null : (score ?? this.score),
       percentage: clearPercentage ? null : (percentage ?? this.percentage),
-      profileImage: clearProfileImage ? null : (profileImage ?? this.profileImage),
+      profileImage: clearProfileImage
+          ? null
+          : (profileImage ?? this.profileImage),
       description: description ?? this.description,
       displayOrder: displayOrder ?? this.displayOrder,
       isActive: isActive ?? this.isActive,

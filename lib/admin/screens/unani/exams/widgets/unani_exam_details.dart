@@ -42,9 +42,7 @@ class UnaniExamDetails extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF5F0515)
-                          : unaniLightBg,
+                      color: isDark ? const Color(0xFF5F0515) : unaniLightBg,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: unaniPrimaryColor.withValues(alpha: 0.2),
@@ -97,7 +95,8 @@ class UnaniExamDetails extends StatelessWidget {
                         _input(
                           context,
                           label: 'Exam Title',
-                          hintText: 'e.g. Kulliyat & Mizaj Grand Mock Exam 2026',
+                          hintText:
+                              'e.g. Kulliyat & Mizaj Grand Mock Exam 2026',
                           initialValue: provider.title,
                           onChanged: provider.setTitle,
                         ),
@@ -154,12 +153,12 @@ class UnaniExamDetails extends StatelessWidget {
                                 child: _input(
                                   context,
                                   label: 'Marks per Question',
-                                  initialValue:
-                                      provider.marksPerQuestion.toString(),
+                                  initialValue: provider.marksPerQuestion
+                                      .toString(),
                                   keyboardType:
                                       const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
+                                        decimal: true,
+                                      ),
                                   onChanged: (val) {
                                     provider.setMarks(
                                       double.tryParse(val) ?? 4.0,
@@ -172,12 +171,12 @@ class UnaniExamDetails extends StatelessWidget {
                                 child: _input(
                                   context,
                                   label: 'Negative Marks',
-                                  initialValue:
-                                      provider.negativeMarks.toString(),
+                                  initialValue: provider.negativeMarks
+                                      .toString(),
                                   keyboardType:
                                       const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
+                                        decimal: true,
+                                      ),
                                   onChanged: (val) {
                                     provider.setNegativeMarks(
                                       double.tryParse(val) ?? 1.0,
@@ -190,8 +189,8 @@ class UnaniExamDetails extends StatelessWidget {
                                 child: _input(
                                   context,
                                   label: 'Duration (Minutes)',
-                                  initialValue:
-                                      provider.durationMinutes.toString(),
+                                  initialValue: provider.durationMinutes
+                                      .toString(),
                                   keyboardType: TextInputType.number,
                                   onChanged: (val) {
                                     provider.setDuration(
@@ -205,12 +204,20 @@ class UnaniExamDetails extends StatelessWidget {
                         ],
                         const SizedBox(height: 18),
                         DropdownButtonFormField<String>(
-                          initialValue: (provider.status == 'Draft' || provider.status == 'draft')
+                          initialValue:
+                              (provider.status == 'Draft' ||
+                                  provider.status == 'draft')
                               ? 'Draft'
                               : 'Published',
                           items: const [
-                            DropdownMenuItem(value: 'Published', child: Text('Published')),
-                            DropdownMenuItem(value: 'Draft', child: Text('Draft')),
+                            DropdownMenuItem(
+                              value: 'Published',
+                              child: Text('Published'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'Draft',
+                              child: Text('Draft'),
+                            ),
                           ],
                           onChanged: (val) {
                             if (val != null) provider.setStatus(val);
@@ -221,15 +228,22 @@ class UnaniExamDetails extends StatelessWidget {
                             fillColor: Theme.of(context).cardColor,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                              borderSide: BorderSide(
+                                color: Theme.of(context).dividerColor,
+                              ),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                              borderSide: BorderSide(
+                                color: Theme.of(context).dividerColor,
+                              ),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: unaniPrimaryColor, width: 1.5),
+                              borderSide: const BorderSide(
+                                color: unaniPrimaryColor,
+                                width: 1.5,
+                              ),
                             ),
                           ),
                         ),
@@ -275,7 +289,9 @@ class UnaniExamDetails extends StatelessWidget {
                       if (provider.marksPerQuestion <= 0) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Marks per question must be greater than 0.'),
+                            content: Text(
+                              'Marks per question must be greater than 0.',
+                            ),
                             backgroundColor: unaniDangerRed,
                           ),
                         );
@@ -284,7 +300,9 @@ class UnaniExamDetails extends StatelessWidget {
                       if (provider.durationMinutes <= 0) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Duration must be greater than 0 minutes.'),
+                            content: Text(
+                              'Duration must be greater than 0 minutes.',
+                            ),
                             backgroundColor: unaniDangerRed,
                           ),
                         );

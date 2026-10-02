@@ -171,10 +171,8 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
   void _openViewDialog(UnaniTestHistoryItem test) {
     showDialog(
       context: context,
-      builder: (_) => UnaniViewTestDialog(
-        test: test,
-        onEdit: () => _editTest(test),
-      ),
+      builder: (_) =>
+          UnaniViewTestDialog(test: test, onEdit: () => _editTest(test)),
     );
   }
 
@@ -456,8 +454,11 @@ class _UnaniTestHistoryScreenState extends State<UnaniTestHistoryScreen> {
         color: theme.cardColor,
         border: Border(top: BorderSide(color: theme.dividerColor)),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        runSpacing: 12,
         children: [
           Text(
             'Showing page $_currentPage of $totalPages ($_totalCount tests total)',

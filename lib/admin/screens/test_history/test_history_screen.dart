@@ -45,9 +45,11 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
     if (_searchQuery.isNotEmpty) {
       final q = _searchQuery.toLowerCase();
       list = list
-          .where((e) =>
-              e.title.toLowerCase().contains(q) ||
-              e.id.toLowerCase().contains(q))
+          .where(
+            (e) =>
+                e.title.toLowerCase().contains(q) ||
+                e.id.toLowerCase().contains(q),
+          )
           .toList();
     }
     return list;
@@ -140,10 +142,8 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
   void _openViewDialog(ExamSummaryModel exam) {
     showDialog(
       context: context,
-      builder: (_) => _AcademicViewTestDialog(
-        exam: exam,
-        examService: _examService,
-      ),
+      builder: (_) =>
+          _AcademicViewTestDialog(exam: exam, examService: _examService),
     );
   }
 
@@ -173,8 +173,8 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
             child: _isLoading
                 ? _buildLoadingState()
                 : _errorMessage != null
-                    ? _buildErrorState(theme, colorScheme)
-                    : _buildContent(theme, colorScheme),
+                ? _buildErrorState(theme, colorScheme)
+                : _buildContent(theme, colorScheme),
           ),
         ],
       ),
@@ -190,21 +190,27 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
         onChanged: _onSearchChanged,
         decoration: InputDecoration(
           hintText: 'Search test title or ID...',
-          prefixIcon:
-              const Icon(Icons.search_rounded, color: Color(0xFF64748B)),
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            color: Color(0xFF64748B),
+          ),
           suffixIcon: _searchController.text.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.clear_rounded, size: 18),
                   onPressed: () {
                     _searchController.clear();
-                    setState(() { _searchQuery = ''; });
+                    setState(() {
+                      _searchQuery = '';
+                    });
                   },
                 )
               : null,
           filled: true,
           fillColor: theme.scaffoldBackgroundColor,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 12,
+          ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide(color: theme.dividerColor),
@@ -215,8 +221,7 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide:
-                BorderSide(color: colorScheme.primary, width: 1.5),
+            borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
           ),
         ),
       ),
@@ -262,7 +267,9 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
                     const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: isSelected
                             ? Colors.white.withValues(alpha: 0.25)
@@ -324,9 +331,15 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
     if (filtered.isEmpty) {
       final isSearch = _searchQuery.isNotEmpty;
       return _buildEmptyState(
-        icon: isSearch ? Icons.search_off_rounded : Icons.filter_list_off_rounded,
-        title: isSearch ? 'No results for "$_searchQuery"' : 'No $_selectedFilter found',
-        subtitle: isSearch ? 'No tests match your search query.' : 'No exams match the selected filter.',
+        icon: isSearch
+            ? Icons.search_off_rounded
+            : Icons.filter_list_off_rounded,
+        title: isSearch
+            ? 'No results for "$_searchQuery"'
+            : 'No $_selectedFilter found',
+        subtitle: isSearch
+            ? 'No tests match your search query.'
+            : 'No exams match the selected filter.',
         actionLabel: isSearch ? 'Clear Search' : 'Show All Tests',
         onAction: () {
           if (isSearch) {
@@ -405,9 +418,23 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
           children: [
             Icon(Icons.cloud_off_rounded, size: 56, color: colorScheme.error),
             const SizedBox(height: 16),
-            Text('Failed to load test history', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: colorScheme.onSurface)),
+            Text(
+              'Failed to load test history',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+              ),
+            ),
             const SizedBox(height: 8),
-            Text(_errorMessage ?? 'An error occurred while fetching tests.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: colorScheme.onSurfaceVariant)),
+            Text(
+              _errorMessage ?? 'An error occurred while fetching tests.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 20),
             ElevatedButton.icon(
               onPressed: _loadExams,
@@ -416,8 +443,13 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: colorScheme.primary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
             ),
           ],
@@ -443,9 +475,22 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
           children: [
             Icon(icon, size: 56, color: colorScheme.onSurfaceVariant),
             const SizedBox(height: 16),
-            Text(title, style: theme.textTheme.titleMedium?.copyWith(color: colorScheme.onSurface, fontWeight: FontWeight.w600), textAlign: TextAlign.center),
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: colorScheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 8),
-            Text(subtitle, style: theme.textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant), textAlign: TextAlign.center),
+            Text(
+              subtitle,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 16),
             ActionChip(label: Text(actionLabel), onPressed: onAction),
           ],
@@ -464,7 +509,11 @@ class _AcademicTestCard extends StatelessWidget {
   final VoidCallback onView;
   final VoidCallback onDelete;
 
-  const _AcademicTestCard({required this.exam, required this.onView, required this.onDelete});
+  const _AcademicTestCard({
+    required this.exam,
+    required this.onView,
+    required this.onDelete,
+  });
 
   String _formatDate(DateTime? dt) {
     if (dt != null) return DateFormat('MMM dd, yyyy').format(dt);
@@ -486,7 +535,9 @@ class _AcademicTestCard extends StatelessWidget {
         ? colorScheme.primaryContainer.withValues(alpha: 0.4)
         : colorScheme.primary.withValues(alpha: 0.08);
     final badgeBorder = colorScheme.primary.withValues(alpha: 0.25);
-    final badgeTextColor = isDark ? colorScheme.primaryContainer : colorScheme.primary;
+    final badgeTextColor = isDark
+        ? colorScheme.primaryContainer
+        : colorScheme.primary;
 
     return Card(
       elevation: 0,
@@ -500,44 +551,103 @@ class _AcademicTestCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            LayoutBuilder(builder: (context, constraints) {
-              final bool isNarrow = constraints.maxWidth < 540;
-              final viewButton = OutlinedButton.icon(
-                onPressed: onView,
-                icon: Icon(Icons.visibility_outlined, size: 16, color: colorScheme.primary),
-                label: Text('View', style: TextStyle(color: colorScheme.primary, fontWeight: FontWeight.w600)),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colorScheme.primary,
-                  side: BorderSide(color: colorScheme.primary, width: 1.2),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                ),
-              );
-              final deleteButton = OutlinedButton.icon(
-                onPressed: onDelete,
-                icon: Icon(Icons.delete_outline_rounded, size: 16, color: colorScheme.error),
-                label: Text('Delete', style: TextStyle(color: colorScheme.error, fontWeight: FontWeight.w600)),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colorScheme.error,
-                  side: BorderSide(color: colorScheme.error, width: 1.2),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                ),
-              );
-              final actionRow = Row(mainAxisSize: MainAxisSize.min, children: [viewButton, const SizedBox(width: 8), deleteButton]);
-              if (isNarrow) {
-                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: theme.textTheme.titleMedium?.copyWith(color: colorScheme.onSurface, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 12),
-                  actionRow,
-                ]);
-              }
-              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: Text(title, style: theme.textTheme.titleMedium?.copyWith(color: colorScheme.onSurface, fontWeight: FontWeight.w700))),
-                const SizedBox(width: 16),
-                actionRow,
-              ]);
-            }),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final bool isNarrow = constraints.maxWidth < 540;
+                final viewButton = OutlinedButton.icon(
+                  onPressed: onView,
+                  icon: Icon(
+                    Icons.visibility_outlined,
+                    size: 16,
+                    color: colorScheme.primary,
+                  ),
+                  label: Text(
+                    'View',
+                    style: TextStyle(
+                      color: colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colorScheme.primary,
+                    side: BorderSide(color: colorScheme.primary, width: 1.2),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                  ),
+                );
+                final deleteButton = OutlinedButton.icon(
+                  onPressed: onDelete,
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    size: 16,
+                    color: colorScheme.error,
+                  ),
+                  label: Text(
+                    'Delete',
+                    style: TextStyle(
+                      color: colorScheme.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colorScheme.error,
+                    side: BorderSide(color: colorScheme.error, width: 1.2),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                  ),
+                );
+                final actionRow = Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    viewButton,
+                    const SizedBox(width: 8),
+                    deleteButton,
+                  ],
+                );
+                if (isNarrow) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      actionRow,
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    actionRow,
+                  ],
+                );
+              },
+            ),
             const SizedBox(height: 14),
             Wrap(
               spacing: 8,
@@ -545,74 +655,218 @@ class _AcademicTestCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(20), border: Border.all(color: badgeBorder)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(isCourseTest ? Icons.menu_book_rounded : Icons.school_rounded, size: 15, color: badgeTextColor),
-                    const SizedBox(width: 6),
-                    Text(displayType, style: theme.textTheme.labelMedium?.copyWith(color: badgeTextColor, fontWeight: FontWeight.w700)),
-                  ]),
-                ),
-                if (isCourseTest && exam.courseName != null && exam.courseName!.trim().isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(20), border: Border.all(color: theme.dividerColor)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.folder_outlined, size: 15, color: Color(0xFF64748B)),
-                      const SizedBox(width: 6),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 180),
-                        child: Text(exam.courseName!.trim(), overflow: TextOverflow.ellipsis, style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badgeBg,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: badgeBorder),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isCourseTest
+                            ? Icons.menu_book_rounded
+                            : Icons.school_rounded,
+                        size: 15,
+                        color: badgeTextColor,
                       ),
-                    ]),
+                      const SizedBox(width: 6),
+                      Text(
+                        displayType,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: badgeTextColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (isCourseTest &&
+                    exam.courseName != null &&
+                    exam.courseName!.trim().isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: theme.dividerColor),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.folder_outlined,
+                          size: 15,
+                          color: Color(0xFF64748B),
+                        ),
+                        const SizedBox(width: 6),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 180),
+                          child: Text(
+                            exam.courseName!.trim(),
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: colorScheme.primaryContainer, borderRadius: BorderRadius.circular(20), border: Border.all(color: colorScheme.primary.withValues(alpha: 0.2))),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.quiz_outlined, size: 15, color: colorScheme.onPrimaryContainer),
-                    const SizedBox(width: 6),
-                    Text('Total Questions: ${exam.totalQuestions}', style: theme.textTheme.labelMedium?.copyWith(color: colorScheme.onPrimaryContainer, fontWeight: FontWeight.w700)),
-                  ]),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: colorScheme.primary.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.quiz_outlined,
+                        size: 15,
+                        color: colorScheme.onPrimaryContainer,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Total Questions: ${exam.totalQuestions}',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colorScheme.onPrimaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 if (exam.durationMinutes > 0)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(color: colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(20)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.timer_outlined, size: 14, color: colorScheme.onSurfaceVariant),
-                      const SizedBox(width: 4),
-                      Text('${exam.durationMinutes} mins', style: theme.textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant, fontWeight: FontWeight.w500)),
-                    ]),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.timer_outlined,
+                          size: 14,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${exam.durationMinutes} mins',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 if (exam.marksPerQuestion > 0)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(color: colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(20)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.grade_outlined, size: 14, color: colorScheme.onSurfaceVariant),
-                      const SizedBox(width: 4),
-                      Text('${exam.marksPerQuestion} marks/Q', style: theme.textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant, fontWeight: FontWeight.w500)),
-                    ]),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.grade_outlined,
+                          size: 14,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${exam.marksPerQuestion} marks/Q',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(color: colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(20)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.people_alt_outlined, size: 14, color: colorScheme.onSurfaceVariant),
-                    const SizedBox(width: 4),
-                    Text('Attended: ${exam.studentsAttended}', style: theme.textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant, fontWeight: FontWeight.w500)),
-                  ]),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.people_alt_outlined,
+                        size: 14,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Attended: ${exam.studentsAttended}',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 if (dateString != 'N/A')
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(color: colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(20)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.calendar_today_outlined, size: 13, color: colorScheme.onSurfaceVariant),
-                      const SizedBox(width: 4),
-                      Text(dateString, style: theme.textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant, fontWeight: FontWeight.w500)),
-                    ]),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.calendar_today_outlined,
+                          size: 13,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          dateString,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
               ],
             ),
@@ -632,10 +886,14 @@ class _AcademicViewTestDialog extends StatefulWidget {
   final ExamSummaryModel exam;
   final ExamService examService;
 
-  const _AcademicViewTestDialog({required this.exam, required this.examService});
+  const _AcademicViewTestDialog({
+    required this.exam,
+    required this.examService,
+  });
 
   @override
-  State<_AcademicViewTestDialog> createState() => _AcademicViewTestDialogState();
+  State<_AcademicViewTestDialog> createState() =>
+      _AcademicViewTestDialogState();
 }
 
 class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
@@ -651,12 +909,25 @@ class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
 
   Future<void> _loadDetails() async {
     if (!mounted) return;
-    setState(() { _isLoading = true; _errorMessage = null; });
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
     try {
-      final detail = await widget.examService.getExamDetailsById(widget.exam.id);
-      if (mounted) setState(() { _detail = detail; _isLoading = false; });
+      final detail = await widget.examService.getExamDetailsById(
+        widget.exam.id,
+      );
+      if (mounted)
+        setState(() {
+          _detail = detail;
+          _isLoading = false;
+        });
     } catch (e) {
-      if (mounted) setState(() { _errorMessage = e.toString(); _isLoading = false; });
+      if (mounted)
+        setState(() {
+          _errorMessage = e.toString();
+          _isLoading = false;
+        });
     }
   }
 
@@ -678,8 +949,12 @@ class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
       backgroundColor: colorScheme.surface,
       surfaceTintColor: Colors.transparent,
       child: Container(
-        width: MediaQuery.of(context).size.width < 680 ? MediaQuery.of(context).size.width * 0.9 : 620,
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
+        width: MediaQuery.of(context).size.width < 680
+            ? MediaQuery.of(context).size.width * 0.9
+            : 620,
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.85,
+        ),
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -690,22 +965,48 @@ class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: isDark ? colorScheme.primaryContainer.withValues(alpha: 0.4) : colorScheme.primary.withValues(alpha: 0.1),
+                    color: isDark
+                        ? colorScheme.primaryContainer.withValues(alpha: 0.4)
+                        : colorScheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(Icons.assignment_outlined, color: colorScheme.primary, size: 22),
+                  child: Icon(
+                    Icons.assignment_outlined,
+                    color: colorScheme.primary,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(detail?.title ?? (examItem.title.isNotEmpty ? examItem.title : 'Untitled Exam'),
-                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: colorScheme.onSurface),
-                        maxLines: 2, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 2),
-                    Text('ID: ${examItem.id}', style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant)),
-                  ]),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        detail?.title ??
+                            (examItem.title.isNotEmpty
+                                ? examItem.title
+                                : 'Untitled Exam'),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'ID: ${examItem.id}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close, size: 20)),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close, size: 20),
+                ),
               ],
             ),
             const SizedBox(height: 16),
@@ -715,61 +1016,164 @@ class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
               child: _isLoading
                   ? const AdminCardListShimmer(itemCount: 4)
                   : _errorMessage != null
-                      ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.error_outline_rounded, size: 40, color: colorScheme.error),
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.error_outline_rounded,
+                            size: 40,
+                            color: colorScheme.error,
+                          ),
                           const SizedBox(height: 12),
-                          Text('Unable to load test details.', textAlign: TextAlign.center, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: colorScheme.error)),
+                          Text(
+                            'Unable to load test details.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.error,
+                            ),
+                          ),
                           const SizedBox(height: 6),
-                          Text(_errorMessage!, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant)),
+                          Text(
+                            _errorMessage!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
                           const SizedBox(height: 14),
-                          ElevatedButton.icon(onPressed: _loadDetails, icon: const Icon(Icons.refresh, size: 16), label: const Text('Retry'),
-                            style: ElevatedButton.styleFrom(backgroundColor: colorScheme.primary, foregroundColor: Colors.white)),
-                        ]))
-                      : SingleChildScrollView(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          ElevatedButton.icon(
+                            onPressed: _loadDetails,
+                            icon: const Icon(Icons.refresh, size: 16),
+                            label: const Text('Retry'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: colorScheme.primary,
+                              foregroundColor: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 16,
+                            runSpacing: 16,
                             children: [
-                              Wrap(spacing: 16, runSpacing: 16, children: [
-                                _infoTile(theme, colorScheme, 'Exam Type',
-                                    (detail?.isCourseTest ?? examItem.isCourseTest) ? 'Course Test' : 'Grand Mock Test',
-                                    Icons.school_rounded),
-                                if ((detail?.isCourseTest ?? examItem.isCourseTest) && (detail?.displayCourseName ?? examItem.courseName) != null)
-                                  _infoTile(theme, colorScheme, 'Course',
-                                      detail?.displayCourseName ?? examItem.courseName ?? '', Icons.folder_outlined),
-                                if ((detail?.isCourseTest ?? examItem.isCourseTest) && detail?.displayModuleName != null)
-                                  _infoTile(theme, colorScheme, 'Module', detail!.displayModuleName!, Icons.view_module_outlined),
-                                _infoTile(theme, colorScheme, 'Total Questions',
-                                    '${detail?.totalQuestions ?? examItem.totalQuestions}', Icons.quiz_outlined),
-                                if ((detail?.durationMinutes ?? examItem.durationMinutes) > 0)
-                                  _infoTile(theme, colorScheme, 'Duration',
-                                      '${detail?.durationMinutes ?? examItem.durationMinutes} mins', Icons.timer_outlined),
-                                if ((detail?.marksPerQuestion ?? examItem.marksPerQuestion) > 0)
-                                  _infoTile(theme, colorScheme, 'Marks / Question',
-                                      '${detail?.marksPerQuestion ?? examItem.marksPerQuestion} marks', Icons.grade_outlined),
-                                _infoTile(theme, colorScheme, 'Students Attended',
-                                    '${examItem.studentsAttended}', Icons.people_alt_outlined),
-                                _infoTile(theme, colorScheme, 'Date Created',
-                                    _formatDate(detail?.createdAt ?? examItem.createdAt), Icons.calendar_today_outlined),
-                              ]),
-                              const SizedBox(height: 24),
-                              if (detail != null && detail.questions.isNotEmpty) ...[
-                                Text('Questions (${detail.questions.length})',
-                                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold, color: colorScheme.primary)),
-                                const SizedBox(height: 12),
-                                ListView.separated(
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  itemCount: detail.questions.length,
-                                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                                  itemBuilder: (context, index) {
-                                    final q = detail.questions[index];
-                                    return _buildQuestionTile(context, q, index, colorScheme, theme);
-                                  },
+                              _infoTile(
+                                theme,
+                                colorScheme,
+                                'Exam Type',
+                                (detail?.isCourseTest ?? examItem.isCourseTest)
+                                    ? 'Course Test'
+                                    : 'Grand Mock Test',
+                                Icons.school_rounded,
+                              ),
+                              if ((detail?.isCourseTest ??
+                                      examItem.isCourseTest) &&
+                                  (detail?.displayCourseName ??
+                                          examItem.courseName) !=
+                                      null)
+                                _infoTile(
+                                  theme,
+                                  colorScheme,
+                                  'Course',
+                                  detail?.displayCourseName ??
+                                      examItem.courseName ??
+                                      '',
+                                  Icons.folder_outlined,
                                 ),
-                              ],
+                              if ((detail?.isCourseTest ??
+                                      examItem.isCourseTest) &&
+                                  detail?.displayModuleName != null)
+                                _infoTile(
+                                  theme,
+                                  colorScheme,
+                                  'Module',
+                                  detail!.displayModuleName!,
+                                  Icons.view_module_outlined,
+                                ),
+                              _infoTile(
+                                theme,
+                                colorScheme,
+                                'Total Questions',
+                                '${detail?.totalQuestions ?? examItem.totalQuestions}',
+                                Icons.quiz_outlined,
+                              ),
+                              if ((detail?.durationMinutes ??
+                                      examItem.durationMinutes) >
+                                  0)
+                                _infoTile(
+                                  theme,
+                                  colorScheme,
+                                  'Duration',
+                                  '${detail?.durationMinutes ?? examItem.durationMinutes} mins',
+                                  Icons.timer_outlined,
+                                ),
+                              if ((detail?.marksPerQuestion ??
+                                      examItem.marksPerQuestion) >
+                                  0)
+                                _infoTile(
+                                  theme,
+                                  colorScheme,
+                                  'Marks / Question',
+                                  '${detail?.marksPerQuestion ?? examItem.marksPerQuestion} marks',
+                                  Icons.grade_outlined,
+                                ),
+                              _infoTile(
+                                theme,
+                                colorScheme,
+                                'Students Attended',
+                                '${examItem.studentsAttended}',
+                                Icons.people_alt_outlined,
+                              ),
+                              _infoTile(
+                                theme,
+                                colorScheme,
+                                'Date Created',
+                                _formatDate(
+                                  detail?.createdAt ?? examItem.createdAt,
+                                ),
+                                Icons.calendar_today_outlined,
+                              ),
                             ],
                           ),
-                        ),
+                          const SizedBox(height: 24),
+                          if (detail != null &&
+                              detail.questions.isNotEmpty) ...[
+                            Text(
+                              'Questions (${detail.questions.length})',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            ListView.separated(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              itemCount: detail.questions.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 12),
+                              itemBuilder: (context, index) {
+                                final q = detail.questions[index];
+                                return _buildQuestionTile(
+                                  context,
+                                  q,
+                                  index,
+                                  colorScheme,
+                                  theme,
+                                );
+                              },
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
             ),
             const SizedBox(height: 16),
             Row(
@@ -778,11 +1182,20 @@ class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
                 ElevatedButton(
                   onPressed: () => Navigator.of(context).pop(),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: colorScheme.primary, foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    backgroundColor: colorScheme.primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
                   ),
-                  child: const Text('Close', style: TextStyle(fontWeight: FontWeight.bold)),
+                  child: const Text(
+                    'Close',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 ),
               ],
             ),
@@ -792,84 +1205,155 @@ class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
     );
   }
 
-  Widget _infoTile(ThemeData theme, ColorScheme colorScheme, String label, String value, IconData icon) {
+  Widget _infoTile(
+    ThemeData theme,
+    ColorScheme colorScheme,
+    String label,
+    String value,
+    IconData icon,
+  ) {
     return SizedBox(
       width: 250,
-      child: Row(children: [
-        Icon(icon, size: 18, color: colorScheme.primary),
-        const SizedBox(width: 8),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant)),
-          Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
-        ])),
-      ]),
-    );
-  }
-
-  Widget _buildQuestionTile(BuildContext context, QuestionModel q, int index, ColorScheme colorScheme, ThemeData theme) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: colorScheme.surfaceContainerLowest, borderRadius: BorderRadius.circular(10), border: Border.all(color: colorScheme.outlineVariant)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (q.imageUrl != null && q.imageUrl!.trim().isNotEmpty) ...[
-          Container(
-            constraints: const BoxConstraints(maxHeight: 220),
-            width: double.infinity,
-            margin: const EdgeInsets.only(bottom: 10),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: colorScheme.outlineVariant),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.network(
-                q.imageUrl!.trim(),
-                fit: BoxFit.contain,
-                loadingBuilder: (ctx, child, progress) {
-                  if (progress == null) return child;
-                  return AppShimmer(
-                    child: Container(
-                      height: 140,
-                      width: double.infinity,
-                      color: Colors.white,
-                    ),
-                  );
-                },
-                errorBuilder: (ctx, err, _) => Container(
-                  height: 80, alignment: Alignment.center, padding: const EdgeInsets.all(8),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(Icons.broken_image_outlined, size: 20, color: colorScheme.onSurfaceVariant),
-                    const SizedBox(width: 8),
-                    Text('Unable to load image', style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant)),
-                  ]),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: colorScheme.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ),
           ),
         ],
-        Text('Q${index + 1}. ${q.questionText}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
-        if (q.options.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          for (final key in ['A', 'B', 'C', 'D'])
-            if ((q.options[key] ?? '').isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 12, bottom: 4),
-                child: Text(
-                  '• $key. ${q.options[key]}',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: key.toUpperCase() == q.correctOption.toUpperCase() ? FontWeight.bold : FontWeight.normal,
-                    color: key.toUpperCase() == q.correctOption.toUpperCase() ? Colors.green : colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+
+  Widget _buildQuestionTile(
+    BuildContext context,
+    QuestionModel q,
+    int index,
+    ColorScheme colorScheme,
+    ThemeData theme,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (q.imageUrl != null && q.imageUrl!.trim().isNotEmpty) ...[
+            Container(
+              constraints: const BoxConstraints(maxHeight: 220),
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.35,
+                ),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: colorScheme.outlineVariant),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  q.imageUrl!.trim(),
+                  fit: BoxFit.contain,
+                  loadingBuilder: (ctx, child, progress) {
+                    if (progress == null) return child;
+                    return AppShimmer(
+                      child: Container(
+                        height: 140,
+                        width: double.infinity,
+                        color: Colors.white,
+                      ),
+                    );
+                  },
+                  errorBuilder: (ctx, err, _) => Container(
+                    height: 80,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.all(8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.broken_image_outlined,
+                          size: 20,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Unable to load image',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
+            ),
+          ],
+          Text(
+            'Q${index + 1}. ${q.questionText}',
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+          ),
+          if (q.options.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final key in ['A', 'B', 'C', 'D'])
+              if ((q.options[key] ?? '').isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(left: 12, bottom: 4),
+                  child: Text(
+                    '• $key. ${q.options[key]}',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight:
+                          key.toUpperCase() == q.correctOption.toUpperCase()
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                      color: key.toUpperCase() == q.correctOption.toUpperCase()
+                          ? Colors.green
+                          : colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+          ],
+          if (q.correctOption.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Correct Answer: ${q.correctOption}',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Colors.green,
+              ),
+            ),
+          ],
         ],
-        if (q.correctOption.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text('Correct Answer: ${q.correctOption}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.green)),
-        ],
-      ]),
+      ),
     );
   }
 }
@@ -884,10 +1368,15 @@ class _AcademicDeleteTestDialog extends StatefulWidget {
   final ExamService examService;
   final VoidCallback onSuccess;
 
-  const _AcademicDeleteTestDialog({required this.exam, required this.examService, required this.onSuccess});
+  const _AcademicDeleteTestDialog({
+    required this.exam,
+    required this.examService,
+    required this.onSuccess,
+  });
 
   @override
-  State<_AcademicDeleteTestDialog> createState() => _AcademicDeleteTestDialogState();
+  State<_AcademicDeleteTestDialog> createState() =>
+      _AcademicDeleteTestDialogState();
 }
 
 class _AcademicDeleteTestDialogState extends State<_AcademicDeleteTestDialog> {
@@ -895,7 +1384,10 @@ class _AcademicDeleteTestDialogState extends State<_AcademicDeleteTestDialog> {
   String? _errorMessage;
 
   Future<void> _handleDelete() async {
-    setState(() { _isDeleting = true; _errorMessage = null; });
+    setState(() {
+      _isDeleting = true;
+      _errorMessage = null;
+    });
     try {
       await widget.examService.deleteExam(widget.exam.id);
       if (mounted) {
@@ -904,7 +1396,10 @@ class _AcademicDeleteTestDialogState extends State<_AcademicDeleteTestDialog> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() { _isDeleting = false; _errorMessage = e.toString().replaceAll('Exception: ', ''); });
+        setState(() {
+          _isDeleting = false;
+          _errorMessage = e.toString().replaceAll('Exception: ', '');
+        });
       }
     }
   }
@@ -913,32 +1408,56 @@ class _AcademicDeleteTestDialogState extends State<_AcademicDeleteTestDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final String title = widget.exam.title.isNotEmpty ? widget.exam.title : 'this test';
+    final String title = widget.exam.title.isNotEmpty
+        ? widget.exam.title
+        : 'this test';
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: colorScheme.surface,
       surfaceTintColor: Colors.transparent,
       child: Container(
-        width: MediaQuery.of(context).size.width < 460 ? MediaQuery.of(context).size.width * 0.9 : 420,
+        width: MediaQuery.of(context).size.width < 460
+            ? MediaQuery.of(context).size.width * 0.9
+            : 420,
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: colorScheme.error.withValues(alpha: 0.12), shape: BoxShape.circle),
-                child: Icon(Icons.warning_amber_rounded, color: colorScheme.error, size: 24),
-              ),
-              const SizedBox(width: 12),
-              Expanded(child: Text('Confirm Delete', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: colorScheme.onSurface))),
-            ]),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: colorScheme.error.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.warning_amber_rounded,
+                    color: colorScheme.error,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Confirm Delete',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 16),
             Text(
               'Are you sure you want to delete the test "$title"? This action cannot be undone.',
-              style: theme.textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant, height: 1.5),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                height: 1.5,
+              ),
             ),
             if (_errorMessage != null) ...[
               const SizedBox(height: 12),
@@ -947,13 +1466,29 @@ class _AcademicDeleteTestDialogState extends State<_AcademicDeleteTestDialog> {
                 decoration: BoxDecoration(
                   color: colorScheme.errorContainer.withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: colorScheme.error.withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: colorScheme.error.withValues(alpha: 0.3),
+                  ),
                 ),
-                child: Row(children: [
-                  Icon(Icons.error_outline, size: 18, color: colorScheme.error),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(_errorMessage!, style: TextStyle(fontSize: 13, color: colorScheme.onErrorContainer))),
-                ]),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: 18,
+                      color: colorScheme.error,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _errorMessage!,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: colorScheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
             const SizedBox(height: 24),
@@ -961,26 +1496,57 @@ class _AcademicDeleteTestDialogState extends State<_AcademicDeleteTestDialog> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 OutlinedButton(
-                  onPressed: _isDeleting ? null : () => Navigator.of(context).pop(false),
+                  onPressed: _isDeleting
+                      ? null
+                      : () => Navigator.of(context).pop(false),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                     side: BorderSide(color: colorScheme.outlineVariant),
                   ),
-                  child: Text('Cancel', style: TextStyle(color: colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                  child: Text(
+                    'Cancel',
+                    style: TextStyle(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 12),
                 ElevatedButton(
                   onPressed: _isDeleting ? null : _handleDelete,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: colorScheme.error, foregroundColor: colorScheme.onError,
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    backgroundColor: colorScheme.error,
+                    foregroundColor: colorScheme.onError,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                     elevation: 0,
                   ),
                   child: _isDeleting
-                      ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(colorScheme.onError)))
-                      : const Text('Delete', style: TextStyle(fontWeight: FontWeight.bold)),
+                      ? SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              colorScheme.onError,
+                            ),
+                          ),
+                        )
+                      : const Text(
+                          'Delete',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
                 ),
               ],
             ),

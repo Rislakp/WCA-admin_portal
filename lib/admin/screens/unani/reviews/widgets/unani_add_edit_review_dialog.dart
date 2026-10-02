@@ -15,7 +15,8 @@ class UnaniAddEditReviewDialog extends StatefulWidget {
   });
 
   @override
-  State<UnaniAddEditReviewDialog> createState() => _UnaniAddEditReviewDialogState();
+  State<UnaniAddEditReviewDialog> createState() =>
+      _UnaniAddEditReviewDialogState();
 }
 
 class _UnaniAddEditReviewDialogState extends State<UnaniAddEditReviewDialog> {
@@ -40,8 +41,12 @@ class _UnaniAddEditReviewDialogState extends State<UnaniAddEditReviewDialog> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.review?.name ?? '');
-    _subtitleController = TextEditingController(text: widget.review?.subtitle ?? '');
-    _reviewController = TextEditingController(text: widget.review?.review ?? '');
+    _subtitleController = TextEditingController(
+      text: widget.review?.subtitle ?? '',
+    );
+    _reviewController = TextEditingController(
+      text: widget.review?.review ?? '',
+    );
     _displayOrderController = TextEditingController(
       text: (widget.review?.displayOrder ?? 0).toString(),
     );
@@ -162,7 +167,11 @@ class _UnaniAddEditReviewDialogState extends State<UnaniAddEditReviewDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: theme.dialogBackgroundColor,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width < 620 ? MediaQuery.of(context).size.width * 0.9 : 560),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width < 620
+              ? MediaQuery.of(context).size.width * 0.9
+              : 560,
+        ),
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Form(
@@ -256,7 +265,9 @@ class _UnaniAddEditReviewDialogState extends State<UnaniAddEditReviewDialog> {
                             padding: const EdgeInsets.symmetric(horizontal: 2),
                             constraints: const BoxConstraints(),
                             icon: Icon(
-                              index < _rating ? Icons.star_rounded : Icons.star_outline_rounded,
+                              index < _rating
+                                  ? Icons.star_rounded
+                                  : Icons.star_outline_rounded,
                               color: const Color(0xFFFFB800),
                               size: 30,
                             ),
@@ -305,7 +316,9 @@ class _UnaniAddEditReviewDialogState extends State<UnaniAddEditReviewDialog> {
                         child: TextFormField(
                           controller: _displayOrderController,
                           keyboardType: TextInputType.number,
-                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
                           decoration: const InputDecoration(
                             labelText: 'Display Order',
                             hintText: '0',
@@ -353,7 +366,6 @@ class _UnaniAddEditReviewDialogState extends State<UnaniAddEditReviewDialog> {
                           ),
                         ),
                       ),
-
                     ],
                   ),
                   const SizedBox(height: 24),
@@ -363,7 +375,9 @@ class _UnaniAddEditReviewDialogState extends State<UnaniAddEditReviewDialog> {
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       TextButton(
-                        onPressed: _isUploadingImage ? null : () => Navigator.of(context).pop(),
+                        onPressed: _isUploadingImage
+                            ? null
+                            : () => Navigator.of(context).pop(),
                         child: const Text('Cancel'),
                       ),
                       const SizedBox(width: 12),
@@ -373,7 +387,10 @@ class _UnaniAddEditReviewDialogState extends State<UnaniAddEditReviewDialog> {
                             ? const SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
                               )
                             : const Icon(Icons.check_rounded),
                         label: Text(
@@ -394,7 +411,9 @@ class _UnaniAddEditReviewDialogState extends State<UnaniAddEditReviewDialog> {
   }
 
   Widget _buildImagePicker(bool isDark) {
-    final hasImage = _pickedFile != null || (_profileImageUrl != null && _profileImageUrl!.isNotEmpty);
+    final hasImage =
+        _pickedFile != null ||
+        (_profileImageUrl != null && _profileImageUrl!.isNotEmpty);
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -418,11 +437,11 @@ class _UnaniAddEditReviewDialogState extends State<UnaniAddEditReviewDialog> {
                       fit: BoxFit.cover,
                     )
                   : (_profileImageUrl != null && _profileImageUrl!.isNotEmpty
-                      ? DecorationImage(
-                          image: NetworkImage(_profileImageUrl!),
-                          fit: BoxFit.cover,
-                        )
-                      : null),
+                        ? DecorationImage(
+                            image: NetworkImage(_profileImageUrl!),
+                            fit: BoxFit.cover,
+                          )
+                        : null),
             ),
             child: !hasImage
                 ? const Icon(Icons.person, size: 36, color: Colors.grey)
@@ -438,7 +457,10 @@ class _UnaniAddEditReviewDialogState extends State<UnaniAddEditReviewDialog> {
                       (_profileImageUrl != null && _profileImageUrl!.isNotEmpty
                           ? 'Image selected'
                           : 'No image selected'),
-                  style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w500,
+                    fontSize: 13,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -450,7 +472,10 @@ class _UnaniAddEditReviewDialogState extends State<UnaniAddEditReviewDialog> {
                       icon: const Icon(Icons.upload_file, size: 16),
                       label: Text(hasImage ? 'Change' : 'Upload S3 Image'),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
@@ -459,10 +484,20 @@ class _UnaniAddEditReviewDialogState extends State<UnaniAddEditReviewDialog> {
                       const SizedBox(width: 8),
                       TextButton.icon(
                         onPressed: _isUploadingImage ? null : _removeImage,
-                        icon: const Icon(Icons.delete_outline, size: 16, color: Colors.red),
-                        label: const Text('Remove', style: TextStyle(color: Colors.red, fontSize: 12)),
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          size: 16,
+                          color: Colors.red,
+                        ),
+                        label: const Text(
+                          'Remove',
+                          style: TextStyle(color: Colors.red, fontSize: 12),
+                        ),
                         style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
                           minimumSize: Size.zero,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),

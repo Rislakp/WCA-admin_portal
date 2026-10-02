@@ -74,22 +74,32 @@ class StudentProvider extends ChangeNotifier {
   }
 
   /// Fetches students from backend using current filter parameters with in-flight deduplication.
-  Future<void> fetchStudents({bool showLoading = true, int? page, bool force = false}) {
+  Future<void> fetchStudents({
+    bool showLoading = true,
+    int? page,
+    bool force = false,
+  }) {
     if (_disposed) return Future.value();
-    if (!force && _students.isNotEmpty && page == null && _inFlightFetch == null) {
+    if (!force &&
+        _students.isNotEmpty &&
+        page == null &&
+        _inFlightFetch == null) {
       return Future.value();
     }
     if (_inFlightFetch != null) {
-      debugPrint('[StudentProvider] Deduplicating in-flight fetchStudents request');
+      debugPrint(
+        '[StudentProvider] Deduplicating in-flight fetchStudents request',
+      );
       return _inFlightFetch!;
     }
-    _inFlightFetch = _fetchStudentsInternal(
-      showLoading: showLoading,
-      page: page,
-      force: force,
-    ).whenComplete(() {
-      _inFlightFetch = null;
-    });
+    _inFlightFetch =
+        _fetchStudentsInternal(
+          showLoading: showLoading,
+          page: page,
+          force: force,
+        ).whenComplete(() {
+          _inFlightFetch = null;
+        });
     return _inFlightFetch!;
   }
 
@@ -108,9 +118,15 @@ class StudentProvider extends ChangeNotifier {
     }
 
     try {
-      final courseParam = _selectedCourse == 'All Courses' ? null : _selectedCourse;
-      final statusParam = _selectedStatus == 'All Status' ? null : _selectedStatus;
-      final searchParam = _searchQuery.trim().isEmpty ? null : _searchQuery.trim();
+      final courseParam = _selectedCourse == 'All Courses'
+          ? null
+          : _selectedCourse;
+      final statusParam = _selectedStatus == 'All Status'
+          ? null
+          : _selectedStatus;
+      final searchParam = _searchQuery.trim().isEmpty
+          ? null
+          : _searchQuery.trim();
 
       final res = await _apiService.fetchStudents(
         page: _currentPage,
@@ -129,7 +145,9 @@ class StudentProvider extends ChangeNotifier {
       _currentPage = res.pagination.page;
       _pageSize = res.pagination.limit;
       _totalStudents = res.pagination.total;
-      _totalPages = res.pagination.totalPages > 0 ? res.pagination.totalPages : 1;
+      _totalPages = res.pagination.totalPages > 0
+          ? res.pagination.totalPages
+          : 1;
       _errorMessage = null;
     } catch (e) {
       if (_disposed || currentReqId != _searchRequestId) return;
@@ -369,8 +387,9 @@ class StudentProvider extends ChangeNotifier {
 
         // Adjust pagination page if needed
         final effectiveTotal = _totalStudents;
-        final newTotalPages =
-            effectiveTotal > 0 ? (effectiveTotal / _pageSize).ceil() : 1;
+        final newTotalPages = effectiveTotal > 0
+            ? (effectiveTotal / _pageSize).ceil()
+            : 1;
         _totalPages = newTotalPages;
 
         int targetPage = _currentPage;
@@ -416,8 +435,9 @@ class StudentProvider extends ChangeNotifier {
       );
 
       // 2. Fall back to current list if export returned empty
-      final listToExport =
-          exportedStudents.isNotEmpty ? exportedStudents : _students;
+      final listToExport = exportedStudents.isNotEmpty
+          ? exportedStudents
+          : _students;
       final csvContent = _generateCsvContent(listToExport);
       final bytes = utf8.encode(csvContent);
 

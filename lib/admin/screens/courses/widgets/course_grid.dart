@@ -5,17 +5,14 @@ import 'course_card.dart';
 class CourseGrid extends StatelessWidget {
   final List<CourseModel> courses;
 
-  const CourseGrid({
-    super.key,
-    required this.courses,
-  });
+  const CourseGrid({super.key, required this.courses});
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final double width = constraints.maxWidth;
-        
+
         // Define columns based on width
         int cols = 3;
         double spacing = 20.0;

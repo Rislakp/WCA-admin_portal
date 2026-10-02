@@ -18,7 +18,11 @@ class StudentRow {
     return colors[hash.abs() % colors.length];
   }
 
-  static void _copyToClipboard(BuildContext context, String text, String label) {
+  static void _copyToClipboard(
+    BuildContext context,
+    String text,
+    String label,
+  ) {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -26,7 +30,11 @@ class StudentRow {
         content: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.check_circle_outline_rounded, color: Colors.white, size: 18),
+            const Icon(
+              Icons.check_circle_outline_rounded,
+              color: Colors.white,
+              size: 18,
+            ),
             const SizedBox(width: 8),
             Text('$label copied to clipboard'),
           ],
@@ -54,10 +62,16 @@ class StudentRow {
     final avatarColor = getAvatarBgColor(student.name);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF111827);
-    final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF4B5563);
+    final primaryTextColor = isDark
+        ? const Color(0xFFF8FAFC)
+        : const Color(0xFF111827);
+    final secondaryTextColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF4B5563);
     final badgeBg = isDark ? const Color(0xFF334155) : const Color(0xFFF3F4F6);
-    final badgeTextColor = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF374151);
+    final badgeTextColor = isDark
+        ? const Color(0xFFE2E8F0)
+        : const Color(0xFF374151);
 
     return DataRow(
       cells: [
@@ -94,17 +108,15 @@ class StudentRow {
             children: [
               SelectableText(
                 student.email,
-                style: TextStyle(
-                  color: secondaryTextColor,
-                  fontSize: 16,
-                ),
+                style: TextStyle(color: secondaryTextColor, fontSize: 16),
               ),
               if (student.email.trim().isNotEmpty) ...[
                 const SizedBox(width: 6),
                 Tooltip(
                   message: 'Copy Email',
                   child: InkWell(
-                    onTap: () => _copyToClipboard(context, student.email, 'Email'),
+                    onTap: () =>
+                        _copyToClipboard(context, student.email, 'Email'),
                     borderRadius: BorderRadius.circular(4),
                     child: Padding(
                       padding: const EdgeInsets.all(4.0),
@@ -127,17 +139,18 @@ class StudentRow {
             children: [
               SelectableText(
                 student.phone,
-                style: TextStyle(
-                  color: secondaryTextColor,
-                  fontSize: 16,
-                ),
+                style: TextStyle(color: secondaryTextColor, fontSize: 16),
               ),
               if (student.phone.trim().isNotEmpty) ...[
                 const SizedBox(width: 6),
                 Tooltip(
                   message: 'Copy Phone',
                   child: InkWell(
-                    onTap: () => _copyToClipboard(context, student.phone, 'Phone number'),
+                    onTap: () => _copyToClipboard(
+                      context,
+                      student.phone,
+                      'Phone number',
+                    ),
                     borderRadius: BorderRadius.circular(4),
                     child: Padding(
                       padding: const EdgeInsets.all(4.0),
@@ -156,13 +169,11 @@ class StudentRow {
         // Qualification
         DataCell(
           Text(
-            (student.qualification != null && student.qualification!.trim().isNotEmpty)
+            (student.qualification != null &&
+                    student.qualification!.trim().isNotEmpty)
                 ? student.qualification!.trim()
                 : '-',
-            style: TextStyle(
-              color: secondaryTextColor,
-              fontSize: 16,
-            ),
+            style: TextStyle(color: secondaryTextColor, fontSize: 16),
           ),
         ),
         // Course
@@ -195,9 +206,7 @@ class StudentRow {
           ),
         ),
         // Status
-        DataCell(
-          StatusChip(status: student.status),
-        ),
+        DataCell(StatusChip(status: student.status)),
         // Actions
         DataCell(
           ActionButtons(

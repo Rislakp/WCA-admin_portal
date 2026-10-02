@@ -50,7 +50,10 @@ class FacultyBody extends StatelessWidget {
   ) async {
     traceFacultyObject('[FACULTY TRACE 002] EDIT CLICK', faculty);
     final provider = context.read<FacultyProvider>();
-    traceFacultyObject('[FACULTY TRACE 002] BEFORE DIALOG CONSTRUCTION', faculty);
+    traceFacultyObject(
+      '[FACULTY TRACE 002] BEFORE DIALOG CONSTRUCTION',
+      faculty,
+    );
     final FacultyModel? result = await showDialog<FacultyModel>(
       context: context,
       builder: (dialogContext) => ChangeNotifierProvider.value(
@@ -172,14 +175,24 @@ class FacultyBody extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final cardBg = theme.cardColor;
-    final textHeadColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF111827);
-    final textMutedColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280);
+    final textHeadColor = isDark
+        ? const Color(0xFFF8FAFC)
+        : const Color(0xFF111827);
+    final textMutedColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF6B7280);
 
     if (provider.isLoading && provider.facultyList.isEmpty) {
       return const AdminTableShimmer(
         columns: [
-          'Profile', 'Name', 'Email', 'Phone', 'Department / Subject',
-          'Role / Access', 'Status', 'Actions',
+          'Profile',
+          'Name',
+          'Email',
+          'Phone',
+          'Department / Subject',
+          'Role / Access',
+          'Status',
+          'Actions',
         ],
         rowCount: 8,
       );
@@ -203,7 +216,9 @@ class FacultyBody extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.2) : const Color(0xFFFEF2F2),
+                  color: isDark
+                      ? const Color(0xFF7F1D1D).withValues(alpha: 0.2)
+                      : const Color(0xFFFEF2F2),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
@@ -261,4 +276,3 @@ class FacultyBody extends StatelessWidget {
     );
   }
 }
-

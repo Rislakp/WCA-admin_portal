@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/widgets/common/app_shimmer.dart';
 import 'package:homeopathy/admin/models/live_class_model.dart';
@@ -29,7 +29,8 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
 
   void _showViewDetailsDialog(BuildContext context, LiveClassModel lc) {
     final dateStr = DateFormat('EEEE, dd MMMM yyyy').format(lc.date);
-    final timeStr = '${lc.startTime.format(context)} - ${lc.endTime.format(context)}';
+    final timeStr =
+        '${lc.startTime.format(context)} - ${lc.endTime.format(context)}';
 
     showDialog(
       context: context,
@@ -52,7 +53,10 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFDCFCE7),
                         borderRadius: BorderRadius.circular(6),
@@ -74,7 +78,7 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                
+
                 // Class Title
                 Text(
                   lc.title,
@@ -85,11 +89,15 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                
+
                 // Instructor
                 Row(
                   children: [
-                    const Icon(Icons.person_outline_rounded, size: 16, color: Color(0xFF6B7280)),
+                    const Icon(
+                      Icons.person_outline_rounded,
+                      size: 16,
+                      color: Color(0xFF6B7280),
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       'Instructor: ${lc.instructor}',
@@ -108,10 +116,13 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                 const SizedBox(height: 12),
                 _infoRow(Icons.access_time_rounded, 'Time', timeStr),
                 const SizedBox(height: 12),
-                _infoRow(Icons.hourglass_empty_rounded, 'Duration', lc.duration),
+                _infoRow(
+                  Icons.hourglass_empty_rounded,
+                  'Duration',
+                  lc.duration,
+                ),
                 const SizedBox(height: 12),
-               
-                
+
                 const Divider(height: 32),
 
                 // Description
@@ -142,7 +153,9 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Launching Meeting Room at: ${lc.meetingLink}'),
+                          content: Text(
+                            'Launching Meeting Room at: ${lc.meetingLink}',
+                          ),
                           backgroundColor: const Color(0xFF16A34A),
                         ),
                       );
@@ -150,7 +163,10 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                     icon: const Icon(Icons.videocam_rounded, size: 20),
                     label: Text(
                       'Join Live Session',
-                      style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16),
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF16A34A),
@@ -174,20 +190,25 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
   Widget _infoRow(IconData icon, String label, String value) {
     return Row(
       children: [
-        Icon(icon, 
-        size: 16,
-         color: const Color(0xFF9CA3AF),
-         ),
+        Icon(icon, size: 16, color: const Color(0xFF9CA3AF)),
         const SizedBox(width: 8),
         Text(
           '$label: ',
           maxLines: 1,
-          style: GoogleFonts.inter(fontSize: 15, color: const Color(0xFF6B7280), fontWeight: FontWeight.w500),
+          style: GoogleFonts.inter(
+            fontSize: 15,
+            color: const Color(0xFF6B7280),
+            fontWeight: FontWeight.w500,
+          ),
         ),
         Expanded(
           child: Text(
             value,
-            style: GoogleFonts.inter(fontSize: 15, color: const Color(0xFF111827), fontWeight: FontWeight.w600),
+            style: GoogleFonts.inter(
+              fontSize: 15,
+              color: const Color(0xFF111827),
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],
@@ -286,7 +307,9 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
         provider.updateLiveClass(updated);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Live class "${updated.title}" updated successfully!'),
+            content: Text(
+              'Live class "${updated.title}" updated successfully!',
+            ),
             backgroundColor: const Color(0xFF16A34A),
           ),
         );
@@ -310,4 +333,3 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
     );
   }
 }
-

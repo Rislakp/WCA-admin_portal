@@ -44,7 +44,8 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
   @override
   void didUpdateWidget(covariant LiveRecordInlinePlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.videoUrl != widget.videoUrl || oldWidget.s3Key != widget.s3Key) {
+    if (oldWidget.videoUrl != widget.videoUrl ||
+        oldWidget.s3Key != widget.s3Key) {
       _controller?.dispose();
       _controller = null;
       _isInitialized = false;
@@ -83,9 +84,7 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
       final uri = Uri.parse(resolved);
       _controller = VideoPlayerController.networkUrl(
         uri,
-        httpHeaders: const {
-          'Accept': 'video/mp4,video/*,*/*',
-        },
+        httpHeaders: const {'Accept': 'video/mp4,video/*,*/*'},
       );
       await _controller!.initialize();
 
@@ -159,7 +158,11 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.videocam_off_rounded, color: Colors.redAccent, size: 36),
+            const Icon(
+              Icons.videocam_off_rounded,
+              color: Colors.redAccent,
+              size: 36,
+            ),
             const SizedBox(height: 8),
             Text(
               'Recorded Video Ready (Preview Unavailable)',
@@ -191,7 +194,10 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
               ),
             ),
           ],
@@ -221,10 +227,7 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
               const SizedBox(height: 12),
               Text(
                 'Loading recorded video...',
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  color: Colors.white70,
-                ),
+                style: GoogleFonts.inter(fontSize: 12, color: Colors.white70),
               ),
             ],
           ),
@@ -292,7 +295,10 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                   top: 10,
                   left: 10,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.7),
                       borderRadius: BorderRadius.circular(6),
@@ -318,10 +324,14 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                             color: Colors.white,
                           ),
                         ),
-                        if (widget.fileSizeText != null && widget.fileSizeText!.isNotEmpty) ...[
+                        if (widget.fileSizeText != null &&
+                            widget.fileSizeText!.isNotEmpty) ...[
                           const SizedBox(width: 8),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(4),
@@ -329,7 +339,11 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.sd_storage_outlined, size: 10, color: Color(0xFF38BDF8)),
+                                const Icon(
+                                  Icons.sd_storage_outlined,
+                                  size: 10,
+                                  color: Color(0xFF38BDF8),
+                                ),
                                 const SizedBox(width: 3),
                                 Text(
                                   widget.fileSizeText!,
@@ -343,10 +357,14 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                             ),
                           ),
                         ],
-                        if (widget.durationText != null && widget.durationText!.isNotEmpty) ...[
+                        if (widget.durationText != null &&
+                            widget.durationText!.isNotEmpty) ...[
                           const SizedBox(width: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(4),
@@ -354,7 +372,11 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.timer_outlined, size: 10, color: Colors.white70),
+                                const Icon(
+                                  Icons.timer_outlined,
+                                  size: 10,
+                                  color: Colors.white70,
+                                ),
                                 const SizedBox(width: 3),
                                 Text(
                                   widget.durationText!,
@@ -378,7 +400,11 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                   top: 8,
                   right: 8,
                   child: IconButton(
-                    icon: const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 22),
+                    icon: const Icon(
+                      Icons.fullscreen_rounded,
+                      color: Colors.white,
+                      size: 22,
+                    ),
                     tooltip: 'Full Screen Player',
                     onPressed: () {
                       _controller?.pause();
@@ -406,26 +432,35 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                 SliderTheme(
                   data: SliderTheme.of(context).copyWith(
                     trackHeight: 3,
-                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 6,
+                    ),
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 12,
+                    ),
                     activeTrackColor: AppColors.primary,
                     inactiveTrackColor: Colors.white24,
                     thumbColor: AppColors.primary,
                   ),
                   child: Builder(
                     builder: (context) {
-                      final double maxDur = _duration.inMilliseconds.toDouble() > 0
+                      final double maxDur =
+                          _duration.inMilliseconds.toDouble() > 0
                           ? _duration.inMilliseconds.toDouble()
                           : 1.0;
-                      final double currentVal = _position.inMilliseconds.toDouble().clamp(0.0, maxDur);
+                      final double currentVal = _position.inMilliseconds
+                          .toDouble()
+                          .clamp(0.0, maxDur);
                       return Slider(
                         value: currentVal,
                         max: maxDur,
                         onChanged: (val) {
-                          _controller?.seekTo(Duration(milliseconds: val.toInt()));
+                          _controller?.seekTo(
+                            Duration(milliseconds: val.toInt()),
+                          );
                         },
                       );
-                    }
+                    },
                   ),
                 ),
 
@@ -434,7 +469,9 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                   children: [
                     IconButton(
                       icon: Icon(
-                        _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                        _isPlaying
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
                         color: Colors.white,
                         size: 22,
                       ),
@@ -459,7 +496,9 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                     // Mute / Unmute
                     IconButton(
                       icon: Icon(
-                        _isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                        _isMuted
+                            ? Icons.volume_off_rounded
+                            : Icons.volume_up_rounded,
                         color: Colors.white70,
                         size: 20,
                       ),

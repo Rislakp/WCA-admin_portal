@@ -27,7 +27,11 @@ class StudentMobileCard extends StatelessWidget {
     this.isDeleting = false,
   });
 
-  static void _copyToClipboard(BuildContext context, String text, String label) {
+  static void _copyToClipboard(
+    BuildContext context,
+    String text,
+    String label,
+  ) {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -35,7 +39,11 @@ class StudentMobileCard extends StatelessWidget {
         content: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.check_circle_outline_rounded, color: Colors.white, size: 18),
+            const Icon(
+              Icons.check_circle_outline_rounded,
+              color: Colors.white,
+              size: 18,
+            ),
             const SizedBox(width: 8),
             Text('$label copied to clipboard'),
           ],
@@ -53,11 +61,21 @@ class StudentMobileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final cardBg = isDark ? (theme.cardTheme.color ?? theme.colorScheme.surface) : Colors.white;
-    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E)) : const Color(0xFFE5E7EB);
-    final dividerColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E)) : const Color(0xFFF3F4F6);
-    final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF111827);
-    final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280);
+    final cardBg = isDark
+        ? (theme.cardTheme.color ?? theme.colorScheme.surface)
+        : Colors.white;
+    final borderColor = isDark
+        ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E))
+        : const Color(0xFFE5E7EB);
+    final dividerColor = isDark
+        ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E))
+        : const Color(0xFFF3F4F6);
+    final primaryTextColor = isDark
+        ? const Color(0xFFF8FAFC)
+        : const Color(0xFF111827);
+    final secondaryTextColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF6B7280);
     final avatarColor = StudentRow.getAvatarBgColor(student.name);
 
     return Card(
@@ -118,14 +136,20 @@ class StudentMobileCard extends StatelessWidget {
                             Tooltip(
                               message: 'Copy Email',
                               child: InkWell(
-                                onTap: () => _copyToClipboard(context, student.email, 'Email'),
+                                onTap: () => _copyToClipboard(
+                                  context,
+                                  student.email,
+                                  'Email',
+                                ),
                                 borderRadius: BorderRadius.circular(4),
                                 child: Padding(
                                   padding: const EdgeInsets.all(4.0),
                                   child: Icon(
                                     Icons.copy_rounded,
                                     size: 13,
-                                    color: secondaryTextColor.withValues(alpha: 0.7),
+                                    color: secondaryTextColor.withValues(
+                                      alpha: 0.7,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -145,14 +169,20 @@ class StudentMobileCard extends StatelessWidget {
             _buildInfoRow(
               context,
               'Qualification',
-              (student.qualification != null && student.qualification!.trim().isNotEmpty)
+              (student.qualification != null &&
+                      student.qualification!.trim().isNotEmpty)
                   ? student.qualification!.trim()
                   : '-',
             ),
             const SizedBox(height: 8),
             _buildInfoRow(context, 'Course', student.course, isHighlight: true),
             const SizedBox(height: 8),
-            _buildInfoRow(context, 'Subscription', student.subscription, isBadge: true),
+            _buildInfoRow(
+              context,
+              'Subscription',
+              student.subscription,
+              isBadge: true,
+            ),
             Divider(height: 24, color: dividerColor),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -182,30 +212,29 @@ class StudentMobileCard extends StatelessWidget {
     );
   }
 
-  Widget _buildCopyableInfoRow(BuildContext context, String label, String value) {
+  Widget _buildCopyableInfoRow(
+    BuildContext context,
+    String label,
+    String value,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF4B5563);
-    final labelColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280);
+    final secondaryTextColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF4B5563);
+    final labelColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF6B7280);
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 15,
-            color: labelColor,
-          ),
-        ),
+        Text(label, style: TextStyle(fontSize: 15, color: labelColor)),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             SelectableText(
               value,
-              style: TextStyle(
-                color: secondaryTextColor,
-                fontSize: 15,
-              ),
+              style: TextStyle(color: secondaryTextColor, fontSize: 15),
             ),
             if (value.trim().isNotEmpty) ...[
               const SizedBox(width: 4),
@@ -231,13 +260,27 @@ class StudentMobileCard extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoRow(BuildContext context, String label, String value, {bool isHighlight = false, bool isBadge = false}) {
+  Widget _buildInfoRow(
+    BuildContext context,
+    String label,
+    String value, {
+    bool isHighlight = false,
+    bool isBadge = false,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF111827);
-    final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF4B5563);
-    final labelColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280);
+    final primaryTextColor = isDark
+        ? const Color(0xFFF8FAFC)
+        : const Color(0xFF111827);
+    final secondaryTextColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF4B5563);
+    final labelColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF6B7280);
     final badgeBg = isDark ? const Color(0xFF334155) : const Color(0xFFF3F4F6);
-    final badgeTextColor = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF374151);
+    final badgeTextColor = isDark
+        ? const Color(0xFFE2E8F0)
+        : const Color(0xFF374151);
 
     Widget valueWidget;
     if (isBadge) {
@@ -270,13 +313,7 @@ class StudentMobileCard extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 15,
-            color: labelColor,
-          ),
-        ),
+        Text(label, style: TextStyle(fontSize: 15, color: labelColor)),
         valueWidget,
       ],
     );

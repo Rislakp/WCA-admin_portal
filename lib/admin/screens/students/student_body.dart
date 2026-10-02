@@ -44,8 +44,10 @@ class StudentBody extends StatelessWidget {
     }
   }
 
-
-  void _showEditStudentDialog(BuildContext context, StudentModel student) async {
+  void _showEditStudentDialog(
+    BuildContext context,
+    StudentModel student,
+  ) async {
     final provider = context.read<StudentProvider>();
     final StudentModel? result = await showDialog<StudentModel>(
       context: context,
@@ -70,7 +72,10 @@ class StudentBody extends StatelessWidget {
     }
   }
 
-  void _showDeleteConfirmation(BuildContext context, StudentModel student) async {
+  void _showDeleteConfirmation(
+    BuildContext context,
+    StudentModel student,
+  ) async {
     final provider = context.read<StudentProvider>();
     final bool? confirm = await showDialog<bool>(
       context: context,
@@ -101,16 +106,24 @@ class StudentBody extends StatelessWidget {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                const Icon(
+                  Icons.check_circle_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text('Student "${student.name}" account approved successfully!'),
+                  child: Text(
+                    'Student "${student.name}" account approved successfully!',
+                  ),
                 ),
               ],
             ),
             backgroundColor: const Color(0xFF10B981),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
         );
       }
@@ -118,7 +131,9 @@ class StudentBody extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to approve student: ${e.toString().replaceAll('Exception: ', '')}'),
+            content: Text(
+              'Failed to approve student: ${e.toString().replaceAll('Exception: ', '')}',
+            ),
             backgroundColor: const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
           ),
@@ -152,7 +167,6 @@ class StudentBody extends StatelessWidget {
       desktop: 24.0,
     );
 
-
     final double spacing = context.responsiveValue<double>(
       mobile: 16.0,
       tablet: 20.0,
@@ -167,7 +181,6 @@ class StudentBody extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              
               /*IconButton(
                 icon: const Icon(Icons.refresh_rounded, color: Color(0xFF4B5563)),
                 tooltip: 'Refresh Students',
@@ -175,10 +188,11 @@ class StudentBody extends StatelessWidget {
               ),*/
             ],
           ),
-         // SizedBox(height: spacing),
 
+          // SizedBox(height: spacing),
           SearchFilterBar(
-            onExportPressed: () => context.read<StudentProvider>().exportStudentsData(context),
+            onExportPressed: () =>
+                context.read<StudentProvider>().exportStudentsData(context),
             onAddStudentPressed: () => _showAddStudentDialog(context),
           ),
           SizedBox(height: spacing),
@@ -190,9 +204,7 @@ class StudentBody extends StatelessWidget {
               minHeight: 3,
             ),
 
-          Expanded(
-            child: _buildMainContent(context, provider),
-          ),
+          Expanded(child: _buildMainContent(context, provider)),
           if (provider.students.isNotEmpty || provider.totalStudents > 0) ...[
             const SizedBox(height: 14),
             AdminPagination(
@@ -212,15 +224,28 @@ class StudentBody extends StatelessWidget {
   Widget _buildMainContent(BuildContext context, StudentProvider provider) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final cardBg = isDark ? (theme.cardTheme.color ?? theme.colorScheme.surface) : Colors.white;
-    final textMutedColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280);
-    final textHeadColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF111827);
+    final cardBg = isDark
+        ? (theme.cardTheme.color ?? theme.colorScheme.surface)
+        : Colors.white;
+    final textMutedColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF6B7280);
+    final textHeadColor = isDark
+        ? const Color(0xFFF8FAFC)
+        : const Color(0xFF111827);
 
     if (provider.isLoading && provider.students.isEmpty) {
       return const AdminTableShimmer(
         columns: [
-          'Profile', 'Name', 'Email', 'Phone', 'Qualification',
-          'Course', 'Subscription', 'Status', 'Actions',
+          'Profile',
+          'Name',
+          'Email',
+          'Phone',
+          'Qualification',
+          'Course',
+          'Subscription',
+          'Status',
+          'Actions',
         ],
         rowCount: 8,
       );
@@ -242,7 +267,9 @@ class StudentBody extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.2) : const Color(0xFFFEF2F2),
+                  color: isDark
+                      ? const Color(0xFF7F1D1D).withValues(alpha: 0.2)
+                      : const Color(0xFFFEF2F2),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
@@ -264,10 +291,7 @@ class StudentBody extends StatelessWidget {
               Text(
                 provider.errorMessage!,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  color: textMutedColor,
-                ),
+                style: TextStyle(fontSize: 16, color: textMutedColor),
               ),
               const SizedBox(height: 20),
               ElevatedButton.icon(
@@ -277,8 +301,13 @@ class StudentBody extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.adminBlue,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                   elevation: 0,
                 ),
               ),

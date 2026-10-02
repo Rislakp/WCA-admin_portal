@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../admin/theme/admin_colors.dart';
 import '../../../../responsive/extensions.dart';
@@ -71,7 +71,8 @@ class _FacultySearchFilterBarState extends State<FacultySearchFilterBar> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildSearchField(provider),
-      
+            const SizedBox(height: 12),
+            _buildAddFacultyButton(),
           ],
         ),
       );
@@ -91,10 +92,7 @@ class _FacultySearchFilterBarState extends State<FacultySearchFilterBar> {
             _buildSearchField(provider),
             const SizedBox(height: 12),
             Row(
-              children: [
-                const SizedBox(width: 12),
-                _buildAddFacultyButton(),
-              ],
+              children: [const SizedBox(width: 12), _buildAddFacultyButton()],
             ),
           ],
         ),
@@ -118,11 +116,8 @@ class _FacultySearchFilterBarState extends State<FacultySearchFilterBar> {
       child: Row(
         children: [
           // Search Field
-          Expanded(
-            flex: 4,
-            child: _buildSearchField(provider),
-          ),
-        
+          Expanded(flex: 4, child: _buildSearchField(provider)),
+
           const SizedBox(width: 12),
           // Add Faculty Button
           _buildAddFacultyButton(),
@@ -141,10 +136,18 @@ class _FacultySearchFilterBarState extends State<FacultySearchFilterBar> {
         decoration: InputDecoration(
           hintText: 'Search faculty names, emails, or subjects...',
           hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 16),
-          prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF9CA3AF), size: 20),
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            color: Color(0xFF9CA3AF),
+            size: 20,
+          ),
           suffixIcon: _searchController.text.isNotEmpty
               ? IconButton(
-                  icon: const Icon(Icons.clear, color: Color(0xFF9CA3AF), size: 18),
+                  icon: const Icon(
+                    Icons.clear,
+                    color: Color(0xFF9CA3AF),
+                    size: 18,
+                  ),
                   onPressed: () {
                     _searchController.clear();
                     provider.searchFaculty('');
@@ -153,7 +156,10 @@ class _FacultySearchFilterBarState extends State<FacultySearchFilterBar> {
               : null,
           filled: true,
           fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 12,
+          ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
             borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
@@ -171,7 +177,6 @@ class _FacultySearchFilterBarState extends State<FacultySearchFilterBar> {
     );
   }
 
- 
   Widget _buildAddFacultyButton() {
     return ElevatedButton.icon(
       onPressed: widget.onAddFacultyPressed,
@@ -191,4 +196,3 @@ class _FacultySearchFilterBarState extends State<FacultySearchFilterBar> {
     );
   }
 }
-

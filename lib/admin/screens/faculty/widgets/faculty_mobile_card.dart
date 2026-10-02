@@ -71,7 +71,11 @@ class FacultyMobileCard extends StatelessWidget {
             const Divider(height: 24, color: Color(0xFFF3F4F6)),
             _buildInfoRow('Phone', faculty.phone),
             const SizedBox(height: 8),
-            _buildInfoRow('Department / Subject', faculty.department, isHighlight: true),
+            _buildInfoRow(
+              'Department / Subject',
+              faculty.department,
+              isHighlight: true,
+            ),
             const SizedBox(height: 8),
             _buildInfoRow('Role / Access', faculty.role, isBadge: true),
             const Divider(height: 24, color: Color(0xFFF3F4F6)),
@@ -99,7 +103,12 @@ class FacultyMobileCard extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoRow(String label, String value, {bool isHighlight = false, bool isBadge = false}) {
+  Widget _buildInfoRow(
+    String label,
+    String value, {
+    bool isHighlight = false,
+    bool isBadge = false,
+  }) {
     Widget valueWidget;
     if (isBadge) {
       valueWidget = Container(
@@ -121,7 +130,9 @@ class FacultyMobileCard extends StatelessWidget {
       valueWidget = Text(
         value,
         style: TextStyle(
-          color: isHighlight ? const Color(0xFF111827) : const Color(0xFF4B5563),
+          color: isHighlight
+              ? const Color(0xFF111827)
+              : const Color(0xFF4B5563),
           fontWeight: isHighlight ? FontWeight.w600 : FontWeight.normal,
           fontSize: 15,
         ),
@@ -133,14 +144,10 @@ class FacultyMobileCard extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 15,
-            color: Color(0xFF6B7280),
-          ),
+          style: const TextStyle(fontSize: 15, color: Color(0xFF6B7280)),
         ),
         valueWidget,
       ],
     );
   }
 }
-

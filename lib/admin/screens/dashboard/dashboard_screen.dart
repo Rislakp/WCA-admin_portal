@@ -94,80 +94,80 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           if (isLoading)
             _buildWelcomeShimmer(isMobile)
           else
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.all(isMobile ? 18 : 24),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF5F0515), Color(0xFFBD851E)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(AppColors.cardRadius),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF5F0515).withValues(alpha: 0.25),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(isMobile ? 18 : 24),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF5F0515), Color(0xFFBD851E)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Welcome back, Admin 👋',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: isMobile ? 18 : 22,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Here is what is happening across White Coat Academy today.',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.9),
-                          fontSize: isMobile ? 12 : 14,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (!isMobile) ...[
-                  const SizedBox(width: 16),
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Image.asset(
-                      'assets/images/WCA_LOGO.jpg',
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          child: const Center(
-                            child: Icon(
-                              Icons.school_rounded,
-                              color: Colors.white,
-                              size: 36,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                borderRadius: BorderRadius.circular(AppColors.cardRadius),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF5F0515).withValues(alpha: 0.25),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
                   ),
                 ],
-              ],
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Welcome back, Admin 👋',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: isMobile ? 18 : 22,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Here is what is happening across White Coat Academy today.',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.9),
+                            fontSize: isMobile ? 12 : 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (!isMobile) ...[
+                    const SizedBox(width: 16),
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Image.asset(
+                        'assets/images/WCA_LOGO.jpg',
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            color: Colors.white.withValues(alpha: 0.2),
+                            child: const Center(
+                              child: Icon(
+                                Icons.school_rounded,
+                                color: Colors.white,
+                                size: 36,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
-          ),
           const SizedBox(height: 24),
 
           // Overview Stat Cards

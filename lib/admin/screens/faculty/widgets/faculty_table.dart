@@ -12,11 +12,11 @@ class AppScrollBehavior extends MaterialScrollBehavior {
 
   @override
   Set<PointerDeviceKind> get dragDevices => {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.trackpad,
-        PointerDeviceKind.stylus,
-      };
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+  };
 }
 
 class FacultyTable extends StatefulWidget {
@@ -69,11 +69,16 @@ class _FacultyTableState extends State<FacultyTable> {
             faculty: item,
             onView: () => widget.onView(item),
             onEdit: () {
-              traceFacultyObject('[FACULTY TRACE 002] TABLE EDIT CALLBACK', item);
+              traceFacultyObject(
+                '[FACULTY TRACE 002] TABLE EDIT CALLBACK',
+                item,
+              );
               widget.onEdit(item);
             },
             onDelete: () => widget.onDelete(item),
-            onStatusTap: widget.onStatusTap != null ? () => widget.onStatusTap!(item) : null,
+            onStatusTap: widget.onStatusTap != null
+                ? () => widget.onStatusTap!(item)
+                : null,
           );
         },
       );
@@ -82,9 +87,15 @@ class _FacultyTableState extends State<FacultyTable> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final cardBg = theme.cardColor;
-    final headerBg = isDark ? theme.scaffoldBackgroundColor : const Color(0xFFF9FAFB);
-    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF1E293B)) : const Color(0xFFE2E8F0);
-    final headerTextColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF4B5563);
+    final headerBg = isDark
+        ? theme.scaffoldBackgroundColor
+        : const Color(0xFFF9FAFB);
+    final borderColor = isDark
+        ? (theme.dividerTheme.color ?? const Color(0xFF1E293B))
+        : const Color(0xFFE2E8F0);
+    final headerTextColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF4B5563);
     final headerStyle = TextStyle(
       fontSize: 14,
       fontWeight: FontWeight.bold,
@@ -163,19 +174,81 @@ class _FacultyTableState extends State<FacultyTable> {
                           dividerThickness: 1,
                           border: TableBorder(
                             horizontalInside: BorderSide(
-                              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                              color: isDark
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFFF1F5F9),
                               width: 1,
                             ),
                           ),
                           columns: [
-                            DataColumn(label: SizedBox(width: 50, child: Text('PROFILE', style: headerStyle))),
-                            DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 180), child: Text('NAME', style: headerStyle))),
-                            DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 250), child: Text('EMAIL', style: headerStyle))),
-                            DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 150), child: Text('PHONE', style: headerStyle))),
-                            DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 250), child: Text('DEPARTMENT / SUBJECT', style: headerStyle))),
-                            DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 180), child: Text('ROLE / ACCESS', style: headerStyle))),
-                            DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 120), child: Text('STATUS', style: headerStyle))),
-                            DataColumn(label: ConstrainedBox(constraints: const BoxConstraints(minWidth: 180), child: Text('ACTIONS', style: headerStyle))),
+                            DataColumn(
+                              label: SizedBox(
+                                width: 50,
+                                child: Text('PROFILE', style: headerStyle),
+                              ),
+                            ),
+                            DataColumn(
+                              label: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 180,
+                                ),
+                                child: Text('NAME', style: headerStyle),
+                              ),
+                            ),
+                            DataColumn(
+                              label: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 250,
+                                ),
+                                child: Text('EMAIL', style: headerStyle),
+                              ),
+                            ),
+                            DataColumn(
+                              label: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 150,
+                                ),
+                                child: Text('PHONE', style: headerStyle),
+                              ),
+                            ),
+                            DataColumn(
+                              label: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 250,
+                                ),
+                                child: Text(
+                                  'DEPARTMENT / SUBJECT',
+                                  style: headerStyle,
+                                ),
+                              ),
+                            ),
+                            DataColumn(
+                              label: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 180,
+                                ),
+                                child: Text(
+                                  'ROLE / ACCESS',
+                                  style: headerStyle,
+                                ),
+                              ),
+                            ),
+                            DataColumn(
+                              label: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 120,
+                                ),
+                                child: Text('STATUS', style: headerStyle),
+                              ),
+                            ),
+                            DataColumn(
+                              label: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 180,
+                                ),
+                                child: Text('ACTIONS', style: headerStyle),
+                              ),
+                            ),
                           ],
                           rows: widget.facultyList.map((faculty) {
                             return FacultyRow.buildDataRow(
@@ -183,7 +256,10 @@ class _FacultyTableState extends State<FacultyTable> {
                               faculty,
                               onView: () => widget.onView(faculty),
                               onEdit: () {
-                                traceFacultyObject('[FACULTY TRACE 002] TABLE EDIT CALLBACK', faculty);
+                                traceFacultyObject(
+                                  '[FACULTY TRACE 002] TABLE EDIT CALLBACK',
+                                  faculty,
+                                );
                                 widget.onEdit(faculty);
                               },
                               onDelete: () => widget.onDelete(faculty),
@@ -213,7 +289,9 @@ class _FacultyTableState extends State<FacultyTable> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final cardBg = isDark ? theme.colorScheme.surface : Colors.white;
-    final borderColor = isDark ? (theme.dividerTheme.color ?? const Color(0xFF1E293B)) : const Color(0xFFE2E8F0);
+    final borderColor = isDark
+        ? (theme.dividerTheme.color ?? const Color(0xFF1E293B))
+        : const Color(0xFFE2E8F0);
 
     return Container(
       width: double.infinity,

@@ -15,7 +15,7 @@ class TestHistoryProvider extends ChangeNotifier {
   String _selectedSubject = 'All';
 
   TestHistoryProvider({ApiService? apiService})
-      : _apiService = apiService ?? ApiService();
+    : _apiService = apiService ?? ApiService();
 
   // -------------------------------------------------------------
   // GETTERS
@@ -115,12 +115,15 @@ class TestHistoryProvider extends ChangeNotifier {
       return Future.value();
     }
     if (_inFlightFetch != null) {
-      debugPrint('[TestHistoryProvider] Deduplicating in-flight fetchQuestions');
+      debugPrint(
+        '[TestHistoryProvider] Deduplicating in-flight fetchQuestions',
+      );
       return _inFlightFetch!;
     }
-    _inFlightFetch = _fetchQuestionsInternal(showLoading: showLoading).whenComplete(() {
-      _inFlightFetch = null;
-    });
+    _inFlightFetch = _fetchQuestionsInternal(showLoading: showLoading)
+        .whenComplete(() {
+          _inFlightFetch = null;
+        });
     return _inFlightFetch!;
   }
 

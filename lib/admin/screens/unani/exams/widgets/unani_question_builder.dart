@@ -11,10 +11,7 @@ const Color unaniSuccessGreen = Color(0xFF10B981);
 class UnaniQuestionBuilder extends StatefulWidget {
   final VoidCallback onContinue;
 
-  const UnaniQuestionBuilder({
-    super.key,
-    required this.onContinue,
-  });
+  const UnaniQuestionBuilder({super.key, required this.onContinue});
 
   @override
   State<UnaniQuestionBuilder> createState() => UnaniQuestionBuilderState();
@@ -49,7 +46,9 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
       }
       _drafts.clear();
       if (provider.questions.isNotEmpty) {
-        _drafts.addAll(provider.questions.map(_UnaniQuestionDraft.fromQuestion));
+        _drafts.addAll(
+          provider.questions.map(_UnaniQuestionDraft.fromQuestion),
+        );
       } else {
         _drafts.add(_UnaniQuestionDraft());
       }
@@ -285,8 +284,7 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
           physics: const NeverScrollableScrollPhysics(),
           itemCount: _drafts.length,
           separatorBuilder: (context, index) => const SizedBox(height: 14),
-          itemBuilder: (context, index) =>
-              _buildQuestionCard(context, index),
+          itemBuilder: (context, index) => _buildQuestionCard(context, index),
         ),
         const SizedBox(height: 14),
         OutlinedButton.icon(
@@ -356,12 +354,16 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
                 onPressed: () => _pickImage(draft),
                 icon: const Icon(Icons.image_outlined, size: 17),
                 label: Text(
-                  (draft.image == null && draft.imageUrl == null && draft.imageBytes == null)
+                  (draft.image == null &&
+                          draft.imageUrl == null &&
+                          draft.imageBytes == null)
                       ? 'Add Question Image'
                       : 'Change Image',
                 ),
               ),
-              if (draft.image != null || draft.imageUrl != null || draft.imageBytes != null) ...[
+              if (draft.image != null ||
+                  draft.imageUrl != null ||
+                  draft.imageBytes != null) ...[
                 const SizedBox(width: 8),
                 TextButton.icon(
                   onPressed: () {
@@ -371,8 +373,15 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
                       draft.imageBytes = null;
                     });
                   },
-                  icon: const Icon(Icons.close, size: 17, color: unaniDangerRed),
-                  label: const Text('Remove Image', style: TextStyle(color: unaniDangerRed)),
+                  icon: const Icon(
+                    Icons.close,
+                    size: 17,
+                    color: unaniDangerRed,
+                  ),
+                  label: const Text(
+                    'Remove Image',
+                    style: TextStyle(color: unaniDangerRed),
+                  ),
                 ),
               ],
             ],
@@ -536,11 +545,11 @@ class _UnaniQuestionDraft {
     this.correctAnswer = 0,
     this.imageUrl,
     this.imageBytes,
-  })  : questionController = TextEditingController(text: question),
-        optionControllers = (options ?? ['', '', '', ''])
-            .map((text) => TextEditingController(text: text))
-            .toList(),
-        explanationController = TextEditingController(text: explanation);
+  }) : questionController = TextEditingController(text: question),
+       optionControllers = (options ?? ['', '', '', ''])
+           .map((text) => TextEditingController(text: text))
+           .toList(),
+       explanationController = TextEditingController(text: explanation);
 
   factory _UnaniQuestionDraft.fromQuestion(UnaniMCQQuestion question) {
     return _UnaniQuestionDraft(

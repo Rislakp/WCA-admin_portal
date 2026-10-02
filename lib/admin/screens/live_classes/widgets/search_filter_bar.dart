@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/providers/live_class_provider.dart';
 import 'package:provider/provider.dart';
@@ -22,7 +22,10 @@ class SearchFilterBar extends StatelessWidget {
             prefixIcon: const Icon(Icons.search, color: Color(0xFF9CA3AF)),
             filled: true,
             fillColor: Colors.white,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 12,
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
@@ -48,13 +51,18 @@ class SearchFilterBar extends StatelessWidget {
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               value: provider.statusFilter,
-              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF4B5563)),
+              icon: const Icon(
+                Icons.keyboard_arrow_down_rounded,
+                color: Color(0xFF4B5563),
+              ),
               onChanged: (val) {
                 if (val != null) {
                   provider.filterByStatus(val);
                 }
               },
-              items: ['All', 'Upcoming', 'Live', 'Completed', 'Cancelled'].map((status) {
+              items: ['All', 'Upcoming', 'Live', 'Completed', 'Cancelled'].map((
+                status,
+              ) {
                 return DropdownMenuItem<String>(
                   value: status,
                   child: Text(
@@ -171,4 +179,3 @@ class SearchFilterBar extends StatelessWidget {
     );
   }
 }
-

@@ -2,7 +2,8 @@ class UnaniSubscriptionModel {
   final String id;
   final String planName;
   final double price;
-  final String billingCycle; // 'Monthly', 'Quarterly', 'Half Yearly', 'Yearly', 'Lifetime'
+  final String
+  billingCycle; // 'Monthly', 'Quarterly', 'Half Yearly', 'Yearly', 'Lifetime'
   final String description;
   final List<String> features;
   final bool isPopular;
@@ -34,7 +35,8 @@ class UnaniSubscriptionModel {
       price: (json['price'] is num)
           ? (json['price'] as num).toDouble()
           : (double.tryParse(json['price']?.toString() ?? '0') ?? 0.0),
-      billingCycle: json['billingSuffix']?.toString() ??
+      billingCycle:
+          json['billingSuffix']?.toString() ??
           json['frequency']?.toString() ??
           json['billingCycle']?.toString() ??
           'Monthly',
@@ -119,5 +121,3 @@ class UnaniSubscriptionModel {
     );
   }
 }
-
-

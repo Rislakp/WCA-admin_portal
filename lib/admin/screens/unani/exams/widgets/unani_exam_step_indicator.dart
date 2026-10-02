@@ -8,10 +8,7 @@ const Color unaniSecondaryText = Color(0xFF4B5563);
 class UnaniExamStepIndicator extends StatelessWidget {
   final VoidCallback? onImportFile;
 
-  const UnaniExamStepIndicator({
-    super.key,
-    this.onImportFile,
-  });
+  const UnaniExamStepIndicator({super.key, this.onImportFile});
 
   @override
   Widget build(BuildContext context) {
@@ -60,8 +57,8 @@ class UnaniExamStepIndicator extends StatelessWidget {
                               color: active
                                   ? unaniPrimaryColor
                                   : (isDark
-                                      ? const Color(0xFF262C36)
-                                      : const Color(0xFFF1F5F9)),
+                                        ? const Color(0xFF262C36)
+                                        : const Color(0xFFF1F5F9)),
                               border: isCurrent
                                   ? Border.all(
                                       color: unaniPrimaryColor.withValues(
@@ -77,11 +74,11 @@ class UnaniExamStepIndicator extends StatelessWidget {
                                 color: active
                                     ? Colors.white
                                     : (Theme.of(context)
-                                            .textTheme
-                                            .bodyMedium
-                                            ?.color
-                                            ?.withValues(alpha: 0.7) ??
-                                        unaniSecondaryText),
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.color
+                                              ?.withValues(alpha: 0.7) ??
+                                          unaniSecondaryText),
                                 fontWeight: FontWeight.w700,
                                 fontSize: 15,
                               ),
@@ -94,14 +91,16 @@ class UnaniExamStepIndicator extends StatelessWidget {
                               color: active
                                   ? Theme.of(context).colorScheme.onSurface
                                   : (Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.color
-                                          ?.withValues(alpha: 0.7) ??
-                                      unaniSecondaryText),
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.color
+                                            ?.withValues(alpha: 0.7) ??
+                                        unaniSecondaryText),
                               fontWeight: isCurrent
                                   ? FontWeight.w700
-                                  : (active ? FontWeight.w600 : FontWeight.w400),
+                                  : (active
+                                        ? FontWeight.w600
+                                        : FontWeight.w400),
                               fontSize: 16,
                             ),
                           ),
@@ -127,15 +126,10 @@ class UnaniExamStepIndicator extends StatelessWidget {
                       ),
                     )
                   : const Icon(Icons.upload_file_outlined, size: 18),
-              label: Text(
-                provider.isParsing ? 'Importing...' : 'Import File',
-              ),
+              label: Text(provider.isParsing ? 'Importing...' : 'Import File'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: unaniPrimaryColor,
-                side: const BorderSide(
-                  color: unaniPrimaryColor,
-                  width: 1.5,
-                ),
+                side: const BorderSide(color: unaniPrimaryColor, width: 1.5),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 10,

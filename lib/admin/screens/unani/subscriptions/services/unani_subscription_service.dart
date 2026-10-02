@@ -7,7 +7,8 @@ import 'package:homeopathy/core/constants/api_constants.dart';
 import 'package:homeopathy/services/auth_service.dart';
 
 class UnaniSubscriptionService {
-  static String get _subscriptionsUrl => '${ApiConstants.baseUrl}/admin/unani/subscriptions';
+  static String get _subscriptionsUrl =>
+      '${ApiConstants.baseUrl}/admin/unani/subscriptions';
 
   Future<Map<String, String>> _getHeaders() async {
     final token = await AuthService().getToken();
@@ -33,7 +34,9 @@ class UnaniSubscriptionService {
     if (status != null && status.trim().isNotEmpty && status != 'All') {
       queryParams['status'] = status.trim();
     }
-    if (frequency != null && frequency.trim().isNotEmpty && frequency != 'All') {
+    if (frequency != null &&
+        frequency.trim().isNotEmpty &&
+        frequency != 'All') {
       queryParams['frequency'] = frequency.trim();
     }
 
@@ -70,10 +73,15 @@ class UnaniSubscriptionService {
         }
 
         return list
-            .map((item) => UnaniSubscriptionModel.fromJson(item as Map<String, dynamic>))
+            .map(
+              (item) =>
+                  UnaniSubscriptionModel.fromJson(item as Map<String, dynamic>),
+            )
             .toList();
       } else {
-        debugPrint('GET /api/admin/unani/subscriptions failed with status ${response.statusCode}');
+        debugPrint(
+          'GET /api/admin/unani/subscriptions failed with status ${response.statusCode}',
+        );
         return [];
       }
     } catch (e) {
@@ -97,7 +105,10 @@ class UnaniSubscriptionService {
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> responseData = json.decode(response.body);
-        final dynamic planJson = responseData['data'] ?? responseData['subscription'] ?? responseData;
+        final dynamic planJson =
+            responseData['data'] ??
+            responseData['subscription'] ??
+            responseData;
 
         if (planJson is Map<String, dynamic>) {
           return UnaniSubscriptionModel.fromJson(planJson);
@@ -126,12 +137,29 @@ class UnaniSubscriptionService {
     int duration = 1;
     String durationUnit = 'months';
     switch (frequency.toLowerCase().trim()) {
-      case 'monthly': duration = 1; durationUnit = 'months'; break;
-      case 'quarterly': duration = 3; durationUnit = 'months'; break;
-      case 'half yearly': duration = 6; durationUnit = 'months'; break;
-      case 'yearly': duration = 1; durationUnit = 'years'; break;
-      case 'lifetime': duration = 99; durationUnit = 'years'; break;
-      default: duration = 1; durationUnit = 'months';
+      case 'monthly':
+        duration = 1;
+        durationUnit = 'months';
+        break;
+      case 'quarterly':
+        duration = 3;
+        durationUnit = 'months';
+        break;
+      case 'half yearly':
+        duration = 6;
+        durationUnit = 'months';
+        break;
+      case 'yearly':
+        duration = 1;
+        durationUnit = 'years';
+        break;
+      case 'lifetime':
+        duration = 99;
+        durationUnit = 'years';
+        break;
+      default:
+        duration = 1;
+        durationUnit = 'months';
     }
 
     final Map<String, dynamic> bodyPayload = {
@@ -169,18 +197,22 @@ class UnaniSubscriptionService {
       } catch (_) {}
 
       if (response.statusCode == 201 || response.statusCode == 200) {
-        final dynamic planJson = responseData['data'] ??
+        final dynamic planJson =
+            responseData['data'] ??
             responseData['subscription'] ??
             responseData['plan'] ??
             responseData;
 
         if (planJson is Map<String, dynamic> &&
-            (planJson.containsKey('title') || planJson.containsKey('_id') || planJson.containsKey('id'))) {
+            (planJson.containsKey('title') ||
+                planJson.containsKey('_id') ||
+                planJson.containsKey('id'))) {
           return UnaniSubscriptionModel.fromJson(planJson);
         }
 
         return UnaniSubscriptionModel(
-          id: responseData['_id']?.toString() ??
+          id:
+              responseData['_id']?.toString() ??
               responseData['id']?.toString() ??
               DateTime.now().millisecondsSinceEpoch.toString(),
           planName: title,
@@ -197,14 +229,20 @@ class UnaniSubscriptionService {
         );
       } else {
         String errorMessage;
-        if (responseData['errors'] is List && (responseData['errors'] as List).isNotEmpty) {
-          errorMessage = (responseData['errors'] as List).map((e) => e.toString()).join('\n');
-        } else if (responseData['message'] != null && responseData['message'].toString().isNotEmpty) {
+        if (responseData['errors'] is List &&
+            (responseData['errors'] as List).isNotEmpty) {
+          errorMessage = (responseData['errors'] as List)
+              .map((e) => e.toString())
+              .join('\n');
+        } else if (responseData['message'] != null &&
+            responseData['message'].toString().isNotEmpty) {
           errorMessage = responseData['message'].toString();
-        } else if (responseData['error'] != null && responseData['error'].toString().isNotEmpty) {
+        } else if (responseData['error'] != null &&
+            responseData['error'].toString().isNotEmpty) {
           errorMessage = responseData['error'].toString();
         } else {
-          errorMessage = 'Failed to create subscription plan (Status: ${response.statusCode})';
+          errorMessage =
+              'Failed to create subscription plan (Status: ${response.statusCode})';
         }
         throw Exception(errorMessage);
       }
@@ -217,46 +255,68 @@ class UnaniSubscriptionService {
   }
 
   /// Updates an existing subscription plan via PUT /api/admin/unani/subscriptions/:id
-    Future<UnaniSubscriptionModel> updateSubscriptionPlan({
-      required String id,
-      required Map<String, dynamic> updateData,
-    }) async {
-      final url = Uri.parse('$_subscriptionsUrl/$id');
-      final headers = await _getHeaders();
-  
-      int duration = 1;
-      String durationUnit = 'months';
-      final frequency = updateData['frequency']?.toString() ?? 'Monthly';
-      switch (frequency.toLowerCase().trim()) {
-        case 'monthly': duration = 1; durationUnit = 'months'; break;
-        case 'quarterly': duration = 3; durationUnit = 'months'; break;
-        case 'half yearly': duration = 6; durationUnit = 'months'; break;
-        case 'yearly': duration = 1; durationUnit = 'years'; break;
-        case 'lifetime': duration = 99; durationUnit = 'years'; break;
-        default: duration = 1; durationUnit = 'months';
-      }
+  Future<UnaniSubscriptionModel> updateSubscriptionPlan({
+    required String id,
+    required Map<String, dynamic> updateData,
+  }) async {
+    final url = Uri.parse('$_subscriptionsUrl/$id');
+    final headers = await _getHeaders();
 
-      final transformedData = {
-        if (updateData.containsKey('title')) 'name': updateData['title'],
-        if (updateData.containsKey('price')) 'price': updateData['price'],
-        if (updateData.containsKey('description')) 'description': updateData['description'],
-        if (updateData.containsKey('frequency')) 'frequency': frequency,
-        if (updateData.containsKey('billingSuffix')) 'billingSuffix': updateData['billingSuffix'],
-        if (updateData.containsKey('features')) 'features': updateData['features'],
-        if (updateData.containsKey('isMostPopular')) 'isMostPopular': updateData['isMostPopular'],
-        if (updateData.containsKey('status')) 'isActive': updateData['status'].toString().toLowerCase() == 'active',
-        'duration': duration,
-        'durationUnit': durationUnit,
-      };
+    int duration = 1;
+    String durationUnit = 'months';
+    final frequency = updateData['frequency']?.toString() ?? 'Monthly';
+    switch (frequency.toLowerCase().trim()) {
+      case 'monthly':
+        duration = 1;
+        durationUnit = 'months';
+        break;
+      case 'quarterly':
+        duration = 3;
+        durationUnit = 'months';
+        break;
+      case 'half yearly':
+        duration = 6;
+        durationUnit = 'months';
+        break;
+      case 'yearly':
+        duration = 1;
+        durationUnit = 'years';
+        break;
+      case 'lifetime':
+        duration = 99;
+        durationUnit = 'years';
+        break;
+      default:
+        duration = 1;
+        durationUnit = 'months';
+    }
 
-      debugPrint('API URL (PUT Subscription): $url');
-      debugPrint('PAYLOAD: ${json.encode(transformedData)}');
-  
-      try {
-        final response = await http.put(
-          url,
-          headers: headers,
-          body: json.encode(transformedData),
+    final transformedData = {
+      if (updateData.containsKey('title')) 'name': updateData['title'],
+      if (updateData.containsKey('price')) 'price': updateData['price'],
+      if (updateData.containsKey('description'))
+        'description': updateData['description'],
+      if (updateData.containsKey('frequency')) 'frequency': frequency,
+      if (updateData.containsKey('billingSuffix'))
+        'billingSuffix': updateData['billingSuffix'],
+      if (updateData.containsKey('features'))
+        'features': updateData['features'],
+      if (updateData.containsKey('isMostPopular'))
+        'isMostPopular': updateData['isMostPopular'],
+      if (updateData.containsKey('status'))
+        'isActive': updateData['status'].toString().toLowerCase() == 'active',
+      'duration': duration,
+      'durationUnit': durationUnit,
+    };
+
+    debugPrint('API URL (PUT Subscription): $url');
+    debugPrint('PAYLOAD: ${json.encode(transformedData)}');
+
+    try {
+      final response = await http.put(
+        url,
+        headers: headers,
+        body: json.encode(transformedData),
       );
 
       debugPrint('STATUS (PUT Subscription): ${response.statusCode}');
@@ -269,7 +329,8 @@ class UnaniSubscriptionService {
       } catch (_) {}
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        final dynamic planJson = responseData['data'] ??
+        final dynamic planJson =
+            responseData['data'] ??
             responseData['subscription'] ??
             responseData['plan'] ??
             responseData;
@@ -279,7 +340,8 @@ class UnaniSubscriptionService {
         }
         throw Exception('Invalid plan data returned from server');
       } else {
-        String errorMessage = responseData['message'] ??
+        String errorMessage =
+            responseData['message'] ??
             responseData['error'] ??
             'Failed to update subscription plan (Status: ${response.statusCode})';
         throw Exception(errorMessage);
@@ -293,9 +355,7 @@ class UnaniSubscriptionService {
   }
 
   /// Deletes a subscription plan via DELETE /api/admin/unani/subscriptions/:id
-  Future<bool> deleteSubscriptionPlan({
-    required String id,
-  }) async {
+  Future<bool> deleteSubscriptionPlan({required String id}) async {
     final url = Uri.parse('$_subscriptionsUrl/$id');
     final headers = await _getHeaders();
 
@@ -316,7 +376,8 @@ class UnaniSubscriptionService {
           if (decoded is Map<String, dynamic>) responseData = decoded;
         } catch (_) {}
 
-        String errorMessage = responseData['message'] ??
+        String errorMessage =
+            responseData['message'] ??
             responseData['error'] ??
             'Failed to delete subscription plan (Status: ${response.statusCode})';
         throw Exception(errorMessage);
@@ -329,17 +390,3 @@ class UnaniSubscriptionService {
     }
   }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-

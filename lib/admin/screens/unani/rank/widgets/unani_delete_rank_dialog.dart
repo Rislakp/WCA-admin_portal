@@ -28,7 +28,9 @@ class _UnaniDeleteRankDialogState extends State<UnaniDeleteRankDialog> {
         if (success) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Rank holder "${widget.rankHolder.name}" deleted successfully.'),
+              content: Text(
+                'Rank holder "${widget.rankHolder.name}" deleted successfully.',
+              ),
               backgroundColor: const Color(0xFF10B981),
             ),
           );
@@ -39,7 +41,9 @@ class _UnaniDeleteRankDialogState extends State<UnaniDeleteRankDialog> {
         setState(() => _isDeleting = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to delete rank holder: ${e.toString().replaceAll('Exception: ', '')}'),
+            content: Text(
+              'Failed to delete rank holder: ${e.toString().replaceAll('Exception: ', '')}',
+            ),
             backgroundColor: const Color(0xFFEF4444),
           ),
         );
@@ -61,7 +65,11 @@ class _UnaniDeleteRankDialogState extends State<UnaniDeleteRankDialog> {
               color: const Color(0xFFEF4444).withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444), size: 24),
+            child: const Icon(
+              Icons.warning_amber_rounded,
+              color: Color(0xFFEF4444),
+              size: 24,
+            ),
           ),
           const SizedBox(width: 12),
           Text(
@@ -72,27 +80,43 @@ class _UnaniDeleteRankDialogState extends State<UnaniDeleteRankDialog> {
       ),
       content: Text(
         'Are you sure you want to delete this rank holder "${widget.rankHolder.name}"? This action cannot be undone.',
-        style: GoogleFonts.inter(fontSize: 14, color: theme.textTheme.bodyMedium?.color),
+        style: GoogleFonts.inter(
+          fontSize: 14,
+          color: theme.textTheme.bodyMedium?.color,
+        ),
       ),
       actions: [
         TextButton(
-          onPressed: _isDeleting ? null : () => Navigator.of(context).pop(false),
-          child: Text('Cancel', style: GoogleFonts.inter(color: Colors.grey[700])),
+          onPressed: _isDeleting
+              ? null
+              : () => Navigator.of(context).pop(false),
+          child: Text(
+            'Cancel',
+            style: GoogleFonts.inter(color: Colors.grey[700]),
+          ),
         ),
         ElevatedButton(
           onPressed: _isDeleting ? null : _confirmDelete,
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFFEF4444),
             foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
           child: _isDeleting
               ? const SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
                 )
-              : Text('Delete', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+              : Text(
+                  'Delete',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+                ),
         ),
       ],
     );

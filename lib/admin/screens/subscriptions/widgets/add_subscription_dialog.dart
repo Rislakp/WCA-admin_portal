@@ -9,10 +9,7 @@ import '../../../../utils/validators.dart';
 class AddSubscriptionDialog extends StatefulWidget {
   final Function(SubscriptionPlanModel) onSave;
 
-  const AddSubscriptionDialog({
-    super.key,
-    required this.onSave,
-  });
+  const AddSubscriptionDialog({super.key, required this.onSave});
 
   @override
   State<AddSubscriptionDialog> createState() => _AddSubscriptionDialogState();
@@ -100,7 +97,8 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
     if (text.isEmpty) return;
 
     setState(() {
-      if (_editingFeatureIndex != null && _editingFeatureIndex! < _features.length) {
+      if (_editingFeatureIndex != null &&
+          _editingFeatureIndex! < _features.length) {
         _features[_editingFeatureIndex!] = text;
         _editingFeatureIndex = null;
       } else {
@@ -115,7 +113,8 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
       if (_editingFeatureIndex == index) {
         _editingFeatureIndex = null;
         _featureInputController.clear();
-      } else if (_editingFeatureIndex != null && _editingFeatureIndex! > index) {
+      } else if (_editingFeatureIndex != null &&
+          _editingFeatureIndex! > index) {
         _editingFeatureIndex = _editingFeatureIndex! - 1;
       }
       _features.removeAt(index);
@@ -203,11 +202,11 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
       backgroundColor: theme.cardColor,
       surfaceTintColor: Colors.transparent,
       elevation: 12,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: MediaQuery.of(context).size.width < 650 ? MediaQuery.of(context).size.width * 0.9 : 600,
+        width: MediaQuery.of(context).size.width < 650
+            ? MediaQuery.of(context).size.width * 0.9
+            : 600,
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.88,
         ),
@@ -229,12 +228,16 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF90CAF9).withValues(alpha: 0.15) : AppColors.primary.withValues(alpha: 0.08),
+                          color: isDark
+                              ? const Color(0xFF90CAF9).withValues(alpha: 0.15)
+                              : AppColors.primary.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Icon(
                           Icons.add_card_rounded,
-                          color: isDark ? const Color(0xFF90CAF9) : AppColors.primary,
+                          color: isDark
+                              ? const Color(0xFF90CAF9)
+                              : AppColors.primary,
                           size: 20,
                         ),
                       ),
@@ -244,7 +247,9 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                         style: GoogleFonts.inter(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
-                          color: isDark ? const Color(0xFF90CAF9) : AppColors.primary,
+                          color: isDark
+                              ? const Color(0xFF90CAF9)
+                              : AppColors.primary,
                           letterSpacing: -0.3,
                         ),
                       ),
@@ -253,7 +258,11 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                   IconButton(
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close_rounded, size: 20),
-                    color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.8) ?? const Color(0xFF64748B),
+                    color:
+                        theme.textTheme.bodyMedium?.color?.withValues(
+                          alpha: 0.8,
+                        ) ??
+                        const Color(0xFF64748B),
                     padding: const EdgeInsets.all(6),
                     constraints: const BoxConstraints(),
                     tooltip: 'Close',
@@ -277,13 +286,17 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                       const SizedBox(height: 6),
                       TextFormField(
                         controller: _nameController,
-                        style: GoogleFonts.inter(fontSize: 14, color: theme.colorScheme.onSurface),
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          color: theme.colorScheme.onSurface,
+                        ),
                         decoration: _inputDecoration(
                           theme: theme,
                           hint: 'e.g. Quarterly Explorer / Lifetime Scholar',
                           icon: Icons.title_rounded,
                         ),
-                        validator: (value) => Validators.required(value, 'Plan Title'),
+                        validator: (value) =>
+                            Validators.required(value, 'Plan Title'),
                       ),
                       const SizedBox(height: 18),
 
@@ -305,7 +318,10 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                                       value: freq,
                                       child: Text(
                                         freq,
-                                        style: GoogleFonts.inter(fontSize: 14, color: theme.colorScheme.onSurface),
+                                        style: GoogleFonts.inter(
+                                          fontSize: 14,
+                                          color: theme.colorScheme.onSurface,
+                                        ),
                                       ),
                                     );
                                   }).toList(),
@@ -330,13 +346,19 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                                 const SizedBox(height: 6),
                                 TextFormField(
                                   controller: _billingSuffixController,
-                                  style: GoogleFonts.inter(fontSize: 14, color: theme.colorScheme.onSurface),
+                                  style: GoogleFonts.inter(
+                                    fontSize: 14,
+                                    color: theme.colorScheme.onSurface,
+                                  ),
                                   decoration: _inputDecoration(
                                     theme: theme,
                                     hint: 'e.g. /month, /year, one-time',
                                     icon: Icons.label_outlined,
                                   ),
-                                  validator: (value) => Validators.required(value, 'Billing Suffix'),
+                                  validator: (value) => Validators.required(
+                                    value,
+                                    'Billing Suffix',
+                                  ),
                                 ),
                               ],
                             ),
@@ -350,8 +372,14 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                       const SizedBox(height: 6),
                       TextFormField(
                         controller: _priceController,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        style: GoogleFonts.inter(fontSize: 14, color: theme.colorScheme.onSurface, fontWeight: FontWeight.w600),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          color: theme.colorScheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
                         decoration: _inputDecoration(
                           theme: theme,
                           hint: 'e.g. 2999',
@@ -376,26 +404,38 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                       TextFormField(
                         controller: _descriptionController,
                         maxLines: 2,
-                        style: GoogleFonts.inter(fontSize: 14, color: theme.colorScheme.onSurface),
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          color: theme.colorScheme.onSurface,
+                        ),
                         decoration: _inputDecoration(
                           theme: theme,
-                          hint: 'Brief summary of target students or course benefits...',
+                          hint:
+                              'Brief summary of target students or course benefits...',
                           icon: Icons.description_outlined,
                         ),
-                        validator: (value) => Validators.required(value, 'Description'),
+                        validator: (value) =>
+                            Validators.required(value, 'Description'),
                       ),
                       const SizedBox(height: 20),
 
                       // 5. Badge Selection ("Most Popular" Highlight Badge)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
                         decoration: BoxDecoration(
                           color: _isPopular
                               ? AppColors.accent.withValues(alpha: 0.08)
-                              : (isDark ? theme.scaffoldBackgroundColor : const Color(0xFFF8FAFC)),
+                              : (isDark
+                                    ? theme.scaffoldBackgroundColor
+                                    : const Color(0xFFF8FAFC)),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: _isPopular ? AppColors.accent : theme.dividerColor,
+                            color: _isPopular
+                                ? AppColors.accent
+                                : theme.dividerColor,
                             width: _isPopular ? 1.5 : 1.0,
                           ),
                         ),
@@ -406,7 +446,9 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                               children: [
                                 Icon(
                                   Icons.star_rounded,
-                                  color: _isPopular ? AppColors.accent : const Color(0xFF94A3B8),
+                                  color: _isPopular
+                                      ? AppColors.accent
+                                      : const Color(0xFF94A3B8),
                                   size: 22,
                                 ),
                                 const SizedBox(width: 12),
@@ -425,7 +467,10 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                                       'Displays prominent gold border & badge ribbon',
                                       style: GoogleFonts.inter(
                                         fontSize: 12,
-                                        color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? const Color(0xFF64748B),
+                                        color:
+                                            theme.textTheme.bodyMedium?.color
+                                                ?.withValues(alpha: 0.7) ??
+                                            const Color(0xFF64748B),
                                       ),
                                     ),
                                   ],
@@ -457,7 +502,9 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: isDark ? const Color(0xFF90CAF9) : AppColors.primary,
+                              color: isDark
+                                  ? const Color(0xFF90CAF9)
+                                  : AppColors.primary,
                             ),
                           ),
                         ],
@@ -470,10 +517,14 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                           Expanded(
                             child: TextFormField(
                               controller: _featureInputController,
-                              style: GoogleFonts.inter(fontSize: 14, color: theme.colorScheme.onSurface),
+                              style: GoogleFonts.inter(
+                                fontSize: 14,
+                                color: theme.colorScheme.onSurface,
+                              ),
                               decoration: _inputDecoration(
                                 theme: theme,
-                                hint: 'e.g. Access to live webinars & recordings',
+                                hint:
+                                    'e.g. Access to live webinars & recordings',
                                 icon: Icons.check_circle_outline_rounded,
                               ),
                               onFieldSubmitted: (_) => _addOrUpdateFeature(),
@@ -483,12 +534,16 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                           ElevatedButton.icon(
                             onPressed: _addOrUpdateFeature,
                             icon: Icon(
-                              _editingFeatureIndex != null ? Icons.check_rounded : Icons.add_rounded,
+                              _editingFeatureIndex != null
+                                  ? Icons.check_rounded
+                                  : Icons.add_rounded,
                               size: 18,
                               color: Colors.white,
                             ),
                             label: Text(
-                              _editingFeatureIndex != null ? 'Update Feature' : 'Add Feature',
+                              _editingFeatureIndex != null
+                                  ? 'Update Feature'
+                                  : 'Add Feature',
                               style: GoogleFonts.inter(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
@@ -496,8 +551,13 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                               ),
                             ),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: _editingFeatureIndex != null ? const Color(0xFF10B981) : AppColors.primary,
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                              backgroundColor: _editingFeatureIndex != null
+                                  ? const Color(0xFF10B981)
+                                  : AppColors.primary,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
+                              ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
                               ),
@@ -513,23 +573,41 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: isDark ? theme.scaffoldBackgroundColor : const Color(0xFFF8FAFC),
+                            color: isDark
+                                ? theme.scaffoldBackgroundColor
+                                : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: theme.dividerColor),
                           ),
                           child: Column(
                             children: List.generate(_features.length, (index) {
-                              final isCurrentlyEditing = _editingFeatureIndex == index;
+                              final isCurrentlyEditing =
+                                  _editingFeatureIndex == index;
                               return Container(
-                                margin: EdgeInsets.only(bottom: index == _features.length - 1 ? 0 : 8),
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                margin: EdgeInsets.only(
+                                  bottom: index == _features.length - 1 ? 0 : 8,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
                                 decoration: BoxDecoration(
                                   color: isCurrentlyEditing
-                                      ? (isDark ? const Color(0xFF90CAF9).withValues(alpha: 0.15) : AppColors.primary.withValues(alpha: 0.08))
+                                      ? (isDark
+                                            ? const Color(
+                                                0xFF90CAF9,
+                                              ).withValues(alpha: 0.15)
+                                            : AppColors.primary.withValues(
+                                                alpha: 0.08,
+                                              ))
                                       : theme.cardColor,
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
-                                    color: isCurrentlyEditing ? (isDark ? const Color(0xFF90CAF9) : AppColors.primary) : theme.dividerColor,
+                                    color: isCurrentlyEditing
+                                        ? (isDark
+                                              ? const Color(0xFF90CAF9)
+                                              : AppColors.primary)
+                                        : theme.dividerColor,
                                     width: isCurrentlyEditing ? 1.4 : 1.0,
                                   ),
                                 ),
@@ -547,14 +625,22 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                                         style: GoogleFonts.inter(
                                           fontSize: 13.5,
                                           color: theme.colorScheme.onSurface,
-                                          fontWeight: isCurrentlyEditing ? FontWeight.w700 : FontWeight.w500,
+                                          fontWeight: isCurrentlyEditing
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
                                         ),
                                       ),
                                     ),
                                     IconButton(
-                                      onPressed: () => _startEditingFeature(index),
-                                      icon: const Icon(Icons.edit_outlined, size: 18),
-                                      color: isDark ? const Color(0xFF90CAF9) : AppColors.primary,
+                                      onPressed: () =>
+                                          _startEditingFeature(index),
+                                      icon: const Icon(
+                                        Icons.edit_outlined,
+                                        size: 18,
+                                      ),
+                                      color: isDark
+                                          ? const Color(0xFF90CAF9)
+                                          : AppColors.primary,
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),
                                       tooltip: 'Edit feature',
@@ -562,7 +648,10 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                                     const SizedBox(width: 10),
                                     IconButton(
                                       onPressed: () => _removeFeature(index),
-                                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                                      icon: const Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 18,
+                                      ),
                                       color: const Color(0xFFEF4444),
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),
@@ -593,9 +682,14 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                   OutlinedButton(
                     onPressed: () => Navigator.pop(context),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: theme.textTheme.bodyMedium?.color ?? const Color(0xFF475569),
+                      foregroundColor:
+                          theme.textTheme.bodyMedium?.color ??
+                          const Color(0xFF475569),
                       side: BorderSide(color: theme.dividerColor),
-                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 22,
+                        vertical: 14,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -617,10 +711,16 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 26,
+                        vertical: 14,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
-                        side: const BorderSide(color: AppColors.accent, width: 1),
+                        side: const BorderSide(
+                          color: AppColors.accent,
+                          width: 1,
+                        ),
                       ),
                     ),
                     child: _isSubmitting
@@ -671,7 +771,12 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
     final isDark = theme.brightness == Brightness.dark;
     return InputDecoration(
       hintText: hint,
-      hintStyle: GoogleFonts.inter(fontSize: 13.5, color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.6) ?? const Color(0xFF94A3B8)),
+      hintStyle: GoogleFonts.inter(
+        fontSize: 13.5,
+        color:
+            theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.6) ??
+            const Color(0xFF94A3B8),
+      ),
       prefixText: prefixText,
       prefixStyle: GoogleFonts.inter(
         fontSize: 15,
@@ -686,7 +791,9 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
             )
           : null,
       filled: true,
-      fillColor: isDark ? theme.scaffoldBackgroundColor : const Color(0xFFF8FAFC),
+      fillColor: isDark
+          ? theme.scaffoldBackgroundColor
+          : const Color(0xFFF8FAFC),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
@@ -698,7 +805,10 @@ class _AddSubscriptionDialogState extends State<AddSubscriptionDialog> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: isDark ? const Color(0xFF90CAF9) : AppColors.primary, width: 1.8),
+        borderSide: BorderSide(
+          color: isDark ? const Color(0xFF90CAF9) : AppColors.primary,
+          width: 1.8,
+        ),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),

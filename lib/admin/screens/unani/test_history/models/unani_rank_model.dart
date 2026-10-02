@@ -57,32 +57,40 @@ class UnaniRankingStudent {
     this.profileImage,
   });
 
-  factory UnaniRankingStudent.fromJson(Map<String, dynamic> json, int fallbackRank) {
+  factory UnaniRankingStudent.fromJson(
+    Map<String, dynamic> json,
+    int fallbackRank,
+  ) {
     final rawDate = json['submittedAt']?.toString();
     DateTime? parsedDate;
     if (rawDate != null && rawDate.isNotEmpty) {
       parsedDate = DateTime.tryParse(rawDate);
     }
 
-    final rawImage = json['profileImage'] ??
+    final rawImage =
+        json['profileImage'] ??
         json['profile_image'] ??
         json['avatarUrl'] ??
         json['avatar'] ??
         json['imageUrl'];
-    final String? profileImg = (rawImage != null && rawImage.toString().trim().isNotEmpty)
+    final String? profileImg =
+        (rawImage != null && rawImage.toString().trim().isNotEmpty)
         ? rawImage.toString().trim()
         : null;
 
     return UnaniRankingStudent(
       rank: (json['rank'] as num?)?.toInt() ?? fallbackRank,
-      studentId: (json['studentId'] ?? json['regId'] ?? json['id'] ?? '').toString(),
-      studentName: (json['studentName'] ?? json['name'] ?? 'Student').toString(),
+      studentId: (json['studentId'] ?? json['regId'] ?? json['id'] ?? '')
+          .toString(),
+      studentName: (json['studentName'] ?? json['name'] ?? 'Student')
+          .toString(),
       score: (json['score'] as num?) ?? 0,
       correct: (json['correct'] as num?)?.toInt() ?? 0,
       wrong: (json['wrong'] as num?)?.toInt() ?? 0,
       unanswered: (json['unanswered'] as num?)?.toInt() ?? 0,
       percentage: (json['percentage'] as num?) ?? 0,
-      timeTakenSeconds: (json['timeTakenSeconds'] as num?)?.toInt() ??
+      timeTakenSeconds:
+          (json['timeTakenSeconds'] as num?)?.toInt() ??
           (json['timeTaken'] is num ? (json['timeTaken'] as num).toInt() : 0),
       submittedAt: parsedDate,
       submittedAtRaw: rawDate,
@@ -117,7 +125,9 @@ class UnaniRankingStudent {
       timeTakenSeconds: timeTakenSeconds ?? this.timeTakenSeconds,
       submittedAt: submittedAt ?? this.submittedAt,
       submittedAtRaw: submittedAtRaw ?? this.submittedAtRaw,
-      profileImage: clearProfileImage ? null : (profileImage ?? this.profileImage),
+      profileImage: clearProfileImage
+          ? null
+          : (profileImage ?? this.profileImage),
     );
   }
 

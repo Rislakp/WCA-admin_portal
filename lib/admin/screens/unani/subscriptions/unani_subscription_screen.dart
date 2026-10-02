@@ -13,10 +13,12 @@ class UnaniSubscriptionPlansScreen extends StatefulWidget {
   const UnaniSubscriptionPlansScreen({super.key});
 
   @override
-  State<UnaniSubscriptionPlansScreen> createState() => _UnaniSubscriptionPlansScreenState();
+  State<UnaniSubscriptionPlansScreen> createState() =>
+      _UnaniSubscriptionPlansScreenState();
 }
 
-class _UnaniSubscriptionPlansScreenState extends State<UnaniSubscriptionPlansScreen> {
+class _UnaniSubscriptionPlansScreenState
+    extends State<UnaniSubscriptionPlansScreen> {
   @override
   void initState() {
     super.initState();
@@ -67,7 +69,10 @@ class _UnaniSubscriptionPlansScreenState extends State<UnaniSubscriptionPlansScr
     );
   }
 
-  Widget _buildBody(UnaniSubscriptionProvider provider, ScaffoldMessengerState messenger) {
+  Widget _buildBody(
+    UnaniSubscriptionProvider provider,
+    ScaffoldMessengerState messenger,
+  ) {
     if (provider.isLoading) {
       return const LoadingWidget(
         key: ValueKey('loading'),
@@ -119,7 +124,8 @@ class _UnaniSubscriptionPlansScreenState extends State<UnaniSubscriptionPlansScr
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: 24,
             mainAxisSpacing: 24,
-            mainAxisExtent: 530, // ample fixed height ensuring bottom action bar is fully visible
+            mainAxisExtent:
+                530, // ample fixed height ensuring bottom action bar is fully visible
           ),
           itemBuilder: (gridCtx, index) {
             final plan = provider.plans[index];
@@ -172,6 +178,3 @@ class _UnaniSubscriptionPlansScreenState extends State<UnaniSubscriptionPlansScr
     );
   }
 }
-
-
-

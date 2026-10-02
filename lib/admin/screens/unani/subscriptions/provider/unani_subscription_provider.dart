@@ -2,17 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/unani/subscriptions/models/unani_subscription_model.dart';
 import 'package:homeopathy/admin/screens/unani/subscriptions/services/unani_subscription_service.dart';
 
-
 class UnaniSubscriptionProvider extends ChangeNotifier {
-  final UnaniSubscriptionService _UnaniSubscriptionService = UnaniSubscriptionService();
+  final UnaniSubscriptionService _UnaniSubscriptionService =
+      UnaniSubscriptionService();
 
   List<UnaniSubscriptionModel> _allPlans = [];
   List<UnaniSubscriptionModel> _filteredPlans = [];
 
   bool _isLoading = false;
   String _searchQuery = '';
-  String _billingFilter = 'All'; 
-  String _statusFilter = 'All' ; 
+  String _billingFilter = 'All';
+  String _statusFilter = 'All';
   // Getters
   List<UnaniSubscriptionModel> get plans => _filteredPlans;
   bool get isLoading => _isLoading;
@@ -26,8 +26,10 @@ class UnaniSubscriptionProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final activeStatus = status ?? (_statusFilter == 'All' ? null : _statusFilter);
-      final activeFreq = frequency ?? (_billingFilter == 'All' ? null : _billingFilter);
+      final activeStatus =
+          status ?? (_statusFilter == 'All' ? null : _statusFilter);
+      final activeFreq =
+          frequency ?? (_billingFilter == 'All' ? null : _billingFilter);
       _allPlans = await _UnaniSubscriptionService.fetchPlans(
         status: activeStatus,
         frequency: activeFreq,
@@ -94,7 +96,9 @@ class UnaniSubscriptionProvider extends ChangeNotifier {
 
   // Update plan via PUT /api/admin/unani/subscriptions/:id and auto-refresh
   Future<UnaniSubscriptionModel> updatePlanApi(
-      String id, Map<String, dynamic> updateData) async {
+    String id,
+    Map<String, dynamic> updateData,
+  ) async {
     _isLoading = true;
     notifyListeners();
 
@@ -104,7 +108,9 @@ class UnaniSubscriptionProvider extends ChangeNotifier {
         updateData: updateData,
       );
 
-      final index = _allPlans.indexWhere((p) => p.id == updated.id || p.id == id);
+      final index = _allPlans.indexWhere(
+        (p) => p.id == updated.id || p.id == id,
+      );
       if (index != -1) {
         _allPlans[index] = updated;
       }
@@ -126,7 +132,9 @@ class UnaniSubscriptionProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final success = await _UnaniSubscriptionService.deleteSubscriptionPlan(id: id);
+      final success = await _UnaniSubscriptionService.deleteSubscriptionPlan(
+        id: id,
+      );
       if (success) {
         await loadPlans();
       }
@@ -208,5 +216,3 @@ class UnaniSubscriptionProvider extends ChangeNotifier {
     notifyListeners();
   }
 }
-
-

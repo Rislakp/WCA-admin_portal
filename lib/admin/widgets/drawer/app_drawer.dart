@@ -22,8 +22,8 @@ class AppDrawer extends StatelessWidget {
     final drawerProvider = context.watch<DrawerProvider>();
     final isMobile = !isPermanent || ResponsiveLayout.isMobile(context);
     final isCollapsed = isMobile ? false : drawerProvider.isCollapsed;
-    final width = isMobile ? double.infinity : (isCollapsed ? 80.0 : 280.0);
-    final contentWidth = isMobile ? null : (isCollapsed ? 80.0 : 280.0);
+    final width = isMobile ? 280.0 : (isCollapsed ? 80.0 : 280.0);
+    final contentWidth = isMobile ? 280.0 : (isCollapsed ? 80.0 : 280.0);
 
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;

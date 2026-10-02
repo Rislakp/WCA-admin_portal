@@ -9,10 +9,7 @@ import 'student_row.dart';
 class ViewStudentScoresDialog extends StatefulWidget {
   final StudentModel student;
 
-  const ViewStudentScoresDialog({
-    super.key,
-    required this.student,
-  });
+  const ViewStudentScoresDialog({super.key, required this.student});
 
   /// Helper to show this dialog with appropriate responsive sizing
   static Future<void> show(BuildContext context, StudentModel student) {
@@ -24,7 +21,8 @@ class ViewStudentScoresDialog extends StatefulWidget {
   }
 
   @override
-  State<ViewStudentScoresDialog> createState() => _ViewStudentScoresDialogState();
+  State<ViewStudentScoresDialog> createState() =>
+      _ViewStudentScoresDialogState();
 }
 
 class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
@@ -72,7 +70,9 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
       backgroundColor: Colors.white,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: Container(
-        width: MediaQuery.of(context).size.width < 650 ? MediaQuery.of(context).size.width * 0.9 : 600,
+        width: MediaQuery.of(context).size.width < 650
+            ? MediaQuery.of(context).size.width * 0.9
+            : 600,
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),
@@ -128,7 +128,11 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, color: Color(0xFF9CA3AF), size: 22),
+                  icon: const Icon(
+                    Icons.close,
+                    color: Color(0xFF9CA3AF),
+                    size: 22,
+                  ),
                   onPressed: () => Navigator.of(context).pop(),
                   tooltip: 'Close',
                   splashRadius: 20,
@@ -154,21 +158,24 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
                       child: Padding(
                         padding: EdgeInsets.all(32.0),
                         child: CircularProgressIndicator(
-                          valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            AppColors.primary,
+                          ),
                         ),
                       ),
                     )
                   : exams.isEmpty
-                      ? _buildEmptyState()
-                      : ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: exams.length,
-                          separatorBuilder: (context, index) => const SizedBox(height: 12),
-                          itemBuilder: (context, index) {
-                            final exam = exams[index];
-                            return _buildExamCard(exam, isSmallScreen);
-                          },
-                        ),
+                  ? _buildEmptyState()
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: exams.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final exam = exams[index];
+                        return _buildExamCard(exam, isSmallScreen);
+                      },
+                    ),
             ),
 
             const SizedBox(height: 16),
@@ -183,7 +190,10 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 12,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -206,13 +216,18 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
     final totalExams = _student.attendedExams.isNotEmpty
         ? _student.attendedExams.length
         : _student.stats.totalExamsAttended;
-    
+
     final passedCount = _student.attendedExams.isNotEmpty
-        ? _student.attendedExams.where((e) => e.status.toLowerCase() == 'passed').length
+        ? _student.attendedExams
+              .where((e) => e.status.toLowerCase() == 'passed')
+              .length
         : _student.stats.passedExams;
 
     final avgPercentage = _student.attendedExams.isNotEmpty
-        ? (_student.attendedExams.map((e) => e.percentage).reduce((a, b) => a + b) / totalExams)
+        ? (_student.attendedExams
+                  .map((e) => e.percentage)
+                  .reduce((a, b) => a + b) /
+              totalExams)
         : _student.stats.averageScore;
 
     return Container(
@@ -235,7 +250,9 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
           _buildStatItem(
             'Avg Score',
             '${avgPercentage.toStringAsFixed(0)}%',
-            avgPercentage >= 50 ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+            avgPercentage >= 50
+                ? const Color(0xFF10B981)
+                : const Color(0xFFEF4444),
           ),
         ],
       ),
@@ -270,8 +287,12 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
   /// Individual Exam performance card
   Widget _buildExamCard(ExamScore exam, bool isSmallScreen) {
     final isPassed = exam.status.toLowerCase() == 'passed';
-    final statusColor = isPassed ? const Color(0xFF10B981) : const Color(0xFFEF4444);
-    final statusBgColor = isPassed ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2);
+    final statusColor = isPassed
+        ? const Color(0xFF10B981)
+        : const Color(0xFFEF4444);
+    final statusBgColor = isPassed
+        ? const Color(0xFFECFDF5)
+        : const Color(0xFFFEF2F2);
 
     // --- Negative Marking Calculation ---
     const int negativePenaltyPerWrongAnswer = 1;
@@ -328,10 +349,16 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          const Icon(Icons.schedule, size: 12, color: Color(0xFF9CA3AF)),
+                          const Icon(
+                            Icons.schedule,
+                            size: 12,
+                            color: Color(0xFF9CA3AF),
+                          ),
                           const SizedBox(width: 4),
                           Text(
-                            DateFormat('MMM dd, yyyy • hh:mm a').format(exam.submittedAt!.toLocal()),
+                            DateFormat(
+                              'MMM dd, yyyy • hh:mm a',
+                            ).format(exam.submittedAt!.toLocal()),
                             style: const TextStyle(
                               fontSize: 13,
                               color: Color(0xFF9CA3AF),
@@ -346,7 +373,10 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
               const SizedBox(width: 8),
               // Status Badge
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: statusBgColor,
                   borderRadius: BorderRadius.circular(20),
@@ -402,7 +432,8 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
                       ),
                     ),
                     TextSpan(
-                      text: ' / ${exam.totalMarks % 1 == 0 ? exam.totalMarks.toInt() : exam.totalMarks}',
+                      text:
+                          ' / ${exam.totalMarks % 1 == 0 ? exam.totalMarks.toInt() : exam.totalMarks}',
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w500,
@@ -423,7 +454,9 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: isPassed ? const Color(0xFF047857) : const Color(0xFFB91C1C),
+                    color: isPassed
+                        ? const Color(0xFF047857)
+                        : const Color(0xFFB91C1C),
                   ),
                 ),
               ),
@@ -444,20 +477,38 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
           ),
 
           // Detailed counters if available
-          if (exam.totalAttempted > 0 || exam.totalCorrect > 0 || exam.totalWrong > 0) ...[
+          if (exam.totalAttempted > 0 ||
+              exam.totalCorrect > 0 ||
+              exam.totalWrong > 0) ...[
             const SizedBox(height: 10),
             Wrap(
               spacing: 12,
               runSpacing: 6,
               children: [
                 if (exam.totalAttempted > 0)
-                  _buildSubMetric('Attempted', '${exam.totalAttempted}', const Color(0xFF4B5563)),
+                  _buildSubMetric(
+                    'Attempted',
+                    '${exam.totalAttempted}',
+                    const Color(0xFF4B5563),
+                  ),
                 if (exam.totalCorrect > 0)
-                  _buildSubMetric('Correct', '${exam.totalCorrect}', const Color(0xFF10B981)),
+                  _buildSubMetric(
+                    'Correct',
+                    '${exam.totalCorrect}',
+                    const Color(0xFF10B981),
+                  ),
                 if (exam.totalWrong > 0)
-                  _buildSubMetric('Wrong', '${exam.totalWrong}', const Color(0xFFEF4444)),
+                  _buildSubMetric(
+                    'Wrong',
+                    '${exam.totalWrong}',
+                    const Color(0xFFEF4444),
+                  ),
                 if (totalNegativeMarks > 0)
-                  _buildSubMetric('Penalty', '-$totalNegativeMarks', const Color(0xFFF97316)),
+                  _buildSubMetric(
+                    'Penalty',
+                    '-$totalNegativeMarks',
+                    const Color(0xFFF97316),
+                  ),
               ],
             ),
           ],
@@ -469,11 +520,7 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
   Widget _buildSubMetric(String label, String value, Color color) {
     return Text(
       '$label: $value',
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: color,
-      ),
+      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color),
     );
   }
 
@@ -516,14 +563,10 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
           const Text(
             'This student has not submitted any exam or test attempts.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14,
-              color: Color(0xFF6B7280),
-            ),
+            style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
           ),
         ],
       ),
     );
   }
 }
-

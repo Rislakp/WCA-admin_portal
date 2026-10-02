@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../utils/app_colors.dart';
 import '../../../models/course_management_model.dart';
@@ -7,10 +7,7 @@ import '../../../providers/course_management_provider.dart';
 class EditCourseScreen extends StatefulWidget {
   final CourseItem courseId;
 
-  const EditCourseScreen({
-    super.key,
-    required this.courseId,
-  });
+  const EditCourseScreen({super.key, required this.courseId});
 
   @override
   State<EditCourseScreen> createState() => _EditCourseScreenState();
@@ -53,7 +50,10 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
     _category = c.category;
     _instructor = c.instructor;
     _duration = c.duration;
-    _price = c.price.replaceAll(RegExp(r'[^0-9.]'), ''); // Strip currency symbol for user input
+    _price = c.price.replaceAll(
+      RegExp(r'[^0-9.]'),
+      '',
+    ); // Strip currency symbol for user input
     _students = c.students;
     _rating = c.rating;
     _status = c.status;
@@ -121,7 +121,10 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text('Edit Course Detail', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Edit Course Detail',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.white,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
@@ -151,22 +154,36 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
                 children: [
                   const Text(
                     'Update Academic Course Information',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 20),
                   // Course Name
                   TextFormField(
                     initialValue: _name,
-                    decoration: const InputDecoration(labelText: 'Course Name', prefixIcon: Icon(Icons.book_outlined, size: 18)),
-                    validator: (v) => v == null || v.trim().isEmpty ? 'Course Name is required' : null,
+                    decoration: const InputDecoration(
+                      labelText: 'Course Name',
+                      prefixIcon: Icon(Icons.book_outlined, size: 18),
+                    ),
+                    validator: (v) => v == null || v.trim().isEmpty
+                        ? 'Course Name is required'
+                        : null,
                     onSaved: (v) => _name = v ?? '',
                   ),
                   const SizedBox(height: 16),
                   // Instructor
                   TextFormField(
                     initialValue: _instructor,
-                    decoration: const InputDecoration(labelText: 'Instructor Name', prefixIcon: Icon(Icons.person_outline, size: 18)),
-                    validator: (v) => v == null || v.trim().isEmpty ? 'Instructor is required' : null,
+                    decoration: const InputDecoration(
+                      labelText: 'Instructor Name',
+                      prefixIcon: Icon(Icons.person_outline, size: 18),
+                    ),
+                    validator: (v) => v == null || v.trim().isEmpty
+                        ? 'Instructor is required'
+                        : null,
                     onSaved: (v) => _instructor = v ?? '',
                   ),
                   const SizedBox(height: 16),
@@ -175,8 +192,12 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
                     children: [
                       Expanded(
                         child: DropdownButtonFormField<String>(
-                          value: _categories.contains(_category) ? _category : 'Materia Medica',
-                          decoration: const InputDecoration(labelText: 'Category'),
+                          value: _categories.contains(_category)
+                              ? _category
+                              : 'Materia Medica',
+                          decoration: const InputDecoration(
+                            labelText: 'Category',
+                          ),
                           items: _categories.map((c) {
                             return DropdownMenuItem(value: c, child: Text(c));
                           }).toList(),
@@ -189,7 +210,9 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           value: _status,
-                          decoration: const InputDecoration(labelText: 'Status'),
+                          decoration: const InputDecoration(
+                            labelText: 'Status',
+                          ),
                           items: _statuses.map((s) {
                             return DropdownMenuItem(value: s, child: Text(s));
                           }).toList(),
@@ -207,9 +230,14 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
                       Expanded(
                         child: TextFormField(
                           initialValue: _price,
-                          decoration: const InputDecoration(labelText: 'Price (₹)', prefixIcon: Icon(Icons.currency_rupee, size: 18)),
+                          decoration: const InputDecoration(
+                            labelText: 'Price (₹)',
+                            prefixIcon: Icon(Icons.currency_rupee, size: 18),
+                          ),
                           keyboardType: TextInputType.number,
-                          validator: (v) => v == null || v.trim().isEmpty ? 'Price is required' : null,
+                          validator: (v) => v == null || v.trim().isEmpty
+                              ? 'Price is required'
+                              : null,
                           onSaved: (v) => _price = v ?? '',
                         ),
                       ),
@@ -217,8 +245,13 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
                       Expanded(
                         child: TextFormField(
                           initialValue: _duration,
-                          decoration: const InputDecoration(labelText: 'Duration', prefixIcon: Icon(Icons.timer_outlined, size: 18)),
-                          validator: (v) => v == null || v.trim().isEmpty ? 'Duration is required' : null,
+                          decoration: const InputDecoration(
+                            labelText: 'Duration',
+                            prefixIcon: Icon(Icons.timer_outlined, size: 18),
+                          ),
+                          validator: (v) => v == null || v.trim().isEmpty
+                              ? 'Duration is required'
+                              : null,
                           onSaved: (v) => _duration = v ?? '',
                         ),
                       ),
@@ -230,9 +263,14 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
                       Expanded(
                         child: TextFormField(
                           initialValue: _students.toString(),
-                          decoration: const InputDecoration(labelText: 'Students Enrolled', prefixIcon: Icon(Icons.people_outline, size: 18)),
+                          decoration: const InputDecoration(
+                            labelText: 'Students Enrolled',
+                            prefixIcon: Icon(Icons.people_outline, size: 18),
+                          ),
                           keyboardType: TextInputType.number,
-                          validator: (v) => v == null || int.tryParse(v) == null ? 'Enter valid student count' : null,
+                          validator: (v) => v == null || int.tryParse(v) == null
+                              ? 'Enter valid student count'
+                              : null,
                           onSaved: (v) => _students = int.parse(v!),
                         ),
                       ),
@@ -240,7 +278,9 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           value: _language,
-                          decoration: const InputDecoration(labelText: 'Language'),
+                          decoration: const InputDecoration(
+                            labelText: 'Language',
+                          ),
                           items: _languages.map((l) {
                             return DropdownMenuItem(value: l, child: Text(l));
                           }).toList(),
@@ -256,13 +296,23 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       OutlinedButton(
-                        onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+                        onPressed: _isSaving
+                            ? null
+                            : () => Navigator.of(context).pop(),
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: AppColors.border),
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 14,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
-                        child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+                        child: const Text(
+                          'Cancel',
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
                       ),
                       const SizedBox(width: 12),
                       ElevatedButton(
@@ -270,8 +320,13 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 14,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                           elevation: 0,
                         ),
                         child: _isSaving
@@ -296,4 +351,3 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
     );
   }
 }
-
