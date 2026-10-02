@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/models/course_model.dart';
@@ -173,12 +174,14 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                 .toString();
 
             Map<String, dynamic>? existingLesson;
-            for (var m in _modules) {
-              if (m['lessons'] is List) {
-                for (var existingL in m['lessons']) {
-                  if (existingL is Map && existingL['id'] == lId) {
-                    existingLesson = Map<String, dynamic>.from(existingL);
-                    break;
+            if (lId.isNotEmpty) {
+              for (var m in _modules) {
+                if (m['lessons'] is List) {
+                  for (var existingL in m['lessons']) {
+                    if (existingL is Map && existingL['id'] == lId) {
+                      existingLesson = Map<String, dynamic>.from(existingL);
+                      break;
+                    }
                   }
                 }
               }
@@ -1700,13 +1703,24 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         .toString();
     final durationOrPages =
         (lesson['durationOrPages'] ?? lesson['duration'] ?? '').toString();
-    final meetingUrl =
+    String meetingUrl =
         (lesson['meetingUrl'] ??
                 lesson['liveLink'] ??
                 lesson['meetingLink'] ??
                 '')
             .toString()
             .trim();
+            
+    final meetingUrlLower = meetingUrl.toLowerCase();
+    if (meetingUrlLower.contains('s3.amazonaws.com') ||
+        meetingUrlLower.contains('whitecoat-media-prod') ||
+        meetingUrlLower.endsWith('.mp4') ||
+        meetingUrlLower.contains('/videos/') ||
+        meetingUrlLower.contains('cloudinary.com/video') ||
+        meetingUrlLower.contains('res.cloudinary.com') ||
+        meetingUrlLower.contains('recordings/')) {
+      meetingUrl = '';
+    }
 
     // 1. Extract or synthesize video parts
     List<Map<String, dynamic>> videoParts = [];
@@ -1749,6 +1763,23 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       }
     }
 
+    String getCanonicalKey(Map? item, String url) {
+      final id = item == null
+          ? ''
+          : (item['_id'] ??
+                  item['id'] ??
+                  item['documentId'] ??
+                  item['materialId'] ??
+                  item['attachmentId'] ??
+                  item['fileId'] ??
+                  item['public_id'] ??
+                  item['publicId'] ??
+                  '')
+              .toString()
+              .trim();
+      return id.isNotEmpty ? 'id:$id' : 'url:${url.trim().toLowerCase()}';
+    }
+
     // 2. Extract PDF Notes
     List<Map<String, dynamic>> pdfNotes = [];
     final rawPdfKey =
@@ -1757,7 +1788,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       for (var pdf in rawPdfKey) {
         if (pdf is Map) {
           final normalized = Map<String, dynamic>.from(pdf);
-          normalized['url'] =
+          final url =
               (pdf['url'] ??
                       pdf['fileUrl'] ??
                       pdf['documentUrl'] ??
@@ -1768,9 +1799,21 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       pdf['path'] ??
                       '')
                   .toString();
-          pdfNotes.add(normalized);
+          normalized['url'] = url;
+          
+          final key = getCanonicalKey(pdf, url);
+          final isDuplicate = pdfNotes.any((p) {
+             return getCanonicalKey(p, (p['url'] ?? '').toString()) == key;
+          });
+          
+          if (!isDuplicate) {
+            pdfNotes.add(normalized);
+          }
         } else if (pdf is String && pdf.isNotEmpty) {
-          pdfNotes.add({'name': pdf, 'size': 'PDF Notes', 'url': pdf});
+          final isDuplicate = pdfNotes.any((p) => (p['url'] ?? '').toString() == pdf);
+          if (!isDuplicate) {
+            pdfNotes.add({'name': pdf, 'size': 'PDF Notes', 'url': pdf});
+          }
         }
       }
     }
@@ -2003,12 +2046,17 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                   ),
                   const SizedBox(width: 8),
                   TextButton.icon(
-                    onPressed: () {
-                      DocumentViewerUtils.downloadFile(
-                        context,
-                        meetingUrl,
-                        title: 'Live Class Meeting',
-                      );
+                    onPressed: () async {
+                      final uri = Uri.tryParse(meetingUrl);
+                      if (uri != null && await canLaunchUrl(uri)) {
+                        await launchUrl(uri, mode: LaunchMode.externalApplication);
+                      } else {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Could not launch meeting link')),
+                          );
+                        }
+                      }
                     },
                     icon: const Icon(
                       Icons.open_in_new_rounded,
