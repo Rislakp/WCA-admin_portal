@@ -96,7 +96,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           else
             Container(
               width: double.infinity,
-              padding: EdgeInsets.all(isMobile ? 18 : 24),
+              padding: EdgeInsets.all(isMobile ? 14 : 24),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [Color(0xFF5F0515), Color(0xFFBD851E)],
@@ -179,7 +179,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
               if (width < 580) {
                 crossAxisCount = 1;
-                childAspectRatio = width < 380 ? 3.0 : 3.4;
+                childAspectRatio = width / 140;
               } else if (width < 900) {
                 crossAxisCount = 2;
                 childAspectRatio = 2.4;
@@ -248,6 +248,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           LayoutBuilder(
             builder: (context, constraints) {
               final bool isWide = constraints.maxWidth >= 1000;
+              final bool isMobileCard = constraints.maxWidth < 600;
               final theme = Theme.of(context);
               final isDark = theme.brightness == Brightness.dark;
               final cardBg = isDark
@@ -258,7 +259,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   : AppColors.border;
 
               final activitiesCard = Container(
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.all(isMobileCard ? 16 : 20),
                 decoration: BoxDecoration(
                   color: cardBg,
                   borderRadius: BorderRadius.circular(AppColors.cardRadius),
@@ -332,7 +333,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               );
 
               final quickActionsCard = Container(
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.all(isMobileCard ? 16 : 20),
                 decoration: BoxDecoration(
                   color: cardBg,
                   borderRadius: BorderRadius.circular(AppColors.cardRadius),
@@ -399,7 +400,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: Container(
         width: double.infinity,
         height: isMobile ? 106 : 112,
-        padding: EdgeInsets.all(isMobile ? 18 : 24),
+        padding: EdgeInsets.all(isMobile ? 14 : 24),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(AppColors.cardRadius),
@@ -468,41 +469,61 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ? const Color(0xFF64748B)
         : AppColors.textMuted;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: isDark ? 0.2 : 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: primaryTextColor,
-                  ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 350;
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: isDark ? 0.2 : 0.12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
+                child: Icon(icon, color: color, size: 20),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: primaryTextColor,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      desc,
+                      style: TextStyle(fontSize: 14, color: secondaryTextColor),
+                    ),
+                    if (isNarrow) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        time,
+                        style: TextStyle(fontSize: 12, color: mutedTextColor),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (!isNarrow) ...[
+                const SizedBox(width: 8),
                 Text(
-                  desc,
-                  style: TextStyle(fontSize: 14, color: secondaryTextColor),
+                  time,
+                  style: TextStyle(fontSize: 13, color: mutedTextColor),
                 ),
               ],
-            ),
+            ],
           ),
-          Text(time, style: TextStyle(fontSize: 13, color: mutedTextColor)),
-        ],
-      ),
+        );
+      },
     );
   }
 
