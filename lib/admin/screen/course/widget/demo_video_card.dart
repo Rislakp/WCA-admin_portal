@@ -106,23 +106,7 @@ class _DemoVideoCardState extends State<DemoVideoCard> {
                         fit: BoxFit.cover,
                         loadingBuilder: (context, child, loadingProgress) {
                           if (loadingProgress == null) return child;
-                          return Container(
-                            color: const Color(0xFF0F172A),
-                            child: Center(
-                              child: SizedBox(
-                                width: 28,
-                                height: 28,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  value: loadingProgress.expectedTotalBytes != null
-                                      ? loadingProgress.cumulativeBytesLoaded /
-                                          loadingProgress.expectedTotalBytes!
-                                      : null,
-                                  color: Colors.teal,
-                                ),
-                              ),
-                            ),
-                          );
+                          return const ColoredBox(color: Color(0xFF0F172A));
                         },
                         errorBuilder: (context, error, stackTrace) {
                           debugPrint('[DemoThumbnail] URL: $effectiveThumb');

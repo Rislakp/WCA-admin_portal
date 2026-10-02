@@ -2,6 +2,8 @@
 import 'package:provider/provider.dart';
 import '../../widgets/common/app_shimmer.dart';
 import '../../providers/course_management_provider.dart';
+import '../../../models/demo_video_model.dart';
+import '../../../services/demo_video_api_service.dart';
 import 'widget/top_header.dart';
 import 'widget/course_hero_card.dart';
 import 'widget/course_content_section.dart';
@@ -23,12 +25,27 @@ class CourseDetailsScreen extends StatefulWidget {
 }
 
 class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
+  DemoVideo? _demoVideo;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<CourseManagementNotifier>(context, listen: false).fetchCourseDetails(widget.courseId);
+      _fetchDemoVideo();
     });
+  }
+
+  Future<void> _fetchDemoVideo() async {
+    try {
+      final videos = await DemoVideoApiService().getDemoVideosByCourse(widget.courseId);
+      if (!mounted) return;
+      setState(() {
+        _demoVideo = videos.isEmpty ? null : videos.first;
+      });
+    } catch (error) {
+      debugPrint('Failed to load demo video for course ${widget.courseId}: $error');
+    }
   }
 
   @override
@@ -77,7 +94,15 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.stretch,
                                       children: [
-                                        const DemoVideoCard(),
+                                        DemoVideoCard(
+                                          demo: _demoVideo,
+                                          demoVideoId: _demoVideo?.id,
+                                          courseId: widget.courseId,
+                                          title: _demoVideo?.title,
+                                          duration: _demoVideo?.duration,
+                                          thumbnailUrl: _demoVideo?.thumbnailUrl,
+                                          videoUrl: _demoVideo?.videoUrl,
+                                        ),
                                         const SizedBox(height: 24),
                                         CourseProgressCard(
                                           totalLessons: provider.selectedCourseData!.modules.fold<int>(0, (sum, m) => sum + m.lessons.length),
@@ -97,7 +122,15 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                 children: [
                                   CourseHeroCard(course: provider.selectedCourseData!),
                                   const SizedBox(height: 24),
-                                  const DemoVideoCard(),
+                                  DemoVideoCard(
+                                    demo: _demoVideo,
+                                    demoVideoId: _demoVideo?.id,
+                                    courseId: widget.courseId,
+                                    title: _demoVideo?.title,
+                                    duration: _demoVideo?.duration,
+                                    thumbnailUrl: _demoVideo?.thumbnailUrl,
+                                    videoUrl: _demoVideo?.videoUrl,
+                                  ),
                                   const SizedBox(height: 24),
                                   CourseProgressCard(
                                     totalLessons: provider.selectedCourseData!.modules.fold<int>(0, (sum, m) => sum + m.lessons.length),
