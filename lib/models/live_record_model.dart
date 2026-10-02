@@ -263,12 +263,12 @@ class LiveRecordModel {
   }
 
   bool get hasRecording {
-    final uri = Uri.tryParse(recordingFileUrl.trim());
+    final trimmed = recordingFileUrl.trim();
+    if (trimmed.isEmpty) return false;
+    final uri = Uri.tryParse(trimmed);
     return uri != null &&
-        uri.scheme == 'https' &&
-        (uri.host == 'res.cloudinary.com' ||
-            uri.host.endsWith('.cloudinary.com')) &&
-        uri.path.contains('/video/upload');
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.isNotEmpty;
   }
   bool get hasLiveUrl => liveClassUrl.trim().isNotEmpty;
 

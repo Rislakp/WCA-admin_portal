@@ -259,26 +259,29 @@ class LiveRecordsService {
           fileSizeMb: fileSizeMb,
         );
         final url =
-            res['secureUrl'] ??
             res['secure_url'] ??
+            res['url'] ??
+            res['fileUrl'] ??
+            res['secureUrl'] ??
             res['recordedVideoUrl'] ??
             res['recordingFileUrl'] ??
             res['videoUrl'] ??
-            res['url'] ??
-            res['data']?['secureUrl'] ??
+            res['mediaUrl'] ??
             res['data']?['secure_url'] ??
+            res['data']?['url'] ??
+            res['data']?['fileUrl'] ??
+            res['data']?['secureUrl'] ??
             res['data']?['recordedVideoUrl'] ??
             res['data']?['recordingFileUrl'] ??
-            res['data']?['url'];
+            res['data']?['videoUrl'] ??
+            res['data']?['mediaUrl'];
         final candidate = url?.toString().trim() ?? '';
         final parsed = Uri.tryParse(candidate);
-        final isCloudinaryVideo =
+        final isValidUrl =
             parsed != null &&
-            parsed.scheme == 'https' &&
-            (parsed.host == 'res.cloudinary.com' ||
-                parsed.host.endsWith('.cloudinary.com')) &&
-            parsed.path.contains('/video/upload');
-        if (isCloudinaryVideo) {
+            (parsed.scheme == 'https' || parsed.scheme == 'http') &&
+            parsed.host.isNotEmpty;
+        if (isValidUrl) {
           return candidate;
         }
       } catch (e) {

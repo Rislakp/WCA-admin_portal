@@ -443,7 +443,7 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Recording upload failed. No Cloudinary video URL was returned.',
+              'Recording upload failed. No video URL was returned.',
             ),
             backgroundColor: Colors.redAccent,
             behavior: SnackBarBehavior.floating,
