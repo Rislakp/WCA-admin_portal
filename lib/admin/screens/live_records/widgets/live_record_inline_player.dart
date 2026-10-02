@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
+import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
 
 class LiveRecordInlinePlayer extends StatefulWidget {
   final String videoUrl;
+  final String? s3Key;
   final String title;
   final String? fileSizeText;
   final String? durationText;
@@ -14,6 +16,7 @@ class LiveRecordInlinePlayer extends StatefulWidget {
   const LiveRecordInlinePlayer({
     super.key,
     required this.videoUrl,
+    this.s3Key,
     required this.title,
     this.fileSizeText,
     this.durationText,
@@ -41,14 +44,36 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
   @override
   void didUpdateWidget(covariant LiveRecordInlinePlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.videoUrl != widget.videoUrl) {
+    if (oldWidget.videoUrl != widget.videoUrl || oldWidget.s3Key != widget.s3Key) {
       _controller?.dispose();
+      _controller = null;
+      _isInitialized = false;
+      _hasError = false;
       _initController();
     }
   }
 
+  String? _s3KeyForPlayback() {
+    final explicitKey = widget.s3Key?.trim() ?? '';
+    if (explicitKey.isNotEmpty) {
+      return DocumentViewerUtils.extractS3VideoKey(explicitKey);
+    }
+    return DocumentViewerUtils.extractS3VideoKey(widget.videoUrl);
+  }
+
   Future<void> _initController() async {
-    final resolved = DocumentViewerUtils.resolveUrl(widget.videoUrl);
+    String resolved = '';
+    try {
+      final s3Key = _s3KeyForPlayback();
+      if (s3Key != null && s3Key.isNotEmpty) {
+        resolved = await CourseApiService().getS3MediaAccessUrl(s3Key);
+      } else {
+        resolved = DocumentViewerUtils.resolveUrl(widget.videoUrl);
+      }
+    } catch (e) {
+      debugPrint('[LiveRecordInlinePlayer] Error resolving video URL: $e');
+    }
+
     if (resolved.isEmpty) {
       if (mounted) setState(() => _hasError = true);
       return;
@@ -56,7 +81,12 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
 
     try {
       final uri = Uri.parse(resolved);
-      _controller = VideoPlayerController.networkUrl(uri);
+      _controller = VideoPlayerController.networkUrl(
+        uri,
+        httpHeaders: const {
+          'Accept': 'video/mp4,video/*,*/*',
+        },
+      );
       await _controller!.initialize();
 
       _controller!.addListener(() {
@@ -152,6 +182,7 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                 VideoPlayerModal.show(
                   context,
                   videoUrl: widget.videoUrl,
+                  s3Key: widget.s3Key ?? _s3KeyForPlayback(),
                   title: widget.title,
                 );
               },
@@ -354,6 +385,7 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                       VideoPlayerModal.show(
                         context,
                         videoUrl: widget.videoUrl,
+                        s3Key: widget.s3Key ?? _s3KeyForPlayback(),
                         title: widget.title,
                       );
                     },

@@ -13,6 +13,7 @@ import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/models/live_record_model.dart';
 import 'package:homeopathy/admin/service/course/live_records_service.dart';
+import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'widgets/live_record_inline_player.dart';
 import '../../widgets/common/admin_pagination.dart';
@@ -394,7 +395,7 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
     }
 
     // 5. Package into FormData and post to /api/recordings/:id/upload
-    String uploadedVideoUrl = '';
+    Map<String, dynamic>? uploadResult;
     try {
       if (kIsWeb) {
         final reader = html.FileReader();
@@ -421,7 +422,7 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
           throw StateError('No recording data found to upload');
         }
 
-        final remoteUrl = await _recordsService.uploadRecording(
+        uploadResult = await _recordsService.uploadRecording(
           recordId: record.id,
           bytes: bytes,
           filename:
@@ -430,21 +431,20 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
           duration: finalDuration,
           fileSizeMb: sizeInMbNum,
         );
-        if (remoteUrl != null && remoteUrl.isNotEmpty) {
-          uploadedVideoUrl = remoteUrl;
-        }
       }
     } catch (e) {
       debugPrint('[LiveRecords] Upload recording error: $e');
     }
 
-    if (uploadedVideoUrl.isEmpty) {
+    if (uploadResult == null) {
+      final errorMsg =
+          _recordsService.lastUploadError?.isNotEmpty == true
+          ? _recordsService.lastUploadError!
+          : 'Recording upload failed. No video URL was returned.';
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Recording upload failed. No video URL was returned.',
-            ),
+          SnackBar(
+            content: Text(errorMsg),
             backgroundColor: Colors.redAccent,
             behavior: SnackBarBehavior.floating,
           ),
@@ -453,14 +453,26 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
       return;
     }
 
+    // Extract URL and S3 metadata from the response
+    final uploadedVideoUrl = (uploadResult['url'] as String? ?? '').trim();
+    final uploadedS3Key = (uploadResult['s3Key'] as String? ?? '').trim();
+    final uploadedStorageProvider = (uploadResult['storageProvider'] as String? ?? '').trim();
+
+    debugPrint('[LiveRecords] Upload success — url=$uploadedVideoUrl s3Key=$uploadedS3Key provider=$uploadedStorageProvider');
+
     // 6. Dynamic UI Update: Upon successful upload response, replace the stream text box
     // with HTML5 <video controls> element using recordedVideoUrl
     final updated = record.copyWith(
       recordingFileUrl: uploadedVideoUrl,
+      s3Key: uploadedS3Key,
+      storageProvider: uploadedStorageProvider.isNotEmpty
+          ? uploadedStorageProvider
+          : (uploadedS3Key.isNotEmpty ? 's3' : ''),
       duration: finalDuration > 0 ? finalDuration : 15,
       fileSizeMb: sizeInMbNum,
       status: 'Completed',
     );
+
 
     setState(() {
       _allRecords = _allRecords
@@ -497,8 +509,23 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
     }
   }
 
-  void _handleDownload(LiveRecordModel record) {
-    if (record.recordingFileUrl.isEmpty) {
+  Future<void> _handleDownload(LiveRecordModel record) async {
+    String downloadUrl = record.recordingFileUrl;
+    final s3Key = record.s3Key.isNotEmpty
+        ? record.s3Key
+        : DocumentViewerUtils.extractS3VideoKey(record.recordingFileUrl);
+    if (s3Key != null && s3Key.isNotEmpty) {
+      try {
+        final resolved = await CourseApiService().getS3MediaAccessUrl(s3Key);
+        if (resolved.isNotEmpty) {
+          downloadUrl = resolved;
+        }
+      } catch (e) {
+        debugPrint('[LiveRecords] S3 download URL resolution error: $e');
+      }
+    }
+
+    if (downloadUrl.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -511,18 +538,20 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
       return;
     }
 
-    final extension = _recordingExtensionFromUrl(record.recordingFileUrl);
+    final extension = _recordingExtensionFromUrl(downloadUrl);
     final filename =
         '${record.lessonTitle.replaceAll(RegExp(r'[^\w\s-]'), '_')}_recording.$extension';
 
     // Use the centralised download utility which handles blob download,
     // fl_attachment Cloudinary URLs, CORS fallback, and snackbar feedback.
-    DocumentViewerUtils.downloadFile(
-      context,
-      record.recordingFileUrl,
-      fileName: filename,
-      title: record.lessonTitle,
-    );
+    if (mounted) {
+      DocumentViewerUtils.downloadFile(
+        context,
+        downloadUrl,
+        fileName: filename,
+        title: record.lessonTitle,
+      );
+    }
   }
 
   String _recordingExtensionFromUrl(String url) {
@@ -950,6 +979,7 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
             // REPLACED: Show Newly Recorded Video Player
             LiveRecordInlinePlayer(
               videoUrl: record.recordingFileUrl,
+              s3Key: record.s3Key,
               title: '${record.courseTitle} • ${record.lessonTitle}',
               fileSizeText: record.formattedFileSize,
               durationText: record.formattedDurationMMSS,

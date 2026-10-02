@@ -11,6 +11,10 @@ class LiveRecordModel {
   final String lessonTitle;
   final String liveClassUrl;
   final String recordingFileUrl;
+  /// AWS S3 object key (e.g. "videos/...mp4"). Non-empty for S3-stored recordings.
+  final String s3Key;
+  /// Storage provider: "s3", "cloudinary", or "" for legacy/unknown.
+  final String storageProvider;
   final int duration;
   final double fileSizeMb;
   final String status;
@@ -29,6 +33,8 @@ class LiveRecordModel {
     required this.lessonTitle,
     this.liveClassUrl = '',
     this.recordingFileUrl = '',
+    this.s3Key = '',
+    this.storageProvider = '',
     this.duration = 0,
     this.fileSizeMb = 0.0,
     this.status = 'Active',
@@ -170,6 +176,10 @@ class LiveRecordModel {
       }
     }
 
+    // 5c. S3 Key and Storage Provider
+    final s3KeyVal = (json['s3Key'] ?? json['key'] ?? json['objectKey'])?.toString().trim() ?? '';
+    final storageProviderVal = (json['storageProvider'] ?? json['storage_provider'])?.toString().trim() ?? '';
+
     // 6. CreatedAt Resolution
     DateTime? parsedDate;
     if (json['createdAt'] != null) {
@@ -192,6 +202,8 @@ class LiveRecordModel {
       lessonTitle: lessonTitleVal,
       liveClassUrl: liveClassUrlVal,
       recordingFileUrl: recordingUrlVal,
+      s3Key: s3KeyVal,
+      storageProvider: storageProviderVal,
       duration: durationVal,
       fileSizeMb: fileSizeMbVal,
       status: json['status']?.toString() ?? 'pending',
@@ -216,6 +228,9 @@ class LiveRecordModel {
       'streamUrl': liveClassUrl,
       'recordingFileUrl': recordingFileUrl,
       'recordingUrl': recordingFileUrl,
+      if (s3Key.isNotEmpty) 's3Key': s3Key,
+      if (s3Key.isNotEmpty) 'key': s3Key,
+      if (storageProvider.isNotEmpty) 'storageProvider': storageProvider,
       'duration': duration,
       'fileSizeMb': fileSizeMb,
       'fileSize': fileSizeMb > 0 ? (fileSizeMb * 1024 * 1024).round() : 0,
@@ -237,6 +252,8 @@ class LiveRecordModel {
     String? lessonTitle,
     String? liveClassUrl,
     String? recordingFileUrl,
+    String? s3Key,
+    String? storageProvider,
     int? duration,
     double? fileSizeMb,
     String? status,
@@ -255,6 +272,8 @@ class LiveRecordModel {
       lessonTitle: lessonTitle ?? this.lessonTitle,
       liveClassUrl: liveClassUrl ?? this.liveClassUrl,
       recordingFileUrl: recordingFileUrl ?? this.recordingFileUrl,
+      s3Key: s3Key ?? this.s3Key,
+      storageProvider: storageProvider ?? this.storageProvider,
       duration: duration ?? this.duration,
       fileSizeMb: fileSizeMb ?? this.fileSizeMb,
       status: status ?? this.status,
@@ -262,7 +281,12 @@ class LiveRecordModel {
     );
   }
 
+  /// True when this recording has a stored video file — either an S3-backed
+  /// recording (s3Key present) or a legacy Cloudinary URL, or any valid HTTP URL.
   bool get hasRecording {
+    // S3 recording: s3Key is the authoritative signal
+    if (s3Key.isNotEmpty) return true;
+    // Fallback: check if recordingFileUrl is a valid URL (Cloudinary legacy, etc.)
     final trimmed = recordingFileUrl.trim();
     if (trimmed.isEmpty) return false;
     final uri = Uri.tryParse(trimmed);
@@ -270,6 +294,9 @@ class LiveRecordModel {
         (uri.scheme == 'https' || uri.scheme == 'http') &&
         uri.host.isNotEmpty;
   }
+
+  /// True when the recording is stored in S3 (private, needs signed URL access).
+  bool get isS3Recording => s3Key.isNotEmpty || storageProvider == 's3';
   bool get hasLiveUrl => liveClassUrl.trim().isNotEmpty;
 
   String get formattedDuration {

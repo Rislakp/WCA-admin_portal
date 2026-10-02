@@ -240,7 +240,16 @@ class LiveRecordsService {
   }
 
   /// POST /api/recordings/:id/upload
-  Future<String?> uploadRecording({
+  ///
+  /// Returns a map containing:
+  ///   - `url` (String): the accessible video URL (signed S3 URL or Cloudinary URL)
+  ///   - `s3Key` (String): the S3 object key, non-empty for S3 recordings
+  ///   - `storageProvider` (String): "s3" or "cloudinary"
+  ///
+  /// Returns null on failure and sets [lastUploadError] with the backend error.
+  String? lastUploadError;
+
+  Future<Map<String, dynamic>?> uploadRecording({
     required String recordId,
     List<int>? bytes,
     String filename = 'recording.mp4',
@@ -248,6 +257,7 @@ class LiveRecordsService {
     int? duration,
     double? fileSizeMb,
   }) async {
+    lastUploadError = null;
     if (recordId.isNotEmpty && !recordId.startsWith('rec_')) {
       try {
         final res = await _apiService.uploadRecordingFile(
@@ -258,6 +268,7 @@ class LiveRecordsService {
           duration: duration,
           fileSizeMb: fileSizeMb,
         );
+        // Extract video URL — prefer secure_url / url / fileUrl (backend returns all)
         final url =
             res['secure_url'] ??
             res['url'] ??
@@ -281,15 +292,45 @@ class LiveRecordsService {
             parsed != null &&
             (parsed.scheme == 'https' || parsed.scheme == 'http') &&
             parsed.host.isNotEmpty;
-        if (isValidUrl) {
-          return candidate;
+
+        // Extract S3 metadata
+        final s3Key =
+            (res['s3Key'] ?? res['key'] ?? res['data']?['s3Key'] ?? res['data']?['key'])
+                ?.toString()
+                .trim() ??
+            '';
+        final storageProvider =
+            (res['storageProvider'] ?? res['data']?['storageProvider'])
+                ?.toString()
+                .trim() ??
+            '';
+
+        // Success criteria: valid URL  OR  s3Key present (S3 private recordings
+        // may return only a key without a publicly accessible URL)
+        if (isValidUrl || s3Key.isNotEmpty) {
+          return {
+            'url': candidate,
+            's3Key': s3Key,
+            'storageProvider': storageProvider.isNotEmpty
+                ? storageProvider
+                : (s3Key.isNotEmpty ? 's3' : ''),
+            // Pass through full response for any extra fields callers may need
+            ...res,
+          };
         }
+        // Received a response but no usable URL or key
+        lastUploadError = 'The server returned a success response but no video URL or S3 key was found.';
+        debugPrint('[LiveRecordsService] uploadRecording: no usable URL/key. Response: $res');
       } catch (e) {
+        lastUploadError = e.toString().replaceFirst('Exception: ', '');
         debugPrint('[LiveRecordsService] uploadRecording error: $e');
       }
+    } else if (recordId.startsWith('rec_')) {
+      lastUploadError = 'This recording has a temporary local ID and has not been saved to the server yet. Please refresh and try again.';
     }
     return null;
   }
+
 
   /// Update an existing record (e.g. after stopping a recording or updating metadata).
   Future<void> updateLiveRecord(LiveRecordModel updatedRecord) async {
