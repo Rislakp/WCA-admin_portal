@@ -179,7 +179,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
               if (width < 580) {
                 crossAxisCount = 1;
-                childAspectRatio = width / 140;
+                childAspectRatio = width / 160;
               } else if (width < 900) {
                 crossAxisCount = 2;
                 childAspectRatio = 2.4;
@@ -268,8 +268,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           'Recent Platform Activities',

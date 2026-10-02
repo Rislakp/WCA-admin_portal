@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../../models/admin_menu_item.dart';
 import '../../theme/admin_colors.dart';
 
@@ -11,13 +11,10 @@ class AdminBreadcrumbs extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Row(
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          const Icon(
-            Icons.home_outlined,
-            size: 16,
-            color: AppColors.textMuted,
-          ),
+          const Icon(Icons.home_outlined, size: 16, color: AppColors.textMuted),
           const SizedBox(width: 6),
           Text(
             'Portal',
@@ -62,5 +59,3 @@ class AdminBreadcrumbs extends StatelessWidget {
     );
   }
 }
-
-
