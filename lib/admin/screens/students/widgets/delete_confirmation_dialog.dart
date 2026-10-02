@@ -58,7 +58,9 @@ class _DeleteConfirmationDialogState extends State<DeleteConfirmationDialog> {
       backgroundColor: Colors.transparent,
       child: Container(
         padding: const EdgeInsets.all(24),
-        constraints: const BoxConstraints(maxWidth: 400),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width < 450 ? MediaQuery.of(context).size.width * 0.9 : 400,
+        ),
         decoration: BoxDecoration(
           color: Colors.white,
           shape: BoxShape.rectangle,

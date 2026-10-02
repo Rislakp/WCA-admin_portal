@@ -113,7 +113,7 @@ class ViewCourseDialog extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: 540,
+          maxWidth: isMobile ? width * 0.9 : 540,
           maxHeight: MediaQuery.of(context).size.height * 0.88,
         ),
         child: Column(

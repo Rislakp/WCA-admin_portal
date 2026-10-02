@@ -173,7 +173,7 @@ class _EditDemoVideoDialogState extends State<EditDemoVideoDialog> {
       backgroundColor: dialogBg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 540),
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width < 600 ? MediaQuery.of(context).size.width * 0.9 : 540),
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Form(

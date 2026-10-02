@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/services/auth_service.dart';
 
@@ -106,7 +106,7 @@ class AccessDeniedScreen extends StatelessWidget {
             vertical: 32,
           ),
           child: Container(
-            constraints: const BoxConstraints(maxWidth: 520),
+            constraints: BoxConstraints(maxWidth: isMobile ? MediaQuery.of(context).size.width * 0.9 : 520),
             padding: const EdgeInsets.all(32),
             decoration: BoxDecoration(
               color: const Color(0xFF1E293B),

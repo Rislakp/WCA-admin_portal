@@ -29,7 +29,7 @@ class ViewFacultyDialog extends StatelessWidget {
       backgroundColor: Colors.white,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       child: Container(
-        width: 520,
+        width: MediaQuery.of(context).size.width < 580 ? MediaQuery.of(context).size.width * 0.9 : 520,
         constraints: BoxConstraints(
           maxHeight: screenHeight * 0.85,
         ),

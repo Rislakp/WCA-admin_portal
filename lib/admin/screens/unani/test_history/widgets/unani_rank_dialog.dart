@@ -95,7 +95,7 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
         backgroundColor: colorScheme.surface,
         surfaceTintColor: Colors.transparent,
         child: Container(
-          width: 440,
+          width: MediaQuery.of(context).size.width < 480 ? MediaQuery.of(context).size.width * 0.9 : 440,
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -617,8 +617,8 @@ class _UnaniRankDialogState extends State<UnaniRankDialog> {
       backgroundColor: colorScheme.surface,
       surfaceTintColor: Colors.transparent,
       child: Container(
-        width: 1050,
-        height: 720,
+        width: MediaQuery.of(context).size.width < 1100 ? MediaQuery.of(context).size.width * 0.95 : 1050,
+        height: MediaQuery.of(context).size.height * 0.85,
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1495,7 +1495,7 @@ class _EditStudentImageModalState extends State<_EditStudentImageModal> {
       backgroundColor: colorScheme.surface,
       surfaceTintColor: Colors.transparent,
       child: Container(
-        width: 440,
+        width: MediaQuery.of(context).size.width < 480 ? MediaQuery.of(context).size.width * 0.9 : 440,
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,

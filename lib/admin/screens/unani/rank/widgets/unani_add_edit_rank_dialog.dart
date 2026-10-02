@@ -207,7 +207,10 @@ class _UnaniAddEditRankDialogState extends State<UnaniAddEditRankDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 8,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640, maxHeight: 820),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width < 700 ? MediaQuery.of(context).size.width * 0.9 : 640,
+          maxHeight: MediaQuery.of(context).size.height * 0.9,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

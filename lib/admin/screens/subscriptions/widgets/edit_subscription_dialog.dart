@@ -243,7 +243,7 @@ class _EditSubscriptionDialogState extends State<EditSubscriptionDialog> {
         borderRadius: BorderRadius.circular(16),
       ),
       child: Container(
-        width: 600,
+        width: MediaQuery.of(context).size.width < 650 ? MediaQuery.of(context).size.width * 0.9 : 600,
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.88,
         ),

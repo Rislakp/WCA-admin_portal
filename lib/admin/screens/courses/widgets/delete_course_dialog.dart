@@ -65,7 +65,9 @@ class _DeleteCourseConfirmationDialogState
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: Theme.of(context).cardColor,
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 440),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width < 500 ? MediaQuery.of(context).size.width * 0.9 : 440,
+        ),
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,

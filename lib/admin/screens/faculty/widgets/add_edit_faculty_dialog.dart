@@ -412,9 +412,9 @@ class _AddEditFacultyDialogState extends State<AddEditFacultyDialog> {
       backgroundColor: Colors.white,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       child: Container(
-        width: 540,
+        width: isNarrow ? screenWidth * 0.9 : 540,
         constraints: BoxConstraints(
-          maxWidth: 540,
+          maxWidth: isNarrow ? screenWidth * 0.9 : 540,
           maxHeight: MediaQuery.of(context).size.height * 0.88,
         ),
         padding: const EdgeInsets.all(20),

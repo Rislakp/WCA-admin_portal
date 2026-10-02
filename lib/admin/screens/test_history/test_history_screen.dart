@@ -678,8 +678,8 @@ class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
       backgroundColor: colorScheme.surface,
       surfaceTintColor: Colors.transparent,
       child: Container(
-        width: 620,
-        constraints: const BoxConstraints(maxHeight: 720),
+        width: MediaQuery.of(context).size.width < 680 ? MediaQuery.of(context).size.width * 0.9 : 620,
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -920,7 +920,7 @@ class _AcademicDeleteTestDialogState extends State<_AcademicDeleteTestDialog> {
       backgroundColor: colorScheme.surface,
       surfaceTintColor: Colors.transparent,
       child: Container(
-        width: 420,
+        width: MediaQuery.of(context).size.width < 460 ? MediaQuery.of(context).size.width * 0.9 : 420,
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,

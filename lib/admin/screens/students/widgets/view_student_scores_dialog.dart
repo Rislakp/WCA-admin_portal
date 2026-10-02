@@ -72,7 +72,7 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
       backgroundColor: Colors.white,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: Container(
-        width: 600,
+        width: MediaQuery.of(context).size.width < 650 ? MediaQuery.of(context).size.width * 0.9 : 600,
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),

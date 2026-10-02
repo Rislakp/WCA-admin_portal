@@ -162,7 +162,7 @@ class _UnaniAddEditReviewDialogState extends State<UnaniAddEditReviewDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: theme.dialogBackgroundColor,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width < 620 ? MediaQuery.of(context).size.width * 0.9 : 560),
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Form(

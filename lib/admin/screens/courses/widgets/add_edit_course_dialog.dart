@@ -519,7 +519,7 @@ class _AddEditCourseDialogState extends State<AddEditCourseDialog> {
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: 520,
+          maxWidth: isMobile ? width * 0.9 : 520,
           maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),
         child: Padding(
