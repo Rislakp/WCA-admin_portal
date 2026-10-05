@@ -580,12 +580,15 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final narrow = constraints.maxWidth < 420;
+                                return Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 10,
@@ -622,7 +625,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                     ],
                                   ),
                                 ),
-                                Container(
+                                if (narrow)
+                                  SizedBox(width: constraints.maxWidth),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 10,
                                     vertical: 2,
@@ -683,7 +690,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                     ],
                                   ),
                                 ),
-                              ],
+                                  ),
+                                  ],
+                                );
+                              },
                             ),
                             const SizedBox(height: 6),
                             Text(
