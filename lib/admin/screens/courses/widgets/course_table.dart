@@ -232,7 +232,7 @@ class CourseTableSection extends StatelessWidget {
                     ),
                     DataCell(
                       Text(
-                        '${course.students}',
+                        '${notifier.getEnrollmentCount(course.id)}',
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,

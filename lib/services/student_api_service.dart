@@ -234,6 +234,7 @@ class StudentApiService {
     required String contactNumber,
     required String qualification,
     required String course,
+    List<String>? courseIds,
   }) async {
     final adminUrl = Uri.parse(_adminStudentsUrl);
     final headers = await _getHeaders();
@@ -244,6 +245,7 @@ class StudentApiService {
       'phone': contactNumber.trim(),
       'contactNumber': contactNumber.trim(),
       'course': course.trim(),
+      'courseIds': courseIds ?? [if (course.trim().isNotEmpty) course.trim()],
       'qualification': qualification.trim(),
       'dateOfBirth': dateOfBirth.trim(),
     });
@@ -431,6 +433,7 @@ class StudentApiService {
         'phone': student.phone,
         'contactNumber': student.phone,
         'course': student.course,
+        'courseIds': student.courseIds.isNotEmpty ? student.courseIds : [if (student.course.isNotEmpty) student.course],
         'subscription': student.subscription,
         'status': student.status,
         if (student.qualification != null)

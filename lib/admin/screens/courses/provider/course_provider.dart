@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../../services/student_api_service.dart';
 import '../../../service/course/course_api_service.dart';
 
 class CourseProvider extends ChangeNotifier {
@@ -9,6 +8,7 @@ class CourseProvider extends ChangeNotifier {
 
   List<CourseModel> _allCourses = [];
   List<CourseModel> _filteredCourses = [];
+  final Map<String, int> _enrollmentCounts = {};
 
   CourseModel? _selectedCourse;
   bool _isLoading = false;
@@ -39,8 +39,11 @@ class CourseProvider extends ChangeNotifier {
   CourseModel? get selectedCourse => _selectedCourse;
   String? get errorMessage => _errorMessage;
   List<CourseModel> get courses => _filteredCourses;
+  List<CourseModel> get allCourses => _allCourses;
   String get searchQuery => _searchQuery;
   String get selectedCategory => _selectedCategory;
+
+  int getEnrollmentCount(String courseId) => _enrollmentCounts[courseId] ?? 0;
 
   // ==========================================
   // Fetch single course by ID (GET /api/courses/:id)
@@ -94,9 +97,20 @@ class CourseProvider extends ChangeNotifier {
     _safeNotifyListeners();
 
     try {
-      final response = await _apiService.getCourses();
+      final responses = await Future.wait([
+        _apiService.getCourses(),
+        _apiService.getCourseEnrollmentCounts(),
+      ]);
+      
       if (_isDisposed) return;
-      _allCourses = response;
+      _allCourses = responses[0] as List<CourseModel>;
+      
+      final counts = responses[1] as List<dynamic>;
+      _enrollmentCounts.clear();
+      for (final count in counts) {
+        _enrollmentCounts[count.courseId] = count.enrolledStudentCount;
+      }
+
       _applyFilters();
       _errorMessage = null;
     } catch (e) {

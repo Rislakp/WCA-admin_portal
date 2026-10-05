@@ -4,6 +4,8 @@ import '../model/student_model.dart';
 import 'status_chip.dart';
 import 'action_buttons.dart';
 import 'student_row.dart';
+import 'package:provider/provider.dart';
+import '../../courses/provider/course_provider.dart';
 
 class StudentMobileCard extends StatelessWidget {
   final StudentModel student;
@@ -77,6 +79,18 @@ class StudentMobileCard extends StatelessWidget {
         ? const Color(0xFF94A3B8)
         : const Color(0xFF6B7280);
     final avatarColor = StudentRow.getAvatarBgColor(student.name);
+
+    String displayCourse = student.course;
+    try {
+      final courseProvider = context.read<CourseProvider>();
+      if (student.courseIds.isNotEmpty) {
+        final names = student.courseIds.map((id) {
+          final c = courseProvider.allCourses.where((c) => c.id == id).firstOrNull;
+          return c != null ? c.title : id;
+        }).toList();
+        displayCourse = names.join(', ');
+      }
+    } catch (_) {}
 
     return Card(
       elevation: 0,
@@ -175,7 +189,7 @@ class StudentMobileCard extends StatelessWidget {
                   : '-',
             ),
             const SizedBox(height: 8),
-            _buildInfoRow(context, 'Course', student.course, isHighlight: true),
+            _buildInfoRow(context, 'Courses', displayCourse, isHighlight: true),
             const SizedBox(height: 8),
             _buildInfoRow(
               context,

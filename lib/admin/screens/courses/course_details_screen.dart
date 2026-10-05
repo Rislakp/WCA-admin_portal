@@ -13,6 +13,8 @@ import 'widgets/pdf_preview_screen.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
 import 'package:homeopathy/widgets/add_demo_video_dialog.dart';
 import 'package:homeopathy/widgets/edit_demo_video_dialog.dart';
+import 'package:provider/provider.dart';
+import 'provider/course_provider.dart';
 import 'course_view/add_lessons/add_lesson_dialog.dart';
 import 'course_view/widgets/unified_lesson_action_modal.dart';
 
@@ -741,7 +743,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       _buildMetaPill(
                         Icons.people_outline_rounded,
                         'Enrollments',
-                        '${course.students} Students',
+                        '${context.read<CourseProvider>().getEnrollmentCount(course.id)} Students',
                         minWidth: 140,
                       ),
                   ],

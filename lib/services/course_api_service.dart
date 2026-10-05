@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/constants/api_constants.dart';
 import '../models/course_model.dart';
+import '../models/course_enrollment_count.dart';
 import '../models/demo_video_model.dart';
 import '../models/live_record_model.dart';
 import '../models/pdf_note_model.dart';
@@ -751,6 +752,44 @@ class CourseApiService {
       }
     } catch (e) {
       debugPrint('[CourseApiService] Error in getCourses: $e');
+      rethrow;
+    }
+  }
+
+  // GET enrollment counts: GET /api/admin/courses/enrollment-counts
+  Future<List<CourseEnrollmentCount>> getCourseEnrollmentCounts() async {
+    // The enrollment-counts API is at /api/admin/courses/enrollment-counts
+    // _baseUrl is usually /api/courses. Let's build the correct URL.
+    final uriStr = _baseUrl.contains('/admin/')
+        ? '$_baseUrl/enrollment-counts'
+        : _baseUrl.replaceFirst('/api/courses', '/api/admin/courses/enrollment-counts');
+    final url = Uri.parse(uriStr);
+
+    final headers = await _getAuthHeaders();
+    _logRequest('GET Enrollment Counts', url.toString(), headers: headers);
+
+    try {
+      final response = await http.get(url, headers: headers).timeout(_timeout);
+      _logResponse('GET Enrollment Counts', url.toString(), response.statusCode, response.body);
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final decoded = json.decode(response.body);
+        if (decoded['success'] == true && decoded['data'] is List) {
+          return (decoded['data'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map((item) => CourseEnrollmentCount.fromJson(item))
+              .toList();
+        }
+        return [];
+      } else {
+        final errorMessage = _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to load enrollment counts',
+        );
+        throw Exception(errorMessage);
+      }
+    } catch (e) {
+      debugPrint('[CourseApiService] Error in getCourseEnrollmentCounts: $e');
       rethrow;
     }
   }

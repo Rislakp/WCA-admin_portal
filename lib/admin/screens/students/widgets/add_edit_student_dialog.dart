@@ -26,10 +26,10 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
   late TextEditingController _qualificationController;
   late TextEditingController _passwordController;
 
-  String? _selectedCourse;
+  List<String> _selectedCourseIds = [];
   String _selectedSubscription = 'Monthly';
   String _selectedStatus = 'Active';
-  List<String> _courseOptions = [];
+  List<dynamic> _courseOptions = [];
   bool _isLoadingCourses = true;
   String? _courseLoadError;
 
@@ -59,10 +59,9 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     _emailController = TextEditingController(text: student?.email ?? '');
     _phoneController = TextEditingController(text: student?.phone ?? '');
     _dobController = TextEditingController(text: student?.dateOfBirth ?? '');
-    final existingCourse = student?.course.trim();
-    _selectedCourse = existingCourse == null || existingCourse.isEmpty
-        ? null
-        : existingCourse;
+    if (student != null && student.courseIds.isNotEmpty) {
+      _selectedCourseIds = List.from(student.courseIds);
+    }
     _qualificationController = TextEditingController(
       text: student?.qualification ?? '',
     );
@@ -99,18 +98,17 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
       final courses = await CourseApiService().getCourses();
       if (!mounted) return;
 
-      final titles = <String>{
-        for (final course in courses)
-          if (course.title.trim().isNotEmpty) course.title.trim(),
-      }.toList();
-
-      final selectedCourse = _selectedCourse;
-      if (selectedCourse != null && !titles.contains(selectedCourse)) {
-        titles.insert(0, selectedCourse);
+      // Handle legacy single course fallback
+      final student = widget.student;
+      if (student != null && _selectedCourseIds.isEmpty && student.course.isNotEmpty) {
+        final legacyCourse = courses.where((c) => c.title == student.course).firstOrNull;
+        if (legacyCourse != null) {
+          _selectedCourseIds = [legacyCourse.id];
+        }
       }
 
       setState(() {
-        _courseOptions = titles;
+        _courseOptions = courses;
         _isLoadingCourses = false;
         _courseLoadError = null;
       });
@@ -179,7 +177,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
   Future<void> _save() async {
     // Clear any previous API error and validate the form.
     setState(() => _apiError = null);
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate() || _selectedCourseIds.isEmpty) return;
 
     final isEdit = widget.student != null;
 
@@ -196,12 +194,21 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
       }
       if (avatar.isEmpty) avatar = 'ST';
 
+      // Determine legacy course name
+      String legacyCourseName = '';
+      if (_selectedCourseIds.isNotEmpty && _courseOptions.isNotEmpty) {
+        final firstCourse = _courseOptions.firstWhere(
+            (c) => c.id == _selectedCourseIds.first, orElse: () => null);
+        if (firstCourse != null) legacyCourseName = firstCourse.title;
+      }
+
       final updatedStudent = StudentModel(
         id: widget.student!.id,
         name: name,
         email: _emailController.text.trim(),
         phone: _phoneController.text.trim(),
-        course: _selectedCourse ?? '',
+        course: legacyCourseName,
+        courseIds: _selectedCourseIds,
         subscription: _selectedSubscription,
         status: _selectedStatus,
         avatarText: avatar,
@@ -221,6 +228,14 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     try {
       final provider =
           widget.studentProvider ?? context.read<StudentProvider>();
+      // Determine legacy course name
+      String legacyCourseName = '';
+      if (_selectedCourseIds.isNotEmpty && _courseOptions.isNotEmpty) {
+        final firstCourse = _courseOptions.firstWhere(
+            (c) => c.id == _selectedCourseIds.first, orElse: () => null);
+        if (firstCourse != null) legacyCourseName = firstCourse.title;
+      }
+
       final newStudent = await provider.registerStudentViaApi(
         name: _nameController.text.trim(),
         email: _emailController.text.trim(),
@@ -228,7 +243,8 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
         dateOfBirth: _dobController.text.trim(),
         contactNumber: _phoneController.text.trim(),
         qualification: _qualificationController.text.trim(),
-        course: _selectedCourse ?? '',
+        course: legacyCourseName,
+        courseIds: _selectedCourseIds,
       );
 
       // Pop with the new student so student_body.dart can show the snackbar.
@@ -496,35 +512,50 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
                   const SizedBox(height: 16),
                 ],
 
-                // ── Course ────────────────────────────────────────────────
-                _fieldLabel('Course'),
+                // ── Courses (Multi-Select) ──────────────────────────────────
+                _fieldLabel('Courses'),
                 const SizedBox(height: 6),
-                DropdownButtonFormField<String>(
-                  value: _selectedCourse,
-                  decoration: _inputDecoration(
-                    _isLoadingCourses
-                        ? 'Loading courses...'
-                        : _courseLoadError ?? 'Select course',
-                    Icons.book_outlined,
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: const Color(0xFFD1D5DB)),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  items: _courseOptions.map((course) {
-                    return DropdownMenuItem<String>(
-                      value: course,
-                      child: Text(course),
-                    );
-                  }).toList(),
-                  onChanged: _isLoading || _isLoadingCourses
-                      ? null
-                      : (value) {
-                          setState(() => _selectedCourse = value);
-                        },
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Please select a course';
-                    }
-                    return null;
-                  },
+                  child: _isLoadingCourses
+                      ? const Text('Loading courses...')
+                      : _courseLoadError != null
+                          ? Text(_courseLoadError!, style: const TextStyle(color: Colors.red))
+                          : Wrap(
+                              spacing: 8.0,
+                              runSpacing: 4.0,
+                              children: _courseOptions.map((course) {
+                                final isSelected = _selectedCourseIds.contains(course.id);
+                                return FilterChip(
+                                  label: Text(course.title),
+                                  selected: isSelected,
+                                  onSelected: _isLoading
+                                      ? null
+                                      : (bool selected) {
+                                          setState(() {
+                                            if (selected) {
+                                              _selectedCourseIds.add(course.id);
+                                            } else {
+                                              _selectedCourseIds.remove(course.id);
+                                            }
+                                          });
+                                        },
+                                  selectedColor: AppColors.primary.withOpacity(0.2),
+                                  checkmarkColor: AppColors.primary,
+                                );
+                              }).toList(),
+                            ),
                 ),
+                if (_selectedCourseIds.isEmpty && !_isLoadingCourses)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8.0, left: 12.0),
+                    child: Text('Please select at least one course', style: TextStyle(color: Color(0xFFB91C1C), fontSize: 12)),
+                  ),
                 const SizedBox(height: 16),
 
                 // ── Subscription + Status ─────────────────────────────────

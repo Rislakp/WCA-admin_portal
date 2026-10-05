@@ -1,5 +1,7 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../models/course_management_model.dart';
+import '../../../providers/course_management_provider.dart';
 
 class CourseHeroCard extends StatelessWidget {
   final CourseDetailModel course;
@@ -226,7 +228,7 @@ class CourseHeroCard extends StatelessWidget {
                           ),
                           _buildMetaChip(
                             icon: Icons.people_outline_rounded,
-                            text: '${course.students} Enrolled',
+                            text: '${context.read<CourseManagementNotifier>().getEnrollmentCount(course.id)} Enrolled',
                             iconColor: const Color(0xFF7C3AED),
                             bgColor: const Color(0xFFF5F3FF),
                           ),
@@ -294,7 +296,7 @@ class CourseHeroCard extends StatelessWidget {
                           ),
                           _buildMetaChip(
                             icon: Icons.people_outline_rounded,
-                            text: '${course.students} Enrolled',
+                            text: '${context.read<CourseManagementNotifier>().getEnrollmentCount(course.id)} Enrolled',
                             iconColor: const Color(0xFF7C3AED),
                             bgColor: const Color(0xFFF5F3FF),
                           ),

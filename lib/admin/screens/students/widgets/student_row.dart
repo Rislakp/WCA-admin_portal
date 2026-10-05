@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import '../model/student_model.dart';
 import 'status_chip.dart';
 import 'action_buttons.dart';
+import 'package:provider/provider.dart';
+import '../../courses/provider/course_provider.dart';
 
 class StudentRow {
   static Color getAvatarBgColor(String name) {
@@ -72,6 +74,18 @@ class StudentRow {
     final badgeTextColor = isDark
         ? const Color(0xFFE2E8F0)
         : const Color(0xFF374151);
+
+    String displayCourse = student.course;
+    try {
+      final courseProvider = context.read<CourseProvider>();
+      if (student.courseIds.isNotEmpty) {
+        final names = student.courseIds.map((id) {
+          final c = courseProvider.allCourses.where((c) => c.id == id).firstOrNull;
+          return c != null ? c.title : id;
+        }).toList();
+        displayCourse = names.join(', ');
+      }
+    } catch (_) {}
 
     return DataRow(
       cells: [
@@ -179,12 +193,14 @@ class StudentRow {
         // Course
         DataCell(
           Text(
-            student.course,
+            displayCourse,
             style: TextStyle(
               color: primaryTextColor,
               fontWeight: FontWeight.w500,
               fontSize: 16,
             ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
         // Subscription

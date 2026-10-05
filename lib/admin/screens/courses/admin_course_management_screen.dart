@@ -173,7 +173,7 @@ class _AdminCourseManagementScreenState
     final totalCourses = courses.length;
     final totalStudents = courses.fold<int>(
       0,
-      (sum, item) => sum + item.students,
+      (sum, item) => sum + context.read<CourseProvider>().getEnrollmentCount(item.id),
     );
     final publishedCount = courses
         .where((c) => c.status.toLowerCase() == 'published')
@@ -936,7 +936,7 @@ class _AdminCourseManagementScreenState
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              '${course.students} Students Enrolled',
+                              '${context.read<CourseProvider>().getEnrollmentCount(course.id)} Students Enrolled',
                               style: AppTextStyles.caption.copyWith(
                                 color: Theme.of(context)
                                     .textTheme

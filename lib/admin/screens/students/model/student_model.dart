@@ -325,6 +325,7 @@ class StudentModel {
   final List<ExamScore> attendedExams;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  final List<String> courseIds;
 
   // Internal storage for direct string properties if passed directly
   final String? _explicitCourse;
@@ -349,6 +350,7 @@ class StudentModel {
     List<ExamScore>? attendedExams,
     this.createdAt,
     this.updatedAt,
+    this.courseIds = const [],
     // Backward compatibility params
     String? course,
     String? subscription,
@@ -477,6 +479,31 @@ class StudentModel {
       parsedCourse = const EnrolledCourse();
     }
 
+    // Course IDs parsing
+    List<String> parsedCourseIds = [];
+    if (json['courseIds'] is List) {
+      parsedCourseIds = (json['courseIds'] as List).map((e) => e.toString()).toList();
+    } else if (json['registeredCourseIds'] is List) {
+      parsedCourseIds = (json['registeredCourseIds'] as List).map((e) => e.toString()).toList();
+    } else {
+      final legacyIds = [
+        json['courseId'],
+        json['registeredCourseId'],
+        json['courseRef'],
+        json['course_id'],
+        json['registered_course_id'],
+        if (json['course'] is Map) json['course']['id'] ?? json['course']['_id'],
+        if (json['enrolled_course'] is Map) json['enrolled_course']['id'] ?? json['enrolled_course']['_id'],
+        if (json['enrolledCourse'] is Map) json['enrolledCourse']['id'] ?? json['enrolledCourse']['_id'],
+      ];
+      for (final legacyId in legacyIds) {
+        if (legacyId != null && legacyId.toString().trim().isNotEmpty) {
+          parsedCourseIds.add(legacyId.toString().trim());
+        }
+      }
+      parsedCourseIds = parsedCourseIds.toSet().toList();
+    }
+
     final bool parsedIsApproved =
         json['is_approved'] == true ||
         json['isApproved'] == true ||
@@ -574,6 +601,7 @@ class StudentModel {
       attendedExams: exams,
       createdAt: createdAt,
       updatedAt: updatedAt,
+      courseIds: parsedCourseIds,
       course: parsedCourse.title,
       subscription: parsedSubscription.type,
       status: resolvedStatus,
@@ -595,6 +623,7 @@ class StudentModel {
       if (qualification != null) 'qualification': qualification,
       if (profileImage != null) 'profile_image': profileImage,
       'enrolled_course': enrolledCourse.toJson(),
+      'courseIds': courseIds,
       'subscription': subscriptionDetails.toJson(),
       'stats': stats.toJson(),
       'attended_exams': attendedExams.map((e) => e.toJson()).toList(),
@@ -620,6 +649,7 @@ class StudentModel {
     List<ExamScore>? attendedExams,
     DateTime? createdAt,
     DateTime? updatedAt,
+    List<String>? courseIds,
     String? course,
     String? subscription,
     String? status,
@@ -659,6 +689,7 @@ class StudentModel {
       attendedExams: attendedExams ?? this.attendedExams,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      courseIds: courseIds ?? this.courseIds,
       course:
           course ??
           (enrolledCourse != null ? enrolledCourse.title : this.course),

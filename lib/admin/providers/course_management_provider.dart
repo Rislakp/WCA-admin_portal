@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/models/course_management_model.dart';
 import 'package:homeopathy/admin/service/course/course_api_service.dart';
+import 'package:homeopathy/models/course_enrollment_count.dart';
 
 class CourseManagementNotifier extends ChangeNotifier {
   String searchQuery = '';
@@ -47,8 +48,11 @@ class CourseManagementNotifier extends ChangeNotifier {
   final List<String> sortOptions = ['Newest', 'Popularity', 'Rating', 'Price: Low to High'];
 
   List<CourseItem> _courses = [];
+  final Map<String, int> _enrollmentCounts = {};
 
   final List<ActivityLog> activities = const [];
+
+  int getEnrollmentCount(String courseId) => _enrollmentCounts[courseId] ?? 0;
 
   List<CourseItem> get filteredCourses {
     return _courses.where((c) {
@@ -87,7 +91,20 @@ class CourseManagementNotifier extends ChangeNotifier {
     isLoading = true;
     notifyListeners();
     try {
-      final apiCourses = await CourseApiService().getCourses();
+      final apiService = CourseApiService();
+      final results = await Future.wait([
+        apiService.getCourses(),
+        apiService.getCourseEnrollmentCounts(),
+      ]);
+      final apiCourses = results[0] as List<CourseModel>;
+      final enrollmentCounts = results[1] as List<CourseEnrollmentCount>;
+
+      // Build enrollment counts map
+      _enrollmentCounts.clear();
+      for (final count in enrollmentCounts) {
+        _enrollmentCounts[count.courseId] = count.enrolledStudentCount;
+      }
+
       _courses = apiCourses.map((c) => CourseItem(
         id: c.id,
         name: c.title,
@@ -95,7 +112,7 @@ class CourseManagementNotifier extends ChangeNotifier {
         instructor: c.instructor,
         duration: c.duration,
         price: '₹${c.price.toStringAsFixed(0)}',
-        students: c.students,
+        students: _enrollmentCounts[c.id] ?? 0,
         rating: 4.8,
         status: c.status,
         thumbnailIcon: Icons.menu_book_rounded,

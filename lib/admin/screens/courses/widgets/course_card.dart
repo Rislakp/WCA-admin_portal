@@ -398,7 +398,7 @@ class CourseCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            '${course.students} Students Enrolled',
+                            'Enrolled Students: ${context.watch<CourseProvider>().getEnrollmentCount(course.id)}',
                             style: const TextStyle(
                               color: AppColors.textSecondary,
                               fontSize: 13,
