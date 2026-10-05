@@ -732,11 +732,24 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       minWidth: isNarrow ? (cardWidth / 2 - 24) : 110,
                     ),
                     if (!isMobile)
-                      _buildMetaPill(
-                        Icons.people_outline_rounded,
-                        'Enrollments',
-                        '${context.read<CourseProvider>().getEnrollmentCount(course.id)} Students',
-                        minWidth: 140,
+                      Builder(
+                        builder: (context) {
+                          final provider = context.watch<CourseProvider>();
+                          final count = provider.getKnownEnrollmentCount(course.id);
+                          final value = provider.isLoadingEnrollmentCounts
+                              ? 'Loading…'
+                              : provider.enrollmentCountError != null
+                              ? 'Unavailable'
+                              : count == null
+                              ? 'Unavailable'
+                              : '$count Students';
+                          return _buildMetaPill(
+                            Icons.people_outline_rounded,
+                            'Enrollments',
+                            value,
+                            minWidth: 140,
+                          );
+                        },
                       ),
                   ],
                 );
@@ -2331,7 +2344,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                 const Icon(
                   Icons.picture_as_pdf_rounded,
                   size: 16,
-                  color: Colors.redAccent,
+                  color: AppColors.primary,
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -2403,7 +2416,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                               const Icon(
                                 Icons.picture_as_pdf_rounded,
                                 size: 18,
-                                color: Colors.redAccent,
+                                color: AppColors.primary,
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -2463,12 +2476,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                   icon: const Icon(
                                     Icons.visibility_rounded,
                                     size: 16,
-                                    color: Colors.blueAccent,
+                                    color: AppColors.primary,
                                   ),
                                   label: const Text(
                                     'Preview',
                                     style: TextStyle(
-                                      color: Colors.blueAccent,
+                                      color: AppColors.primary,
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -2507,12 +2520,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                   icon: const Icon(
                                     Icons.download_rounded,
                                     size: 16,
-                                    color: Colors.redAccent,
+                                    color: AppColors.primary,
                                   ),
                                   label: const Text(
                                     'Download',
                                     style: TextStyle(
-                                      color: Colors.redAccent,
+                                      color: AppColors.primary,
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -2569,12 +2582,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                   icon: const Icon(
                                     Icons.visibility_rounded,
                                     size: 16,
-                                    color: Colors.blueAccent,
+                                    color: AppColors.primary,
                                   ),
                                   label: const Text(
                                     'Preview',
                                     style: TextStyle(
-                                      color: Colors.blueAccent,
+                                      color: AppColors.primary,
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -2612,12 +2625,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                   icon: const Icon(
                                     Icons.download_rounded,
                                     size: 16,
-                                    color: Colors.redAccent,
+                                    color: AppColors.primary,
                                   ),
                                   label: const Text(
                                     'Download',
                                     style: TextStyle(
-                                      color: Colors.redAccent,
+                                      color: AppColors.primary,
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -2652,7 +2665,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                 const Icon(
                   Icons.attachment_rounded,
                   size: 16,
-                  color: Color(0xFFF59E0B),
+                  color: AppColors.primary,
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -2725,7 +2738,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                               const Icon(
                                 Icons.insert_drive_file_rounded,
                                 size: 18,
-                                color: Color(0xFFF59E0B),
+                                color: AppColors.primary,
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -2801,12 +2814,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                   icon: const Icon(
                                     Icons.visibility_rounded,
                                     size: 16,
-                                    color: Color(0xFFF59E0B),
+                                    color: AppColors.primary,
                                   ),
                                   label: const Text(
                                     'Preview',
                                     style: TextStyle(
-                                      color: Color(0xFFF59E0B),
+                                      color: AppColors.primary,
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -2845,12 +2858,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                   icon: const Icon(
                                     Icons.download_rounded,
                                     size: 16,
-                                    color: Color(0xFF64748B),
+                                    color: AppColors.primary,
                                   ),
                                   label: const Text(
                                     'Download',
                                     style: TextStyle(
-                                      color: Color(0xFF64748B),
+                                      color: AppColors.primary,
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -2923,12 +2936,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                   icon: const Icon(
                                     Icons.visibility_rounded,
                                     size: 16,
-                                    color: Color(0xFFF59E0B),
+                                    color: AppColors.primary,
                                   ),
                                   label: const Text(
                                     'Preview',
                                     style: TextStyle(
-                                      color: Color(0xFFF59E0B),
+                                      color: AppColors.primary,
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -2966,12 +2979,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                   icon: const Icon(
                                     Icons.download_rounded,
                                     size: 16,
-                                    color: Color(0xFF64748B),
+                                    color: AppColors.primary,
                                   ),
                                   label: const Text(
                                     'Download',
                                     style: TextStyle(
-                                      color: Color(0xFF64748B),
+                                      color: AppColors.primary,
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                     ),

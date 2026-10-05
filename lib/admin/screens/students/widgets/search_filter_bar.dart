@@ -36,6 +36,7 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
     final provider = context.read<StudentProvider>();
 
     _searchController = TextEditingController(text: provider.searchQuery);
+    provider.loadCourseOptions();
   }
 
   @override
@@ -72,6 +73,8 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
             children: [
               _buildSearchField(provider),
               const SizedBox(height: 10),
+              _buildCourseDropdown(provider),
+              const SizedBox(height: 10),
               _buildStatusDropdown(provider),
               const SizedBox(height: 10),
               _buildAddButton(),
@@ -87,6 +90,9 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildSearchField(provider),
+
+              const SizedBox(height: 12),
+              _buildCourseDropdown(provider),
 
               const SizedBox(height: 12),
 
@@ -112,6 +118,10 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
 
                   const SizedBox(width: 8),
 
+                  Expanded(child: _buildCourseDropdown(provider)),
+
+                  const SizedBox(width: 8),
+
                   Expanded(child: _buildStatusDropdown(provider)),
                 ],
               ),
@@ -131,8 +141,8 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
         }
 
         // DESKTOP
-        return Row(
-          children: [
+          return Row(
+            children: [
             // Search gets all remaining space
             Expanded(flex: 3, child: _buildSearchField(provider)),
 
@@ -140,6 +150,10 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
 
             // Status
             Flexible(flex: 1, child: _buildStatusDropdown(provider)),
+
+            const SizedBox(width: 12),
+
+            Flexible(flex: 1, child: _buildCourseDropdown(provider)),
 
             const SizedBox(width: 12),
 
@@ -274,6 +288,70 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
             provider.filterStatus(value);
           }
         },
+      ),
+    );
+  }
+
+  Widget _buildCourseDropdown(StudentProvider provider) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final inputBg = isDark ? theme.cardColor : Colors.white;
+    final borderColor = isDark
+        ? (theme.dividerTheme.color ?? const Color(0xFF2E2E2E))
+        : const Color(0xFFE5E7EB);
+    final textColor = isDark
+        ? const Color(0xFFE2E8F0)
+        : const Color(0xFF374151);
+    final courseItems = <DropdownMenuItem<String>>[
+      DropdownMenuItem<String>(
+        value: 'All Courses',
+        child: Text('All Courses', style: TextStyle(fontSize: 15, color: textColor)),
+      ),
+      ...provider.courseOptions
+          .where((course) => course.id.trim().isNotEmpty)
+          .map((course) => DropdownMenuItem<String>(
+                value: course.id,
+                child: Text(
+                  course.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 15, color: textColor),
+                ),
+              )),
+    ];
+
+    return SizedBox(
+      height: 46,
+      child: DropdownButtonFormField<String>(
+        key: ValueKey(provider.selectedCourse),
+        initialValue: courseItems.any((item) => item.value == provider.selectedCourse)
+            ? provider.selectedCourse
+            : 'All Courses',
+        isExpanded: true,
+        dropdownColor: inputBg,
+        decoration: InputDecoration(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+          filled: true,
+          fillColor: inputBg,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: borderColor),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: borderColor),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
+          ),
+        ),
+        items: courseItems,
+        onChanged: provider.isLoadingCourseOptions || provider.courseOptionsError != null
+            ? null
+            : (value) {
+                if (value != null) provider.filterCourse(value);
+              },
       ),
     );
   }

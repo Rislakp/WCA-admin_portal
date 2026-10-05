@@ -238,6 +238,11 @@ class StudentApiService {
   }) async {
     final adminUrl = Uri.parse(_adminStudentsUrl);
     final headers = await _getHeaders();
+    final selectedCourseIds = (courseIds ?? [if (course.trim().isNotEmpty) course.trim()])
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
     final body = json.encode({
       'name': name.trim(),
       'email': email.trim(),
@@ -245,7 +250,7 @@ class StudentApiService {
       'phone': contactNumber.trim(),
       'contactNumber': contactNumber.trim(),
       'course': course.trim(),
-      'courseIds': courseIds ?? [if (course.trim().isNotEmpty) course.trim()],
+      'courseIds': selectedCourseIds,
       'qualification': qualification.trim(),
       'dateOfBirth': dateOfBirth.trim(),
     });
@@ -255,18 +260,45 @@ class StudentApiService {
       if (response.statusCode == 200 || response.statusCode == 201) {
         invalidateCache();
         final Map<String, dynamic> responseData = json.decode(response.body);
-        final dynamic studentJson =
-            responseData['data'] ?? responseData['student'];
+        final dynamic rawStudent = responseData['data'] ?? responseData['student'];
+        final dynamic studentJson = rawStudent is Map && rawStudent['student'] is Map
+            ? rawStudent['student']
+            : rawStudent;
         if (studentJson is Map<String, dynamic>) {
           return StudentModel.fromJson(studentJson);
         }
+        return StudentModel(
+          id: responseData['studentId']?.toString() ??
+              DateTime.now().millisecondsSinceEpoch.toString(),
+          name: name.trim(),
+          email: email.trim(),
+          phone: contactNumber.trim(),
+          dateOfBirth: dateOfBirth.trim(),
+          qualification: qualification.trim(),
+          course: course.trim(),
+          courseIds: selectedCourseIds,
+        );
       } else if (response.statusCode == 401) {
         await _handleUnauthorized(response);
+      } else if (selectedCourseIds.length > 1) {
+        var message = 'Failed to create student (${response.statusCode}).';
+        try {
+          final decoded = json.decode(response.body);
+          if (decoded is Map) {
+            message = (decoded['message'] ?? decoded['error'] ?? message).toString();
+          }
+        } catch (_) {}
+        throw Exception(message);
       }
     } catch (e) {
+      if (selectedCourseIds.length > 1) rethrow;
       debugPrint(
         '[StudentApiService] POST /api/admin/students error: $e, falling back to registerStudent',
       );
+    }
+
+    if (selectedCourseIds.length > 1) {
+      throw Exception('Admin student creation did not preserve the selected courses.');
     }
 
     return registerStudent(
@@ -427,13 +459,16 @@ class StudentApiService {
 
     try {
       final headers = await _getHeaders();
+      final selectedCourseIds = student.courseIds.isNotEmpty
+          ? student.courseIds
+          : [if (student.course.trim().isNotEmpty) student.course.trim()];
       final body = json.encode({
         'name': student.name,
         'email': student.email,
         'phone': student.phone,
         'contactNumber': student.phone,
         'course': student.course,
-        'courseIds': student.courseIds.isNotEmpty ? student.courseIds : [if (student.course.isNotEmpty) student.course],
+        'courseIds': selectedCourseIds,
         'subscription': student.subscription,
         'status': student.status,
         if (student.qualification != null)
@@ -448,15 +483,28 @@ class StudentApiService {
         invalidateCache();
         final Map<String, dynamic> responseData = json.decode(response.body);
         final dynamic studentJson =
-            responseData['student'] ?? responseData['data'];
+            responseData['student'] ??
+            (responseData['data'] is Map
+                ? (responseData['data']['student'] ?? responseData['data'])
+                : null);
         if (studentJson is Map<String, dynamic>) {
           return StudentModel.fromJson(studentJson);
         }
+        return student;
       }
+      if (response.statusCode == 401) await _handleUnauthorized(response);
+      var message = 'Failed to update student (${response.statusCode}).';
+      try {
+        final decoded = json.decode(response.body);
+        if (decoded is Map) {
+          message = (decoded['message'] ?? decoded['error'] ?? message).toString();
+        }
+      } catch (_) {}
+      throw Exception(message);
     } catch (e) {
       debugPrint('StudentApiService.updateStudent error: $e');
+      rethrow;
     }
-    return student;
   }
 
   /// Approves a student account via PUT /api/admin/students/:id/approve

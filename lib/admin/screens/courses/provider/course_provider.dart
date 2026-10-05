@@ -9,6 +9,8 @@ class CourseProvider extends ChangeNotifier {
   List<CourseModel> _allCourses = [];
   List<CourseModel> _filteredCourses = [];
   final Map<String, int> _enrollmentCounts = {};
+  bool _isLoadingEnrollmentCounts = false;
+  String? _enrollmentCountError;
 
   CourseModel? _selectedCourse;
   bool _isLoading = false;
@@ -44,6 +46,9 @@ class CourseProvider extends ChangeNotifier {
   String get selectedCategory => _selectedCategory;
 
   int getEnrollmentCount(String courseId) => _enrollmentCounts[courseId] ?? 0;
+  int? getKnownEnrollmentCount(String courseId) => _enrollmentCounts[courseId];
+  bool get isLoadingEnrollmentCounts => _isLoadingEnrollmentCounts;
+  String? get enrollmentCountError => _enrollmentCountError;
 
   // ==========================================
   // Fetch single course by ID (GET /api/courses/:id)
@@ -97,22 +102,13 @@ class CourseProvider extends ChangeNotifier {
     _safeNotifyListeners();
 
     try {
-      final responses = await Future.wait([
-        _apiService.getCourses(),
-        _apiService.getCourseEnrollmentCounts(),
-      ]);
-      
+      final countsFuture = refreshEnrollmentCounts();
+      final courses = await _apiService.getCourses();
       if (_isDisposed) return;
-      _allCourses = responses[0] as List<CourseModel>;
-      
-      final counts = responses[1] as List<dynamic>;
-      _enrollmentCounts.clear();
-      for (final count in counts) {
-        _enrollmentCounts[count.courseId] = count.enrolledStudentCount;
-      }
-
+      _allCourses = courses;
       _applyFilters();
       _errorMessage = null;
+      await countsFuture;
     } catch (e) {
       if (_isDisposed) return;
       debugPrint('Error loading courses: $e');
@@ -125,6 +121,32 @@ class CourseProvider extends ChangeNotifier {
     }
 
     // Courses render immediately with their enrolled student counts.
+  }
+
+  Future<void> refreshEnrollmentCounts() async {
+    if (_isDisposed) return;
+    _isLoadingEnrollmentCounts = true;
+    _enrollmentCountError = null;
+    _enrollmentCounts.clear();
+    _safeNotifyListeners();
+    try {
+      final counts = await _apiService.getCourseEnrollmentCounts();
+      if (_isDisposed) return;
+      for (final count in counts) {
+        if (count.courseId.trim().isNotEmpty) {
+          _enrollmentCounts[count.courseId] = count.enrolledStudentCount;
+        }
+      }
+    } catch (error) {
+      if (_isDisposed) return;
+      _enrollmentCountError = error.toString().replaceAll('Exception: ', '');
+      _enrollmentCounts.clear();
+    } finally {
+      if (!_isDisposed) {
+        _isLoadingEnrollmentCounts = false;
+        _safeNotifyListeners();
+      }
+    }
   }
 
   Future<void> loadCourses() => fetchCourses();

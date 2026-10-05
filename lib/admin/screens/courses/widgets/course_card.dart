@@ -381,13 +381,21 @@ class CourseCard extends StatelessWidget {
                   MouseRegion(
                     cursor: SystemMouseCursors.click,
                     child: GestureDetector(
-                      onTap: () {
-                        Navigator.push(
+                      onTap: () async {
+                        final courseProvider = context.read<CourseProvider>();
+                        if (courseProvider.enrollmentCountError != null) {
+                          await courseProvider.refreshEnrollmentCounts();
+                          return;
+                        }
+                        await Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (context) => const StudentsScreen(),
                           ),
                         );
+                        if (context.mounted) {
+                          await courseProvider.refreshEnrollmentCounts();
+                        }
                       },
                       child: Row(
                         children: [
@@ -397,12 +405,16 @@ class CourseCard extends StatelessWidget {
                             color: AppColors.textLight,
                           ),
                           const SizedBox(width: 6),
-                          Text(
-                            'Enrolled Students: ${context.watch<CourseProvider>().getEnrollmentCount(course.id)}',
+                          Expanded(
+                            child: Text(
+                            _enrollmentCountLabel(context.watch<CourseProvider>(), course.id),
                             style: const TextStyle(
                               color: AppColors.textSecondary,
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
@@ -510,5 +522,14 @@ class CourseCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _enrollmentCountLabel(CourseProvider provider, String courseId) {
+    if (provider.isLoadingEnrollmentCounts) return 'Loading enrollments…';
+    if (provider.enrollmentCountError != null) {
+      return 'Enrollment count unavailable · tap to retry';
+    }
+    final count = provider.getKnownEnrollmentCount(courseId);
+    return count == null ? 'Enrollment count unavailable' : 'Enrolled Students: $count';
   }
 }

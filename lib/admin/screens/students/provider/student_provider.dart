@@ -5,10 +5,17 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:universal_html/html.dart' as html;
 import '../../../../core/theme/app_colors.dart';
 import '../../../../services/student_api_service.dart';
+import '../../../../services/course_api_service.dart';
+import '../../../../models/course_model.dart';
 import '../model/student_model.dart';
 
 class StudentProvider extends ChangeNotifier {
   final StudentApiService _apiService = StudentApiService();
+  final CourseApiService _courseApiService = CourseApiService();
+  List<CourseModel> _courseOptions = [];
+  bool _isLoadingCourseOptions = false;
+  String? _courseOptionsError;
+  Future<void>? _inFlightCourseOptions;
 
   List<StudentModel> _students = [];
   bool _isLoading = false;
@@ -44,6 +51,9 @@ class StudentProvider extends ChangeNotifier {
   String get searchQuery => _searchQuery;
   String get selectedCourse => _selectedCourse;
   String get selectedStatus => _selectedStatus;
+  List<CourseModel> get courseOptions => List.unmodifiable(_courseOptions);
+  bool get isLoadingCourseOptions => _isLoadingCourseOptions;
+  String? get courseOptionsError => _courseOptionsError;
 
   /// Checks whether a specific student is currently undergoing approval API request.
   bool isStudentApproving(String id) => _approvingStudentIds.contains(id);
@@ -64,6 +74,68 @@ class StudentProvider extends ChangeNotifier {
 
   StudentProvider() {
     fetchStudents();
+  }
+
+  Future<void> loadCourseOptions({bool forceRefresh = false}) {
+    if (!forceRefresh && _courseOptions.isNotEmpty) return Future.value();
+    if (_inFlightCourseOptions != null) return _inFlightCourseOptions!;
+    _inFlightCourseOptions = _loadCourseOptionsInternal().whenComplete(() {
+      _inFlightCourseOptions = null;
+    });
+    return _inFlightCourseOptions!;
+  }
+
+  Future<void> _loadCourseOptionsInternal() async {
+    _isLoadingCourseOptions = true;
+    _courseOptionsError = null;
+    notifyListeners();
+    try {
+      _courseOptions = await _courseApiService.getCourses();
+    } catch (error) {
+      _courseOptionsError = error.toString().replaceAll('Exception: ', '');
+    } finally {
+      if (!_disposed) {
+        _isLoadingCourseOptions = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  String? courseNameForId(String id) {
+    final normalizedId = id.trim().toLowerCase();
+    if (normalizedId.isEmpty) return null;
+    for (final course in _courseOptions) {
+      if (course.id.trim().toLowerCase() == normalizedId ||
+          course.title.trim().toLowerCase() == normalizedId) {
+        return course.title.trim().isEmpty ? null : course.title.trim();
+      }
+    }
+    return null;
+  }
+
+  String displayCoursesFor(StudentModel student) {
+    final names = <String>{};
+    for (final courseId in student.courseIds) {
+      final cleanedId = courseId.trim();
+      final courseName = courseNameForId(cleanedId);
+      if (courseName != null) {
+        names.add(courseName);
+      } else if (cleanedId.isNotEmpty &&
+          !RegExp(r'^[0-9a-fA-F]{24}$').hasMatch(cleanedId)) {
+        names.add(cleanedId);
+      }
+    }
+    if (names.isNotEmpty) return names.join(', ');
+
+    final legacyCourse = student.course.trim();
+    if (legacyCourse.isNotEmpty) {
+      final resolvedLegacyName = courseNameForId(legacyCourse);
+      if (resolvedLegacyName != null) return resolvedLegacyName;
+      if (!RegExp(r'^[0-9a-fA-F]{24}$').hasMatch(legacyCourse)) {
+        return legacyCourse;
+      }
+    }
+    return '—';
   }
 
   @override
@@ -286,9 +358,14 @@ class StudentProvider extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      await _apiService.updateStudent(updatedStudent);
+      final savedStudent = await _apiService.updateStudent(updatedStudent);
+      final savedIndex = _students.indexWhere((s) => s.id == updatedStudent.id);
+      if (savedIndex != -1) _students[savedIndex] = savedStudent;
+      await fetchStudents(showLoading: false, force: true);
     } catch (e) {
       debugPrint('Error updating student: $e');
+      await fetchStudents(showLoading: false, force: true);
+      rethrow;
     }
   }
 
@@ -316,9 +393,8 @@ class StudentProvider extends ChangeNotifier {
               ? updatedStudent.email
               : _students[index].email,
         );
-      } else {
-        await fetchStudents(showLoading: false);
       }
+      await fetchStudents(showLoading: false, force: true);
     } catch (e) {
       debugPrint('Error approving student $studentId: $e');
       rethrow;
@@ -356,9 +432,8 @@ class StudentProvider extends ChangeNotifier {
               ? updatedStudent.email
               : _students[index].email,
         );
-      } else {
-        await fetchStudents(showLoading: false);
       }
+      await fetchStudents(showLoading: false, force: true);
     } catch (e) {
       debugPrint('Error rejecting student $studentId: $e');
       rethrow;

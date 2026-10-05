@@ -171,10 +171,18 @@ class _AdminCourseManagementScreenState
 
   Widget _buildStatsRow(List<CourseModel> courses) {
     final totalCourses = courses.length;
-    final totalStudents = courses.fold<int>(
-      0,
-      (sum, item) => sum + context.read<CourseProvider>().getEnrollmentCount(item.id),
+    final courseProvider = context.watch<CourseProvider>();
+    final allCountsKnown = courses.every(
+      (course) => courseProvider.getKnownEnrollmentCount(course.id) != null,
     );
+    final totalStudents = allCountsKnown
+        ? courses.fold<int>(
+            0,
+            (sum, item) => sum + courseProvider.getKnownEnrollmentCount(item.id)!,
+          )
+        : null;
+    final totalStudentsLabel = totalStudents?.toString() ??
+        (courseProvider.isLoadingEnrollmentCounts ? 'Loading…' : 'Unavailable');
     final publishedCount = courses
         .where((c) => c.status.toLowerCase() == 'published')
         .length;
@@ -198,7 +206,7 @@ class _AdminCourseManagementScreenState
                   Expanded(
                     child: _buildStatCard(
                       'Active Students',
-                      '$totalStudents',
+                      totalStudentsLabel,
                       Icons.people_outline_rounded,
                       AppColors.accent,
                       AppColors.accentLight,
@@ -235,7 +243,7 @@ class _AdminCourseManagementScreenState
             Expanded(
               child: _buildStatCard(
                 'Active Students',
-                '$totalStudents',
+                totalStudentsLabel,
                 Icons.people_outline_rounded,
                 AppColors.accent,
                 AppColors.accentLight,
@@ -915,13 +923,21 @@ class _AdminCourseManagementScreenState
                     MouseRegion(
                       cursor: SystemMouseCursors.click,
                       child: GestureDetector(
-                        onTap: () {
-                          Navigator.push(
+                        onTap: () async {
+                          final courseProvider = context.read<CourseProvider>();
+                          if (courseProvider.enrollmentCountError != null) {
+                            await courseProvider.refreshEnrollmentCounts();
+                            return;
+                          }
+                          await Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (context) => const StudentsScreen(),
                             ),
                           );
+                          if (context.mounted) {
+                            await courseProvider.refreshEnrollmentCounts();
+                          }
                         },
                         child: Row(
                           children: [
@@ -936,7 +952,10 @@ class _AdminCourseManagementScreenState
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              '${context.read<CourseProvider>().getEnrollmentCount(course.id)} Students Enrolled',
+                              _enrollmentCountLabel(
+                                context.watch<CourseProvider>(),
+                                course.id,
+                              ),
                               style: AppTextStyles.caption.copyWith(
                                 color: Theme.of(context)
                                     .textTheme
@@ -1026,6 +1045,15 @@ class _AdminCourseManagementScreenState
         ],
       ),
     );
+  }
+
+  String _enrollmentCountLabel(CourseProvider provider, String courseId) {
+    if (provider.isLoadingEnrollmentCounts) return 'Loading enrollments…';
+    if (provider.enrollmentCountError != null) {
+      return 'Enrollment count unavailable · tap to retry';
+    }
+    final count = provider.getKnownEnrollmentCount(courseId);
+    return count == null ? 'Enrollment count unavailable' : '$count Students Enrolled';
   }
 
   Widget _buildCourseTable(

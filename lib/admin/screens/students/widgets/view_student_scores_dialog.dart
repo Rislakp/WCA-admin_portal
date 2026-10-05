@@ -1,22 +1,34 @@
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../../../../services/student_api_service.dart';
 import '../model/student_model.dart';
+import '../provider/student_provider.dart';
 import 'student_row.dart';
 
 /// Modal dialog that displays a student's attended exam performance and scores.
 class ViewStudentScoresDialog extends StatefulWidget {
   final StudentModel student;
+  final StudentProvider? studentProvider;
 
-  const ViewStudentScoresDialog({super.key, required this.student});
+  const ViewStudentScoresDialog({super.key, required this.student, this.studentProvider});
 
   /// Helper to show this dialog with appropriate responsive sizing
-  static Future<void> show(BuildContext context, StudentModel student) {
+  static Future<void> show(
+    BuildContext context,
+    StudentModel student, {
+    StudentProvider? studentProvider,
+  }) {
     return showDialog(
       context: context,
       barrierDismissible: true,
-      builder: (context) => ViewStudentScoresDialog(student: student),
+      builder: (context) => studentProvider == null
+          ? ViewStudentScoresDialog(student: student)
+          : ChangeNotifierProvider.value(
+              value: studentProvider,
+              child: ViewStudentScoresDialog(student: student, studentProvider: studentProvider),
+            ),
     );
   }
 
@@ -59,6 +71,11 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
   @override
   Widget build(BuildContext context) {
     final student = _student;
+    final studentProvider = widget.studentProvider == null
+        ? null
+        : context.watch<StudentProvider>();
+    final courseNames = studentProvider?.displayCoursesFor(student) ??
+        (student.course.trim().isEmpty ? '—' : student.course.trim());
     final avatarColor = StudentRow.getAvatarBgColor(student.name);
     final exams = student.attendedExams;
     final screenWidth = MediaQuery.of(context).size.width;
@@ -114,9 +131,7 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        student.course.isNotEmpty
-                            ? student.course
-                            : student.email,
+                        'Enrolled Courses: $courseNames',
                         style: const TextStyle(
                           fontSize: 14,
                           color: Color(0xFF6B7280),

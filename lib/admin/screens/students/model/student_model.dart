@@ -481,11 +481,34 @@ class StudentModel {
 
     // Course IDs parsing
     List<String> parsedCourseIds = [];
-    if (json['courseIds'] is List) {
-      parsedCourseIds = (json['courseIds'] as List).map((e) => e.toString()).toList();
-    } else if (json['registeredCourseIds'] is List) {
-      parsedCourseIds = (json['registeredCourseIds'] as List).map((e) => e.toString()).toList();
-    } else {
+    final canonicalCourseIds = json['courseIds'];
+    final registeredCourseIds = json['registeredCourseIds'];
+    final rawCourseIds = canonicalCourseIds is List && canonicalCourseIds.isNotEmpty
+        ? canonicalCourseIds
+        : registeredCourseIds is List && registeredCourseIds.isNotEmpty
+        ? registeredCourseIds
+        : const <dynamic>[];
+    if (rawCourseIds.isNotEmpty) {
+      parsedCourseIds = rawCourseIds
+          .map((e) => e is Map ? (e['courseId'] ?? e['id'] ?? e['_id'] ?? '').toString().trim() : e.toString().trim())
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+    }
+    final enrolledCourses = json['enrolled_courses'];
+    if (enrolledCourses is List) {
+      for (final enrolledCourse in enrolledCourses) {
+        final courseId = enrolledCourse is Map
+            ? (enrolledCourse['id'] ?? enrolledCourse['_id'] ?? '')
+                .toString()
+                .trim()
+            : '';
+        if (courseId.isNotEmpty && !parsedCourseIds.contains(courseId)) {
+          parsedCourseIds.add(courseId);
+        }
+      }
+    }
+    if (parsedCourseIds.isEmpty) {
       final legacyIds = [
         json['courseId'],
         json['registeredCourseId'],
@@ -624,6 +647,7 @@ class StudentModel {
       if (profileImage != null) 'profile_image': profileImage,
       'enrolled_course': enrolledCourse.toJson(),
       'courseIds': courseIds,
+      'registeredCourseIds': courseIds,
       'subscription': subscriptionDetails.toJson(),
       'stats': stats.toJson(),
       'attended_exams': attendedExams.map((e) => e.toJson()).toList(),

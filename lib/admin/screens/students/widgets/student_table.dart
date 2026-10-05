@@ -232,7 +232,7 @@ class _StudentTableState extends State<StudentTable> {
                                   constraints: const BoxConstraints(
                                     minWidth: 160,
                                   ),
-                                  child: Text('Course', style: headerStyle),
+                                  child: Text('Courses', style: headerStyle),
                                 ),
                               ),
                               DataColumn(

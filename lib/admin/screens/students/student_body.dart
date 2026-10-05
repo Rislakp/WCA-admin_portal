@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:homeopathy/admin/widgets/common/app_shimmer.dart';
+import '../courses/provider/course_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:homeopathy/responsive/extensions.dart';
 import 'provider/student_provider.dart';
@@ -15,9 +16,21 @@ import '../../widgets/common/admin_pagination.dart';
 class StudentBody extends StatelessWidget {
   const StudentBody({super.key});
 
+  CourseProvider? _courseProviderIfAvailable(BuildContext context) {
+    try {
+      return context.read<CourseProvider>();
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Opens the View Scores modal dialog for the selected student.
   void _viewStudentScores(BuildContext context, StudentModel student) {
-    ViewStudentScoresDialog.show(context, student);
+    ViewStudentScoresDialog.show(
+      context,
+      student,
+      studentProvider: context.read<StudentProvider>(),
+    );
   }
 
   void _showAddStudentDialog(BuildContext context) async {
@@ -49,6 +62,7 @@ class StudentBody extends StatelessWidget {
     StudentModel student,
   ) async {
     final provider = context.read<StudentProvider>();
+    final courseProvider = _courseProviderIfAvailable(context);
     final StudentModel? result = await showDialog<StudentModel>(
       context: context,
       builder: (dialogContext) => ChangeNotifierProvider.value(
@@ -61,14 +75,28 @@ class StudentBody extends StatelessWidget {
     );
 
     if (result != null && context.mounted) {
-      provider.editStudent(result);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Student "${result.name}" updated successfully.'),
-          backgroundColor: AppColors.primary,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      try {
+        await provider.editStudent(result);
+        if (!context.mounted) return;
+        await courseProvider?.refreshEnrollmentCounts();
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Student "${result.name}" updated successfully.'),
+            backgroundColor: AppColors.primary,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } catch (error) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update student: ${error.toString().replaceAll('Exception: ', '')}'),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
   }
 
@@ -77,6 +105,7 @@ class StudentBody extends StatelessWidget {
     StudentModel student,
   ) async {
     final provider = context.read<StudentProvider>();
+    final courseProvider = _courseProviderIfAvailable(context);
     final bool? confirm = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -87,6 +116,8 @@ class StudentBody extends StatelessWidget {
     );
 
     if (confirm == true && context.mounted) {
+      await courseProvider?.refreshEnrollmentCounts();
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Student "${student.name}" deleted successfully.'),
@@ -99,9 +130,12 @@ class StudentBody extends StatelessWidget {
 
   void _approveStudent(BuildContext context, StudentModel student) async {
     final provider = context.read<StudentProvider>();
+    final courseProvider = _courseProviderIfAvailable(context);
     try {
       await provider.approveStudent(student);
       if (context.mounted) {
+        await courseProvider?.refreshEnrollmentCounts();
+        if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
@@ -144,8 +178,11 @@ class StudentBody extends StatelessWidget {
 
   void _rejectStudent(BuildContext context, StudentModel student) async {
     final provider = context.read<StudentProvider>();
+    final courseProvider = _courseProviderIfAvailable(context);
     await provider.rejectStudent(student);
     if (context.mounted) {
+      await courseProvider?.refreshEnrollmentCounts();
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Student "${student.name}" status set to Rejected.'),

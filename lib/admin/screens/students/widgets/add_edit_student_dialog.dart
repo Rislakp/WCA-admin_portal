@@ -95,7 +95,9 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
 
   Future<void> _loadCourses() async {
     try {
-      final courses = await CourseApiService().getCourses();
+      final courses = widget.studentProvider != null
+          ? (await _loadCoursesFromStudentProvider())
+          : await CourseApiService().getCourses();
       if (!mounted) return;
 
       // Handle legacy single course fallback
@@ -119,6 +121,12 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
         _courseLoadError = 'Unable to load courses';
       });
     }
+  }
+
+  Future<List<dynamic>> _loadCoursesFromStudentProvider() async {
+    final provider = widget.studentProvider!;
+    await provider.loadCourseOptions();
+    return provider.courseOptions;
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────

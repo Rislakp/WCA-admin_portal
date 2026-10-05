@@ -4,7 +4,7 @@ import '../model/student_model.dart';
 import 'status_chip.dart';
 import 'action_buttons.dart';
 import 'package:provider/provider.dart';
-import '../../courses/provider/course_provider.dart';
+import '../provider/student_provider.dart';
 
 class StudentRow {
   static Color getAvatarBgColor(String name) {
@@ -75,17 +75,7 @@ class StudentRow {
         ? const Color(0xFFE2E8F0)
         : const Color(0xFF374151);
 
-    String displayCourse = student.course;
-    try {
-      final courseProvider = context.read<CourseProvider>();
-      if (student.courseIds.isNotEmpty) {
-        final names = student.courseIds.map((id) {
-          final c = courseProvider.allCourses.where((c) => c.id == id).firstOrNull;
-          return c != null ? c.title : id;
-        }).toList();
-        displayCourse = names.join(', ');
-      }
-    } catch (_) {}
+    final displayCourse = context.watch<StudentProvider>().displayCoursesFor(student);
 
     return DataRow(
       cells: [
