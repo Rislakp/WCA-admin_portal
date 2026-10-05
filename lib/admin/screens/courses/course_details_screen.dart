@@ -718,14 +718,6 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                   alignment: WrapAlignment.spaceBetween,
                   children: [
                     _buildMetaPill(
-                      Icons.person_outline_rounded,
-                      'Instructor',
-                      course.instructor.isNotEmpty
-                          ? course.instructor
-                          : 'Dr. Renu Sharma',
-                      minWidth: isNarrow ? (cardWidth / 2 - 24) : 140,
-                    ),
-                    _buildMetaPill(
                       Icons.schedule_rounded,
                       'Duration',
                       course.duration.isNotEmpty

@@ -1004,8 +1004,6 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                           if (isMobile) ...[
                             _buildTitleField(),
                             const SizedBox(height: 18),
-                            _buildInstructorField(),
-                            const SizedBox(height: 18),
                             _buildDateField(dateStr),
                             const SizedBox(height: 18),
                             _buildTimeField(timeStr),
@@ -1014,14 +1012,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                             const SizedBox(height: 18),
                             _buildVisibilityField(),
                           ] else ...[
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(child: _buildTitleField()),
-                                const SizedBox(width: 16),
-                                Expanded(child: _buildInstructorField()),
-                              ],
-                            ),
+                            _buildTitleField(),
                             const SizedBox(height: 18),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1343,56 +1334,6 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
     );
   }
 
-  Widget _buildInstructorField() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Instructor',
-          style: AppTextStyles.labelMedium.copyWith(
-            color: _NeutralColors.charcoal,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 6),
-        TextFormField(
-          controller: _instructorController,
-          decoration: InputDecoration(
-            hintText: 'e.g. Dr. Renu Sharma',
-            prefixIcon: const Icon(
-              Icons.person_outline_rounded,
-              size: 18,
-              color: _NeutralColors.slate500,
-            ),
-            filled: true,
-            fillColor: _NeutralColors.slate50,
-            contentPadding: const EdgeInsets.symmetric(
-              vertical: 12,
-              horizontal: 14,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: _NeutralColors.slate200),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: _NeutralColors.slate200),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(
-                color: _NeutralColors.darkSlate,
-                width: 1.5,
-              ),
-            ),
-          ),
-          validator: (v) => v == null || v.trim().isEmpty
-              ? 'Instructor name is required'
-              : null,
-        ),
-      ],
-    );
-  }
 
   Widget _buildDateField(String dateStr) {
     return Column(

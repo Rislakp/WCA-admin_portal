@@ -789,12 +789,6 @@ class CourseViewScreen extends StatelessWidget {
           runSpacing: 12,
           children: [
             _buildInfoChip(
-              Icons.person_outline_rounded,
-              provider.instructor,
-              const Color(0xFFEFF6FF),
-              const Color(0xFF2563EB),
-            ),
-            _buildInfoChip(
               Icons.access_time_rounded,
               provider.duration,
               const Color(0xFFFFF7ED),
