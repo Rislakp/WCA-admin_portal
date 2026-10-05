@@ -1270,6 +1270,37 @@ class _GrandMockPageState extends State<GrandMockPage> {
             ),
             const Divider(height: 1, color: borderColor),
 
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  Text(
+                    'Exam status',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Draft'),
+                    selected: provider.status == 'Draft',
+                    onSelected: provider.isPublishing
+                        ? null
+                        : (_) => provider.setStatus('Draft'),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Published'),
+                    selected: provider.status == 'Published',
+                    onSelected: provider.isPublishing
+                        ? null
+                        : (_) => provider.setStatus('Published'),
+                  ),
+                ],
+              ),
+            ),
+
             // Questions List
             Expanded(
               child: provider.questions.isEmpty
@@ -1348,6 +1379,8 @@ class _GrandMockPageState extends State<GrandMockPage> {
                     ),
                   );
 
+                  final saveStatus = provider.status;
+                  final saveType = provider.testTypeDisplayName;
                   final publishBtn = provider.isPublishing
                       ? const Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1355,7 +1388,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
                             CircularProgressIndicator(color: primaryBlue),
                             SizedBox(width: 14),
                             Text(
-                              'Publishing Exam...',
+                              'Saving Exam...',
                               style: TextStyle(
                                 color: primaryBlue,
                                 fontWeight: FontWeight.w600,
@@ -1364,8 +1397,12 @@ class _GrandMockPageState extends State<GrandMockPage> {
                           ],
                         )
                       : _primaryButton(
-                          text: 'Publish ${provider.testTypeDisplayName}',
-                          icon: Icons.check_circle_outline,
+                          text: saveStatus == 'Draft'
+                              ? 'Save Draft'
+                              : 'Publish $saveType',
+                          icon: saveStatus == 'Draft'
+                              ? Icons.save_outlined
+                              : Icons.check_circle_outline,
                           onPressed: () async {
                             if (provider.title.trim().isEmpty) {
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -1412,7 +1449,9 @@ class _GrandMockPageState extends State<GrandMockPage> {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      '${provider.testTypeDisplayName} published successfully!',
+                                      saveStatus == 'Draft'
+                                          ? '$saveType saved as Draft.'
+                                          : '$saveType published successfully!',
                                     ),
                                     backgroundColor: successGreen,
                                   ),

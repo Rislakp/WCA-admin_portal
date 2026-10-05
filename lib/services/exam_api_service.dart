@@ -221,6 +221,8 @@ class ExamApiService {
   // Save Grand Mock Exam
   Future<Map<String, dynamic>> saveGrandMock({
     required String title,
+    String status = 'Published',
+    String? examId,
     String testType = 'grand_mock',
     required double marksPerQuestion,
     double negativeMarks = 0.0,
@@ -253,7 +255,14 @@ class ExamApiService {
         ? ApiConstants.exams
         : ApiConstants.grandMock;
 
-    final url = Uri.parse(targetEndpoint);
+    final cleanExamId = examId?.trim();
+    final isUpdate = examId != null;
+    if (isUpdate && (cleanExamId == null || cleanExamId.isEmpty)) {
+      throw Exception('A valid exam ID is required to update an exam.');
+    }
+    final url = Uri.parse(
+      isUpdate ? '$targetEndpoint/$cleanExamId' : targetEndpoint,
+    );
 
     final token = await _getToken();
     if (token == null || token.isEmpty) {
@@ -270,6 +279,7 @@ class ExamApiService {
 
     final Map<String, dynamic> payloadMap = {
       'title': title,
+      'status': status,
       'testType': normalizedTestType,
       'marksPerQuestion': marksPerQuestion,
       'negativeMark': normalizedNegativeMark,
@@ -290,14 +300,20 @@ class ExamApiService {
 
     final body = json.encode(payloadMap);
 
-    debugPrint('API URL (POST JSON): $url');
-    debugPrint('BODY (POST JSON): $body');
+    debugPrint('API URL (${isUpdate ? 'PUT' : 'POST'} JSON): $url');
+    debugPrint('BODY (${isUpdate ? 'PUT' : 'POST'} JSON): $body');
 
     try {
-      final response = await http.post(url, headers: headers, body: body);
+      final response = isUpdate
+          ? await http.put(url, headers: headers, body: body)
+          : await http.post(url, headers: headers, body: body);
 
-      debugPrint('STATUS (POST JSON): ${response.statusCode}');
-      debugPrint('RAW RESPONSE (POST JSON): ${response.body}');
+      debugPrint(
+        'STATUS (${isUpdate ? 'PUT' : 'POST'} JSON): ${response.statusCode}',
+      );
+      debugPrint(
+        'RAW RESPONSE (${isUpdate ? 'PUT' : 'POST'} JSON): ${response.body}',
+      );
 
       Map<String, dynamic> responseData = {};
       try {

@@ -21,6 +21,11 @@ class ExamService {
   static final Map<String, DateTime> _cachedExamsTime = {};
   static final Map<String, Future<ExamDetailModel>> _inFlightDetails = {};
 
+  static void invalidateCache() {
+    _cachedExams.clear();
+    _cachedExamsTime.clear();
+  }
+
   /// Retrieves authorization headers with Bearer token, with SharedPreferences fallback.
   Future<Map<String, String>> _getAuthHeaders() async {
     String? token = await AuthService().getToken();

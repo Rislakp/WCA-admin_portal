@@ -4,6 +4,7 @@ class ExamSummaryModel {
   final String id;
   final String title;
   final String testType;
+  final String status;
   final String? courseId;
   final String? courseName;
   final String? moduleId;
@@ -20,6 +21,7 @@ class ExamSummaryModel {
     required this.id,
     required this.title,
     this.testType = 'grand_mock',
+    this.status = 'Published',
     this.courseId,
     this.courseName,
     this.moduleId,
@@ -78,6 +80,7 @@ class ExamSummaryModel {
       id: json['_id'] as String? ?? json['id'] as String? ?? '',
       title: json['title'] as String? ?? '',
       testType: normalizedType,
+      status: (json['status'] ?? 'Published').toString(),
       courseId: extractedCourseId,
       courseName: extractedCourseName,
       moduleId: extractedModuleId,
@@ -102,6 +105,7 @@ class ExamSummaryModel {
       '_id': id,
       'title': title,
       'testType': testType,
+      'status': status,
       if (courseId != null) 'courseId': courseId,
       if (courseName != null) 'courseName': courseName,
       if (moduleId != null) 'moduleId': moduleId,

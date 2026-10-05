@@ -2,6 +2,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:homeopathy/services/cloudinary_upload_service.dart';
 import 'package:homeopathy/services/exam_api_service.dart';
+import 'package:homeopathy/services/exam_service.dart';
+import 'package:homeopathy/models/exam_detail_model.dart';
 
 class AdminMCQQuestion {
   String question;
@@ -182,6 +184,8 @@ class GrandMockProvider extends ChangeNotifier {
 
   String title = '';
   String testType = 'grand_mock';
+  String status = 'Draft';
+  String? editingExamId;
   double marksPerQuestion = 1.0;
   double negativeMarks = 0.0;
   int durationMinutes = 60;
@@ -231,6 +235,40 @@ class GrandMockProvider extends ChangeNotifier {
 
   void setTitle(String value) {
     title = value;
+    notifyListeners();
+  }
+
+  void setStatus(String value) {
+    status = value == 'Published' ? 'Published' : 'Draft';
+    notifyListeners();
+  }
+
+  void loadExamForEdit(ExamDetailModel exam) {
+    editingExamId = exam.id;
+    title = exam.title;
+    testType = exam.testType;
+    status = exam.status.toLowerCase() == 'draft' ? 'Draft' : 'Published';
+    marksPerQuestion = exam.marksPerQuestion;
+    negativeMarks = exam.negativeMarks.abs();
+    durationMinutes = exam.durationMinutes;
+    numberOfQuestions = exam.totalQuestions > 0
+        ? exam.totalQuestions
+        : exam.questions.length;
+    selectedCourseId = exam.courseId;
+    selectedModuleId = exam.moduleId;
+    questions
+      ..clear()
+      ..addAll(
+        exam.questions.map(
+          (question) => AdminMCQQuestion.fromJson(
+            question.toJson(),
+            defaultMarks: marksPerQuestion,
+          ),
+        ),
+      );
+    currentStep = 2;
+    selectedPdf = null;
+    lastExtractionError = null;
     notifyListeners();
   }
 
@@ -559,6 +597,8 @@ class GrandMockProvider extends ChangeNotifier {
 
       await _apiService.saveGrandMock(
         title: title.trim(),
+        status: status,
+        examId: editingExamId,
         testType: testType,
         marksPerQuestion: marksPerQuestion,
         negativeMarks: normalizedNegativeMark,
@@ -568,6 +608,8 @@ class GrandMockProvider extends ChangeNotifier {
         courseId: selectedCourseId,
         moduleId: selectedModuleId,
       );
+
+      ExamService.invalidateCache();
 
       // Reset state upon successful publish
       clearAll();
@@ -586,6 +628,8 @@ class GrandMockProvider extends ChangeNotifier {
 
     title = '';
     testType = 'grand_mock';
+    status = 'Draft';
+    editingExamId = null;
     selectedCourseId = null;
     selectedModuleId = null;
     marksPerQuestion = 1.0;

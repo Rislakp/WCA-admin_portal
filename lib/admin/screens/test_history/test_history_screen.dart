@@ -4,8 +4,12 @@ import 'package:intl/intl.dart';
 import 'package:homeopathy/models/exam_summary_model.dart';
 import 'package:homeopathy/models/exam_detail_model.dart';
 import 'package:homeopathy/services/exam_service.dart';
+import 'package:homeopathy/admin/models/admin_menu_item.dart';
+import 'package:homeopathy/admin/providers/drawer_provider.dart';
+import 'package:homeopathy/admin/screens/grandmocktest/provider/test_provider.dart';
 import 'package:homeopathy/admin/widgets/common/admin_pagination.dart';
 import 'package:homeopathy/admin/widgets/common/app_shimmer.dart';
+import 'package:provider/provider.dart';
 
 // ---------------------------------------------------------------------------
 // Academic Test History - UI styled to match Unani Test History.
@@ -34,6 +38,7 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
   List<ExamSummaryModel> _exams = [];
   int _currentPage = 1;
   int _pageSize = 10;
+  String? _openingEditId;
 
   List<ExamSummaryModel> get _filteredExams {
     List<ExamSummaryModel> list = _exams;
@@ -145,6 +150,28 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
       builder: (_) =>
           _AcademicViewTestDialog(exam: exam, examService: _examService),
     );
+  }
+
+  Future<void> _openEditBuilder(ExamSummaryModel exam) async {
+    setState(() => _openingEditId = exam.id);
+    try {
+      final detail = await _examService.getExamDetailsById(exam.id);
+      if (!mounted) return;
+      context.read<GrandMockProvider>().loadExamForEdit(detail);
+      context.read<DrawerProvider>().selectMenu(AdminMenuItem.grandmocktest);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Unable to open exam: ${error.toString().replaceFirst('Exception: ', '')}',
+          ),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _openingEditId = null);
+    }
   }
 
   void _openDeleteDialog(ExamSummaryModel exam) {
@@ -376,6 +403,8 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
                 return _AcademicTestCard(
                   exam: exam,
                   onView: () => _openViewDialog(exam),
+                  onEdit: () => _openEditBuilder(exam),
+                  isOpeningEdit: _openingEditId == exam.id,
                   onDelete: () => _openDeleteDialog(exam),
                 );
               },
@@ -507,11 +536,15 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
 class _AcademicTestCard extends StatelessWidget {
   final ExamSummaryModel exam;
   final VoidCallback onView;
+  final VoidCallback onEdit;
+  final bool isOpeningEdit;
   final VoidCallback onDelete;
 
   const _AcademicTestCard({
     required this.exam,
     required this.onView,
+    required this.onEdit,
+    required this.isOpeningEdit,
     required this.onDelete,
   });
 
@@ -606,11 +639,33 @@ class _AcademicTestCard extends StatelessWidget {
                     ),
                   ),
                 );
-                final actionRow = Row(
-                  mainAxisSize: MainAxisSize.min,
+                final editButton = OutlinedButton.icon(
+                  onPressed: isOpeningEdit ? null : onEdit,
+                  icon: isOpeningEdit
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.edit_outlined, size: 16),
+                  label: Text(isOpeningEdit ? 'Loading' : 'Edit'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colorScheme.primary,
+                    side: BorderSide(color: colorScheme.primary, width: 1.2),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                  ),
+                );
+                final actionRow = Wrap(
+                  spacing: 8,
                   children: [
                     viewButton,
-                    const SizedBox(width: 8),
+                    editButton,
                     deleteButton,
                   ],
                 );
@@ -654,6 +709,7 @@ class _AcademicTestCard extends StatelessWidget {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                _ExamStatusBadge(status: exam.status),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -871,6 +927,39 @@ class _AcademicTestCard extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ExamStatusBadge extends StatelessWidget {
+  final String status;
+
+  const _ExamStatusBadge({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDraft = status.toLowerCase() == 'draft';
+    final color = isDraft ? const Color(0xFFB7791F) : const Color(0xFF059669);
+    final label = isDraft ? 'DRAFT' : 'PUBLISHED';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(
+          alpha: theme.brightness == Brightness.dark ? 0.2 : 0.1,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.4,
         ),
       ),
     );

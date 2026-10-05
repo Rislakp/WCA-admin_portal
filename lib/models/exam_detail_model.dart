@@ -5,6 +5,7 @@ class QuestionModel {
   final Map<String, String> options;
   final String correctOption;
   final String? imageUrl;
+  final String? explanation;
 
   const QuestionModel({
     this.id,
@@ -12,6 +13,7 @@ class QuestionModel {
     required this.options,
     required this.correctOption,
     this.imageUrl,
+    this.explanation,
   });
 
   /// Helper getters for standard A, B, C, D options
@@ -42,6 +44,12 @@ class QuestionModel {
                   json['imagePath'] ??
                   json['diagramUrl'])
               ?.toString(),
+      explanation:
+          (json['explanation'] ??
+                  json['rationale'] ??
+                  json['description'] ??
+                  json['solution'])
+              ?.toString(),
     );
   }
 
@@ -54,6 +62,8 @@ class QuestionModel {
       'correctOption': correctOption,
       if (imageUrl != null && imageUrl!.trim().isNotEmpty)
         'imageUrl': imageUrl!.trim(),
+      if (explanation != null && explanation!.trim().isNotEmpty)
+        'explanation': explanation!.trim(),
     };
   }
 }
@@ -63,11 +73,13 @@ class ExamDetailModel {
   final String id;
   final String title;
   final String testType;
+  final String status;
   final String? courseId;
   final String? courseName;
   final String? moduleId;
   final String? moduleName;
   final double marksPerQuestion;
+  final double negativeMarks;
   final int durationMinutes;
   final int totalQuestions;
   final List<QuestionModel> questions;
@@ -79,11 +91,13 @@ class ExamDetailModel {
     required this.id,
     required this.title,
     this.testType = 'grand_mock',
+    this.status = 'Published',
     this.courseId,
     this.courseName,
     this.moduleId,
     this.moduleName,
     required this.marksPerQuestion,
+    this.negativeMarks = 0.0,
     required this.durationMinutes,
     required this.totalQuestions,
     required this.questions,
@@ -170,16 +184,23 @@ class ExamDetailModel {
       json['moduleName'] ?? json['moduleTitle'] ?? json['module'],
       ['title', 'moduleName', 'name', 'moduleTitle'],
     );
+    final dynamic rawNegativeMarks =
+        json['negativeMarks'] ?? json['negativeMark'];
+    final double parsedNegativeMarks = rawNegativeMarks is num
+        ? rawNegativeMarks.toDouble()
+        : (double.tryParse(rawNegativeMarks?.toString() ?? '') ?? 0.0);
 
     return ExamDetailModel(
       id: json['_id'] as String? ?? json['id'] as String? ?? '',
       title: json['title'] as String? ?? '',
       testType: rawTestType,
+      status: (json['status'] ?? 'Published').toString(),
       courseId: rawCourseId,
       courseName: rawCourseName,
       moduleId: rawModuleId,
       moduleName: rawModuleName,
       marksPerQuestion: (json['marksPerQuestion'] as num?)?.toDouble() ?? 0.0,
+      negativeMarks: parsedNegativeMarks,
       durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 0,
       totalQuestions:
           (json['totalQuestions'] as num?)?.toInt() ?? parsedQuestions.length,
@@ -200,11 +221,13 @@ class ExamDetailModel {
       '_id': id,
       'title': title,
       'testType': testType,
+      'status': status,
       if (courseId != null) 'courseId': courseId,
       if (courseName != null) 'courseName': courseName,
       if (moduleId != null) 'moduleId': moduleId,
       if (moduleName != null) 'moduleName': moduleName,
       'marksPerQuestion': marksPerQuestion,
+      'negativeMarks': negativeMarks,
       'durationMinutes': durationMinutes,
       'totalQuestions': totalQuestions,
       'questions': questions.map((q) => q.toJson()).toList(),
