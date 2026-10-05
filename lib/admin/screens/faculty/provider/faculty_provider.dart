@@ -65,18 +65,26 @@ class FacultyProvider with ChangeNotifier {
     bool force = false,
   }) {
     if (_disposed) return Future.value();
+    // Cache guard: skip fetch if data already loaded and nothing changed.
+    // Bypassed when force=true (triggered by search/filter changes).
     if (!force &&
         _allFacultyList.isNotEmpty &&
         page == null &&
         _inFlightFetch == null) {
       return Future.value();
     }
+    // Deduplication: only join the in-flight future when NOT forced.
+    // A forced fetch (search/filter change) must NOT reuse an old in-flight
+    // request that was built with different search parameters.
     if (!force && _inFlightFetch != null) {
       debugPrint(
         '[FacultyProvider] Deduplicating in-flight fetchFaculty request',
       );
       return _inFlightFetch!;
     }
+    // If there is an old in-flight fetch when we force a new one, we let it
+    // complete in the background; _searchRequestId guarantees its result will
+    // be treated as stale and discarded.
     late final Future<void> trackedFetch;
     trackedFetch =
         _fetchFacultyInternal(
@@ -168,7 +176,7 @@ class FacultyProvider with ChangeNotifier {
     if (_pageSize == size) return;
     _pageSize = size;
     _currentPage = 1;
-    fetchFaculty(showLoading: true);
+    fetchFaculty(showLoading: true, force: true);
   }
 
   void _applyLocalFilters() {
@@ -195,13 +203,15 @@ class FacultyProvider with ChangeNotifier {
   void filterDepartment(String department) {
     _selectedDepartment = department;
     _currentPage = 1;
-    fetchFaculty(showLoading: true);
+    // force:true bypasses the cache guard so filter changes always trigger
+    // a fresh API request even when _allFacultyList is already populated.
+    fetchFaculty(showLoading: true, force: true);
   }
 
   void filterStatus(String status) {
     _selectedStatus = status;
     _currentPage = 1;
-    fetchFaculty(showLoading: true);
+    fetchFaculty(showLoading: true, force: true);
   }
 
   void searchFaculty(String query) {
@@ -209,7 +219,9 @@ class FacultyProvider with ChangeNotifier {
     _currentPage = 1;
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 400), () {
-      fetchFaculty(showLoading: true);
+      // force:true bypasses the cache guard so a changed search query always
+      // triggers a fresh API request even when _allFacultyList is populated.
+      fetchFaculty(showLoading: true, force: true);
     });
   }
 
@@ -218,7 +230,7 @@ class FacultyProvider with ChangeNotifier {
     _selectedStatus = 'All Status';
     _searchQuery = '';
     _currentPage = 1;
-    fetchFaculty(showLoading: true);
+    fetchFaculty(showLoading: true, force: true);
   }
 
   Future<FacultyModel> createFaculty({

@@ -80,18 +80,26 @@ class StudentProvider extends ChangeNotifier {
     bool force = false,
   }) {
     if (_disposed) return Future.value();
+    // Cache guard: skip fetch if data already loaded and nothing changed.
+    // Bypassed when force=true (triggered by search/filter changes).
     if (!force &&
         _students.isNotEmpty &&
         page == null &&
         _inFlightFetch == null) {
       return Future.value();
     }
-    if (_inFlightFetch != null) {
+    // Deduplication: only join the in-flight future when NOT forced.
+    // A forced fetch (search/filter change) must NOT reuse an old in-flight
+    // request that was built with different search parameters.
+    if (!force && _inFlightFetch != null) {
       debugPrint(
         '[StudentProvider] Deduplicating in-flight fetchStudents request',
       );
       return _inFlightFetch!;
     }
+    // If there is an old in-flight fetch when we force a new one, we let it
+    // complete in the background; _searchRequestId guarantees its result will
+    // be treated as stale and discarded.
     _inFlightFetch =
         _fetchStudentsInternal(
           showLoading: showLoading,
@@ -172,7 +180,7 @@ class StudentProvider extends ChangeNotifier {
     if (_pageSize == size) return;
     _pageSize = size;
     _currentPage = 1;
-    fetchStudents(showLoading: true);
+    fetchStudents(showLoading: true, force: true);
   }
 
   /// Registers a new student via the backend API
@@ -223,7 +231,9 @@ class StudentProvider extends ChangeNotifier {
     _currentPage = 1;
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 400), () {
-      fetchStudents(showLoading: true);
+      // force:true bypasses the cache guard so a changed search query always
+      // triggers a fresh API request even when _students is already populated.
+      fetchStudents(showLoading: true, force: true);
     });
   }
 
@@ -231,14 +241,14 @@ class StudentProvider extends ChangeNotifier {
   void filterCourse(String course) {
     _selectedCourse = course;
     _currentPage = 1;
-    fetchStudents(showLoading: true);
+    fetchStudents(showLoading: true, force: true);
   }
 
   /// Filter students by subscription status.
   void filterStatus(String status) {
     _selectedStatus = status;
     _currentPage = 1;
-    fetchStudents(showLoading: true);
+    fetchStudents(showLoading: true, force: true);
   }
 
   /// Reset all filters to default and refetch.
@@ -247,7 +257,7 @@ class StudentProvider extends ChangeNotifier {
     _selectedCourse = 'All Courses';
     _selectedStatus = 'All Status';
     _currentPage = 1;
-    fetchStudents(showLoading: true);
+    fetchStudents(showLoading: true, force: true);
   }
 
   /// Add student locally or after creation.
