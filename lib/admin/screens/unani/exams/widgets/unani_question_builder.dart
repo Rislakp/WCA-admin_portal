@@ -248,7 +248,7 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
               final continueButton = ElevatedButton.icon(
                 onPressed: _isImporting ? null : _parseAndContinue,
                 icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                label: const Text('Parse & Continue'),
+                label: const Text('Continue'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: unaniPrimaryColor,
                   foregroundColor: Colors.white,

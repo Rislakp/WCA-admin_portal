@@ -8,6 +8,7 @@ class UnaniTestHistoryItem {
   final int duration;
   final num marksPerQuestion;
   final int attended;
+  final String status;
   final DateTime? createdAt;
   final String? createdAtRaw;
 
@@ -20,6 +21,7 @@ class UnaniTestHistoryItem {
     required this.duration,
     required this.marksPerQuestion,
     required this.attended,
+    this.status = '',
     this.createdAt,
     this.createdAtRaw,
   });
@@ -52,6 +54,7 @@ class UnaniTestHistoryItem {
           4,
       attended:
           ((json['attended'] ?? json['attendedCount']) as num?)?.toInt() ?? 0,
+      status: json['status']?.toString() ?? '',
       createdAt: parsedDate,
       createdAtRaw: rawDate,
     );
@@ -75,6 +78,7 @@ class UnaniTestHistoryItem {
       'duration': duration,
       'marksPerQuestion': marksPerQuestion,
       'attended': attended,
+      'status': status,
       'createdAt': createdAtRaw ?? createdAt?.toIso8601String(),
     };
   }
