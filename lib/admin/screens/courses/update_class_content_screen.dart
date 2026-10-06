@@ -38,8 +38,6 @@ class UpdateClassContentScreen extends StatefulWidget {
   final String? initialMeetingUrl;
   final String? initialVisibility;
   final String? initialStatus;
-  final String? initialScheduleDate;
-  final String? initialScheduleTime;
   final VoidCallback onBack;
   final ValueChanged<String>? onSaved;
 
@@ -59,8 +57,6 @@ class UpdateClassContentScreen extends StatefulWidget {
     this.initialMeetingUrl,
     this.initialVisibility,
     this.initialStatus,
-    this.initialScheduleDate,
-    this.initialScheduleTime,
     required this.onBack,
     this.onSaved,
   });
@@ -156,8 +152,6 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
   String? _existingVideoPath;
   String? _existingNotesPath;
 
-  DateTime _selectedDate = DateTime.now().add(const Duration(days: 2));
-  TimeOfDay _selectedTime = const TimeOfDay(hour: 10, minute: 30);
   bool _isSaving = false;
 
   final List<String> _visibilities = ['Public', 'Private'];
@@ -318,38 +312,6 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           'In this session, we will cover the core fundamental principles of Organon of Medicine, including aphorisms 1-28, case taking protocols, and potency selection.',
     );
 
-    if (widget.initialScheduleDate != null &&
-        widget.initialScheduleDate!.isNotEmpty) {
-      try {
-        _selectedDate = DateTime.parse(widget.initialScheduleDate!);
-      } catch (_) {}
-    }
-
-    if (widget.initialScheduleTime != null &&
-        widget.initialScheduleTime!.isNotEmpty) {
-      final parsedTime = _parseTimeOfDay(widget.initialScheduleTime!);
-      if (parsedTime != null) {
-        _selectedTime = parsedTime;
-      }
-    }
-  }
-
-  TimeOfDay? _parseTimeOfDay(String timeStr) {
-    try {
-      final clean = timeStr.trim().toUpperCase();
-      bool isPm = clean.contains('PM');
-      bool isAm = clean.contains('AM');
-      String digitsOnly = clean.replaceAll(RegExp(r'[^0-9:]'), '');
-      List<String> parts = digitsOnly.split(':');
-      if (parts.isNotEmpty) {
-        int hour = int.parse(parts[0]);
-        int minute = parts.length > 1 ? int.parse(parts[1]) : 0;
-        if (isPm && hour < 12) hour += 12;
-        if (isAm && hour == 12) hour = 0;
-        return TimeOfDay(hour: hour, minute: minute);
-      }
-    } catch (_) {}
-    return null;
   }
 
   @override
@@ -360,54 +322,6 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
     _descriptionController.dispose();
     _meetingUrlController.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(2025),
-      lastDate: DateTime(2030),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: _NeutralColors.darkSlate,
-              onPrimary: Colors.white,
-              surface: Colors.white,
-              onSurface: _NeutralColors.charcoal,
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-    if (picked != null) {
-      setState(() => _selectedDate = picked);
-    }
-  }
-
-  Future<void> _pickTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: _selectedTime,
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: _NeutralColors.darkSlate,
-              onPrimary: Colors.white,
-              surface: Colors.white,
-              onSurface: _NeutralColors.charcoal,
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-    if (picked != null) {
-      setState(() => _selectedTime = picked);
-    }
   }
 
   Future<void> _pickVideoFiles() async {
@@ -543,9 +457,6 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           : '45 mins';
       final description = _descriptionController.text.trim();
       final status = isPublishing ? 'Published' : 'Draft';
-      final dateStr =
-          '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
-      final timeStr = _selectedTime.format(context);
       final meetingUrl = _meetingUrlController.text.trim();
 
       // Merge existing server items with newly picked files with full S3 references
@@ -726,8 +637,6 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
         "description": description,
         "visibility": _selectedVisibility,
         "status": status,
-        "scheduleDate": dateStr,
-        "scheduleTime": timeStr,
         "meetingUrl": meetingUrl,
         "hasVideo": hasVideo,
         "hasPdfNotes": hasPdfNotes,
@@ -785,8 +694,6 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
             description: body['description'],
             status: body['status'],
             visibility: body['visibility'],
-            scheduleDate: body['scheduleDate'],
-            scheduleTime: body['scheduleTime'],
             mediaUrlOrPath: body['mediaUrlOrPath'],
             videoParts: videoParts,
             meetingUrl: meetingUrl,
@@ -861,10 +768,6 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
   Widget build(BuildContext context) {
     final double width = MediaQuery.of(context).size.width;
     final bool isMobile = width < 680;
-
-    final dateStr =
-        '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
-    final timeStr = _selectedTime.format(context);
 
     return Scaffold(
       backgroundColor: _NeutralColors.slate50,
@@ -1004,10 +907,6 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                           if (isMobile) ...[
                             _buildTitleField(),
                             const SizedBox(height: 18),
-                            _buildDateField(dateStr),
-                            const SizedBox(height: 18),
-                            _buildTimeField(timeStr),
-                            const SizedBox(height: 18),
                             _buildDurationField(),
                             const SizedBox(height: 18),
                             _buildVisibilityField(),
@@ -1017,20 +916,11 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Expanded(child: _buildDateField(dateStr)),
-                                const SizedBox(width: 16),
-                                Expanded(child: _buildTimeField(timeStr)),
+                                Expanded(child: _buildDurationField()),
                               ],
                             ),
                             const SizedBox(height: 18),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(child: _buildDurationField()),
-                                const SizedBox(width: 16),
-                                Expanded(child: _buildVisibilityField()),
-                              ],
-                            ),
+                            _buildVisibilityField(),
                           ],
 
                           const SizedBox(height: 24),
@@ -1334,107 +1224,6 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
     );
   }
 
-
-  Widget _buildDateField(String dateStr) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Date',
-          style: AppTextStyles.labelMedium.copyWith(
-            color: _NeutralColors.charcoal,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 6),
-        InkWell(
-          onTap: _pickDate,
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-            decoration: BoxDecoration(
-              color: _NeutralColors.slate50,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: _NeutralColors.slate200),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.calendar_today_rounded,
-                  size: 18,
-                  color: _NeutralColors.darkSlate,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    dateStr,
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: _NeutralColors.charcoal,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTimeField(String timeStr) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Time',
-          style: AppTextStyles.labelMedium.copyWith(
-            color: _NeutralColors.charcoal,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 6),
-        InkWell(
-          onTap: _pickTime,
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-            decoration: BoxDecoration(
-              color: _NeutralColors.slate50,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: _NeutralColors.slate200),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.access_time_rounded,
-                  size: 18,
-                  color: _NeutralColors.darkSlate,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    timeStr,
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: _NeutralColors.charcoal,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildDurationField() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1564,7 +1353,11 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.sensors_rounded, size: 20, color: Colors.purple),
+              const Icon(
+                Icons.sensors_rounded,
+                size: 20,
+                color: AppColors.primary,
+              ),
               const SizedBox(width: 8),
               Text(
                 'Live Class Stream & Meeting Link (Optional)',
@@ -1619,7 +1412,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                   const Icon(
                     Icons.play_circle_fill_rounded,
                     size: 20,
-                    color: Colors.blueAccent,
+                    color: AppColors.primary,
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -1945,7 +1738,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                   const Icon(
                     Icons.picture_as_pdf_rounded,
                     size: 20,
-                    color: Colors.redAccent,
+                    color: AppColors.primary,
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -2271,7 +2064,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                   const Icon(
                     Icons.assignment_turned_in_rounded,
                     size: 20,
-                    color: Colors.orangeAccent,
+                    color: AppColors.primary,
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -2372,7 +2165,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         icon: const Icon(
                           Icons.open_in_new_rounded,
                           size: 18,
-                          color: Colors.orangeAccent,
+                          color: Colors.blueAccent,
                         ),
                       ),
                       const SizedBox(width: 4),

@@ -80,8 +80,6 @@ class _AdminCourseManagementScreenState
         initialMediaUrl: lessonData?['mediaUrlOrPath']?.toString(),
         initialVisibility: lessonData?['visibility']?.toString(),
         initialStatus: lessonData?['status']?.toString(),
-        initialScheduleDate: lessonData?['scheduleDate']?.toString(),
-        initialScheduleTime: lessonData?['scheduleTime']?.toString(),
         onBack: () async {
           final courseId = _selectedCourse?.id;
           if (courseId != null && courseId.isNotEmpty) {

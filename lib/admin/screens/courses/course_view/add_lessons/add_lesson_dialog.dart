@@ -39,7 +39,6 @@ class AddLessonDialog extends StatefulWidget {
   final String? initialDurationOrPages;
   final String? initialMediaUrl;
   final String? initialMeetingUrl;
-  final String? initialScheduleTime;
   final List<LessonAttachmentItem>? initialAttachments;
   final Function(Map<String, dynamic> updatedData)? onUpdate;
 
@@ -59,7 +58,6 @@ class AddLessonDialog extends StatefulWidget {
     this.initialDurationOrPages,
     this.initialMediaUrl,
     this.initialMeetingUrl,
-    this.initialScheduleTime,
     this.initialAttachments,
     this.onUpdate,
   });
@@ -137,7 +135,6 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
 
   String? _selectedModuleId;
   String _selectedCategory = 'Recorded Video';
-  final _scheduleTimeController = TextEditingController();
   final _platformController = TextEditingController();
   bool _recordSession = false;
 
@@ -155,34 +152,6 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
   String? _selectedFileName;
   String? _selectedFilePath;
   bool _isNewFileSelected = false;
-
-  Future<void> _selectDateTime(BuildContext context) async {
-    final now = DateTime.now();
-    final pickedDate = await showDatePicker(
-      context: context,
-      initialDate: now,
-      firstDate: now.subtract(const Duration(days: 365)),
-      lastDate: now.add(const Duration(days: 365 * 2)),
-    );
-
-    if (pickedDate != null && mounted) {
-      if (!context.mounted) return;
-      final pickedTime = await showTimePicker(
-        context: context,
-        initialTime: TimeOfDay.now(),
-      );
-
-      if (pickedTime != null && mounted) {
-        if (!context.mounted) return;
-        final formattedTime = pickedTime.format(context);
-        final dateStr =
-            "${pickedDate.day}/${pickedDate.month}/${pickedDate.year}";
-        setState(() {
-          _scheduleTimeController.text = "$dateStr, $formattedTime";
-        });
-      }
-    }
-  }
 
   String _normalizeCategory(String? raw) {
     if (raw == null || raw.trim().isEmpty) return 'Recorded Video';
@@ -400,10 +369,6 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         widget.initialMeetingUrl!.isNotEmpty) {
       _meetingUrlController.text = widget.initialMeetingUrl!;
     }
-    if (widget.initialScheduleTime != null &&
-        widget.initialScheduleTime!.isNotEmpty) {
-      _scheduleTimeController.text = widget.initialScheduleTime!;
-    }
     if (widget.initialMediaUrl != null && widget.initialMediaUrl!.isNotEmpty) {
       _selectedFileName = widget.initialMediaUrl!;
     } else if (lessonMediaUrl.isNotEmpty) {
@@ -477,7 +442,6 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     _durationController.dispose();
     _descriptionController.dispose();
     _meetingUrlController.dispose();
-    _scheduleTimeController.dispose();
     _platformController.dispose();
     // Dispose video controllers
     for (var controller in _videoControllers.values) {
@@ -2601,33 +2565,6 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                     ),
                               ),
                               const SizedBox(height: 10),
-                              TextFormField(
-                                controller: _scheduleTimeController,
-                                style: GoogleFonts.inter(
-                                  color: textColor,
-                                  fontSize: 14,
-                                ),
-                                decoration: _getInputDecoration(fieldBg, border)
-                                    .copyWith(
-                                      prefixIcon: IconButton(
-                                        icon: const Icon(
-                                          Icons.calendar_today_rounded,
-                                          size: 18,
-                                          color: Colors.redAccent,
-                                        ),
-                                        onPressed: () =>
-                                            _selectDateTime(context),
-                                      ),
-                                      hintText:
-                                          "Select schedule date & time (e.g. Today, 10:00 AM)",
-                                    ),
-                                onTap: () {
-                                  if (_scheduleTimeController.text.isEmpty) {
-                                    _selectDateTime(context);
-                                  }
-                                },
-                              ),
-                              const SizedBox(height: 12),
                               Container(
                                 decoration: BoxDecoration(
                                   color: isDark

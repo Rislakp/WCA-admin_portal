@@ -1514,8 +1514,6 @@ class CourseApiService {
     bool? isLocked,
     String? instructor,
     String? description,
-    String? scheduleDate,
-    String? scheduleTime,
     String? visibility,
     String? meetingUrl,
     bool? hasVideo,
@@ -1584,12 +1582,6 @@ class CourseApiService {
     }
     if (instructor != null && instructor.trim().isNotEmpty) {
       bodyData['instructor'] = instructor.trim();
-    }
-    if (scheduleDate != null && scheduleDate.trim().isNotEmpty) {
-      bodyData['scheduleDate'] = scheduleDate.trim();
-    }
-    if (scheduleTime != null && scheduleTime.trim().isNotEmpty) {
-      bodyData['scheduleTime'] = scheduleTime.trim();
     }
     if (visibility != null && visibility.trim().isNotEmpty) {
       bodyData['visibility'] = visibility.trim();
