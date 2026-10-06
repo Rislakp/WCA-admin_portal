@@ -2325,7 +2325,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       sections.add(
         _buildResourceSectionHeader(
           icon: Icons.picture_as_pdf_rounded,
-          iconColor: Colors.redAccent,
+          iconColor: AppColors.primary,
           label: 'PDF Notes (${allPdfs.length})',
           primaryTextColor: primaryTextColor,
         ),
@@ -2419,7 +2419,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       sections.add(
         _buildResourceSectionHeader(
           icon: Icons.assignment_rounded,
-          iconColor: const Color(0xFFF59E0B),
+          iconColor: AppColors.primary,
           label: 'Assignment Files (${allAssignments.length})',
           primaryTextColor: primaryTextColor,
         ),
@@ -2743,7 +2743,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       ),
       child: Row(
         children: [
-          Icon(rowIcon, size: 18, color: rowColor),
+          Icon(rowIcon, size: 18, color: AppColors.primary),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

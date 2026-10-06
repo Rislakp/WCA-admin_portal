@@ -1582,7 +1582,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                   icon: const Icon(
                     Icons.sync_rounded,
                     size: 20,
-                    color: Colors.amber,
+                    color: AppColors.primary,
                   ),
                   onPressed: () => _replaceActiveVideo(safeIndex),
                   padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -2791,7 +2791,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                       const Icon(
                                         Icons.picture_as_pdf_rounded,
                                         size: 18,
-                                        color: Colors.amber,
+                                        color: AppColors.primary,
                                       ),
                                       const SizedBox(width: 8),
                                       Text(
@@ -2809,19 +2809,19 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                     icon: const Icon(
                                       Icons.add_rounded,
                                       size: 16,
-                                      color: Colors.amber,
+                                      color: AppColors.primary,
                                     ),
                                     label: Text(
                                       "Add PDF Notes",
                                       style: GoogleFonts.inter(
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
-                                        color: Colors.amber.shade800,
+                                        color: AppColors.primary,
                                       ),
                                     ),
                                     style: OutlinedButton.styleFrom(
-                                      side: BorderSide(
-                                        color: Colors.amber.shade700,
+                                      side: const BorderSide(
+                                        color: AppColors.primary,
                                       ),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 10,
@@ -2864,7 +2864,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                           const Icon(
                                             Icons.picture_as_pdf_rounded,
                                             size: 18,
-                                            color: Colors.amber,
+                                            color: AppColors.primary,
                                           ),
                                           const SizedBox(width: 8),
                                           Expanded(
@@ -3031,7 +3031,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                       const Icon(
                                         Icons.assignment_turned_in_rounded,
                                         size: 18,
-                                        color: Colors.purpleAccent,
+                                        color: AppColors.primary,
                                       ),
                                       const SizedBox(width: 8),
                                       Text(
@@ -3049,19 +3049,19 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                     icon: const Icon(
                                       Icons.add_rounded,
                                       size: 16,
-                                      color: Colors.purpleAccent,
+                                      color: AppColors.primary,
                                     ),
                                     label: Text(
                                       "Add Worksheet",
                                       style: GoogleFonts.inter(
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
-                                        color: Colors.purpleAccent,
+                                        color: AppColors.primary,
                                       ),
                                     ),
                                     style: OutlinedButton.styleFrom(
                                       side: const BorderSide(
-                                        color: Colors.purpleAccent,
+                                        color: AppColors.primary,
                                       ),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 10,
@@ -3104,7 +3104,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                           const Icon(
                                             Icons.assignment_turned_in_rounded,
                                             size: 18,
-                                            color: Colors.purpleAccent,
+                                            color: AppColors.primary,
                                           ),
                                           const SizedBox(width: 8),
                                           Expanded(
@@ -3175,7 +3175,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                             icon: const Icon(
                                               Icons.sync_rounded,
                                               size: 18,
-                                              color: Colors.purpleAccent,
+                                              color: AppColors.primary,
                                             ),
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 4,

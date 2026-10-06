@@ -15,12 +15,10 @@ import 'package:homeopathy/utils/document_viewer_utils.dart';
 class _NeutralColors {
   static const Color darkSlate = Color(0xFF1E293B); // Primary dark slate
   static const Color charcoal = Color(0xFF0F172A); // Deep charcoal
-  static const Color slate700 = Color(0xFF334155);
   static const Color slate500 = Color(0xFF64748B);
   static const Color slate200 = Color(0xFFE2E8F0);
   static const Color slate100 = Color(0xFFF1F5F9);
   static const Color slate50 = Color(0xFFF8FAFC);
-  static const Color border = Color(0xFFCBD5E1);
 }
 
 class UpdateClassContentScreen extends StatefulWidget {
@@ -794,8 +792,8 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         icon: const Icon(Icons.arrow_back_rounded, size: 18),
                         label: const Text('Back to Course Details'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: _NeutralColors.slate700,
-                          side: const BorderSide(color: _NeutralColors.border),
+                          foregroundColor: AppColors.primary,
+                          side: const BorderSide(color: AppColors.primary),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 12,
@@ -829,7 +827,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                           ),
                           child: const Icon(
                             Icons.edit_note_rounded,
-                            color: _NeutralColors.darkSlate,
+                            color: AppColors.primary,
                             size: 28,
                           ),
                         ),
@@ -882,7 +880,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                               Icon(
                                 Icons.tune_rounded,
                                 size: 18,
-                                color: _NeutralColors.darkSlate,
+                                color: AppColors.primary,
                               ),
                               SizedBox(width: 8),
                               Text(
@@ -931,7 +929,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                               Icon(
                                 Icons.description_outlined,
                                 size: 18,
-                                color: _NeutralColors.darkSlate,
+                                color: AppColors.primary,
                               ),
                               SizedBox(width: 8),
                               Text(
@@ -984,7 +982,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
                                 borderSide: const BorderSide(
-                                  color: _NeutralColors.darkSlate,
+                                  color: AppColors.primary,
                                   width: 1.5,
                                 ),
                               ),
@@ -999,7 +997,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                               Icon(
                                 Icons.folder_copy_rounded,
                                 size: 18,
-                                color: _NeutralColors.darkSlate,
+                                color: AppColors.primary,
                               ),
                               SizedBox(width: 8),
                               Text(
@@ -1102,9 +1100,9 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                                 icon: const Icon(Icons.save_outlined, size: 18),
                                 label: const Text('Save Draft'),
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: _NeutralColors.darkSlate,
+                                  foregroundColor: AppColors.primary,
                                   side: const BorderSide(
-                                    color: _NeutralColors.border,
+                                    color: AppColors.primary,
                                   ),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 22,
@@ -1145,14 +1143,14 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                                   ),
                                 ),
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: _NeutralColors.charcoal,
+                                  backgroundColor: AppColors.primary,
                                   foregroundColor: Colors.white,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 26,
                                     vertical: 14,
                                   ),
                                   elevation: 2,
-                                  shadowColor: _NeutralColors.charcoal
+                                  shadowColor: AppColors.primary
                                       .withValues(alpha: 0.25),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(10),
@@ -1193,7 +1191,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
             prefixIcon: const Icon(
               Icons.menu_book_outlined,
               size: 18,
-              color: _NeutralColors.slate500,
+              color: AppColors.primary,
             ),
             filled: true,
             fillColor: _NeutralColors.slate50,
@@ -1212,7 +1210,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(
-                color: _NeutralColors.darkSlate,
+                color: AppColors.primary,
                 width: 1.5,
               ),
             ),
@@ -1245,7 +1243,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
             prefixIcon: const Icon(
               Icons.timer_outlined,
               size: 18,
-              color: _NeutralColors.slate500,
+              color: AppColors.primary,
             ),
             filled: true,
             fillColor: _NeutralColors.slate50,
@@ -1264,7 +1262,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(
-                color: _NeutralColors.darkSlate,
+                color: AppColors.primary,
                 width: 1.5,
               ),
             ),
@@ -1303,7 +1301,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
             prefixIcon: const Icon(
               Icons.visibility_outlined,
               size: 18,
-              color: _NeutralColors.slate500,
+              color: AppColors.primary,
             ),
             filled: true,
             fillColor: _NeutralColors.slate50,
@@ -1322,7 +1320,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(
-                color: _NeutralColors.darkSlate,
+                color: AppColors.primary,
                 width: 1.5,
               ),
             ),
@@ -1375,7 +1373,11 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               hintText: 'https://zoom.us/j/123456789 or Google Meet URL',
-              prefixIcon: const Icon(Icons.link_rounded, size: 18),
+              prefixIcon: const Icon(
+                Icons.link_rounded,
+                size: 18,
+                color: AppColors.primary,
+              ),
               filled: true,
               fillColor: Colors.white,
               contentPadding: const EdgeInsets.symmetric(
@@ -1430,17 +1432,19 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                 icon: const Icon(
                   Icons.video_call_rounded,
                   size: 16,
-                  color: _NeutralColors.darkSlate,
+                  color: AppColors.primary,
                 ),
                 label: Text(
                   'Add Video File',
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: _NeutralColors.darkSlate),
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: AppColors.primary),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 8,
@@ -1473,7 +1477,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                     children: [
                       const Icon(
                         Icons.video_library_rounded,
-                        color: Colors.blueAccent,
+                        color: AppColors.primary,
                         size: 20,
                       ),
                       const SizedBox(width: 10),
@@ -1513,7 +1517,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         icon: const Icon(
                           Icons.open_in_new_rounded,
                           size: 18,
-                          color: Colors.blueAccent,
+                          color: AppColors.primary,
                         ),
                       ),
                       const SizedBox(width: 4),
@@ -1532,7 +1536,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         icon: const Icon(
                           Icons.download_rounded,
                           size: 18,
-                          color: _NeutralColors.darkSlate,
+                          color: AppColors.primary,
                         ),
                       ),
                       const SizedBox(width: 4),
@@ -1579,7 +1583,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                     children: [
                       const Icon(
                         Icons.movie_rounded,
-                        color: Colors.blueAccent,
+                        color: AppColors.primary,
                         size: 20,
                       ),
                       const SizedBox(width: 10),
@@ -1613,7 +1617,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                                                 file.name,
                                               )
                                               ? Colors.green
-                                              : Colors.blueAccent),
+                                              : AppColors.primary),
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
@@ -1685,7 +1689,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                     const Icon(
                       Icons.video_library_rounded,
                       size: 20,
-                      color: Colors.blueAccent,
+                      color: AppColors.primary,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -1756,17 +1760,19 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                 icon: const Icon(
                   Icons.note_add_rounded,
                   size: 16,
-                  color: _NeutralColors.darkSlate,
+                  color: AppColors.primary,
                 ),
                 label: Text(
                   'Add PDF Note',
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: _NeutralColors.darkSlate),
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: AppColors.primary),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 8,
@@ -1799,7 +1805,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                     children: [
                       const Icon(
                         Icons.picture_as_pdf_rounded,
-                        color: Colors.redAccent,
+                        color: AppColors.primary,
                         size: 20,
                       ),
                       const SizedBox(width: 10),
@@ -1839,7 +1845,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         icon: const Icon(
                           Icons.visibility_outlined,
                           size: 18,
-                          color: Colors.blue,
+                          color: AppColors.primary,
                         ),
                       ),
                       const SizedBox(width: 4),
@@ -1858,7 +1864,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         icon: const Icon(
                           Icons.download_rounded,
                           size: 18,
-                          color: _NeutralColors.darkSlate,
+                          color: AppColors.primary,
                         ),
                       ),
                       const SizedBox(width: 4),
@@ -1905,7 +1911,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                     children: [
                       const Icon(
                         Icons.picture_as_pdf_rounded,
-                        color: Colors.redAccent,
+                        color: AppColors.primary,
                         size: 20,
                       ),
                       const SizedBox(width: 10),
@@ -1939,7 +1945,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                                                 file.name,
                                               )
                                               ? Colors.green
-                                              : Colors.redAccent),
+                                              : AppColors.primary),
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
@@ -2011,7 +2017,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                     const Icon(
                       Icons.picture_as_pdf_rounded,
                       size: 20,
-                      color: Colors.redAccent,
+                      color: AppColors.primary,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -2082,17 +2088,19 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                 icon: const Icon(
                   Icons.post_add_rounded,
                   size: 16,
-                  color: _NeutralColors.darkSlate,
+                  color: AppColors.primary,
                 ),
                 label: Text(
                   'Add Assignment',
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: _NeutralColors.darkSlate),
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: AppColors.primary),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 8,
@@ -2125,7 +2133,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                     children: [
                       const Icon(
                         Icons.assignment_turned_in_rounded,
-                        color: Colors.orangeAccent,
+                        color: AppColors.primary,
                         size: 20,
                       ),
                       const SizedBox(width: 10),
@@ -2165,7 +2173,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         icon: const Icon(
                           Icons.open_in_new_rounded,
                           size: 18,
-                          color: Colors.blueAccent,
+                          color: AppColors.primary,
                         ),
                       ),
                       const SizedBox(width: 4),
@@ -2184,7 +2192,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         icon: const Icon(
                           Icons.download_rounded,
                           size: 18,
-                          color: _NeutralColors.darkSlate,
+                          color: AppColors.primary,
                         ),
                       ),
                       const SizedBox(width: 4),
@@ -2232,7 +2240,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                     children: [
                       const Icon(
                         Icons.assignment_rounded,
-                        color: Colors.orangeAccent,
+                        color: AppColors.primary,
                         size: 20,
                       ),
                       const SizedBox(width: 10),
@@ -2266,7 +2274,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                                                 file.name,
                                               )
                                               ? Colors.green
-                                              : Colors.orangeAccent),
+                                              : AppColors.primary),
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
