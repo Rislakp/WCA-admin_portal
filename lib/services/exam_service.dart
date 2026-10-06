@@ -7,7 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:homeopathy/core/constants/api_constants.dart';
 import 'package:homeopathy/models/exam_detail_model.dart';
 import 'package:homeopathy/models/exam_summary_model.dart';
+import 'package:homeopathy/models/pagination_meta.dart';
 import 'package:homeopathy/services/auth_service.dart';
+import 'package:homeopathy/admin/models/academic_exam_result_model.dart';
 
 /// Service responsible for managing exam API requests.
 class ExamService {
@@ -32,7 +34,8 @@ class ExamService {
     if (token == null || token.trim().isEmpty) {
       try {
         final prefs = await SharedPreferences.getInstance();
-        token = prefs.getString('admin_token') ??
+        token =
+            prefs.getString('admin_token') ??
             prefs.getString('auth_token') ??
             prefs.getString('token');
       } catch (e) {
@@ -40,8 +43,9 @@ class ExamService {
       }
     }
 
-    final String? cleanToken =
-        (token != null && token.trim().isNotEmpty) ? token.trim() : null;
+    final String? cleanToken = (token != null && token.trim().isNotEmpty)
+        ? token.trim()
+        : null;
 
     return {
       'Content-Type': 'application/json',
@@ -88,10 +92,12 @@ class ExamService {
   Future<List<ExamSummaryModel>> _loadGrandMockExamsInternal(
     String cleanType,
   ) async {
-    final bool isCourseQuery = cleanType == 'course_test' ||
+    final bool isCourseQuery =
+        cleanType == 'course_test' ||
         cleanType == 'course test' ||
         cleanType == 'course';
-    final bool isGrandMockQuery = cleanType == 'grand_mock' ||
+    final bool isGrandMockQuery =
+        cleanType == 'grand_mock' ||
         cleanType == 'grand mock test' ||
         cleanType == 'grand mock';
 
@@ -162,12 +168,14 @@ class ExamService {
               )
               .toList();
         } else {
-          final String errorMessage = responseData['message'] as String? ??
+          final String errorMessage =
+              responseData['message'] as String? ??
               'Failed to fetch Grand Mock exams.';
           throw Exception(errorMessage);
         }
       } else {
-        final String errorMessage = responseData['message'] as String? ??
+        final String errorMessage =
+            responseData['message'] as String? ??
             responseData['error'] as String? ??
             'Failed to fetch Grand Mock exams (Status: ${response.statusCode}).';
         throw Exception(errorMessage);
@@ -192,7 +200,9 @@ class ExamService {
   Future<ExamDetailModel> getExamDetailsById(String id) {
     final cleanId = id.trim();
     if (_inFlightDetails.containsKey(cleanId)) {
-      debugPrint('[ExamService] Deduplicating in-flight getExamDetailsById: $cleanId');
+      debugPrint(
+        '[ExamService] Deduplicating in-flight getExamDetailsById: $cleanId',
+      );
       return _inFlightDetails[cleanId]!;
     }
     final future = _loadExamDetailsByIdInternal(cleanId);
@@ -202,14 +212,117 @@ class ExamService {
     });
   }
 
+  /// Fetches result rows scoped to a single academic exam for Admin Test History.
+  Future<PaginatedResponse<AcademicExamResultModel>> getAdminExamResults(
+    String examId, {
+    int page = 1,
+    int limit = 20,
+    String search = '',
+  }) async {
+    final cleanExamId = examId.trim();
+    if (cleanExamId.isEmpty) {
+      throw ArgumentError.value(examId, 'examId', 'Must not be empty');
+    }
+
+    final url = Uri.parse(ApiConstants.adminExamResults(cleanExamId)).replace(
+      queryParameters: {
+        'page': '$page',
+        'limit': '$limit',
+        if (search.trim().isNotEmpty) 'search': search.trim(),
+      },
+    );
+    final headers = await _getAuthHeaders();
+    if (!headers.containsKey('Authorization')) {
+      throw Exception('Please log in first. Your session may have expired.');
+    }
+
+    try {
+      final response = await http.get(url, headers: headers).timeout(_timeout);
+      dynamic decoded;
+      if (response.body.isNotEmpty) {
+        try {
+          decoded = json.decode(response.body);
+        } catch (_) {
+          throw Exception('The exam results response was not valid JSON.');
+        }
+      }
+
+      if (response.statusCode != 200) {
+        final responseMap = decoded is Map ? decoded : const {};
+        final message =
+            responseMap['message']?.toString() ??
+            responseMap['error']?.toString() ??
+            'Failed to fetch exam results (Status: ${response.statusCode}).';
+        throw Exception(message);
+      }
+
+      List<dynamic>? rows;
+      dynamic paginationData;
+      if (decoded is List) {
+        rows = decoded;
+      } else if (decoded is Map) {
+        final data = decoded['data'];
+        paginationData = decoded['pagination'] ?? decoded['meta'];
+        if (data is List) {
+          rows = data;
+        } else if (decoded['results'] is List) {
+          rows = decoded['results'] as List<dynamic>;
+        } else if (decoded['students'] is List) {
+          rows = decoded['students'] as List<dynamic>;
+        } else if (data is Map) {
+          paginationData ??= data['pagination'] ?? data['meta'];
+          if (data['results'] is List) {
+            rows = data['results'] as List<dynamic>;
+          } else if (data['items'] is List) {
+            rows = data['items'] as List<dynamic>;
+          } else if (data['students'] is List) {
+            rows = data['students'] as List<dynamic>;
+          }
+        }
+        rows ??= decoded['items'] is List
+            ? decoded['items'] as List<dynamic>
+            : null;
+      }
+
+      if (rows == null) {
+        throw Exception(
+          'The exam results response did not contain a result list.',
+        );
+      }
+
+      final results = rows
+          .whereType<Map>()
+          .map(
+            (row) => AcademicExamResultModel.fromJson(
+              Map<String, dynamic>.from(row),
+            ),
+          )
+          .toList();
+      return PaginatedResponse<AcademicExamResultModel>(
+        data: results,
+        pagination: PaginationMeta.fromJson(
+          paginationData,
+          defaultLimit: limit,
+          fallbackTotal: results.length,
+        ),
+      );
+    } on SocketException {
+      throw Exception(
+        'Unable to connect to the server. Please check your internet connection.',
+      );
+    } on TimeoutException {
+      throw Exception(
+        'The server is taking too long to respond. Please retry.',
+      );
+    }
+  }
+
   Future<ExamDetailModel> _loadExamDetailsByIdInternal(String id) async {
     final Uri url = Uri.parse('$_grandMockBaseUrl/$id');
     final Map<String, String> headers = await _getAuthHeaders();
 
     if (!headers.containsKey('Authorization')) {
-      throw Exception(
-        'Please log in first. Your session may have expired.',
-      );
+      throw Exception('Please log in first. Your session may have expired.');
     }
 
     try {
@@ -238,7 +351,8 @@ class ExamService {
           } else if (responseData.containsKey('questions')) {
             return ExamDetailModel.fromJson(responseData);
           } else {
-            final String message = responseData['message'] as String? ??
+            final String message =
+                responseData['message'] as String? ??
                 'Failed to parse Grand Mock Exam details.';
             throw Exception(message);
           }
@@ -249,7 +363,9 @@ class ExamService {
           );
 
         case 403:
-          throw Exception('Access forbidden (403). Admin permissions required.');
+          throw Exception(
+            'Access forbidden (403). Admin permissions required.',
+          );
 
         case 400:
           final String message =
@@ -257,17 +373,20 @@ class ExamService {
           throw Exception(message);
 
         case 404:
-          final String message = responseData['message'] as String? ??
+          final String message =
+              responseData['message'] as String? ??
               'Grand Mock Exam not found.';
           throw Exception(message);
 
         case 500:
-          final String message = responseData['message'] as String? ??
+          final String message =
+              responseData['message'] as String? ??
               'Failed to fetch Grand Mock Exam details.';
           throw Exception(message);
 
         default:
-          final String message = responseData['message'] as String? ??
+          final String message =
+              responseData['message'] as String? ??
               responseData['error'] as String? ??
               'Server returned error code: ${response.statusCode}';
           throw Exception(message);
@@ -294,16 +413,15 @@ class ExamService {
     final Map<String, String> headers = await _getAuthHeaders();
 
     if (!headers.containsKey('Authorization')) {
-      throw Exception(
-        'Please log in first. Your session may have expired.',
-      );
+      throw Exception('Please log in first. Your session may have expired.');
     }
 
     debugPrint('API URL (DELETE Exam): $url');
 
     try {
-      final response =
-          await http.delete(url, headers: headers).timeout(_timeout);
+      final response = await http
+          .delete(url, headers: headers)
+          .timeout(_timeout);
 
       debugPrint('STATUS (DELETE Exam): ${response.statusCode}');
       debugPrint('RESPONSE (DELETE Exam): ${response.body}');
@@ -332,13 +450,15 @@ class ExamService {
 
       if (response.statusCode == 200 || response.statusCode == 204) {
         if (responseData.isNotEmpty && responseData['success'] == false) {
-          final String errorMessage = responseData['message'] as String? ??
+          final String errorMessage =
+              responseData['message'] as String? ??
               'Failed to delete Grand Mock exam.';
           throw Exception(errorMessage);
         }
         return true;
       } else {
-        final String errorMessage = responseData['message'] as String? ??
+        final String errorMessage =
+            responseData['message'] as String? ??
             responseData['error'] as String? ??
             'Failed to delete test (Status: ${response.statusCode}).';
         throw Exception(errorMessage);

@@ -935,6 +935,47 @@ class _GrandMockPageState extends State<GrandMockPage> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final bool isCompact = constraints.maxWidth < 450;
+                    final statusField = DropdownButtonFormField<String>(
+                      initialValue: provider.status == 'Draft'
+                          ? 'Draft'
+                          : 'Published',
+                      items: const [
+                        DropdownMenuItem(value: 'Draft', child: Text('Draft')),
+                        DropdownMenuItem(
+                          value: 'Published',
+                          child: Text('Published'),
+                        ),
+                      ],
+                      onChanged: provider.isPublishing
+                          ? null
+                          : (value) {
+                              if (value != null) provider.setStatus(value);
+                            },
+                      decoration: InputDecoration(
+                        labelText: 'Status',
+                        filled: true,
+                        fillColor: Theme.of(context).cardColor,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: Theme.of(context).dividerColor,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: Theme.of(context).dividerColor,
+                          ),
+                        ),
+                        focusedBorder: const OutlineInputBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(12)),
+                          borderSide: BorderSide(
+                            color: primaryBlue,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
+                    );
                     return Column(
                       children: [
                         if (provider.testType == 'course_test') ...[
@@ -994,6 +1035,8 @@ class _GrandMockPageState extends State<GrandMockPage> {
                               );
                             },
                           ),
+                          const SizedBox(height: 18),
+                          statusField,
                         ] else ...[
                           Row(
                             children: [
@@ -1030,11 +1073,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
                                   },
                                 ),
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 18),
-                          Row(
-                            children: [
+                              const SizedBox(width: 16),
                               Expanded(
                                 child: _input(
                                   label: 'Duration (Minutes)',
@@ -1048,7 +1087,11 @@ class _GrandMockPageState extends State<GrandMockPage> {
                                   },
                                 ),
                               ),
-                              const SizedBox(width: 16),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
                               Expanded(
                                 child: _input(
                                   label: 'Total Questions Count',
@@ -1064,6 +1107,8 @@ class _GrandMockPageState extends State<GrandMockPage> {
                                   },
                                 ),
                               ),
+                              const SizedBox(width: 16),
+                              Expanded(child: statusField),
                             ],
                           ),
                         ],
@@ -1269,37 +1314,6 @@ class _GrandMockPageState extends State<GrandMockPage> {
               ),
             ),
             const Divider(height: 1, color: borderColor),
-
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-              child: Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 10,
-                runSpacing: 8,
-                children: [
-                  Text(
-                    'Exam status',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  ChoiceChip(
-                    label: const Text('Draft'),
-                    selected: provider.status == 'Draft',
-                    onSelected: provider.isPublishing
-                        ? null
-                        : (_) => provider.setStatus('Draft'),
-                  ),
-                  ChoiceChip(
-                    label: const Text('Published'),
-                    selected: provider.status == 'Published',
-                    onSelected: provider.isPublishing
-                        ? null
-                        : (_) => provider.setStatus('Published'),
-                  ),
-                ],
-              ),
-            ),
 
             // Questions List
             Expanded(
@@ -2108,7 +2122,7 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
               final continueButton = ElevatedButton.icon(
                 onPressed: _isImporting ? null : _parseAndContinue,
                 icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                label: const Text('Parse & Continue'),
+                label: const Text('Continue'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: GrandMockPage.primaryBlue,
                   foregroundColor: Colors.white,
