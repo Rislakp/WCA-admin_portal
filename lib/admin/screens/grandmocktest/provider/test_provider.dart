@@ -254,8 +254,16 @@ class GrandMockProvider extends ChangeNotifier {
     numberOfQuestions = exam.totalQuestions > 0
         ? exam.totalQuestions
         : exam.questions.length;
-    selectedCourseId = exam.courseId;
-    selectedModuleId = exam.moduleId;
+    selectedCourseIds = exam.courseIds.isNotEmpty
+        ? List<String>.from(exam.courseIds)
+        : (exam.courseId == null || exam.courseId!.trim().isEmpty
+              ? <String>[]
+              : <String>[exam.courseId!.trim()]);
+    selectedModuleIds = exam.moduleIds.isNotEmpty
+        ? List<String>.from(exam.moduleIds)
+        : (exam.moduleId == null || exam.moduleId!.trim().isEmpty
+              ? <String>[]
+              : <String>[exam.moduleId!.trim()]);
     questions
       ..clear()
       ..addAll(
@@ -272,18 +280,59 @@ class GrandMockProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  String? selectedCourseId;
-  String? selectedModuleId;
+  List<String> selectedCourseIds = [];
+  String? get selectedCourseId =>
+      selectedCourseIds.isEmpty ? null : selectedCourseIds.first;
+  List<String> selectedModuleIds = [];
+  String? get selectedModuleId =>
+      selectedModuleIds.isEmpty ? null : selectedModuleIds.first;
 
   void setSelectedCourseId(String? id) {
-    selectedCourseId = id;
-    selectedModuleId = null;
+    selectedCourseIds = id == null || id.trim().isEmpty ? [] : [id.trim()];
+    selectedModuleIds = [];
+    notifyListeners();
+  }
+
+  void setSelectedCourseIds(Iterable<String> ids) {
+    selectedCourseIds = ids
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    // Keep modules until the refreshed allowed-module list is known; the screen
+    // prunes only IDs that do not belong to the remaining courses.
+    notifyListeners();
+  }
+
+  void setSelectedModuleIds(Iterable<String> ids) {
+    selectedModuleIds = ids
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    notifyListeners();
+  }
+
+  void toggleSelectedModuleId(String id, bool selected) {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return;
+    if (selected) {
+      if (!selectedModuleIds.contains(cleanId)) selectedModuleIds.add(cleanId);
+    } else {
+      selectedModuleIds.remove(cleanId);
+    }
+    notifyListeners();
+  }
+
+  void removeSelectedModuleId(String id) => toggleSelectedModuleId(id, false);
+
+  void removeSelectedCourseId(String id) {
+    selectedCourseIds.remove(id);
     notifyListeners();
   }
 
   void setSelectedModuleId(String? id) {
-    selectedModuleId = id;
-    notifyListeners();
+    setSelectedModuleIds(id == null || id.trim().isEmpty ? [] : [id]);
   }
 
   void setTestType(String value) {
@@ -291,8 +340,8 @@ class GrandMockProvider extends ChangeNotifier {
       testType = 'course_test';
     } else {
       testType = 'grand_mock';
-      selectedCourseId = null;
-      selectedModuleId = null;
+      selectedCourseIds = [];
+      selectedModuleIds = [];
     }
     notifyListeners();
   }
@@ -503,7 +552,7 @@ class GrandMockProvider extends ChangeNotifier {
       throw Exception('Exam title cannot be empty.');
     }
     if ((testType == 'course_test' || testType == 'Course Test') &&
-        (selectedCourseId == null || selectedCourseId!.trim().isEmpty)) {
+        selectedCourseIds.isEmpty) {
       throw Exception(
         'Please select a valid course for this Course Test before publishing.',
       );
@@ -606,7 +655,8 @@ class GrandMockProvider extends ChangeNotifier {
         totalQuestions: questions.length,
         questions: mappedQuestions,
         courseId: selectedCourseId,
-        moduleId: selectedModuleId,
+        courseIds: selectedCourseIds,
+        moduleIds: selectedModuleIds,
       );
 
       ExamService.invalidateCache();
@@ -630,8 +680,8 @@ class GrandMockProvider extends ChangeNotifier {
     testType = 'grand_mock';
     status = 'Draft';
     editingExamId = null;
-    selectedCourseId = null;
-    selectedModuleId = null;
+    selectedCourseIds = [];
+    selectedModuleIds = [];
     marksPerQuestion = 1.0;
     negativeMarks = 0.0;
     durationMinutes = 60;

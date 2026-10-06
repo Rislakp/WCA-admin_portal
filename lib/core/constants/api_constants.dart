@@ -39,6 +39,10 @@ class ApiConstants {
   static String get uploadVideoSignature => '$baseUrl/upload/video/signature';
   static String get courses => '$baseUrl/courses';
   static String modules(String courseId) => '$baseUrl/courses/${courseId.trim()}/modules';
+  static String modulesForCourses(List<String> courseIds) =>
+      Uri.parse('$baseUrl/courses/modules')
+          .replace(queryParameters: {'courseIds': courseIds.join(',')})
+          .toString();
   static String moduleById(String courseId, String moduleId) => '$baseUrl/courses/${courseId.trim()}/modules/${moduleId.trim()}';
   static String lessons(String courseId, String moduleId) => '$baseUrl/courses/${courseId.trim()}/modules/${moduleId.trim()}/lessons';
   static String lessonById(String courseId, String moduleId, String lessonId) => '$baseUrl/courses/${courseId.trim()}/modules/${moduleId.trim()}/lessons/${lessonId.trim()}';

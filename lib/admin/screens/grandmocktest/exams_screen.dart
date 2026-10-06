@@ -1155,8 +1155,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
                       }
                       if ((provider.testType == 'course_test' ||
                               provider.testType == 'Course Test') &&
-                          (provider.selectedCourseId == null ||
-                              provider.selectedCourseId!.trim().isEmpty)) {
+                          provider.selectedCourseIds.isEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text(
@@ -1431,10 +1430,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
                             }
                             if ((provider.testType == 'course_test' ||
                                     provider.testType == 'Course Test') &&
-                                (provider.selectedCourseId == null ||
-                                    provider.selectedCourseId!
-                                        .trim()
-                                        .isEmpty)) {
+                                provider.selectedCourseIds.isEmpty) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
                                   content: Text(
@@ -2397,32 +2393,52 @@ class _CourseAndModuleDropdownsState extends State<_CourseAndModuleDropdowns> {
   bool _loadingModules = false;
   String? _coursesError;
   String? _modulesError;
+  List<String> _observedCourseIds = [];
 
   @override
   void initState() {
     super.initState();
+    _observedCourseIds = List<String>.from(widget.provider.selectedCourseIds);
+    widget.provider.addListener(_handleCourseSelectionChanged);
     _fetchCourses();
-    if (widget.provider.selectedCourseId != null &&
-        widget.provider.selectedCourseId!.isNotEmpty) {
-      _fetchModules(widget.provider.selectedCourseId!);
-    }
+    if (widget.provider.selectedCourseIds.isNotEmpty) _fetchModules();
   }
 
   @override
   void didUpdateWidget(covariant _CourseAndModuleDropdowns oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.provider.selectedCourseId !=
-        oldWidget.provider.selectedCourseId) {
-      if (widget.provider.selectedCourseId != null &&
-          widget.provider.selectedCourseId!.isNotEmpty) {
-        _fetchModules(widget.provider.selectedCourseId!);
-      } else {
-        setState(() {
-          _modules = [];
-          _loadingModules = false;
-          _modulesError = null;
-        });
-      }
+    if (oldWidget.provider != widget.provider) {
+      oldWidget.provider.removeListener(_handleCourseSelectionChanged);
+      _observedCourseIds = List<String>.from(widget.provider.selectedCourseIds);
+      widget.provider.addListener(_handleCourseSelectionChanged);
+      _refreshModulesForSelection();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.provider.removeListener(_handleCourseSelectionChanged);
+    super.dispose();
+  }
+
+  void _handleCourseSelectionChanged() {
+    final currentIds = List<String>.from(widget.provider.selectedCourseIds);
+    if (currentIds.join('|') == _observedCourseIds.join('|')) return;
+    _observedCourseIds = currentIds;
+    _refreshModulesForSelection();
+  }
+
+  void _refreshModulesForSelection() {
+    if (!mounted) return;
+    if (widget.provider.selectedCourseIds.isNotEmpty) {
+      _fetchModules();
+    } else {
+      setState(() {
+        _modules = [];
+        _loadingModules = false;
+        _modulesError = null;
+      });
+      widget.provider.setSelectedModuleIds(const []);
     }
   }
 
@@ -2450,7 +2466,10 @@ class _CourseAndModuleDropdownsState extends State<_CourseAndModuleDropdowns> {
     }
   }
 
-  Future<void> _fetchModules(String courseId) async {
+  Future<void> _fetchModules() async {
+    final requestedCourseIds = List<String>.from(
+      widget.provider.selectedCourseIds,
+    );
     setState(() {
       _loadingModules = true;
       _modulesError = null;
@@ -2458,15 +2477,33 @@ class _CourseAndModuleDropdownsState extends State<_CourseAndModuleDropdowns> {
     });
 
     try {
-      final modules = await _apiService.getModules(courseId);
-      if (mounted) {
+      final fetchedModules = await _apiService.getModulesForCourses(
+        requestedCourseIds,
+      );
+      final modules = <CourseModuleItem>[];
+      final seen = <String>{};
+      for (final module in fetchedModules) {
+        if (seen.add(module.id)) modules.add(module);
+      }
+      if (mounted &&
+          requestedCourseIds.join('|') ==
+              widget.provider.selectedCourseIds.join('|')) {
+        final validSelectedIds = widget.provider.selectedModuleIds
+            .where(seen.contains)
+            .toList();
+        if (validSelectedIds.length !=
+            widget.provider.selectedModuleIds.length) {
+          widget.provider.setSelectedModuleIds(validSelectedIds);
+        }
         setState(() {
           _modules = modules;
           _loadingModules = false;
         });
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted &&
+          requestedCourseIds.join('|') ==
+              widget.provider.selectedCourseIds.join('|')) {
         setState(() {
           _loadingModules = false;
           _modulesError = e.toString().replaceFirst('Exception: ', '');
@@ -2521,65 +2558,215 @@ class _CourseAndModuleDropdownsState extends State<_CourseAndModuleDropdowns> {
       builder: (context, constraints) {
         final isCompact = constraints.maxWidth < 450;
 
-        final String? currentCourseId =
-            _courses.any((c) => c.id == widget.provider.selectedCourseId)
-            ? widget.provider.selectedCourseId
-            : null;
-
-        final String? currentModuleId =
-            _modules.any((m) => m.id == widget.provider.selectedModuleId)
-            ? widget.provider.selectedModuleId
-            : null;
-
-        final courseDropdown = DropdownButtonFormField<String>(
-          initialValue: currentCourseId,
-          isExpanded: true,
+        final selectedCourses = _courses
+            .where(
+              (course) => widget.provider.selectedCourseIds.contains(course.id),
+            )
+            .toList();
+        final courseDropdown = InputDecorator(
           decoration: _dropdownDecoration(
             context,
-            'Select Course',
-            _loadingCourses ? 'Loading courses...' : 'Select a Course',
+            'Select Courses',
+            _loadingCourses ? 'Loading courses...' : 'Choose courses',
             isLoading: _loadingCourses,
           ),
-          items: _courses.map((course) {
-            return DropdownMenuItem<String>(
-              value: course.id,
-              child: Text(course.title, overflow: TextOverflow.ellipsis),
-            );
-          }).toList(),
-          onChanged: (val) {
-            widget.provider.setSelectedCourseId(val);
-            if (val != null && val.isNotEmpty) {
-              _fetchModules(val);
-            }
-          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final course in selectedCourses)
+                    InputChip(
+                      label: Text(course.title),
+                      onDeleted: () =>
+                          widget.provider.removeSelectedCourseId(course.id),
+                    ),
+                ],
+              ),
+              if (selectedCourses.isNotEmpty) const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _loadingCourses
+                      ? null
+                      : () async {
+                          final chosen = Set<String>.from(
+                            widget.provider.selectedCourseIds,
+                          );
+                          final result = await showDialog<Set<String>>(
+                            context: context,
+                            builder: (dialogContext) => StatefulBuilder(
+                              builder: (context, setDialogState) => AlertDialog(
+                                title: const Text('Select Courses'),
+                                content: SizedBox(
+                                  width: 420,
+                                  child: SingleChildScrollView(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: _courses
+                                          .map(
+                                            (course) => CheckboxListTile(
+                                              value: chosen.contains(course.id),
+                                              title: Text(course.title),
+                                              controlAffinity:
+                                                  ListTileControlAffinity
+                                                      .leading,
+                                              contentPadding: EdgeInsets.zero,
+                                              onChanged: (checked) =>
+                                                  setDialogState(() {
+                                                    if (checked == true) {
+                                                      chosen.add(course.id);
+                                                    } else {
+                                                      chosen.remove(course.id);
+                                                    }
+                                                  }),
+                                            ),
+                                          )
+                                          .toList(),
+                                    ),
+                                  ),
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.pop(dialogContext),
+                                    child: const Text('Cancel'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () =>
+                                        Navigator.pop(dialogContext, chosen),
+                                    child: const Text('Done'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                          if (result != null) {
+                            widget.provider.setSelectedCourseIds(result);
+                          }
+                        },
+                  icon: const Icon(Icons.add),
+                  label: Text(
+                    selectedCourses.isEmpty ? 'Choose courses' : 'Add courses',
+                  ),
+                ),
+              ),
+            ],
+          ),
         );
 
-        final moduleDropdown = DropdownButtonFormField<String>(
-          initialValue: currentModuleId,
-          isExpanded: true,
+        final selectedModules = _modules
+            .where(
+              (module) => widget.provider.selectedModuleIds.contains(module.id),
+            )
+            .toList();
+        final moduleDropdown = InputDecorator(
           decoration: _dropdownDecoration(
             context,
-            'Select Module',
-            widget.provider.selectedCourseId == null
-                ? 'Select Course first'
+            'Select Modules',
+            widget.provider.selectedCourseIds.isEmpty
+                ? 'Select Courses first'
                 : (_loadingModules
                       ? 'Loading modules...'
-                      : (_modules.isEmpty
-                            ? 'No modules found'
-                            : 'Select a Module')),
+                      : (_modulesError != null
+                            ? 'Could not load modules'
+                            : (_modules.isEmpty
+                                  ? 'No modules found'
+                                  : 'Choose modules'))),
             isLoading: _loadingModules,
           ),
-          items: _modules.map((module) {
-            return DropdownMenuItem<String>(
-              value: module.id,
-              child: Text(module.title, overflow: TextOverflow.ellipsis),
-            );
-          }).toList(),
-          onChanged: widget.provider.selectedCourseId == null
-              ? null
-              : (val) {
-                  widget.provider.setSelectedModuleId(val);
-                },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (selectedModules.isNotEmpty) ...[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: selectedModules
+                      .map(
+                        (module) => InputChip(
+                          label: Text(module.title),
+                          onDeleted: () =>
+                              widget.provider.removeSelectedModuleId(module.id),
+                        ),
+                      )
+                      .toList(),
+                ),
+                const SizedBox(height: 8),
+              ],
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed:
+                      _loadingModules ||
+                          widget.provider.selectedCourseIds.isEmpty ||
+                          _modulesError != null ||
+                          _modules.isEmpty
+                      ? null
+                      : () async {
+                          final chosen = Set<String>.from(
+                            widget.provider.selectedModuleIds,
+                          );
+                          final result = await showDialog<Set<String>>(
+                            context: context,
+                            builder: (dialogContext) => StatefulBuilder(
+                              builder: (context, setDialogState) => AlertDialog(
+                                title: const Text('Select Modules'),
+                                content: SizedBox(
+                                  width: 420,
+                                  child: SingleChildScrollView(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: _modules
+                                          .map(
+                                            (module) => CheckboxListTile(
+                                              value: chosen.contains(module.id),
+                                              title: Text(module.title),
+                                              controlAffinity:
+                                                  ListTileControlAffinity
+                                                      .leading,
+                                              contentPadding: EdgeInsets.zero,
+                                              onChanged: (checked) =>
+                                                  setDialogState(() {
+                                                    if (checked == true) {
+                                                      chosen.add(module.id);
+                                                    } else {
+                                                      chosen.remove(module.id);
+                                                    }
+                                                  }),
+                                            ),
+                                          )
+                                          .toList(),
+                                    ),
+                                  ),
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.pop(dialogContext),
+                                    child: const Text('Cancel'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () =>
+                                        Navigator.pop(dialogContext, chosen),
+                                    child: const Text('Done'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                          if (result != null) {
+                            widget.provider.setSelectedModuleIds(result);
+                          }
+                        },
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add modules'),
+                ),
+              ),
+            ],
+          ),
         );
 
         if (isCompact) {

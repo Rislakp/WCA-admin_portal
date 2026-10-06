@@ -1059,31 +1059,7 @@ class CourseApiService {
       );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        final dynamic decoded = json.decode(response.body);
-        List<dynamic> rawList = [];
-
-        if (decoded is List) {
-          rawList = decoded;
-        } else if (decoded is Map) {
-          final map = Map<String, dynamic>.from(decoded);
-          if (map['data'] is List) {
-            rawList = map['data'];
-          } else if (map['modules'] is List) {
-            rawList = map['modules'];
-          } else if (map['data'] is Map && map['data']['modules'] is List) {
-            rawList = map['data']['modules'];
-          } else if (map['course'] is Map && map['course']['modules'] is List) {
-            rawList = map['course']['modules'];
-          }
-        }
-
-        return rawList
-            .whereType<Map>()
-            .map(
-              (item) =>
-                  CourseModuleItem.fromJson(Map<String, dynamic>.from(item)),
-            )
-            .toList();
+        return _parseCourseModules(json.decode(response.body));
       } else {
         final errorMessage = _extractErrorMessage(
           response,
@@ -1095,6 +1071,71 @@ class CourseApiService {
       debugPrint('[CourseApiService] Error in getModules: $e');
       rethrow;
     }
+  }
+
+  /// Fetch modules associated with several courses in one request.
+  /// The backend accepts comma-separated IDs in the `courseIds` query field.
+  Future<List<CourseModuleItem>> getModulesForCourses(
+    List<String> courseIds,
+  ) async {
+    final cleanCourseIds = courseIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (cleanCourseIds.isEmpty) return [];
+    if (cleanCourseIds.length == 1) return getModules(cleanCourseIds.first);
+
+    final url = Uri.parse(ApiConstants.modulesForCourses(cleanCourseIds));
+    final headers = await _getAuthHeaders();
+    _logRequest('GET Modules for Courses', url.toString(), headers: headers);
+
+    try {
+      final response = await http.get(url, headers: headers).timeout(_timeout);
+      _logResponse(
+        'GET Modules for Courses',
+        url.toString(),
+        response.statusCode,
+        response.body,
+      );
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return _parseCourseModules(json.decode(response.body));
+      }
+      throw Exception(
+        _extractErrorMessage(response, defaultMsg: 'Failed to load modules'),
+      );
+    } catch (e) {
+      debugPrint('[CourseApiService] Error in getModulesForCourses: $e');
+      rethrow;
+    }
+  }
+
+  List<CourseModuleItem> _parseCourseModules(dynamic decoded) {
+    dynamic payload = decoded;
+    if (payload is Map) {
+      payload = payload['data'] ?? payload;
+      if (payload is Map) {
+        payload = payload['modules'] ??
+            (payload['course'] is Map
+                ? payload['course']['modules']
+                : null) ??
+            (payload['courses'] is List ? payload['courses'] : payload);
+      }
+    }
+
+    final List<dynamic> rawList = payload is List ? payload : [];
+    final flattenedModules = <dynamic>[];
+    for (final item in rawList) {
+      if (item is Map && item['modules'] is List) {
+        flattenedModules.addAll(item['modules'] as List);
+      } else {
+        flattenedModules.add(item);
+      }
+    }
+    return flattenedModules
+        .whereType<Map>()
+        .map((item) => CourseModuleItem.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
   }
 
   // POST: Create a new module POST /api/courses/:courseId/modules

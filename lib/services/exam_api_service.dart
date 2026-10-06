@@ -13,7 +13,8 @@ class ExamApiService {
     if (token == null || token.trim().isEmpty) {
       try {
         final prefs = await SharedPreferences.getInstance();
-        token = prefs.getString('admin_token') ??
+        token =
+            prefs.getString('admin_token') ??
             prefs.getString('auth_token') ??
             prefs.getString('token');
       } catch (e) {
@@ -23,13 +24,16 @@ class ExamApiService {
     return (token != null && token.trim().isNotEmpty) ? token.trim() : null;
   }
 
-  static final Map<String, Future<Map<String, dynamic>>> _inFlightExtractions = {};
+  static final Map<String, Future<Map<String, dynamic>>> _inFlightExtractions =
+      {};
 
   // Extract MCQs from PDF, Image, or Spreadsheet files with automatic field key fallback
   Future<Map<String, dynamic>> extractMcqs(PlatformFile pickedFile) async {
     final cacheKey = '${pickedFile.name}_${pickedFile.size}';
     if (_inFlightExtractions.containsKey(cacheKey)) {
-      debugPrint('[ExamApiService] Deduplicating in-flight extractMcqs request for $cacheKey');
+      debugPrint(
+        '[ExamApiService] Deduplicating in-flight extractMcqs request for $cacheKey',
+      );
       return _inFlightExtractions[cacheKey]!;
     }
 
@@ -40,7 +44,9 @@ class ExamApiService {
     });
   }
 
-  Future<Map<String, dynamic>> _extractMcqsInternal(PlatformFile pickedFile) async {
+  Future<Map<String, dynamic>> _extractMcqsInternal(
+    PlatformFile pickedFile,
+  ) async {
     final candidateKeys = ['document', 'file', 'questionFile'];
     String? lastErrorMsg;
 
@@ -70,11 +76,12 @@ class ExamApiService {
     debugPrint('API URL (POST Multipart): $url');
 
     String fullFileName = pickedFile.name.trim();
-    final String extension = (pickedFile.extension ??
-            (fullFileName.contains('.')
-                ? fullFileName.split('.').last
-                : 'pdf'))
-        .toLowerCase();
+    final String extension =
+        (pickedFile.extension ??
+                (fullFileName.contains('.')
+                    ? fullFileName.split('.').last
+                    : 'pdf'))
+            .toLowerCase();
 
     if (!fullFileName.toLowerCase().endsWith('.$extension')) {
       fullFileName = '$fullFileName.$extension';
@@ -130,9 +137,7 @@ class ExamApiService {
         debugPrint('[ExamApiService] Authorization header attached');
       } else {
         debugPrint('[ExamApiService] WARNING: No token found!');
-        throw Exception(
-          'Please log in first. Your session may have expired.',
-        );
+        throw Exception('Please log in first. Your session may have expired.');
       }
 
       // Attach file under current candidate field key
@@ -161,8 +166,9 @@ class ExamApiService {
         throw Exception('Neither file path nor file bytes are available.');
       }
 
-      final streamedResponse =
-          await request.send().timeout(const Duration(seconds: 30));
+      final streamedResponse = await request.send().timeout(
+        const Duration(seconds: 30),
+      );
       final response = await http.Response.fromStream(streamedResponse);
 
       debugPrint('STATUS (POST Multipart): ${streamedResponse.statusCode}');
@@ -197,14 +203,16 @@ class ExamApiService {
             responseData.containsKey('data')) {
           return responseData;
         } else {
-          final errorMessage = responseData['message'] ??
+          final errorMessage =
+              responseData['message'] ??
               responseData['error'] ??
               responseData['details'] ??
               'Failed to extract MCQs from file';
           throw Exception(errorMessage.toString());
         }
       } else {
-        final errorMessage = responseData['message'] ??
+        final errorMessage =
+            responseData['message'] ??
             responseData['error'] ??
             responseData['details'] ??
             (response.body.isNotEmpty
@@ -230,26 +238,39 @@ class ExamApiService {
     required int totalQuestions,
     required List<Map<String, dynamic>> questions,
     String? courseId,
+    List<String>? courseIds,
     String? moduleId,
+    List<String>? moduleIds,
   }) async {
     final double normalizedNegativeMark = negativeMarks.abs();
     final String normalizedTestType =
         (testType.trim().toLowerCase() == 'course_test' ||
-         testType.trim().toLowerCase() == 'course test' ||
-         testType.trim().toLowerCase() == 'course')
-            ? 'course_test'
-            : 'grand_mock';
+            testType.trim().toLowerCase() == 'course test' ||
+            testType.trim().toLowerCase() == 'course')
+        ? 'course_test'
+        : 'grand_mock';
 
-    if (normalizedTestType == 'course_test' &&
-        (courseId == null || courseId.trim().isEmpty)) {
-      throw Exception('A valid courseId is required when creating a Course Test.');
+    final selectedCourseIds = (courseIds ?? [?courseId])
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    final selectedModuleIds = (moduleIds ?? [?moduleId])
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (normalizedTestType == 'course_test' && selectedCourseIds.isEmpty) {
+      throw Exception(
+        'A valid courseId is required when creating a Course Test.',
+      );
     }
 
     // Dynamic Endpoint Routing:
     // Route to general exams endpoint (/api/exams) when testType is course_test or courseId is present.
     // Route to /api/exams/grand-mock only when testType is grand_mock without courseId.
-    final bool isCourseExam = normalizedTestType == 'course_test' ||
-        (courseId != null && courseId.trim().isNotEmpty);
+    final bool isCourseExam =
+        normalizedTestType == 'course_test' || selectedCourseIds.isNotEmpty;
 
     final String targetEndpoint = isCourseExam
         ? ApiConstants.exams
@@ -266,9 +287,7 @@ class ExamApiService {
 
     final token = await _getToken();
     if (token == null || token.isEmpty) {
-      throw Exception(
-        'Please log in first. Your session may have expired.',
-      );
+      throw Exception('Please log in first. Your session may have expired.');
     }
 
     final headers = {
@@ -289,13 +308,18 @@ class ExamApiService {
       'questions': questions,
     };
 
-    if (normalizedTestType == 'course_test' && courseId != null && courseId.trim().isNotEmpty) {
-      payloadMap['courseId'] = courseId.trim();
-      payloadMap['course'] = courseId.trim();
-      if (moduleId != null && moduleId.trim().isNotEmpty) {
-        payloadMap['moduleId'] = moduleId.trim();
-        payloadMap['module'] = moduleId.trim();
-      }
+    if (normalizedTestType == 'course_test' && selectedCourseIds.isNotEmpty) {
+      payloadMap['courseIds'] = selectedCourseIds;
+      payloadMap['courseId'] = selectedCourseIds.first;
+      payloadMap['course'] = selectedCourseIds.first;
+      payloadMap['moduleIds'] = selectedModuleIds;
+      // Preserve compatibility with older clients and readers.
+      payloadMap['moduleId'] = selectedModuleIds.isEmpty
+          ? null
+          : selectedModuleIds.first;
+      payloadMap['module'] = selectedModuleIds.isEmpty
+          ? null
+          : selectedModuleIds.first;
     }
 
     final body = json.encode(payloadMap);
@@ -339,14 +363,16 @@ class ExamApiService {
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         if (responseData.isNotEmpty && responseData['success'] == false) {
-          final msg = responseData['message'] ??
+          final msg =
+              responseData['message'] ??
               responseData['error'] ??
               'Failed to save exam';
           throw Exception(msg);
         }
         return responseData;
       } else {
-        final errorMessage = responseData['message'] ??
+        final errorMessage =
+            responseData['message'] ??
             responseData['error'] ??
             (response.body.isNotEmpty
                 ? response.body
