@@ -390,26 +390,95 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
               },
             ),
           ),
-          // Scrub bar
-          Expanded(
-            child: VideoProgressIndicator(
-              controller,
-              allowScrubbing: true,
-              colors: const VideoProgressColors(
-                playedColor: Colors.blueAccent,
-                bufferedColor: Colors.white30,
-                backgroundColor: Colors.white12,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          // Timestamp
+          // Current Position
           ValueListenableBuilder(
             valueListenable: controller,
             builder: (context, VideoPlayerValue value, child) => Text(
-              '${_fmt(value.position)} / ${_fmt(value.duration)}',
+              _fmt(value.position),
               style: GoogleFonts.inter(color: Colors.white, fontSize: 12),
             ),
+          ),
+          const SizedBox(width: 8),
+          // Scrub bar (Slider)
+          Expanded(
+            child: ValueListenableBuilder(
+              valueListenable: controller,
+              builder: (context, VideoPlayerValue value, child) {
+                final double maxDur = value.duration.inMilliseconds.toDouble() > 0
+                    ? value.duration.inMilliseconds.toDouble()
+                    : 1.0;
+                final double currentVal =
+                    value.position.inMilliseconds.toDouble().clamp(0.0, maxDur);
+                return SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 3,
+                    thumbShape:
+                        const RoundSliderThumbShape(enabledThumbRadius: 6),
+                    overlayShape:
+                        const RoundSliderOverlayShape(overlayRadius: 12),
+                    activeTrackColor: Colors.blueAccent,
+                    inactiveTrackColor: Colors.white24,
+                    thumbColor: Colors.blueAccent,
+                  ),
+                  child: Slider(
+                    value: currentVal,
+                    max: maxDur,
+                    onChanged: (val) {
+                      controller.seekTo(Duration(milliseconds: val.toInt()));
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          // Total Duration
+          ValueListenableBuilder(
+            valueListenable: controller,
+            builder: (context, VideoPlayerValue value, child) => Text(
+              _fmt(value.duration),
+              style: GoogleFonts.inter(color: Colors.white, fontSize: 12),
+            ),
+          ),
+          const SizedBox(width: 8),
+          // Speed Control
+          ValueListenableBuilder(
+            valueListenable: controller,
+            builder: (context, VideoPlayerValue value, child) {
+              return PopupMenuButton<double>(
+                initialValue: value.playbackSpeed,
+                tooltip: 'Playback speed',
+                onSelected: (speed) {
+                  controller.setPlaybackSpeed(speed);
+                },
+                itemBuilder: (context) {
+                  return [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0].map((speed) {
+                    return PopupMenuItem<double>(
+                      value: speed,
+                      child: Text(
+                        '${speed == speed.toInt() ? speed.toInt() : speed}x',
+                        style: GoogleFonts.inter(fontSize: 14),
+                      ),
+                    );
+                  }).toList();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${value.playbackSpeed == value.playbackSpeed.toInt() ? value.playbackSpeed.toInt() : value.playbackSpeed}x',
+                        style: GoogleFonts.inter(
+                            color: Colors.white, fontSize: 12),
+                      ),
+                      const Icon(Icons.arrow_drop_down,
+                          color: Colors.white, size: 16),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
           const SizedBox(width: 4),
           // Volume mute / unmute

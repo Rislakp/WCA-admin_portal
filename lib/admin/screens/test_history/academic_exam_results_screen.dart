@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:excel/excel.dart' as xlsx;
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/models/academic_exam_result_model.dart';
 import 'package:homeopathy/admin/widgets/common/admin_pagination.dart';
 import 'package:homeopathy/admin/widgets/common/app_shimmer.dart';
 import 'package:homeopathy/models/exam_summary_model.dart';
 import 'package:homeopathy/services/exam_service.dart';
+import 'package:intl/intl.dart';
+import 'package:universal_html/html.dart' as html;
 
 class AcademicExamResultsDialog extends StatefulWidget {
   final ExamSummaryModel exam;
@@ -31,6 +34,7 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
   int _totalPages = 1;
   String _search = '';
   int _loadRequestId = 0;
+  bool _isExporting = false;
 
   @override
   void initState() {
@@ -91,6 +95,119 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
         _isLoading = false;
       });
     }
+  }
+
+  Future<void> _exportResults() async {
+    if (_isExporting || _totalResults == 0) return;
+
+    final search = _searchController.text.trim();
+    setState(() => _isExporting = true);
+    try {
+      final allResults = <AcademicExamResultModel>[];
+      var page = 1;
+      var totalPages = 1;
+      do {
+        final response = await _examService.getAdminExamResults(
+          widget.exam.id,
+          page: page,
+          limit: 100,
+          search: search,
+        );
+        allResults.addAll(response.data.where(
+          (result) => result.examId == null || result.examId == widget.exam.id,
+        ));
+        totalPages = response.pagination.totalPages;
+        page++;
+      } while (page <= totalPages);
+
+      if (allResults.isEmpty) {
+        _showExportMessage('No student results available to export.');
+        return;
+      }
+
+      final workbook = xlsx.Excel.createExcel();
+      final sheet = workbook['Sheet1'];
+      const headers = [
+        'Exam Name', 'Exam Type', 'Student Name', 'Email', 'Score', 'Percentage',
+        'Correct', 'Wrong', 'Unanswered', 'Status',
+      ];
+      sheet.appendRow(headers.map(xlsx.TextCellValue.new).toList());
+      for (var column = 0; column < headers.length; column++) {
+        sheet.cell(xlsx.CellIndex.indexByColumnRow(
+          columnIndex: column,
+          rowIndex: 0,
+        )).cellStyle = xlsx.CellStyle(bold: true);
+      }
+
+      for (final result in allResults) {
+        sheet.appendRow([
+          xlsx.TextCellValue(widget.exam.title),
+          xlsx.TextCellValue(_examTypeText),
+          xlsx.TextCellValue(result.studentName ?? '—'),
+          xlsx.TextCellValue(result.studentEmail ?? '—'),
+          xlsx.TextCellValue(_scoreText(result)),
+          xlsx.TextCellValue(_percentageText(result)),
+          xlsx.TextCellValue(result.correct?.toString() ?? '—'),
+          xlsx.TextCellValue(result.wrong?.toString() ?? '—'),
+          xlsx.TextCellValue(result.unanswered?.toString() ?? '—'),
+          xlsx.TextCellValue(result.attemptStatus ?? '—'),
+        ]);
+      }
+
+      final bytes = workbook.save();
+      if (bytes == null || bytes.isEmpty) {
+        throw StateError('The Excel workbook could not be generated.');
+      }
+      final blob = html.Blob([
+        bytes,
+      ], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      final downloadUrl = html.Url.createObjectUrlFromBlob(blob);
+      html.AnchorElement(href: downloadUrl)
+        ..setAttribute('download', _exportFileName())
+        ..click();
+      html.Url.revokeObjectUrl(downloadUrl);
+      _showExportMessage('Exported ${allResults.length} student result(s).');
+    } catch (error) {
+      _showExportMessage(
+        'Unable to export exam results: ${error.toString().replaceFirst('Exception: ', '')}',
+        isError: true,
+      );
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
+    }
+  }
+
+  String _scoreText(AcademicExamResultModel result) {
+    if (result.score == null) return '—';
+    if (result.totalMarks == null) return result.score.toString();
+    return '${result.score} / ${result.totalMarks}';
+  }
+
+  String _percentageText(AcademicExamResultModel result) {
+    final percentage = result.percentage;
+    if (percentage == null) return '—';
+    final text = percentage.toString();
+    return text.endsWith('%') ? text : '$text%';
+  }
+
+  String get _examTypeText =>
+      widget.exam.isCourseTest ? 'Course Test' : 'Grand Mock Test';
+
+  String _exportFileName() {
+    final examName = widget.exam.title
+        .trim()
+        .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1F]'), '')
+        .replaceAll(RegExp(r'\s+'), '_');
+    final safeName = examName.isEmpty ? 'Exam' : examName;
+    return 'Exam_Results_${safeName}_${DateFormat('yyyy-MM-dd').format(DateTime.now())}.xlsx';
+  }
+
+  void _showExportMessage(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(message),
+      backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
+    ));
   }
 
   @override
@@ -326,6 +443,22 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                 ),
               ),
             );
+            final exportButton = FilledButton.icon(
+              onPressed: _isExporting || _isLoading || _totalResults == 0
+                  ? null
+                  : _exportResults,
+              icon: _isExporting
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.file_download_outlined, size: 18),
+              label: Text(_isExporting ? 'Exporting...' : 'Export Excel'),
+            );
             if (constraints.maxWidth < 540) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -333,6 +466,8 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                   Text('Student Results', style: theme.textTheme.titleLarge),
                   const SizedBox(height: 12),
                   searchField,
+                  const SizedBox(height: 8),
+                  Align(alignment: Alignment.centerLeft, child: exportButton),
                 ],
               );
             }
@@ -346,7 +481,10 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                     ),
                   ),
                 ),
+                const SizedBox(width: 12),
                 searchField,
+                const SizedBox(width: 12),
+                exportButton,
               ],
             );
           },
