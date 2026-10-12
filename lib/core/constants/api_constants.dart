@@ -6,7 +6,7 @@ class ApiConstants {
   static bool isLocalDev = false;
 
   static const String localBaseUrl = 'http://localhost:5000/api';
-  static const String prodBaseUrl = 'https://api.whitecoat.academy';
+  static const String prodBaseUrl = 'https://api.whitecoat.academy/api';
 
   static String? _overrideBaseUrl;
 
