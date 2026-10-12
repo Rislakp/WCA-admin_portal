@@ -73,7 +73,7 @@ class ApiConstants {
   static String demoVideoById(String id) => '$baseUrl/v1/demo-videos/${id.trim()}';
 
   /// Student Endpoints
-  static String get adminStudents => '$baseUrl/admin/students';
+  static String get adminStudents => '$baseUrl${baseUrl.endsWith('/api') ? '' : '/api'}/admin/students';
   static String get students => '$baseUrl/v1/students';
   static String studentById(String id) => '$baseUrl/v1/students/$id';
   static String adminStudentById(String id) => '$baseUrl/admin/students/$id';
