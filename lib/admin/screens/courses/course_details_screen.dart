@@ -7,7 +7,6 @@ import 'package:homeopathy/models/demo_video_model.dart';
 import 'package:homeopathy/models/pdf_note_model.dart';
 import 'package:homeopathy/models/resource_model.dart';
 import 'package:homeopathy/models/video_part_model.dart';
-import 'package:homeopathy/services/video_metadata_resolver.dart';
 import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/services/demo_video_api_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
