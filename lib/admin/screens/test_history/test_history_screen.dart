@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:homeopathy/models/exam_summary_model.dart';
 import 'package:homeopathy/models/exam_detail_model.dart';
 import 'package:homeopathy/services/exam_service.dart';
+import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/admin/models/admin_menu_item.dart';
 import 'package:homeopathy/admin/providers/drawer_provider.dart';
 import 'package:homeopathy/admin/screens/grandmocktest/provider/test_provider.dart';
@@ -54,7 +55,9 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
           .where(
             (e) =>
                 e.title.toLowerCase().contains(q) ||
-                e.id.toLowerCase().contains(q),
+                e.id.toLowerCase().contains(q) ||
+                (e.displayCourseName?.toLowerCase().contains(q) ?? false) ||
+                (e.courseName?.toLowerCase().contains(q) ?? false),
           )
           .toList();
     }
@@ -110,12 +113,48 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
     return _inFlightLoadExams!;
   }
 
+  final CourseApiService _courseApiService = CourseApiService();
+  Map<String, String> _courseMap = {};
+
+  Future<Map<String, String>> _fetchCourseMap({bool force = false}) async {
+    if (!force && _courseMap.isNotEmpty) {
+      return _courseMap;
+    }
+    try {
+      final courses = await _courseApiService.getCourses();
+      final map = <String, String>{};
+      for (final c in courses) {
+        final id = c.id.trim();
+        final title = c.title.trim();
+        if (id.isNotEmpty && title.isNotEmpty) {
+          map[id] = title;
+          map[id.toLowerCase()] = title;
+        }
+      }
+      _courseMap = map;
+      return map;
+    } catch (e) {
+      debugPrint('[TestHistoryScreen] Could not load courses for name resolution: $e');
+      return _courseMap;
+    }
+  }
+
   Future<void> _performLoadExams({bool force = false}) async {
     try {
-      final list = await _examService.getGrandMockExams(forceRefresh: force);
+      final results = await Future.wait([
+        _examService.getGrandMockExams(forceRefresh: force),
+        _fetchCourseMap(force: force),
+      ]);
+      final list = results[0] as List<ExamSummaryModel>;
+      final map = results[1] as Map<String, String>;
+
+      final resolvedList = list
+          .map((e) => e.resolveCourseNames(map))
+          .toList();
+
       if (mounted) {
         setState(() {
-          _exams = list;
+          _exams = resolvedList;
           _isLoading = false;
         });
       }
@@ -149,7 +188,11 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
     showDialog(
       context: context,
       builder: (_) =>
-          _AcademicViewTestDialog(exam: exam, examService: _examService),
+          _AcademicViewTestDialog(
+            exam: exam,
+            examService: _examService,
+            courseMap: _courseMap,
+          ),
     );
   }
 
@@ -543,7 +586,9 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
 // Academic Test Card – visually identical to UnaniTestCard
 // =============================================================================
 
-class _AcademicTestCard extends StatelessWidget {
+typedef _AcademicTestCard = AcademicTestCard;
+
+class AcademicTestCard extends StatelessWidget {
   final ExamSummaryModel exam;
   final VoidCallback onView;
   final VoidCallback onResults;
@@ -551,7 +596,8 @@ class _AcademicTestCard extends StatelessWidget {
   final bool isOpeningEdit;
   final VoidCallback onDelete;
 
-  const _AcademicTestCard({
+  const AcademicTestCard({
+    super.key,
     required this.exam,
     required this.onView,
     required this.onResults,
@@ -619,14 +665,20 @@ class _AcademicTestCard extends StatelessWidget {
       ],
     );
 
+    final String? displayCourseName =
+        exam.displayCourseName ??
+        (exam.courseName != null && exam.courseName!.trim().isNotEmpty
+            ? exam.courseName!.trim()
+            : null);
+
     final metadataRow = Wrap(
       spacing: 8,
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (isCourseTest &&
-            exam.courseName != null &&
-            exam.courseName!.trim().isNotEmpty)
+            displayCourseName != null &&
+            displayCourseName.trim().isNotEmpty)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
@@ -644,12 +696,15 @@ class _AcademicTestCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 180),
-                  child: Text(
-                    exam.courseName!.trim(),
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+                  constraints: const BoxConstraints(maxWidth: 340),
+                  child: Tooltip(
+                    message: displayCourseName.trim(),
+                    child: Text(
+                      displayCourseName.trim(),
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
@@ -985,10 +1040,12 @@ class _ExamStatusBadge extends StatelessWidget {
 class _AcademicViewTestDialog extends StatefulWidget {
   final ExamSummaryModel exam;
   final ExamService examService;
+  final Map<String, String> courseMap;
 
   const _AcademicViewTestDialog({
     required this.exam,
     required this.examService,
+    this.courseMap = const {},
   });
 
   @override
@@ -1014,20 +1071,25 @@ class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
       _errorMessage = null;
     });
     try {
-      final detail = await widget.examService.getExamDetailsById(
+      var detail = await widget.examService.getExamDetailsById(
         widget.exam.id,
       );
-      if (mounted)
+      if (widget.courseMap.isNotEmpty) {
+        detail = detail.resolveCourseNames(widget.courseMap);
+      }
+      if (mounted) {
         setState(() {
           _detail = detail;
           _isLoading = false;
         });
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _errorMessage = e.toString();
           _isLoading = false;
         });
+      }
     }
   }
 
@@ -1176,6 +1238,7 @@ class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
                               if ((detail?.isCourseTest ??
                                       examItem.isCourseTest) &&
                                   (detail?.displayCourseName ??
+                                          examItem.displayCourseName ??
                                           examItem.courseName) !=
                                       null)
                                 _infoTile(
@@ -1183,6 +1246,7 @@ class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
                                   colorScheme,
                                   'Course',
                                   detail?.displayCourseName ??
+                                      examItem.displayCourseName ??
                                       examItem.courseName ??
                                       '',
                                   Icons.folder_outlined,

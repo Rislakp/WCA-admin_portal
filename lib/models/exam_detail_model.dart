@@ -77,6 +77,7 @@ class ExamDetailModel {
   final String? courseId;
   final List<String> courseIds;
   final String? courseName;
+  final List<String> courseNames;
   final String? moduleId;
   final List<String> moduleIds;
   final String? moduleName;
@@ -97,6 +98,7 @@ class ExamDetailModel {
     this.courseId,
     this.courseIds = const [],
     this.courseName,
+    this.courseNames = const [],
     this.moduleId,
     this.moduleIds = const [],
     this.moduleName,
@@ -114,13 +116,128 @@ class ExamDetailModel {
       testType == 'course_test' || testType == 'Course Test';
 
   String? get displayCourseName {
+    final distinctNames = courseNames
+        .map((n) => n.trim())
+        .where((n) => n.isNotEmpty)
+        .toSet()
+        .toList();
+    if (distinctNames.isNotEmpty) {
+      return distinctNames.join(', ');
+    }
     if (courseName != null && courseName!.trim().isNotEmpty) {
       return courseName!.trim();
+    }
+    if (courseIds.isNotEmpty) {
+      return courseIds.where((id) => id.trim().isNotEmpty).join(', ');
     }
     if (courseId != null && courseId!.trim().isNotEmpty) {
       return courseId!.trim();
     }
     return null;
+  }
+
+  /// Returns a copy of this exam detail with course names resolved using [courseIdToNameMap].
+  ExamDetailModel resolveCourseNames(Map<String, String> courseIdToNameMap) {
+    if (courseIdToNameMap.isEmpty) {
+      return this;
+    }
+
+    final List<String> resolved = [];
+    final Set<String> seen = {};
+
+    void addName(String? name) {
+      if (name == null) return;
+      final clean = name.trim();
+      if (clean.isNotEmpty && seen.add(clean.toLowerCase())) {
+        resolved.add(clean);
+      }
+    }
+
+    for (final id in courseIds) {
+      final cleanId = id.trim();
+      if (cleanId.isEmpty) continue;
+      final name = courseIdToNameMap[cleanId] ??
+          courseIdToNameMap[cleanId.toLowerCase()] ??
+          courseIdToNameMap[cleanId.toUpperCase()];
+      if (name != null) {
+        addName(name);
+      }
+    }
+
+    if (resolved.isEmpty && courseId != null && courseId!.trim().isNotEmpty) {
+      final cleanId = courseId!.trim();
+      final name = courseIdToNameMap[cleanId] ??
+          courseIdToNameMap[cleanId.toLowerCase()] ??
+          courseIdToNameMap[cleanId.toUpperCase()];
+      if (name != null) {
+        addName(name);
+      }
+    }
+
+    if (resolved.isEmpty) {
+      for (final name in courseNames) {
+        addName(name);
+      }
+      if (resolved.isEmpty && courseName != null && courseName!.trim().isNotEmpty) {
+        for (final part in courseName!.split(',')) {
+          addName(part);
+        }
+      }
+    }
+
+    if (resolved.isEmpty) {
+      return this;
+    }
+
+    return copyWith(
+      courseNames: resolved,
+      courseName: resolved.join(', '),
+    );
+  }
+
+  /// Creates a copy with optional updated fields.
+  ExamDetailModel copyWith({
+    String? id,
+    String? title,
+    String? testType,
+    String? status,
+    String? courseId,
+    List<String>? courseIds,
+    String? courseName,
+    List<String>? courseNames,
+    String? moduleId,
+    List<String>? moduleIds,
+    String? moduleName,
+    double? marksPerQuestion,
+    double? negativeMarks,
+    int? durationMinutes,
+    int? totalQuestions,
+    List<QuestionModel>? questions,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    int? v,
+  }) {
+    return ExamDetailModel(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      testType: testType ?? this.testType,
+      status: status ?? this.status,
+      courseId: courseId ?? this.courseId,
+      courseIds: courseIds ?? this.courseIds,
+      courseName: courseName ?? this.courseName,
+      courseNames: courseNames ?? this.courseNames,
+      moduleId: moduleId ?? this.moduleId,
+      moduleIds: moduleIds ?? this.moduleIds,
+      moduleName: moduleName ?? this.moduleName,
+      marksPerQuestion: marksPerQuestion ?? this.marksPerQuestion,
+      negativeMarks: negativeMarks ?? this.negativeMarks,
+      durationMinutes: durationMinutes ?? this.durationMinutes,
+      totalQuestions: totalQuestions ?? this.totalQuestions,
+      questions: questions ?? this.questions,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      v: v ?? this.v,
+    );
   }
 
   String? get displayModuleName {
@@ -177,6 +294,29 @@ class ExamDetailModel {
     ];
 
     final Set<String> parsedCourseIds = {};
+    final List<String> parsedCourseNames = [];
+    final Set<String> seenCourseNames = {};
+
+    void addCourseName(dynamic name) {
+      if (name == null) return;
+      final str = name.toString().trim();
+      if (str.isNotEmpty &&
+          !parsedCourseIds.contains(str) &&
+          seenCourseNames.add(str.toLowerCase())) {
+        parsedCourseNames.add(str);
+      }
+    }
+
+    if (json['courseNames'] is List) {
+      for (final item in json['courseNames'] as List) {
+        addCourseName(item);
+      }
+    } else if (json['courseTitles'] is List) {
+      for (final item in json['courseTitles'] as List) {
+        addCourseName(item);
+      }
+    }
+
     for (final candidate in courseIdCandidates) {
       if (candidate is List) {
         for (final item in candidate) {
@@ -190,6 +330,12 @@ class ExamDetailModel {
             if (id != null && id.isNotEmpty) {
               parsedCourseIds.add(id);
             }
+            final title = (item['title'] ??
+                    item['name'] ??
+                    item['courseTitle'] ??
+                    item['courseName'])
+                ?.toString();
+            addCourseName(title);
           } else if (item != null) {
             final id = item.toString().trim();
             if (id.isNotEmpty) {
@@ -207,6 +353,12 @@ class ExamDetailModel {
         if (id != null && id.isNotEmpty) {
           parsedCourseIds.add(id);
         }
+        final title = (candidate['title'] ??
+                candidate['name'] ??
+                candidate['courseTitle'] ??
+                candidate['courseName'])
+            ?.toString();
+        addCourseName(title);
       } else if (candidate != null) {
         final id = candidate.toString().trim();
         if (id.isNotEmpty) {
@@ -218,10 +370,33 @@ class ExamDetailModel {
     final String? rawCourseId =
         parsedCourseIds.isNotEmpty ? parsedCourseIds.first : null;
 
-    final String? rawCourseName = extractName(
-      json['courseName'] ?? json['courseTitle'] ?? json['course'],
+    String? rawCourseName = extractName(
+      json['courseName'] ?? json['courseTitle'],
       ['title', 'courseTitle', 'name', 'courseName'],
     );
+    if (rawCourseName == null && json['course'] is Map) {
+      rawCourseName = extractName(
+        json['course'],
+        ['title', 'courseTitle', 'name', 'courseName'],
+      );
+    }
+    if (rawCourseName != null &&
+        rawCourseName.trim().isNotEmpty &&
+        !parsedCourseIds.contains(rawCourseName.trim())) {
+      if (rawCourseName.contains(',')) {
+        for (final part in rawCourseName.split(',')) {
+          if (!parsedCourseIds.contains(part.trim())) {
+            addCourseName(part);
+          }
+        }
+      } else {
+        addCourseName(rawCourseName);
+      }
+    }
+
+    final String? resolvedCourseName = parsedCourseNames.isNotEmpty
+        ? parsedCourseNames.join(', ')
+        : rawCourseName;
 
     final List<dynamic> moduleIdCandidates = [
       json['moduleIds'],
@@ -289,7 +464,8 @@ class ExamDetailModel {
       status: (json['status'] ?? 'Published').toString(),
       courseId: rawCourseId,
       courseIds: parsedCourseIds.toList(),
-      courseName: rawCourseName,
+      courseName: resolvedCourseName,
+      courseNames: parsedCourseNames,
       moduleId: rawModuleId,
       moduleIds: parsedModuleIds.toList(),
       moduleName: rawModuleName,
@@ -320,6 +496,7 @@ class ExamDetailModel {
       if (courseIds.isNotEmpty) 'courseIds': courseIds,
       if (courseIds.isNotEmpty) 'courses': courseIds,
       if (courseIds.isNotEmpty) 'registeredCourseIds': courseIds,
+      if (courseNames.isNotEmpty) 'courseNames': courseNames,
       if (courseName != null) 'courseName': courseName,
       if (moduleId != null) 'moduleId': moduleId,
       if (moduleIds.isNotEmpty) 'moduleIds': moduleIds,
