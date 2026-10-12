@@ -3,8 +3,6 @@ import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:homeopathy/services/course_api_service.dart';
-import 'package:homeopathy/models/pdf_note_model.dart';
-import 'package:homeopathy/models/resource_model.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
 import '../widgets/pdf_preview_screen.dart';

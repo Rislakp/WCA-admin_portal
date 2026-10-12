@@ -6,7 +6,6 @@ import 'package:homeopathy/responsive/extensions.dart';
 import '../model/student_model.dart';
 import '../provider/student_provider.dart';
 import 'student_row.dart';
-import 'student_mobile_card.dart';
 
 class AppScrollBehavior extends MaterialScrollBehavior {
   const AppScrollBehavior();
@@ -64,34 +63,6 @@ class _StudentTableState extends State<StudentTable> {
     }
 
     final studentProvider = context.watch<StudentProvider>();
-    final bool isMobile = context.isMobile;
-
-    if (isMobile) {
-      return ListView.builder(
-        itemCount: widget.students.length,
-        itemBuilder: (context, index) {
-          final student = widget.students[index];
-          final isApproving = studentProvider.isStudentApproving(student.id);
-          final isDeleting = studentProvider.isStudentDeleting(student.id);
-          return StudentMobileCard(
-            student: student,
-            onView: widget.onView != null
-                ? () => widget.onView!(student)
-                : null,
-            onEdit: () => widget.onEdit(student),
-            onDelete: () => widget.onDelete(student),
-            onApprove: widget.onApprove != null
-                ? () => widget.onApprove!(student)
-                : null,
-            onReject: widget.onReject != null
-                ? () => widget.onReject!(student)
-                : null,
-            isApproving: isApproving,
-            isDeleting: isDeleting,
-          );
-        },
-      );
-    } else {
       final theme = Theme.of(context);
       final isDark = theme.brightness == Brightness.dark;
       final cardBg = isDark ? theme.colorScheme.surface : Colors.white;
@@ -297,7 +268,6 @@ class _StudentTableState extends State<StudentTable> {
           ),
         ),
       );
-    }
   }
 
   Widget _buildEmptyState(BuildContext context) {

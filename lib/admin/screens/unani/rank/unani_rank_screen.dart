@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'provider/unani_rank_provider.dart';
-import 'widgets/rank_holder_card.dart';
 import 'widgets/rank_holder_table.dart';
 import 'widgets/unani_add_edit_rank_dialog.dart';
 
@@ -345,18 +344,8 @@ class _UnaniRankScreenState extends State<UnaniRankScreen> {
       ),
       child: Column(
         children: [
-          // Table / Cards View
-          isMobile
-              ? ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(12),
-                  itemCount: provider.ranks.length,
-                  itemBuilder: (context, index) {
-                    return RankHolderCard(item: provider.ranks[index]);
-                  },
-                )
-              : RankHolderTable(ranks: provider.ranks),
+          // Table View
+          RankHolderTable(ranks: provider.ranks),
 
           // Pagination Bar
           if (provider.totalPages > 1) ...[

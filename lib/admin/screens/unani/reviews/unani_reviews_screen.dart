@@ -218,9 +218,7 @@ class _UnaniReviewsScreenState extends State<UnaniReviewsScreen> {
               else if (provider.reviews.isEmpty)
                 _buildEmptyState(theme, provider)
               else
-                isMobile
-                    ? _buildMobileCards(context, theme, provider)
-                    : _buildDesktopTable(context, theme, provider),
+                _buildDesktopTable(context, theme, provider),
 
               const SizedBox(height: 20),
 
