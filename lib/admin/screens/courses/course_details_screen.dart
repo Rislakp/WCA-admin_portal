@@ -6,6 +6,8 @@ import 'package:homeopathy/models/course_model.dart';
 import 'package:homeopathy/models/demo_video_model.dart';
 import 'package:homeopathy/models/pdf_note_model.dart';
 import 'package:homeopathy/models/resource_model.dart';
+import 'package:homeopathy/models/video_part_model.dart';
+import 'package:homeopathy/services/video_metadata_resolver.dart';
 import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/services/demo_video_api_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
@@ -2169,15 +2171,18 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               separatorBuilder: (context, idx) => const SizedBox(height: 6),
               itemBuilder: (context, idx) {
                 final vp = videoParts[idx];
+                final videoModel = VideoPartModel.fromJson(vp);
                 final titleStr =
-                    (vp['title'] ?? vp['name'] ?? 'Part ${idx + 1}').toString();
-                final subStr =
+                    videoModel.title;
+                final subStr = videoModel.displaySubtitle;
+                final _ =
                     (vp['subtitle'] ??
                             vp['duration'] ??
                             vp['category'] ??
                             'HD Video Content')
                         .toString();
-                final urlStr =
+                final urlStr = videoModel.url;
+                final _ =
                     (vp['url'] ?? vp['path'] ?? vp['mediaUrlOrPath'] ?? '')
                         .toString();
 
@@ -4079,9 +4084,26 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     if (lesson['videoParts'] is List) {
       for (var vp in (lesson['videoParts'] as List)) {
         if (vp is Map<String, dynamic>) {
-          videos.add(vp);
+          final model = VideoPartModel.fromJson(vp);
+          videos.add({
+            ...vp,
+            ...model.toJson(),
+            'size': model.formattedSize,
+            'formattedSize': model.formattedSize,
+            'duration': model.formattedDuration ?? '',
+            'subtitle': model.displaySubtitle,
+          });
         } else if (vp is Map) {
-          videos.add(Map<String, dynamic>.from(vp));
+          final vpMap = Map<String, dynamic>.from(vp);
+          final model = VideoPartModel.fromJson(vpMap);
+          videos.add({
+            ...vpMap,
+            ...model.toJson(),
+            'size': model.formattedSize,
+            'formattedSize': model.formattedSize,
+            'duration': model.formattedDuration ?? '',
+            'subtitle': model.displaySubtitle,
+          });
         }
       }
     }

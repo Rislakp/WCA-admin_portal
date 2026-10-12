@@ -5,6 +5,8 @@ import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
+import 'package:homeopathy/utils/media_duration_formatter.dart';
+import '../utils/web_media_event_tracker.dart';
 
 class LiveRecordInlinePlayer extends StatefulWidget {
   final String videoUrl;
@@ -12,6 +14,7 @@ class LiveRecordInlinePlayer extends StatefulWidget {
   final String title;
   final String? fileSizeText;
   final String? durationText;
+  final int? initialDurationSeconds;
 
   const LiveRecordInlinePlayer({
     super.key,
@@ -20,6 +23,7 @@ class LiveRecordInlinePlayer extends StatefulWidget {
     required this.title,
     this.fileSizeText,
     this.durationText,
+    this.initialDurationSeconds,
   });
 
   @override
@@ -28,16 +32,30 @@ class LiveRecordInlinePlayer extends StatefulWidget {
 
 class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
   VideoPlayerController? _controller;
+  WebMediaEventTracker? _webTracker;
+
   bool _isInitialized = false;
   bool _hasError = false;
+  String _errorMessage = '';
   bool _isPlaying = false;
   bool _isMuted = false;
+  bool _isSeeking = false;
+
+  // Duration & Position state
+  Duration? _duration;
   Duration _position = Duration.zero;
-  Duration _duration = Duration.zero;
+
+  // Drag-to-seek state
+  bool _isDragging = false;
+  double _dragPositionMs = 0.0;
 
   @override
   void initState() {
     super.initState();
+    if (widget.initialDurationSeconds != null &&
+        widget.initialDurationSeconds! > 0) {
+      _duration = Duration(seconds: widget.initialDurationSeconds!);
+    }
     _initController();
   }
 
@@ -46,12 +64,27 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.videoUrl != widget.videoUrl ||
         oldWidget.s3Key != widget.s3Key) {
-      _controller?.dispose();
-      _controller = null;
+      _disposeCurrentPlayback();
       _isInitialized = false;
       _hasError = false;
+      _errorMessage = '';
+      _isDragging = false;
+      _position = Duration.zero;
+      if (widget.initialDurationSeconds != null &&
+          widget.initialDurationSeconds! > 0) {
+        _duration = Duration(seconds: widget.initialDurationSeconds!);
+      } else {
+        _duration = null;
+      }
       _initController();
     }
+  }
+
+  void _disposeCurrentPlayback() {
+    _webTracker?.dispose();
+    _webTracker = null;
+    _controller?.dispose();
+    _controller = null;
   }
 
   String? _s3KeyForPlayback() {
@@ -76,47 +109,127 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
     }
 
     if (resolved.isEmpty) {
-      if (mounted) setState(() => _hasError = true);
+      if (mounted) {
+        setState(() {
+          _hasError = true;
+          _errorMessage = 'Video URL could not be resolved.';
+        });
+      }
       return;
     }
 
     try {
       final uri = Uri.parse(resolved);
+
+      // Initialize WebMediaEventTracker to capture browser HTML5 media events
+      _webTracker = WebMediaEventTracker(
+        videoUrl: resolved,
+        onDurationDiscovered: (discovered) {
+          if (!mounted) return;
+          if (MediaDurationFormatter.isValidDuration(discovered)) {
+            setState(() {
+              _duration = discovered;
+            });
+          }
+        },
+        onPositionUpdate: (pos) {
+          if (!mounted || _isDragging) return;
+          setState(() {
+            _position = pos;
+          });
+        },
+        onSeekStateChanged: (seeking) {
+          if (!mounted) return;
+          setState(() {
+            _isSeeking = seeking;
+          });
+        },
+        onCanPlay: () {
+          if (!mounted) return;
+          setState(() {
+            _isInitialized = true;
+          });
+        },
+        onMediaError: (err) {
+          if (!mounted) return;
+          setState(() {
+            _hasError = true;
+            _errorMessage = err;
+          });
+        },
+      )..initialize();
+
       _controller = VideoPlayerController.networkUrl(
         uri,
         httpHeaders: const {'Accept': 'video/mp4,video/*,*/*'},
       );
       await _controller!.initialize();
 
-      _controller!.addListener(() {
-        if (!mounted || _controller == null) return;
-        final isPlaying = _controller!.value.isPlaying;
-        final pos = _controller!.value.position;
-        final dur = _controller!.value.duration;
-        if (isPlaying != _isPlaying || pos != _position || dur != _duration) {
-          setState(() {
-            _isPlaying = isPlaying;
-            _position = pos;
-            _duration = dur;
-          });
-        }
-      });
+      _controller!.addListener(_handleControllerListener);
 
       if (mounted) {
+        final ctrlDur = _controller!.value.duration;
         setState(() {
           _isInitialized = true;
-          _duration = _controller!.value.duration;
+          if (MediaDurationFormatter.isValidDuration(ctrlDur)) {
+            _duration = ctrlDur;
+          }
         });
       }
     } catch (e) {
       debugPrint('[LiveRecordInlinePlayer] Init error: $e');
-      if (mounted) setState(() => _hasError = true);
+      if (mounted) {
+        setState(() {
+          _hasError = true;
+          _errorMessage = e.toString();
+        });
+      }
+    }
+  }
+
+  void _handleControllerListener() {
+    if (!mounted || _controller == null) return;
+    final value = _controller!.value;
+
+    if (value.hasError) {
+      setState(() {
+        _hasError = true;
+        _errorMessage = value.errorDescription ?? 'Playback error';
+      });
+      return;
+    }
+
+    final isPlaying = value.isPlaying;
+    final pos = value.position;
+    final dur = value.duration;
+
+    bool needsUpdate = false;
+
+    if (isPlaying != _isPlaying) {
+      _isPlaying = isPlaying;
+      needsUpdate = true;
+    }
+
+    // Only update position if user is not currently dragging the seekbar
+    if (!_isDragging && pos != _position && pos.inMilliseconds >= 0) {
+      _position = pos;
+      needsUpdate = true;
+    }
+
+    // Update duration if finite and valid
+    if (MediaDurationFormatter.isValidDuration(dur) && dur != _duration) {
+      _duration = dur;
+      needsUpdate = true;
+    }
+
+    if (needsUpdate) {
+      setState(() {});
     }
   }
 
   @override
   void dispose() {
-    _controller?.dispose();
+    _disposeCurrentPlayback();
     super.dispose();
   }
 
@@ -136,10 +249,53 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
     setState(() => _isMuted = nextMute);
   }
 
-  String _formatDuration(Duration d) {
-    final mins = d.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final secs = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return '$mins:$secs';
+  Future<void> _handleSeek(double targetMs) async {
+    if (_controller == null ||
+        !MediaDurationFormatter.isValidDuration(_duration)) {
+      setState(() => _isDragging = false);
+      return;
+    }
+
+    final maxDurMs = _duration!.inMilliseconds.toDouble();
+    double clampedMs = targetMs.clamp(0.0, maxDurMs);
+
+    // If web tracker has seekable range, clamp within it
+    final range = _webTracker?.getSeekableRangeMs();
+    if (range != null) {
+      clampedMs = clampedMs.clamp(range[0], range[1]);
+    }
+
+    final targetDuration = Duration(milliseconds: clampedMs.round());
+
+    setState(() {
+      _position = targetDuration;
+      _isDragging = false;
+      _isSeeking = true;
+    });
+
+    try {
+      await _controller!.seekTo(targetDuration);
+      _webTracker?.seekToMilliseconds(clampedMs);
+    } catch (e) {
+      debugPrint('[LiveRecordInlinePlayer] seek error: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isSeeking = false);
+      }
+    }
+  }
+
+  String _resolvedBadgeDuration() {
+    if (widget.durationText != null &&
+        widget.durationText!.isNotEmpty &&
+        widget.durationText != 'N/A' &&
+        widget.durationText != '0') {
+      return widget.durationText!;
+    }
+    if (MediaDurationFormatter.isValidDuration(_duration)) {
+      return MediaDurationFormatter.formatDuration(_duration);
+    }
+    return '';
   }
 
   @override
@@ -174,7 +330,7 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
             ),
             const SizedBox(height: 4),
             Text(
-              widget.videoUrl,
+              _errorMessage.isNotEmpty ? _errorMessage : widget.videoUrl,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(fontSize: 11, color: Colors.grey),
@@ -234,6 +390,24 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
         ),
       );
     }
+
+    final hasValidDuration =
+        MediaDurationFormatter.isValidDuration(_duration);
+    final maxDurMs =
+        hasValidDuration ? _duration!.inMilliseconds.toDouble() : 1.0;
+    final currentPosMs = _isDragging
+        ? _dragPositionMs.clamp(0.0, maxDurMs)
+        : _position.inMilliseconds.toDouble().clamp(0.0, maxDurMs);
+
+    final displayPosition = _isDragging
+        ? Duration(milliseconds: _dragPositionMs.round())
+        : _position;
+    final timestampText = MediaDurationFormatter.formatTimestampPair(
+      position: displayPosition,
+      duration: _duration,
+    );
+
+    final badgeDuration = _resolvedBadgeDuration();
 
     return Container(
       decoration: BoxDecoration(
@@ -325,7 +499,9 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                           ),
                         ),
                         if (widget.fileSizeText != null &&
-                            widget.fileSizeText!.isNotEmpty) ...[
+                            widget.fileSizeText!.isNotEmpty &&
+                            widget.fileSizeText != '0' &&
+                            widget.fileSizeText != '0 MB') ...[
                           const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -357,8 +533,7 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                             ),
                           ),
                         ],
-                        if (widget.durationText != null &&
-                            widget.durationText!.isNotEmpty) ...[
+                        if (badgeDuration.isNotEmpty) ...[
                           const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -379,7 +554,7 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                                 ),
                                 const SizedBox(width: 3),
                                 Text(
-                                  widget.durationText!,
+                                  badgeDuration,
                                   style: GoogleFonts.inter(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w600,
@@ -428,7 +603,7 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Slider
+                // Slider Seek Bar
                 SliderTheme(
                   data: SliderTheme.of(context).copyWith(
                     trackHeight: 3,
@@ -441,26 +616,34 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                     activeTrackColor: AppColors.primary,
                     inactiveTrackColor: Colors.white24,
                     thumbColor: AppColors.primary,
+                    disabledActiveTrackColor: Colors.white24,
+                    disabledInactiveTrackColor: Colors.white12,
+                    disabledThumbColor: Colors.white24,
                   ),
-                  child: Builder(
-                    builder: (context) {
-                      final double maxDur =
-                          _duration.inMilliseconds.toDouble() > 0
-                          ? _duration.inMilliseconds.toDouble()
-                          : 1.0;
-                      final double currentVal = _position.inMilliseconds
-                          .toDouble()
-                          .clamp(0.0, maxDur);
-                      return Slider(
-                        value: currentVal,
-                        max: maxDur,
-                        onChanged: (val) {
-                          _controller?.seekTo(
-                            Duration(milliseconds: val.toInt()),
-                          );
-                        },
-                      );
-                    },
+                  child: Slider(
+                    value: currentPosMs,
+                    max: maxDurMs,
+                    // Disable seeking if duration is unknown or zero
+                    onChanged: hasValidDuration
+                        ? (val) {
+                            setState(() {
+                              _dragPositionMs = val;
+                            });
+                          }
+                        : null,
+                    onChangeStart: hasValidDuration
+                        ? (val) {
+                            setState(() {
+                              _isDragging = true;
+                              _dragPositionMs = val;
+                            });
+                          }
+                        : null,
+                    onChangeEnd: hasValidDuration
+                        ? (val) {
+                            _handleSeek(val);
+                          }
+                        : null,
                   ),
                 ),
 
@@ -481,15 +664,27 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                     ),
                     const SizedBox(width: 12),
 
-                    // Timestamp
+                    // Timestamp: mm:ss / mm:ss or mm:ss / --:--
                     Text(
-                      '${_formatDuration(_position)} / ${_formatDuration(_duration)}',
+                      timestampText,
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                         color: Colors.white70,
                       ),
                     ),
+
+                    if (_isSeeking) ...[
+                      const SizedBox(width: 8),
+                      const SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
 
                     const Spacer(),
 

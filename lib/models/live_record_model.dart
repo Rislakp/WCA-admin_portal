@@ -308,22 +308,24 @@ class LiveRecordModel {
     return '${mins}m ${secs}s';
   }
 
-  String get formattedDurationMMSS {
-    final mins = (duration ~/ 60).toString().padLeft(2, '0');
-    final secs = (duration % 60).toString().padLeft(2, '0');
-    return '$mins:$secs';
+  String get formattedDurationClock {
+    if (duration <= 0) return '';
+    final hours = duration ~/ 3600;
+    final mins = (duration % 3600) ~/ 60;
+    final secs = duration % 60;
+    if (hours > 0) {
+      return '${hours.toString().padLeft(2, '0')}:${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+    }
+    return '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
   }
+
+  String get formattedDurationMMSS => formattedDurationClock;
 
   String get formattedFileSize {
     if (fileSizeMb > 0) {
       return '${fileSizeMb.toStringAsFixed(2)} MB';
     }
-    if (duration > 0) {
-      // average 720p/1080p stream ~ 0.45 MB/sec
-      final estimate = (duration * 0.45).clamp(2.5, 450.0);
-      return '${estimate.toStringAsFixed(2)} MB';
-    }
-    return '0.00 MB';
+    return 'Size unavailable';
   }
 
   String get formattedDate {

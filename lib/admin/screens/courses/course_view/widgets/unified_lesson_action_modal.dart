@@ -5,6 +5,7 @@ import 'package:homeopathy/admin/screens/courses/course_view/add_lessons/add_les
 import 'package:homeopathy/admin/screens/courses/widgets/pdf_preview_screen.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
+import 'package:homeopathy/models/video_part_model.dart';
 
 /// Unified action modal manager and widget builder for lesson rows.
 /// Handles View (item-by-item detailed metadata modal), Edit (pre-filled form modal with Update button),
@@ -355,6 +356,7 @@ class UnifiedLessonActionModal {
                             const SizedBox(height: 8),
                             Column(
                               children: videoList.map((video) {
+                                final vModel = VideoPartModel.fromJson(video);
                                 return Container(
                                   margin: const EdgeInsets.only(bottom: 8),
                                   padding: const EdgeInsets.all(10),
@@ -394,7 +396,7 @@ class UnifiedLessonActionModal {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              video['title'] ?? 'Lecture Video',
+                                              vModel.title,
                                               style: GoogleFonts.inter(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.bold,
@@ -403,7 +405,7 @@ class UnifiedLessonActionModal {
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                             Text(
-                                              "${video['size'] ?? '24.5 MB'} • MP4 Video",
+                                              vModel.displaySubtitle,
                                               style: GoogleFonts.inter(
                                                 fontSize: 11,
                                                 color: secColor,

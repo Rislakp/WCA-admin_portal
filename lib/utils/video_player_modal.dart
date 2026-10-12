@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 
 import '../services/course_api_service.dart';
 import 'document_viewer_utils.dart';
+import 'media_duration_formatter.dart';
 
 class VideoPlayerModal extends StatefulWidget {
   final String videoUrl;
@@ -394,7 +395,10 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
           ValueListenableBuilder(
             valueListenable: controller,
             builder: (context, VideoPlayerValue value, child) => Text(
-              _fmt(value.position),
+              MediaDurationFormatter.formatPosition(
+                value.position,
+                totalDuration: value.duration,
+              ),
               style: GoogleFonts.inter(color: Colors.white, fontSize: 12),
             ),
           ),
@@ -404,7 +408,9 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
             child: ValueListenableBuilder(
               valueListenable: controller,
               builder: (context, VideoPlayerValue value, child) {
-                final double maxDur = value.duration.inMilliseconds.toDouble() > 0
+                final hasValidDur =
+                    MediaDurationFormatter.isValidDuration(value.duration);
+                final double maxDur = hasValidDur
                     ? value.duration.inMilliseconds.toDouble()
                     : 1.0;
                 final double currentVal =
@@ -419,13 +425,18 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
                     activeTrackColor: Colors.blueAccent,
                     inactiveTrackColor: Colors.white24,
                     thumbColor: Colors.blueAccent,
+                    disabledActiveTrackColor: Colors.white24,
+                    disabledInactiveTrackColor: Colors.white12,
+                    disabledThumbColor: Colors.white24,
                   ),
                   child: Slider(
                     value: currentVal,
                     max: maxDur,
-                    onChanged: (val) {
-                      controller.seekTo(Duration(milliseconds: val.toInt()));
-                    },
+                    onChanged: hasValidDur
+                        ? (val) {
+                            controller.seekTo(Duration(milliseconds: val.toInt()));
+                          }
+                        : null,
                   ),
                 );
               },
@@ -514,8 +525,7 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
   // --- Helpers -------------------------------------------------------------
 
   String _fmt(Duration d) {
-    String pad(int n) => n.toString().padLeft(2, '0');
-    return '${pad(d.inMinutes.remainder(60))}:${pad(d.inSeconds.remainder(60))}';
+    return MediaDurationFormatter.formatDuration(d);
   }
 
   /// Maps raw exception strings to short, human-readable messages.

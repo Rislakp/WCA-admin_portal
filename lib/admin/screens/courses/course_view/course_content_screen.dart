@@ -5,6 +5,7 @@ import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
+import 'package:homeopathy/models/video_part_model.dart';
 import '../widgets/pdf_preview_screen.dart';
 import 'add_lessons/add_lesson_dialog.dart';
 import 'widgets/unified_lesson_action_modal.dart';
@@ -2284,13 +2285,15 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       sections.add(const SizedBox(height: 6));
       for (var idx = 0; idx < lesson.videoParts.length; idx++) {
         final vp = lesson.videoParts[idx];
-        final vpTitle = (vp['title'] ?? vp['name'] ?? 'Part ${idx + 1}')
+        final videoModel = VideoPartModel.fromJson(vp);
+        final vpTitle = videoModel.title; final _ = (vp['title'] ?? vp['name'] ?? 'Part ${idx + 1}')
             .toString();
-        final vpSubtitle =
+        final vpSubtitle = videoModel.displaySubtitle;
+        final _ =
             (vp['subtitle'] ?? vp['duration'] ?? vp['category'] ?? '')
                 .toString();
-        final vpUrl = (vp['url'] ?? vp['path'] ?? vp['mediaUrlOrPath'] ?? '')
-            .toString();
+        final vpUrl = videoModel.url;
+
         if (idx > 0) sections.add(const SizedBox(height: 6));
         sections.add(
           _buildSubPartRow(
@@ -2822,9 +2825,13 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
   ) {
     final List<Map<String, dynamic>> videosList = [];
     for (var vp in lesson.videoParts) {
+      final videoModel = VideoPartModel.fromJson(vp);
       videosList.add({
-        'title': (vp['title'] ?? vp['name'] ?? 'Video Part').toString(),
-        'size': (vp['subtitle'] ?? vp['size'] ?? 'HD Video Content').toString(),
+        ...videoModel.toJson(),
+        'title': videoModel.title,
+        'size': videoModel.formattedSize,
+        'duration': videoModel.formattedDuration ?? '',
+        'subtitle': videoModel.displaySubtitle,
         'url': (vp['url'] ?? vp['secure_url'] ?? vp['path'] ?? '').toString(),
       });
     }

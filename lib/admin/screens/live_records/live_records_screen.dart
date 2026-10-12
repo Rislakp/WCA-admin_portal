@@ -984,6 +984,7 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
               title: '${record.courseTitle} • ${record.lessonTitle}',
               fileSizeText: record.formattedFileSize,
               durationText: record.formattedDurationMMSS,
+              initialDurationSeconds: record.duration > 0 ? record.duration : null,
             ),
           ] else ...[
             // ORIGINAL: Live Stream URL / Meeting Link Section

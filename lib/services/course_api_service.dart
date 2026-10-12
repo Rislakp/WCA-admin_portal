@@ -12,6 +12,8 @@ import '../models/demo_video_model.dart';
 import '../models/live_record_model.dart';
 import '../models/pdf_note_model.dart';
 import '../models/resource_model.dart';
+import '../models/video_part_model.dart';
+
 import '../utils/document_viewer_utils.dart';
 import 'auth_service.dart';
 
@@ -232,6 +234,12 @@ class CourseApiService {
             if (item['fileSize'] != null)
               'fileSize': item['fileSize'].toString(),
             if (item['size'] != null) 'size': item['size'].toString(),
+            if (item['videoBytes'] != null)
+              'videoBytes': item['videoBytes'].toString(),
+            if (item['duration'] != null)
+              'duration': item['duration'].toString(),
+            if (item['videoDuration'] != null)
+              'videoDuration': item['videoDuration'].toString(),
             if (item['uploadStatus'] != null)
               'uploadStatus': item['uploadStatus'].toString(),
           });
@@ -287,6 +295,11 @@ class CourseApiService {
             ),
             'resource_type': resourceType,
             if (category.isNotEmpty) 'category': category,
+            if (item['size'] != null) 'size': item['size'].toString(),
+            if (item['fileSize'] != null) 'fileSize': item['fileSize'].toString(),
+            if (item['videoBytes'] != null) 'videoBytes': item['videoBytes'].toString(),
+            if (item['duration'] != null) 'duration': item['duration'].toString(),
+            if (item['videoDuration'] != null) 'videoDuration': item['videoDuration'].toString(),
           });
         }
       } else if (item is String && item.trim().isNotEmpty) {
@@ -355,6 +368,8 @@ class CourseApiService {
   }
 
   /// Normalizes a single lesson map from backend response to ensure null-safe and robust properties.
+  static Map<String, dynamic> sanitizeLessonMap(Map<String, dynamic> raw) =>
+      _sanitizeLessonMap(raw);
   static Map<String, dynamic> _sanitizeLessonMap(Map<String, dynamic> raw) {
     final sanitized = Map<String, dynamic>.from(raw);
 
@@ -405,6 +420,7 @@ class CourseApiService {
           final url = DocumentViewerUtils.resolveUrl(rawUrl);
           final partTitle = (vpMap['title'] ?? vpMap['name'] ?? 'Video Part')
               .toString();
+          final videoModel = VideoPartModel.fromJson(vpMap);
           cleanVideoParts.add({
             ...vpMap,
             'title': partTitle,
@@ -416,10 +432,21 @@ class CourseApiService {
             'resource_type':
                 (vpMap['resource_type'] ?? vpMap['resourceType'] ?? 'video')
                     .toString(),
+            ...videoModel.toJson(),
+            'formattedSize': videoModel.formattedSize,
+            'formattedDuration': videoModel.formattedDuration,
+            'subtitle': videoModel.displaySubtitle,
+            'sizeStr': videoModel.formattedSize,
           });
         } else if (vp is String && vp.trim().isNotEmpty) {
           final url = DocumentViewerUtils.resolveUrl(vp.trim());
+          final videoModel = VideoPartModel.fromJson({'url': url, 'title': url.split('/').last});
           cleanVideoParts.add({
+            ...videoModel.toJson(),
+            'formattedSize': videoModel.formattedSize,
+            'formattedDuration': videoModel.formattedDuration,
+            'subtitle': videoModel.displaySubtitle,
+            'sizeStr': videoModel.formattedSize,
             'title': url.split('/').last,
             'url': url,
             'fileUrl': url,
