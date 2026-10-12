@@ -3336,8 +3336,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                     targetModuleId = matchedModule.id;
                                   }
 
-                                  final targetCourseId =
-                                      widget.courseId ?? provider?.courseId;
+                                  final targetCourseId = widget.courseId ??
+                                      (widget.lesson is Map ? widget.lesson['courseId'] : null) ??
+                                      provider?.courseId;
                                   final lessonTitle = _titleController.text
                                       .trim();
                                   final durationOrPages =
@@ -3384,7 +3385,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                               (a.secureUrl != null &&
                                                   a.secureUrl!.isNotEmpty)
                                               ? a.secureUrl!
-                                              : a.name,
+                                               : (a.s3Metadata?['s3Key'] ?? a.name),
                                           'title': a.name,
                                           'category': 'Recorded Video',
                                           if (a.publicId != null &&

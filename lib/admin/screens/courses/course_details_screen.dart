@@ -271,6 +271,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                   [],
               'attachments':
                   map['attachments'] ?? existingLesson?['attachments'] ?? [],
+              's3Key': (map['s3Key'] ?? map['videoS3Key'] ?? existingLesson?['s3Key'] ?? '').toString(),
+              'storageProvider': (map['storageProvider'] ?? existingLesson?['storageProvider'] ?? '').toString(),
               'icon': Icons.play_circle_fill_rounded,
               'color': const Color(0xFF10B981),
               'bgColor': const Color(0xFFDCFCE7),
@@ -1772,17 +1774,25 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         (lesson['videoParts'] as List).isNotEmpty) {
       for (var vp in lesson['videoParts']) {
         if (vp is Map) {
-          final normalized = Map<String, dynamic>.from(vp);
-          normalized['url'] =
-              (vp['url'] ??
-                      vp['secure_url'] ??
-                      vp['secureUrl'] ??
-                      vp['videoUrl'] ??
-                      vp['fileUrl'] ??
-                      vp['path'] ??
-                      '')
-                  .toString();
-          videoParts.add(normalized);
+          final unnested = (vp['_doc'] is Map)
+              ? (Map<String, dynamic>.from(vp['_doc'] as Map)..addAll(Map<String, dynamic>.from(vp)))
+              : Map<String, dynamic>.from(vp);
+          final s3Key = (unnested['s3Key'] ?? unnested['key'])?.toString().trim();
+          final rawUrl = (unnested['url'] ??
+                  unnested['secure_url'] ??
+                  unnested['secureUrl'] ??
+                  unnested['videoUrl'] ??
+                  unnested['fileUrl'] ??
+                  unnested['path'] ??
+                  '')
+              .toString();
+          final url = rawUrl.isNotEmpty ? rawUrl : (s3Key ?? '');
+          unnested['url'] = url;
+          if (s3Key != null && s3Key.isNotEmpty) {
+            unnested['s3Key'] = s3Key;
+            unnested['storageProvider'] = 's3';
+          }
+          videoParts.add(unnested);
         } else if (vp is String && vp.isNotEmpty) {
           videoParts.add({
             'title': vp,
@@ -1792,17 +1802,25 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         }
       }
     }
-    if (videoParts.isEmpty && isVideoOrLive && meetingUrl.isEmpty) {
+    if (videoParts.isEmpty &&
+        (isVideoOrLive ||
+            (lesson['s3Key'] != null && lesson['s3Key'].toString().isNotEmpty) ||
+            (lesson['videoS3Key'] != null && lesson['videoS3Key'].toString().isNotEmpty))) {
+      final s3Key = (lesson['s3Key'] ?? lesson['videoS3Key'])?.toString().trim() ??
+          (DocumentViewerUtils.extractS3VideoKey(mediaUrlOrPath) ??
+              DocumentViewerUtils.extractS3VideoKey(fileOrLink));
       final url = mediaUrlOrPath.isNotEmpty
           ? mediaUrlOrPath
-          : (fileOrLink.isNotEmpty ? fileOrLink : '');
-      if (url.isNotEmpty) {
+          : (fileOrLink.isNotEmpty ? fileOrLink : (s3Key ?? ''));
+      if (url.isNotEmpty || (s3Key != null && s3Key.isNotEmpty)) {
         videoParts.add({
-          'title': 'Part 1: Main Video',
+          'title': lessonTitle.isNotEmpty ? lessonTitle : 'Part 1: Main Video',
           'subtitle': durationOrPages.isNotEmpty
               ? durationOrPages
               : 'Full Video Content',
           'url': url,
+          if (s3Key != null && s3Key.isNotEmpty) 's3Key': s3Key,
+          if (s3Key != null && s3Key.isNotEmpty) 'storageProvider': 's3',
         });
       }
     }
@@ -2240,7 +2258,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                         ?.toString();
                                     final rawTarget = urlStr.isNotEmpty
                                         ? urlStr
-                                        : (s3Key ?? mediaUrlOrPath);
+                                        : ((s3Key != null && s3Key.isNotEmpty)
+                                            ? s3Key
+                                            : mediaUrlOrPath);
                                     if (rawTarget.trim().isEmpty) {
                                       ScaffoldMessenger.of(
                                         context,
@@ -2257,6 +2277,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                       context,
                                       videoUrl: rawTarget,
                                       s3Key: s3Key,
+                                      courseId: widget.course.id,
                                       title: titleStr,
                                     );
                                   },
@@ -2296,7 +2317,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                         ?.toString();
                                     final rawTarget = urlStr.isNotEmpty
                                         ? urlStr
-                                        : (s3Key ?? mediaUrlOrPath);
+                                        : ((s3Key != null && s3Key.isNotEmpty)
+                                            ? s3Key
+                                            : mediaUrlOrPath);
                                     if (rawTarget.trim().isEmpty) {
                                       ScaffoldMessenger.of(
                                         context,
@@ -2313,6 +2336,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                       context,
                                       videoUrl: rawTarget,
                                       s3Key: s3Key,
+                                      courseId: widget.course.id,
                                       title: titleStr,
                                     );
                                   },
@@ -4189,22 +4213,49 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     // Video parts
     if (lesson['videoParts'] is List) {
       for (var vp in (lesson['videoParts'] as List)) {
-        final String name;
         if (vp is Map) {
-          name = (vp['title'] ?? vp['name'] ?? vp['url'] ?? 'Video').toString();
-        } else if (vp is String) {
-          name = vp;
-        } else {
-          continue;
+          final unnested = (vp['_doc'] is Map)
+              ? (Map<String, dynamic>.from(vp['_doc'] as Map)..addAll(Map<String, dynamic>.from(vp)))
+              : Map<String, dynamic>.from(vp);
+          final name = (unnested['title'] ?? unnested['name'] ?? unnested['fileName'] ?? unnested['url'] ?? 'Video').toString();
+          final s3Key = (unnested['s3Key'] ?? unnested['key'])?.toString();
+          final secUrl = (unnested['secure_url'] ?? unnested['secureUrl'] ?? unnested['url'])?.toString();
+          final pubId = (unnested['public_id'] ?? unnested['publicId'])?.toString();
+          final size = int.tryParse((unnested['size'] ?? unnested['fileSize'] ?? unnested['bytes'] ?? 0).toString()) ?? 0;
+          final s3Meta = (s3Key != null && s3Key.isNotEmpty)
+              ? {
+                  'storageProvider': 's3',
+                  's3Key': s3Key,
+                  if (unnested['fileName'] != null) 'fileName': unnested['fileName'],
+                  if (unnested['contentType'] != null) 'contentType': unnested['contentType'],
+                  if (size > 0) 'size': size,
+                  if (size > 0) 'fileSize': size,
+                }
+              : null;
+          existingAttachments.add(
+            LessonAttachmentItem(
+              name: name,
+              category:
+                  'Video Part ${existingAttachments.where((a) => a.category.contains('Video')).length + 1}',
+              secureUrl: secUrl,
+              publicId: pubId,
+              sizeInBytes: size,
+              s3Metadata: s3Meta,
+              isUploaded: true,
+            ),
+          );
+        } else if (vp is String && vp.isNotEmpty) {
+          existingAttachments.add(
+            LessonAttachmentItem(
+              name: vp,
+              category:
+                  'Video Part ${existingAttachments.where((a) => a.category.contains('Video')).length + 1}',
+              secureUrl: vp,
+              sizeInBytes: 0,
+              isUploaded: true,
+            ),
+          );
         }
-        existingAttachments.add(
-          LessonAttachmentItem(
-            name: name,
-            category:
-                'Video Part ${existingAttachments.where((a) => a.category.contains('Video')).length + 1}',
-            sizeInBytes: 0,
-          ),
-        );
       }
     }
 
@@ -4212,22 +4263,47 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     final rawPdfs = lesson['pdfNotes'] ?? lesson['pdfFiles'];
     if (rawPdfs is List) {
       for (var pdf in rawPdfs) {
-        final String name;
         if (pdf is Map) {
-          name = (pdf['name'] ?? pdf['title'] ?? pdf['url'] ?? 'PDF Notes')
-              .toString();
-        } else if (pdf is String) {
-          name = pdf;
-        } else {
-          continue;
+          final unnested = (pdf['_doc'] is Map)
+              ? (Map<String, dynamic>.from(pdf['_doc'] as Map)..addAll(Map<String, dynamic>.from(pdf)))
+              : Map<String, dynamic>.from(pdf);
+          final name = (unnested['name'] ?? unnested['title'] ?? unnested['url'] ?? 'PDF Notes').toString();
+          final s3Key = (unnested['s3Key'] ?? unnested['key'])?.toString();
+          final secUrl = (unnested['secure_url'] ?? unnested['secureUrl'] ?? unnested['url'])?.toString();
+          final pubId = (unnested['public_id'] ?? unnested['publicId'])?.toString();
+          final size = int.tryParse((unnested['size'] ?? unnested['fileSize'] ?? unnested['bytes'] ?? 0).toString()) ?? 0;
+          final s3Meta = (s3Key != null && s3Key.isNotEmpty)
+              ? {
+                  'storageProvider': 's3',
+                  's3Key': s3Key,
+                  if (unnested['fileName'] != null) 'fileName': unnested['fileName'],
+                  if (unnested['contentType'] != null) 'contentType': unnested['contentType'],
+                  if (size > 0) 'size': size,
+                  if (size > 0) 'fileSize': size,
+                }
+              : null;
+          existingAttachments.add(
+            LessonAttachmentItem(
+              name: name,
+              category: 'PDF Notes',
+              secureUrl: secUrl,
+              publicId: pubId,
+              sizeInBytes: size,
+              s3Metadata: s3Meta,
+              isUploaded: true,
+            ),
+          );
+        } else if (pdf is String && pdf.isNotEmpty) {
+          existingAttachments.add(
+            LessonAttachmentItem(
+              name: pdf,
+              category: 'PDF Notes',
+              secureUrl: pdf,
+              sizeInBytes: 0,
+              isUploaded: true,
+            ),
+          );
         }
-        existingAttachments.add(
-          LessonAttachmentItem(
-            name: name,
-            category: 'PDF Notes',
-            sizeInBytes: 0,
-          ),
-        );
       }
     }
 
@@ -4235,22 +4311,47 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     final rawAssignments = lesson['assignmentFiles'] ?? lesson['assignments'];
     if (rawAssignments is List) {
       for (var asgn in rawAssignments) {
-        final String name;
         if (asgn is Map) {
-          name = (asgn['name'] ?? asgn['title'] ?? asgn['url'] ?? 'Assignment')
-              .toString();
-        } else if (asgn is String) {
-          name = asgn;
-        } else {
-          continue;
+          final unnested = (asgn['_doc'] is Map)
+              ? (Map<String, dynamic>.from(asgn['_doc'] as Map)..addAll(Map<String, dynamic>.from(asgn)))
+              : Map<String, dynamic>.from(asgn);
+          final name = (unnested['name'] ?? unnested['title'] ?? unnested['url'] ?? 'Assignment').toString();
+          final s3Key = (unnested['s3Key'] ?? unnested['key'])?.toString();
+          final secUrl = (unnested['secure_url'] ?? unnested['secureUrl'] ?? unnested['url'])?.toString();
+          final pubId = (unnested['public_id'] ?? unnested['publicId'])?.toString();
+          final size = int.tryParse((unnested['size'] ?? unnested['fileSize'] ?? unnested['bytes'] ?? 0).toString()) ?? 0;
+          final s3Meta = (s3Key != null && s3Key.isNotEmpty)
+              ? {
+                  'storageProvider': 's3',
+                  's3Key': s3Key,
+                  if (unnested['fileName'] != null) 'fileName': unnested['fileName'],
+                  if (unnested['contentType'] != null) 'contentType': unnested['contentType'],
+                  if (size > 0) 'size': size,
+                  if (size > 0) 'fileSize': size,
+                }
+              : null;
+          existingAttachments.add(
+            LessonAttachmentItem(
+              name: name,
+              category: 'Assignment',
+              secureUrl: secUrl,
+              publicId: pubId,
+              sizeInBytes: size,
+              s3Metadata: s3Meta,
+              isUploaded: true,
+            ),
+          );
+        } else if (asgn is String && asgn.isNotEmpty) {
+          existingAttachments.add(
+            LessonAttachmentItem(
+              name: asgn,
+              category: 'Assignment',
+              secureUrl: asgn,
+              sizeInBytes: 0,
+              isUploaded: true,
+            ),
+          );
         }
-        existingAttachments.add(
-          LessonAttachmentItem(
-            name: name,
-            category: 'Assignment',
-            sizeInBytes: 0,
-          ),
-        );
       }
     }
 

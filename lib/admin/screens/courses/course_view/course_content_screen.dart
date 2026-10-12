@@ -7,6 +7,7 @@ import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
 import 'package:homeopathy/models/video_part_model.dart';
 import '../widgets/pdf_preview_screen.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'add_lessons/add_lesson_dialog.dart';
 import 'widgets/unified_lesson_action_modal.dart';
 
@@ -2305,14 +2306,43 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             secondaryTextColor: secondaryTextColor,
             borderColor: borderColor,
             isPdf: false,
-            onAction: () {
-              final target = vpUrl.isNotEmpty ? vpUrl : lesson.mediaUrlOrPath;
-              VideoPlayerModal.show(
-                context,
-                videoUrl: target,
-                s3Key: (vp['s3Key'] ?? vp['key'])?.toString(),
-                title: vpTitle,
-              );
+            onAction: () async {
+              final resolvedKey = (videoModel.s3Key ??
+                      vp['s3Key'] ??
+                      vp['key'] ??
+                      vp['objectKey'] ??
+                      DocumentViewerUtils.extractS3VideoKey(
+                        lesson.mediaUrlOrPath,
+                      ) ??
+                      DocumentViewerUtils.extractS3VideoKey(
+                        lesson.fileOrLink,
+                      ))
+                  ?.toString()
+                  .trim();
+              final target = vpUrl.isNotEmpty
+                  ? vpUrl
+                  : (lesson.mediaUrlOrPath.isNotEmpty
+                      ? lesson.mediaUrlOrPath
+                      : (resolvedKey ?? ''));
+              final isMeeting = target.contains('meet.google.com') ||
+                  target.contains('tel.meet') ||
+                  target.contains('zoom.us') ||
+                  target.contains('teams.microsoft.com');
+              if (isMeeting) {
+                final uri = Uri.tryParse(target);
+                if (uri != null && await canLaunchUrl(uri)) {
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                  return;
+                }
+              }
+              if (context.mounted) {
+                VideoPlayerModal.show(
+                  context,
+                  videoUrl: target,
+                  s3Key: resolvedKey,
+                  title: vpTitle,
+                );
+              }
             },
           ),
         );
@@ -2735,84 +2765,91 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
         : isPdf || isAssignment
         ? Icons.download_rounded
         : Icons.play_arrow_rounded;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onAction,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: borderColor.withValues(alpha: 0.5)),
-      ),
-      child: Row(
-        children: [
-          Icon(rowIcon, size: 18, color: AppColors.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: primaryTextColor,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: borderColor.withValues(alpha: 0.5)),
+          ),
+          child: Row(
+            children: [
+              Icon(rowIcon, size: 18, color: AppColors.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: primaryTextColor,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      subtitle,
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: secondaryTextColor,
+                      ),
+                    ),
+                  ],
                 ),
-                Text(
-                  subtitle,
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    color: secondaryTextColor,
+              ),
+              if (onPreview != null) ...[
+                OutlinedButton.icon(
+                  onPressed: onPreview,
+                  icon: const Icon(Icons.visibility_outlined, size: 14),
+                  label: Text(
+                    'Preview',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    side: const BorderSide(color: Color(0xFFF59E0B)),
+                    foregroundColor: const Color(0xFFF59E0B),
                   ),
                 ),
+                const SizedBox(width: 6),
               ],
-            ),
-          ),
-          if (onPreview != null) ...[
-            OutlinedButton.icon(
-              onPressed: onPreview,
-              icon: const Icon(Icons.visibility_outlined, size: 14),
-              label: Text(
-                'Preview',
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
+              OutlinedButton.icon(
+                onPressed: onAction,
+                icon: Icon(actionIcon, size: 14),
+                label: Text(
+                  actionLabel,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  side: BorderSide(color: rowColor),
+                  foregroundColor: rowColor,
                 ),
               ),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                side: const BorderSide(color: Color(0xFFF59E0B)),
-                foregroundColor: const Color(0xFFF59E0B),
-              ),
-            ),
-            const SizedBox(width: 6),
-          ],
-          OutlinedButton.icon(
-            onPressed: onAction,
-            icon: Icon(actionIcon, size: 14),
-            label: Text(
-              actionLabel,
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              side: BorderSide(color: rowColor),
-              foregroundColor: rowColor,
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

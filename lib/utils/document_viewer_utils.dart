@@ -153,18 +153,29 @@ class DocumentViewerUtils {
   /// only the key; private media must be authorized by the backend before use.
   static String? extractS3VideoKey(String? reference) {
     final value = reference?.trim() ?? '';
-    if (value.startsWith('videos/')) return value;
+    if (value.isEmpty) return null;
+    if (value.startsWith('videos/') || value.startsWith('live_records/')) return value;
 
     final uri = Uri.tryParse(value);
-    if (uri == null) return null;
+    if (uri == null || !uri.hasScheme) {
+      if (!value.startsWith('http://') &&
+          !value.startsWith('https://') &&
+          !value.startsWith('/') &&
+          value.contains('/')) {
+        return value;
+      }
+      return null;
+    }
     final host = uri.host.toLowerCase();
     final isS3Host = host.endsWith('.amazonaws.com') &&
         (host.contains('.s3.') || host.startsWith('s3.'));
     if (!isS3Host) return null;
 
     final segments = uri.pathSegments;
-    final videoIndex = segments.indexOf('videos');
-    if (videoIndex < 0 || videoIndex > 1 || videoIndex == segments.length - 1) {
+    final videoIndex = segments.indexWhere(
+      (s) => s == 'videos' || s == 'live_records',
+    );
+    if (videoIndex < 0 || videoIndex == segments.length - 1) {
       return null;
     }
     return segments.skip(videoIndex).join('/');

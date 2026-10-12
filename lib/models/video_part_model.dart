@@ -186,73 +186,89 @@ class VideoPartModel {
   }
 
   factory VideoPartModel.fromJson(Map<String, dynamic> json) {
-    // 1. Title / Original Filename
-    String rawTitle = (json['title'] ??
-            json['name'] ??
-            json['fileName'] ??
-            json['filename'] ??
-            json['originalName'] ??
-            json['originalname'] ??
-            json['videoName'] ??
-            '')
-        .toString()
+    final Map<String, dynamic> effectiveJson = (json['_doc'] is Map)
+        ? (Map<String, dynamic>.from(json['_doc'] as Map)..addAll(json))
+        : json;
+
+    // 1. S3 Key & Storage Provider
+    final s3Key = (effectiveJson['s3Key'] ??
+            effectiveJson['key'] ??
+            effectiveJson['objectKey'] ??
+            (effectiveJson['s3Metadata'] is Map ? (effectiveJson['s3Metadata'] as Map)['s3Key'] : null))
+        ?.toString()
+        .trim();
+    final storageProvider = (effectiveJson['storageProvider'] ??
+            effectiveJson['storage_provider'] ??
+            (s3Key != null && s3Key.isNotEmpty ? 's3' : null))
+        ?.toString()
         .trim();
 
     // 2. Playback / Storage URL
-    final rawUrl = (json['url'] ??
-            json['secure_url'] ??
-            json['secureUrl'] ??
-            json['fileUrl'] ??
-            json['videoUrl'] ??
-            json['documentUrl'] ??
-            json['document_url'] ??
-            json['path'] ??
-            json['mediaUrlOrPath'] ??
+    final rawUrl = (effectiveJson['url'] ??
+            effectiveJson['secure_url'] ??
+            effectiveJson['secureUrl'] ??
+            effectiveJson['fileUrl'] ??
+            effectiveJson['videoUrl'] ??
+            effectiveJson['documentUrl'] ??
+            effectiveJson['document_url'] ??
+            effectiveJson['path'] ??
+            effectiveJson['mediaUrlOrPath'] ??
             '')
         .toString()
         .trim();
 
     final resolvedUrl = DocumentViewerUtils.resolveUrl(rawUrl);
 
+    // 3. Title / Original Filename
+    String rawTitle = (effectiveJson['title'] ??
+            effectiveJson['name'] ??
+            effectiveJson['fileName'] ??
+            effectiveJson['filename'] ??
+            effectiveJson['originalName'] ??
+            effectiveJson['originalname'] ??
+            effectiveJson['videoName'] ??
+            '')
+        .toString()
+        .trim();
+
     if (rawTitle.isEmpty) {
-      if (resolvedUrl.isNotEmpty && resolvedUrl.contains('/')) {
+      if (s3Key != null && s3Key.isNotEmpty && s3Key.contains('/')) {
+        final segment = s3Key.split('/').last.trim();
+        if (segment.isNotEmpty) rawTitle = segment;
+      } else if (resolvedUrl.isNotEmpty && resolvedUrl.contains('/')) {
         final segment = resolvedUrl.split('?').first.split('/').last.trim();
         if (segment.isNotEmpty) rawTitle = segment;
       }
       if (rawTitle.isEmpty) rawTitle = 'Video Part';
     }
 
-    // 3. S3 Key & Storage Provider
-    final s3Key = (json['s3Key'] ?? json['key'] ?? json['objectKey'])?.toString().trim();
-    final storageProvider = (json['storageProvider'] ?? json['storage_provider'])?.toString().trim();
-
     // 4. File Size (bytes)
-    final rawSize = json['size'] ??
-        json['fileSize'] ??
-        json['file_size'] ??
-        json['bytes'] ??
-        json['videoBytes'] ??
-        json['sizeInBytes'];
-    final rawSizeMb = json['fileSizeMb'] ?? json['sizeInMb'];
+    final rawSize = effectiveJson['size'] ??
+        effectiveJson['fileSize'] ??
+        effectiveJson['file_size'] ??
+        effectiveJson['bytes'] ??
+        effectiveJson['videoBytes'] ??
+        effectiveJson['sizeInBytes'];
+    final rawSizeMb = effectiveJson['fileSizeMb'] ?? effectiveJson['sizeInMb'];
     final parsedBytes = parseBytes(rawSize, rawSizeMb: rawSizeMb);
 
     // 5. Duration (seconds)
-    final rawDuration = json['duration'] ??
-        json['videoDuration'] ??
-        json['durationInSeconds'] ??
-        json['duration_in_seconds'] ??
-        json['durationSeconds'] ??
-        json['lengthInSeconds'];
+    final rawDuration = effectiveJson['duration'] ??
+        effectiveJson['videoDuration'] ??
+        effectiveJson['durationInSeconds'] ??
+        effectiveJson['duration_in_seconds'] ??
+        effectiveJson['durationSeconds'] ??
+        effectiveJson['lengthInSeconds'];
     final parsedDurationSec = parseDuration(rawDuration);
 
     // 6. Subtitle cleanup (discard '0', '0.0', '0 MB')
-    String? rawSubtitle = json['subtitle']?.toString().trim();
+    String? rawSubtitle = effectiveJson['subtitle']?.toString().trim();
     if (rawSubtitle == '0' || rawSubtitle == '0.0' || rawSubtitle == '0 MB' || rawSubtitle == '0.00 MB' || rawSubtitle?.isEmpty == true) {
       rawSubtitle = null;
     }
 
     // 7. Duration Text preservation
-    String? durText = json['durationText']?.toString().trim();
+    String? durText = effectiveJson['durationText']?.toString().trim();
     if (durText == null || durText.isEmpty || durText == '0') {
       if (rawDuration is String && (rawDuration.contains(':') || rawDuration.contains('min'))) {
         durText = rawDuration.trim();
@@ -260,19 +276,19 @@ class VideoPartModel {
     }
 
     return VideoPartModel(
-      id: (json['id'] ?? json['_id'] ?? '').toString(),
+      id: (effectiveJson['id'] ?? effectiveJson['_id'] ?? '').toString(),
       title: rawTitle,
-      url: resolvedUrl,
+      url: resolvedUrl.isNotEmpty ? resolvedUrl : (s3Key ?? ''),
       s3Key: (s3Key != null && s3Key.isNotEmpty) ? s3Key : null,
       storageProvider: (storageProvider != null && storageProvider.isNotEmpty) ? storageProvider : null,
       size: parsedBytes,
       durationInSeconds: parsedDurationSec,
       durationText: durText,
       subtitle: rawSubtitle,
-      category: json['category']?.toString().trim(),
-      contentType: (json['contentType'] ?? json['mimetype'] ?? json['mimeType'])?.toString().trim(),
-      resourceType: (json['resource_type'] ?? json['resourceType'] ?? 'video').toString(),
-      publicId: (json['public_id'] ?? json['publicId'] ?? '').toString(),
+      category: effectiveJson['category']?.toString().trim(),
+      contentType: (effectiveJson['contentType'] ?? effectiveJson['mimetype'] ?? effectiveJson['mimeType'])?.toString().trim(),
+      resourceType: (effectiveJson['resource_type'] ?? effectiveJson['resourceType'] ?? 'video').toString(),
+      publicId: (effectiveJson['public_id'] ?? effectiveJson['publicId'] ?? '').toString(),
     );
   }
 

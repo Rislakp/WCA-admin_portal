@@ -41,6 +41,19 @@ class ApiConstants {
   static String userRoleUpdate(String userId) =>
       '$baseUrl/v1/admin/users/$userId/role';
 
+  /// S3 Media and Upload Endpoints (routed via /api/s3-upload)
+  static String get s3MediaAccessUrl => '$_apiBaseUrl/s3-upload/media/access-url';
+  static String get s3Presign => '$_apiBaseUrl/s3-upload/objects/presign';
+  static String get s3Complete => '$_apiBaseUrl/s3-upload/objects/complete';
+  static String get s3MultipartInitiate =>
+      '$_apiBaseUrl/s3-upload/multipart/initiate';
+  static String get s3MultipartPartUrl =>
+      '$_apiBaseUrl/s3-upload/multipart/part-url';
+  static String get s3MultipartComplete =>
+      '$_apiBaseUrl/s3-upload/multipart/complete';
+  static String get s3MultipartAbort =>
+      '$_apiBaseUrl/s3-upload/multipart/abort';
+
   /// Feature Endpoints
   static String get uploadVideoSignature => '$baseUrl/upload/video/signature';
   static String get courses => '$baseUrl/courses';

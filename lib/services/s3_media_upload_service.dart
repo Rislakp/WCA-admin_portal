@@ -73,14 +73,14 @@ class S3MediaUploadService {
     };
     final headers = await _headers();
     final mediaType = resourceType == 'image' ? 'image' : 'pdf';
-    final presign = _map((await _dio.post('${ApiConstants.baseUrl}/s3-upload/objects/presign', data: {'mediaType': mediaType, 'fileName': name, 'contentType': contentType, 'fileSize': file.size}, options: Options(headers: headers))).data);
+    final presign = _map((await _dio.post(ApiConstants.s3Presign, data: {'mediaType': mediaType, 'fileName': name, 'contentType': contentType, 'fileSize': file.size}, options: Options(headers: headers))).data);
     final putUrl = _first(presign, ['uploadUrl', 'presignedUrl', 'presigned_url', 'url']);
     final key = _first(presign, ['s3Key', 'key', 'objectKey']);
     if (putUrl.isEmpty || key.isEmpty) throw Exception('The S3 presign response did not include an upload URL and object key.');
     try {
       final source = await _objectStream(file);
       await _dio.put(putUrl, data: source.stream, options: Options(headers: {'Content-Type': contentType, 'Content-Length': source.length}, responseType: ResponseType.plain), onSendProgress: (sent, total) { if (total > 0) onProgress?.call(sent / total); }, cancelToken: cancelToken);
-      final complete = _map((await _dio.post('${ApiConstants.baseUrl}/s3-upload/objects/complete', data: {'mediaType': mediaType, 'key': key, 'fileName': name, 'contentType': contentType, 'fileSize': file.size}, options: Options(headers: headers), cancelToken: cancelToken)).data);
+      final complete = _map((await _dio.post(ApiConstants.s3Complete, data: {'mediaType': mediaType, 'key': key, 'fileName': name, 'contentType': contentType, 'fileSize': file.size}, options: Options(headers: headers), cancelToken: cancelToken)).data);
       return _mediaResult(complete, key, name, resourceType, contentType, file.size);
     } catch (error) { throw Exception('S3 object upload or completion failed: $error'); }
   }
@@ -93,7 +93,7 @@ class S3MediaUploadService {
     final headers = await _headers();
     String? uploadId; String? key;
     try {
-      final init = _map((await _dio.post('${ApiConstants.baseUrl}/s3-upload/multipart/initiate', data: {'fileName': name, 'contentType': contentType, 'fileSize': file.size}, options: Options(headers: headers), cancelToken: cancelToken)).data);
+      final init = _map((await _dio.post(ApiConstants.s3MultipartInitiate, data: {'fileName': name, 'contentType': contentType, 'fileSize': file.size}, options: Options(headers: headers), cancelToken: cancelToken)).data);
       uploadId = _first(init, ['uploadId', 'upload_id', 'multipartUploadId']);
       key = _first(init, ['s3Key', 'key', 'objectKey']);
       if (uploadId.isEmpty || key.isEmpty) throw Exception('The multipart API did not return an upload ID and S3 key.');
@@ -106,7 +106,7 @@ class S3MediaUploadService {
         final start = (partNo - 1) * _partSize;
         final end = (start + _partSize < file.size) ? start + _partSize : file.size;
         final bytes = await reader.read(end - start);
-        final grant = _map((await _dio.post('${ApiConstants.baseUrl}/s3-upload/multipart/part-url', data: {'uploadId': uploadId, 'key': key, 'partNumber': partNo}, options: Options(headers: headers), cancelToken: cancelToken)).data);
+        final grant = _map((await _dio.post(ApiConstants.s3MultipartPartUrl, data: {'uploadId': uploadId, 'key': key, 'partNumber': partNo}, options: Options(headers: headers), cancelToken: cancelToken)).data);
         final partUrl = _first(grant, ['uploadUrl', 'presignedUrl', 'presigned_url', 'url']);
         if (partUrl.isEmpty) throw Exception('No presigned URL was returned for video part $partNo.');
         final response = await _dio.put(partUrl, data: Stream<List<int>>.value(bytes), options: Options(headers: {'Content-Length': bytes.length, 'Content-Type': 'application/octet-stream'}, responseType: ResponseType.plain), cancelToken: cancelToken);
@@ -116,11 +116,11 @@ class S3MediaUploadService {
         parts.add({'partNumber': partNo, 'etag': etag});
         onProgress?.call(sentTotal / file.size);
       }
-      final done = _map((await _dio.post('${ApiConstants.baseUrl}/s3-upload/multipart/complete', data: {'uploadId': uploadId, 'key': key, 'parts': parts}, options: Options(headers: headers), cancelToken: cancelToken)).data);
+      final done = _map((await _dio.post(ApiConstants.s3MultipartComplete, data: {'uploadId': uploadId, 'key': key, 'parts': parts}, options: Options(headers: headers), cancelToken: cancelToken)).data);
       return _mediaResult(done, key, name, 'video', contentType, file.size);
     } catch (_) {
       if (uploadId != null && key != null) {
-        try { await _dio.post('${ApiConstants.baseUrl}/s3-upload/multipart/abort', data: {'uploadId': uploadId, 'key': key}, options: Options(headers: headers)); } catch (_) {}
+        try { await _dio.post(ApiConstants.s3MultipartAbort, data: {'uploadId': uploadId, 'key': key}, options: Options(headers: headers)); } catch (_) {}
       }
       rethrow;
     }

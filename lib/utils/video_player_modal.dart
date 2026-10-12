@@ -12,12 +12,14 @@ import 'media_duration_formatter.dart';
 class VideoPlayerModal extends StatefulWidget {
   final String videoUrl;
   final String? s3Key;
+  final String? courseId;
   final String title;
 
   const VideoPlayerModal({
     super.key,
     required this.videoUrl,
     this.s3Key,
+    this.courseId,
     required this.title,
   });
 
@@ -25,6 +27,7 @@ class VideoPlayerModal extends StatefulWidget {
     BuildContext context, {
     required String videoUrl,
     String? s3Key,
+    String? courseId,
     required String title,
   }) {
     return showDialog(
@@ -33,6 +36,7 @@ class VideoPlayerModal extends StatefulWidget {
       builder: (context) => VideoPlayerModal(
         videoUrl: videoUrl,
         s3Key: s3Key,
+        courseId: courseId,
         title: title,
       ),
     );
@@ -61,7 +65,10 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
     try {
       final s3Key = _s3KeyForPlayback();
       if (s3Key != null) {
-        _resolvedUrl = await CourseApiService().getS3MediaAccessUrl(s3Key);
+        _resolvedUrl = await CourseApiService().getS3MediaAccessUrl(
+          s3Key,
+          courseId: widget.courseId,
+        );
       } else {
         _resolvedUrl = normalizeAndResolveUrl(widget.videoUrl);
       }
@@ -97,39 +104,41 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
   String? _s3KeyForPlayback() {
     final explicitKey = widget.s3Key?.trim() ?? '';
     if (explicitKey.isNotEmpty) {
-      return DocumentViewerUtils.extractS3VideoKey(explicitKey);
+      return DocumentViewerUtils.extractS3VideoKey(explicitKey) ?? explicitKey;
     }
-    final uri = Uri.tryParse(widget.videoUrl.trim());
-    if (uri == null || !uri.hasAuthority) return null;
     return DocumentViewerUtils.extractS3VideoKey(widget.videoUrl);
   }
 
   // --- External open / download -------------------------------------------
 
   Future<void> _openInBrowser() async {
-    if (_resolvedUrl.isEmpty) return;
+    final targetUrl =
+        _resolvedUrl.isNotEmpty ? _resolvedUrl : widget.videoUrl.trim();
+    if (targetUrl.isEmpty) return;
     if (kIsWeb) {
       try {
-        html.window.open(_resolvedUrl, '_blank');
+        html.window.open(targetUrl, '_blank');
         return;
       } catch (_) {}
     }
-    final uri = Uri.tryParse(_resolvedUrl);
+    final uri = Uri.tryParse(targetUrl);
     if (uri != null && await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 
   Future<void> _downloadVideo() async {
-    if (_resolvedUrl.isEmpty) return;
-    final fileName = _resolvedUrl.split('/').last.split('?').first;
+    final targetUrl =
+        _resolvedUrl.isNotEmpty ? _resolvedUrl : widget.videoUrl.trim();
+    if (targetUrl.isEmpty) return;
+    final fileName = targetUrl.split('/').last.split('?').first;
     final resolvedFileName =
         fileName.isNotEmpty ? fileName : '${widget.title}.mp4';
     // Use the centralised download utility which handles blob download,
     // fl_attachment Cloudinary URLs, CORS fallback, and snackbar feedback.
     await DocumentViewerUtils.downloadFile(
       context,
-      _resolvedUrl,
+      targetUrl,
       fileName: resolvedFileName,
       title: widget.title,
     );
