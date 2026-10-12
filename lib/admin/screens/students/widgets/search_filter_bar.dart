@@ -36,7 +36,11 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
     final provider = context.read<StudentProvider>();
 
     _searchController = TextEditingController(text: provider.searchQuery);
-    provider.loadCourseOptions();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<StudentProvider>().loadCourseOptions();
+      }
+    });
   }
 
   @override
@@ -92,7 +96,13 @@ class _SearchFilterBarState extends State<SearchFilterBar> {
               _buildSearchField(provider),
 
               const SizedBox(height: 12),
-              _buildCourseDropdown(provider),
+              Row(
+                children: [
+                  Expanded(child: _buildCourseDropdown(provider)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _buildStatusDropdown(provider)),
+                ],
+              ),
 
               const SizedBox(height: 12),
 

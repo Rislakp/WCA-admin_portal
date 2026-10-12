@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homeopathy/admin/screens/students/model/student_model.dart';
 import 'package:homeopathy/admin/screens/students/provider/student_provider.dart';
@@ -18,7 +17,6 @@ void main() {
         'is_approved': true,
         'account_status': 'Approved',
       };
-
       final student = StudentModel.fromJson(json);
       expect(student.id, 'st_123');
       expect(student.name, 'Test Student');

@@ -6,8 +6,10 @@ class ExamSummaryModel {
   final String testType;
   final String status;
   final String? courseId;
+  final List<String> courseIds;
   final String? courseName;
   final String? moduleId;
+  final List<String> moduleIds;
   final String? moduleName;
   final double marksPerQuestion;
   final int durationMinutes;
@@ -23,8 +25,10 @@ class ExamSummaryModel {
     this.testType = 'grand_mock',
     this.status = 'Published',
     this.courseId,
+    this.courseIds = const [],
     this.courseName,
     this.moduleId,
+    this.moduleIds = const [],
     this.moduleName,
     required this.marksPerQuestion,
     required this.durationMinutes,
@@ -40,6 +44,7 @@ class ExamSummaryModel {
     final clean = testType.toLowerCase().trim().replaceAll('-', '_').replaceAll(' ', '_');
     return clean == 'course_test' ||
         clean == 'course' ||
+        courseIds.isNotEmpty ||
         (courseId != null && courseId!.trim().isNotEmpty);
   }
 
@@ -48,30 +53,131 @@ class ExamSummaryModel {
     final rawType = (json['testType'] ?? json['type'] ?? '').toString();
     final cleanType = rawType.toLowerCase().trim().replaceAll('-', '_').replaceAll(' ', '_');
 
-    // Parse course safely if it's a string, Map (populated), or missing
-    String? extractedCourseId = json['courseId']?.toString();
+    final List<dynamic> courseIdCandidates = [
+      json['courseIds'],
+      json['courses'],
+      json['registeredCourseIds'],
+      json['registered_course_ids'],
+      json['enrolled_courses'],
+      json['enrolledCourses'],
+      json['courseId'],
+      json['course'],
+    ];
+
+    final Set<String> parsedCourseIds = {};
     String? extractedCourseName = json['courseName']?.toString();
-    final rawCourse = json['course'];
-    if (rawCourse is Map) {
-      extractedCourseId ??= rawCourse['_id']?.toString() ?? rawCourse['id']?.toString();
-      extractedCourseName ??= rawCourse['name']?.toString() ?? rawCourse['title']?.toString();
-    } else if (rawCourse is String && rawCourse.isNotEmpty) {
-      extractedCourseId ??= rawCourse;
+
+    for (final candidate in courseIdCandidates) {
+      if (candidate is List) {
+        for (final item in candidate) {
+          if (item is Map) {
+            final id = (item['_id'] ??
+                    item['id'] ??
+                    item['courseId'] ??
+                    item['course_id'])
+                ?.toString()
+                .trim();
+            if (id != null && id.isNotEmpty) {
+              parsedCourseIds.add(id);
+            }
+            extractedCourseName ??=
+                (item['title'] ?? item['name'] ?? item['courseTitle'])
+                    ?.toString();
+          } else if (item != null) {
+            final id = item.toString().trim();
+            if (id.isNotEmpty) {
+              parsedCourseIds.add(id);
+            }
+          }
+        }
+      } else if (candidate is Map) {
+        final id = (candidate['_id'] ??
+                candidate['id'] ??
+                candidate['courseId'] ??
+                candidate['course_id'])
+            ?.toString()
+            .trim();
+        if (id != null && id.isNotEmpty) {
+          parsedCourseIds.add(id);
+        }
+        extractedCourseName ??=
+            (candidate['title'] ??
+                    candidate['name'] ??
+                    candidate['courseTitle'])
+                ?.toString();
+      } else if (candidate != null) {
+        final id = candidate.toString().trim();
+        if (id.isNotEmpty) {
+          parsedCourseIds.add(id);
+        }
+      }
     }
 
-    // Parse module safely if it's a string, Map (populated), or missing
-    String? extractedModuleId = json['moduleId']?.toString();
+    final String? extractedCourseId =
+        parsedCourseIds.isNotEmpty ? parsedCourseIds.first : null;
+
+    final List<dynamic> moduleIdCandidates = [
+      json['moduleIds'],
+      json['modules'],
+      json['moduleId'],
+      json['module'],
+    ];
+
+    final Set<String> parsedModuleIds = {};
     String? extractedModuleName = json['moduleName']?.toString();
-    final rawModule = json['module'];
-    if (rawModule is Map) {
-      extractedModuleId ??= rawModule['_id']?.toString() ?? rawModule['id']?.toString();
-      extractedModuleName ??= rawModule['name']?.toString() ?? rawModule['title']?.toString();
-    } else if (rawModule is String && rawModule.isNotEmpty) {
-      extractedModuleId ??= rawModule;
+
+    for (final candidate in moduleIdCandidates) {
+      if (candidate is List) {
+        for (final item in candidate) {
+          if (item is Map) {
+            final id = (item['_id'] ??
+                    item['id'] ??
+                    item['moduleId'] ??
+                    item['module_id'])
+                ?.toString()
+                .trim();
+            if (id != null && id.isNotEmpty) {
+              parsedModuleIds.add(id);
+            }
+            extractedModuleName ??=
+                (item['title'] ?? item['name'] ?? item['moduleTitle'])
+                    ?.toString();
+          } else if (item != null) {
+            final id = item.toString().trim();
+            if (id.isNotEmpty) {
+              parsedModuleIds.add(id);
+            }
+          }
+        }
+      } else if (candidate is Map) {
+        final id = (candidate['_id'] ??
+                candidate['id'] ??
+                candidate['moduleId'] ??
+                candidate['module_id'])
+            ?.toString()
+            .trim();
+        if (id != null && id.isNotEmpty) {
+          parsedModuleIds.add(id);
+        }
+        extractedModuleName ??=
+            (candidate['title'] ??
+                    candidate['name'] ??
+                    candidate['moduleTitle'])
+                ?.toString();
+      } else if (candidate != null) {
+        final id = candidate.toString().trim();
+        if (id.isNotEmpty) {
+          parsedModuleIds.add(id);
+        }
+      }
     }
+
+    final String? extractedModuleId =
+        parsedModuleIds.isNotEmpty ? parsedModuleIds.first : null;
 
     final isCourse = cleanType == 'course_test' ||
         cleanType == 'course' ||
+        parsedCourseIds.isNotEmpty ||
         (extractedCourseId != null && extractedCourseId.trim().isNotEmpty);
 
     final normalizedType = isCourse ? 'course_test' : 'grand_mock';
@@ -82,8 +188,10 @@ class ExamSummaryModel {
       testType: normalizedType,
       status: (json['status'] ?? 'Published').toString(),
       courseId: extractedCourseId,
+      courseIds: parsedCourseIds.toList(),
       courseName: extractedCourseName,
       moduleId: extractedModuleId,
+      moduleIds: parsedModuleIds.toList(),
       moduleName: extractedModuleName,
       marksPerQuestion: (json['marksPerQuestion'] as num?)?.toDouble() ?? 0.0,
       durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 0,
@@ -107,8 +215,12 @@ class ExamSummaryModel {
       'testType': testType,
       'status': status,
       if (courseId != null) 'courseId': courseId,
+      if (courseIds.isNotEmpty) 'courseIds': courseIds,
+      if (courseIds.isNotEmpty) 'courses': courseIds,
       if (courseName != null) 'courseName': courseName,
       if (moduleId != null) 'moduleId': moduleId,
+      if (moduleIds.isNotEmpty) 'moduleIds': moduleIds,
+      if (moduleIds.isNotEmpty) 'modules': moduleIds,
       if (moduleName != null) 'moduleName': moduleName,
       'marksPerQuestion': marksPerQuestion,
       'durationMinutes': durationMinutes,
@@ -122,6 +234,6 @@ class ExamSummaryModel {
 
   @override
   String toString() {
-    return 'ExamSummaryModel(id: $id, title: $title, testType: $testType, courseId: $courseId, courseName: $courseName, moduleId: $moduleId, moduleName: $moduleName, marksPerQuestion: $marksPerQuestion, durationMinutes: $durationMinutes, totalQuestions: $totalQuestions, studentsAttended: $studentsAttended, createdAt: $createdAt, updatedAt: $updatedAt, v: $v)';
+    return 'ExamSummaryModel(id: $id, title: $title, testType: $testType, courseId: $courseId, courseIds: $courseIds, courseName: $courseName, moduleId: $moduleId, moduleIds: $moduleIds, moduleName: $moduleName, marksPerQuestion: $marksPerQuestion, durationMinutes: $durationMinutes, totalQuestions: $totalQuestions, studentsAttended: $studentsAttended, createdAt: $createdAt, updatedAt: $updatedAt, v: $v)';
   }
 }

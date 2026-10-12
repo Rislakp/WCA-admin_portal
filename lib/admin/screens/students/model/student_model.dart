@@ -389,12 +389,16 @@ class StudentModel {
 
   /// Get subscription/account status (backward-compatible)
   String get status {
-    if (isApproved || accountStatus.toLowerCase() == 'approved')
+    if (isApproved || accountStatus.toLowerCase() == 'approved') {
       return 'Approved';
-    if (subscriptionDetails.status.isNotEmpty)
+    }
+    if (subscriptionDetails.status.isNotEmpty) {
       return subscriptionDetails.status;
+    }
     final explicit = _explicitStatus;
-    if (explicit != null && explicit.isNotEmpty) return explicit;
+    if (explicit != null && explicit.isNotEmpty) {
+      return explicit;
+    }
     return accountStatus.isNotEmpty ? accountStatus : 'Active';
   }
 
@@ -480,52 +484,57 @@ class StudentModel {
     }
 
     // Course IDs parsing
-    List<String> parsedCourseIds = [];
-    final canonicalCourseIds = json['courseIds'];
-    final registeredCourseIds = json['registeredCourseIds'];
-    final rawCourseIds = canonicalCourseIds is List && canonicalCourseIds.isNotEmpty
-        ? canonicalCourseIds
-        : registeredCourseIds is List && registeredCourseIds.isNotEmpty
-        ? registeredCourseIds
-        : const <dynamic>[];
-    if (rawCourseIds.isNotEmpty) {
-      parsedCourseIds = rawCourseIds
-          .map((e) => e is Map ? (e['courseId'] ?? e['id'] ?? e['_id'] ?? '').toString().trim() : e.toString().trim())
-          .where((id) => id.isNotEmpty)
-          .toSet()
-          .toList();
-    }
-    final enrolledCourses = json['enrolled_courses'];
-    if (enrolledCourses is List) {
-      for (final enrolledCourse in enrolledCourses) {
-        final courseId = enrolledCourse is Map
-            ? (enrolledCourse['id'] ?? enrolledCourse['_id'] ?? '')
+    final Set<String> extractedCourseIds = {};
+
+    void extractFromList(dynamic list) {
+      if (list is List) {
+        for (final item in list) {
+          if (item == null) continue;
+          if (item is Map) {
+            final id = (item['courseId'] ??
+                    item['id'] ??
+                    item['_id'] ??
+                    item['course_id'] ??
+                    '')
                 .toString()
-                .trim()
-            : '';
-        if (courseId.isNotEmpty && !parsedCourseIds.contains(courseId)) {
-          parsedCourseIds.add(courseId);
+                .trim();
+            if (id.isNotEmpty) extractedCourseIds.add(id);
+          } else {
+            final id = item.toString().trim();
+            if (id.isNotEmpty) extractedCourseIds.add(id);
+          }
         }
       }
     }
-    if (parsedCourseIds.isEmpty) {
+
+    extractFromList(json['courseIds']);
+    extractFromList(json['registeredCourseIds']);
+    extractFromList(json['registered_course_ids']);
+    extractFromList(json['courses']);
+    extractFromList(json['enrolled_courses']);
+    extractFromList(json['enrolledCourses']);
+
+    if (extractedCourseIds.isEmpty) {
       final legacyIds = [
         json['courseId'],
         json['registeredCourseId'],
         json['courseRef'],
         json['course_id'],
         json['registered_course_id'],
-        if (json['course'] is Map) json['course']['id'] ?? json['course']['_id'],
-        if (json['enrolled_course'] is Map) json['enrolled_course']['id'] ?? json['enrolled_course']['_id'],
-        if (json['enrolledCourse'] is Map) json['enrolledCourse']['id'] ?? json['enrolledCourse']['_id'],
+        if (json['course'] is Map)
+          json['course']['id'] ?? json['course']['_id'],
+        if (json['enrolled_course'] is Map)
+          json['enrolled_course']['id'] ?? json['enrolled_course']['_id'],
+        if (json['enrolledCourse'] is Map)
+          json['enrolledCourse']['id'] ?? json['enrolledCourse']['_id'],
       ];
       for (final legacyId in legacyIds) {
         if (legacyId != null && legacyId.toString().trim().isNotEmpty) {
-          parsedCourseIds.add(legacyId.toString().trim());
+          extractedCourseIds.add(legacyId.toString().trim());
         }
       }
-      parsedCourseIds = parsedCourseIds.toSet().toList();
     }
+    final List<String> parsedCourseIds = extractedCourseIds.toList();
 
     final bool parsedIsApproved =
         json['is_approved'] == true ||

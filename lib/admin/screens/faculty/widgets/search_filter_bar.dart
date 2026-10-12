@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../admin/theme/admin_colors.dart';
-import '../../../../responsive/extensions.dart';
 import '../provider/faculty_provider.dart';
 
 class FacultySearchFilterBar extends StatefulWidget {

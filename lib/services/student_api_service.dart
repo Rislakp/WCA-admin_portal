@@ -251,6 +251,12 @@ class StudentApiService {
       'contactNumber': contactNumber.trim(),
       'course': course.trim(),
       'courseIds': selectedCourseIds,
+      'registeredCourseIds': selectedCourseIds,
+      'courses': selectedCourseIds,
+      if (selectedCourseIds.isNotEmpty)
+        'registeredCourseId': selectedCourseIds.first,
+      if (selectedCourseIds.isNotEmpty)
+        'courseId': selectedCourseIds.first,
       'qualification': qualification.trim(),
       'dateOfBirth': dateOfBirth.trim(),
     });
@@ -264,20 +270,37 @@ class StudentApiService {
         final dynamic studentJson = rawStudent is Map && rawStudent['student'] is Map
             ? rawStudent['student']
             : rawStudent;
+        StudentModel createdStudent;
         if (studentJson is Map<String, dynamic>) {
-          return StudentModel.fromJson(studentJson);
+          createdStudent = StudentModel.fromJson(studentJson);
+        } else {
+          createdStudent = StudentModel(
+            id: responseData['studentId']?.toString() ??
+                responseData['id']?.toString() ??
+                DateTime.now().millisecondsSinceEpoch.toString(),
+            name: name.trim(),
+            email: email.trim(),
+            phone: contactNumber.trim(),
+            dateOfBirth: dateOfBirth.trim(),
+            qualification: qualification.trim(),
+            course: course.trim(),
+            courseIds: selectedCourseIds,
+          );
         }
-        return StudentModel(
-          id: responseData['studentId']?.toString() ??
-              DateTime.now().millisecondsSinceEpoch.toString(),
-          name: name.trim(),
-          email: email.trim(),
-          phone: contactNumber.trim(),
-          dateOfBirth: dateOfBirth.trim(),
-          qualification: qualification.trim(),
-          course: course.trim(),
-          courseIds: selectedCourseIds,
-        );
+
+        // Ensure all selected courses are persisted on the backend record
+        if (selectedCourseIds.isNotEmpty && createdStudent.id.isNotEmpty) {
+          try {
+            final syncedStudent = await updateStudent(
+              createdStudent.copyWith(courseIds: selectedCourseIds),
+            );
+            return syncedStudent;
+          } catch (updateErr) {
+            debugPrint('[StudentApiService] Post-create course sync notice: $updateErr');
+          }
+        }
+
+        return createdStudent;
       } else if (response.statusCode == 401) {
         await _handleUnauthorized(response);
       } else if (selectedCourseIds.length > 1) {
@@ -321,8 +344,14 @@ class StudentApiService {
     required String contactNumber,
     required String qualification,
     required String course,
+    List<String>? courseIds,
   }) async {
     final url = Uri.parse(ApiConstants.register);
+    final selectedCourseIds = (courseIds ?? [if (course.trim().isNotEmpty) course.trim()])
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
 
     final body = json.encode({
       'name': name.trim(),
@@ -332,6 +361,13 @@ class StudentApiService {
       'contactNumber': contactNumber.trim(),
       'qualification': qualification.trim(),
       'course': course.trim(),
+      'courseIds': selectedCourseIds,
+      'registeredCourseIds': selectedCourseIds,
+      'courses': selectedCourseIds,
+      if (selectedCourseIds.isNotEmpty)
+        'registeredCourseId': selectedCourseIds.first,
+      if (selectedCourseIds.isNotEmpty)
+        'courseId': selectedCourseIds.first,
     });
 
     debugPrint('API URL (POST Register Student): $url');
@@ -366,21 +402,38 @@ class StudentApiService {
             responseData['data']?['user'] ??
             responseData['data'];
 
+        StudentModel registeredStudent;
         if (studentJson is Map<String, dynamic>) {
-          return StudentModel.fromJson(studentJson);
+          registeredStudent = StudentModel.fromJson(studentJson);
+        } else {
+          registeredStudent = StudentModel(
+            id:
+                responseData['studentId']?.toString() ??
+                responseData['data']?['studentId']?.toString() ??
+                DateTime.now().millisecondsSinceEpoch.toString(),
+            name: name.trim(),
+            email: email.trim(),
+            phone: contactNumber.trim(),
+            dateOfBirth: dateOfBirth.trim(),
+            qualification: qualification.trim(),
+            course: course.trim(),
+            courseIds: selectedCourseIds,
+          );
         }
 
-        return StudentModel(
-          id:
-              responseData['studentId']?.toString() ??
-              responseData['data']?['studentId']?.toString() ??
-              DateTime.now().millisecondsSinceEpoch.toString(),
-          name: name.trim(),
-          email: email.trim(),
-          phone: contactNumber.trim(),
-          dateOfBirth: dateOfBirth.trim(),
-          qualification: qualification.trim(),
-        );
+        // Ensure all selected courses are persisted on the backend record
+        if (selectedCourseIds.isNotEmpty && registeredStudent.id.isNotEmpty) {
+          try {
+            final syncedStudent = await updateStudent(
+              registeredStudent.copyWith(courseIds: selectedCourseIds),
+            );
+            return syncedStudent;
+          } catch (updateErr) {
+            debugPrint('[StudentApiService] Post-register course sync notice: $updateErr');
+          }
+        }
+
+        return registeredStudent;
       } else {
         String errorMessage;
         if (responseData['errors'] is List &&
@@ -469,6 +522,12 @@ class StudentApiService {
         'contactNumber': student.phone,
         'course': student.course,
         'courseIds': selectedCourseIds,
+        'registeredCourseIds': selectedCourseIds,
+        'courses': selectedCourseIds,
+        if (selectedCourseIds.isNotEmpty)
+          'registeredCourseId': selectedCourseIds.first,
+        if (selectedCourseIds.isNotEmpty)
+          'courseId': selectedCourseIds.first,
         'subscription': student.subscription,
         'status': student.status,
         if (student.qualification != null)

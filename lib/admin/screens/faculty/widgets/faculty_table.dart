@@ -5,7 +5,6 @@ import '../../../../responsive/extensions.dart';
 import '../model/faculty_model.dart';
 import '../utils/faculty_trace.dart';
 import 'faculty_row.dart';
-import 'faculty_mobile_card.dart';
 
 class AppScrollBehavior extends MaterialScrollBehavior {
   const AppScrollBehavior();
@@ -58,31 +57,7 @@ class _FacultyTableState extends State<FacultyTable> {
       return _buildEmptyState(context);
     }
 
-    final bool isMobile = context.isMobile;
 
-    if (isMobile) {
-      return ListView.builder(
-        itemCount: widget.facultyList.length,
-        itemBuilder: (context, index) {
-          final item = widget.facultyList[index];
-          return FacultyMobileCard(
-            faculty: item,
-            onView: () => widget.onView(item),
-            onEdit: () {
-              traceFacultyObject(
-                '[FACULTY TRACE 002] TABLE EDIT CALLBACK',
-                item,
-              );
-              widget.onEdit(item);
-            },
-            onDelete: () => widget.onDelete(item),
-            onStatusTap: widget.onStatusTap != null
-                ? () => widget.onStatusTap!(item)
-                : null,
-          );
-        },
-      );
-    }
 
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;

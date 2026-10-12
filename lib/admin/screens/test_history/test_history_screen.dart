@@ -877,25 +877,34 @@ class _AcademicTestCard extends StatelessWidget {
         metadataRow,
       ],
     );
-    final actionColumn = SizedBox(
-      width: 200,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.end,
-            children: [viewButton, editButton],
-          ),
-          const SizedBox(height: 8),
-          Align(alignment: Alignment.centerRight, child: deleteButton),
-          const SizedBox(height: 8),
-          resultButton,
-        ],
-      ),
-    );
+    Widget buildActionButtons(bool isMobile) {
+      if (isMobile) {
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [viewButton, editButton, resultButton, deleteButton],
+        );
+      }
+      return SizedBox(
+        width: 200,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.end,
+              children: [viewButton, editButton],
+            ),
+            const SizedBox(height: 8),
+            Align(alignment: Alignment.centerRight, child: deleteButton),
+            const SizedBox(height: 8),
+            resultButton,
+          ],
+        ),
+      );
+    }
 
     return Card(
       elevation: 0,
@@ -908,14 +917,15 @@ class _AcademicTestCard extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            if (constraints.maxWidth < 620) {
+            final isNarrow = constraints.maxWidth < 620;
+            if (isNarrow) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   detailsColumn,
-                  const SizedBox(height: 12),
-                  actionColumn,
+                  const SizedBox(height: 14),
+                  buildActionButtons(true),
                 ],
               );
             }
@@ -924,7 +934,7 @@ class _AcademicTestCard extends StatelessWidget {
               children: [
                 Expanded(child: detailsColumn),
                 const SizedBox(width: 20),
-                actionColumn,
+                buildActionButtons(false),
               ],
             );
           },

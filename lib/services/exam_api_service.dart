@@ -310,9 +310,12 @@ class ExamApiService {
 
     if (normalizedTestType == 'course_test' && selectedCourseIds.isNotEmpty) {
       payloadMap['courseIds'] = selectedCourseIds;
+      payloadMap['courses'] = selectedCourseIds;
+      payloadMap['registeredCourseIds'] = selectedCourseIds;
       payloadMap['courseId'] = selectedCourseIds.first;
       payloadMap['course'] = selectedCourseIds.first;
       payloadMap['moduleIds'] = selectedModuleIds;
+      payloadMap['modules'] = selectedModuleIds;
       // Preserve compatibility with older clients and readers.
       payloadMap['moduleId'] = selectedModuleIds.isEmpty
           ? null

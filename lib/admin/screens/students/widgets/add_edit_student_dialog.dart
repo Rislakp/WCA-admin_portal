@@ -205,9 +205,10 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
       // Determine legacy course name
       String legacyCourseName = '';
       if (_selectedCourseIds.isNotEmpty && _courseOptions.isNotEmpty) {
-        final firstCourse = _courseOptions.firstWhere(
-            (c) => c.id == _selectedCourseIds.first, orElse: () => null);
-        if (firstCourse != null) legacyCourseName = firstCourse.title;
+        final matches = _courseOptions.where((c) => c.id == _selectedCourseIds.first);
+        if (matches.isNotEmpty) {
+          legacyCourseName = matches.first.title;
+        }
       }
 
       final updatedStudent = StudentModel(
@@ -239,9 +240,10 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
       // Determine legacy course name
       String legacyCourseName = '';
       if (_selectedCourseIds.isNotEmpty && _courseOptions.isNotEmpty) {
-        final firstCourse = _courseOptions.firstWhere(
-            (c) => c.id == _selectedCourseIds.first, orElse: () => null);
-        if (firstCourse != null) legacyCourseName = firstCourse.title;
+        final matches = _courseOptions.where((c) => c.id == _selectedCourseIds.first);
+        if (matches.isNotEmpty) {
+          legacyCourseName = matches.first.title;
+        }
       }
 
       final newStudent = await provider.registerStudentViaApi(
@@ -289,7 +291,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.08),
+              color: Colors.black.withValues(alpha: 0.08),
               blurRadius: 20,
               offset: const Offset(0, 10),
             ),
@@ -553,7 +555,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
                                             }
                                           });
                                         },
-                                  selectedColor: AppColors.primary.withOpacity(0.2),
+                                  selectedColor: AppColors.primary.withValues(alpha: 0.2),
                                   checkmarkColor: AppColors.primary,
                                 );
                               }).toList(),
@@ -638,7 +640,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
                           47,
                           16,
                           185,
-                        ).withOpacity(0.6),
+                        ).withValues(alpha: 0.6),
                       ),
                       child: _isLoading
                           ? const SizedBox(
@@ -790,7 +792,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
         _fieldLabel('Subscription'),
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
-          value: _selectedSubscription,
+          initialValue: _selectedSubscription,
           decoration: _inputDecoration(
             'Select type',
             Icons.card_membership_outlined,
@@ -817,7 +819,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
         _fieldLabel('Status'),
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
-          value: _selectedStatus,
+          initialValue: _selectedStatus,
           decoration: _inputDecoration(
             'Select status',
             Icons.toggle_on_outlined,
@@ -865,7 +867,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
       ),
       disabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: const Color(0xFFE5E7EB).withOpacity(0.5)),
+        borderSide: BorderSide(color: const Color(0xFFE5E7EB).withValues(alpha: 0.5)),
       ),
     );
   }

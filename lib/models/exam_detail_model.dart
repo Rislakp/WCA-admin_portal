@@ -165,82 +165,112 @@ class ExamDetailModel {
     final String rawTestType =
         json['testType'] as String? ?? json['type'] as String? ?? 'grand_mock';
 
-    final dynamic rawLegacyCourseId = json['courseId'];
-    final String? rawCourseId = rawLegacyCourseId is Map
-        ? (rawLegacyCourseId['_id'] ??
-                  rawLegacyCourseId['id'] ??
-                  rawLegacyCourseId['courseId'])
-              ?.toString()
-        : rawLegacyCourseId?.toString() ??
-              (json['course'] is String
-                  ? json['course'] as String
-                  : (json['course'] is Map
-                        ? (json['course']['_id'] ?? json['course']['id'])
-                              ?.toString()
-                        : null));
+    final List<dynamic> courseIdCandidates = [
+      json['courseIds'],
+      json['courses'],
+      json['registeredCourseIds'],
+      json['registered_course_ids'],
+      json['enrolled_courses'],
+      json['enrolledCourses'],
+      json['courseId'],
+      json['course'],
+    ];
 
-    final rawCourseIds = json['courseIds'];
-    final parsedCourseIds = rawCourseIds is List
-        ? rawCourseIds
-              .map((value) {
-                if (value is Map) {
-                  return (value['_id'] ??
-                          value['id'] ??
-                          value['courseId'] ??
-                          '')
-                      .toString()
-                      .trim();
-                }
-                return value?.toString().trim() ?? '';
-              })
-              .where((id) => id.isNotEmpty)
-              .toSet()
-              .toList()
-        : <String>[];
-    if (parsedCourseIds.isEmpty &&
-        rawCourseId != null &&
-        rawCourseId.trim().isNotEmpty) {
-      parsedCourseIds.add(rawCourseId.trim());
+    final Set<String> parsedCourseIds = {};
+    for (final candidate in courseIdCandidates) {
+      if (candidate is List) {
+        for (final item in candidate) {
+          if (item is Map) {
+            final id = (item['_id'] ??
+                    item['id'] ??
+                    item['courseId'] ??
+                    item['course_id'])
+                ?.toString()
+                .trim();
+            if (id != null && id.isNotEmpty) {
+              parsedCourseIds.add(id);
+            }
+          } else if (item != null) {
+            final id = item.toString().trim();
+            if (id.isNotEmpty) {
+              parsedCourseIds.add(id);
+            }
+          }
+        }
+      } else if (candidate is Map) {
+        final id = (candidate['_id'] ??
+                candidate['id'] ??
+                candidate['courseId'] ??
+                candidate['course_id'])
+            ?.toString()
+            .trim();
+        if (id != null && id.isNotEmpty) {
+          parsedCourseIds.add(id);
+        }
+      } else if (candidate != null) {
+        final id = candidate.toString().trim();
+        if (id.isNotEmpty) {
+          parsedCourseIds.add(id);
+        }
+      }
     }
+
+    final String? rawCourseId =
+        parsedCourseIds.isNotEmpty ? parsedCourseIds.first : null;
 
     final String? rawCourseName = extractName(
       json['courseName'] ?? json['courseTitle'] ?? json['course'],
       ['title', 'courseTitle', 'name', 'courseName'],
     );
 
-    final dynamic rawLegacyModuleId = json['moduleId'];
-    final String? rawModuleId = rawLegacyModuleId is Map
-        ? (rawLegacyModuleId['_id'] ?? rawLegacyModuleId['id'])?.toString()
-        : rawLegacyModuleId?.toString() ??
-              (json['module'] is String
-                  ? json['module'] as String
-                  : (json['module'] is Map
-                        ? (json['module']['_id'] ?? json['module']['id'])
-                              ?.toString()
-                        : null));
-    final rawModuleIds = json['moduleIds'];
-    final parsedModuleIds = rawModuleIds is List
-        ? rawModuleIds
-              .map((value) {
-                if (value is Map) {
-                  return (value['_id'] ??
-                          value['id'] ??
-                          value['moduleId'] ??
-                          '')
-                      .toString()
-                      .trim();
-                }
-                return value?.toString().trim() ?? '';
-              })
-              .where((id) => id.isNotEmpty)
-              .toSet()
-              .toList()
-        : <String>[];
-    if (parsedModuleIds.isEmpty &&
-        rawModuleId != null &&
-        rawModuleId.trim().isNotEmpty) {
-      parsedModuleIds.add(rawModuleId.trim());
+    final List<dynamic> moduleIdCandidates = [
+      json['moduleIds'],
+      json['modules'],
+      json['moduleId'],
+      json['module'],
+    ];
+
+    final Set<String> parsedModuleIds = {};
+    for (final candidate in moduleIdCandidates) {
+      if (candidate is List) {
+        for (final item in candidate) {
+          if (item is Map) {
+            final id = (item['_id'] ??
+                    item['id'] ??
+                    item['moduleId'] ??
+                    item['module_id'])
+                ?.toString()
+                .trim();
+            if (id != null && id.isNotEmpty) {
+              parsedModuleIds.add(id);
+            }
+          } else if (item != null) {
+            final id = item.toString().trim();
+            if (id.isNotEmpty) {
+              parsedModuleIds.add(id);
+            }
+          }
+        }
+      } else if (candidate is Map) {
+        final id = (candidate['_id'] ??
+                candidate['id'] ??
+                candidate['moduleId'] ??
+                candidate['module_id'])
+            ?.toString()
+            .trim();
+        if (id != null && id.isNotEmpty) {
+          parsedModuleIds.add(id);
+        }
+      } else if (candidate != null) {
+        final id = candidate.toString().trim();
+        if (id.isNotEmpty) {
+          parsedModuleIds.add(id);
+        }
+      }
     }
+
+    final String? rawModuleId =
+        parsedModuleIds.isNotEmpty ? parsedModuleIds.first : null;
 
     final String? rawModuleName = extractName(
       json['moduleName'] ?? json['moduleTitle'] ?? json['module'],
@@ -258,10 +288,10 @@ class ExamDetailModel {
       testType: rawTestType,
       status: (json['status'] ?? 'Published').toString(),
       courseId: rawCourseId,
-      courseIds: parsedCourseIds,
+      courseIds: parsedCourseIds.toList(),
       courseName: rawCourseName,
       moduleId: rawModuleId,
-      moduleIds: parsedModuleIds,
+      moduleIds: parsedModuleIds.toList(),
       moduleName: rawModuleName,
       marksPerQuestion: (json['marksPerQuestion'] as num?)?.toDouble() ?? 0.0,
       negativeMarks: parsedNegativeMarks,
@@ -288,9 +318,12 @@ class ExamDetailModel {
       'status': status,
       if (courseId != null) 'courseId': courseId,
       if (courseIds.isNotEmpty) 'courseIds': courseIds,
+      if (courseIds.isNotEmpty) 'courses': courseIds,
+      if (courseIds.isNotEmpty) 'registeredCourseIds': courseIds,
       if (courseName != null) 'courseName': courseName,
       if (moduleId != null) 'moduleId': moduleId,
       if (moduleIds.isNotEmpty) 'moduleIds': moduleIds,
+      if (moduleIds.isNotEmpty) 'modules': moduleIds,
       if (moduleName != null) 'moduleName': moduleName,
       'marksPerQuestion': marksPerQuestion,
       'negativeMarks': negativeMarks,

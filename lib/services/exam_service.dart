@@ -318,30 +318,38 @@ class ExamService {
   }
 
   Future<ExamDetailModel> _loadExamDetailsByIdInternal(String id) async {
-    final Uri url = Uri.parse('$_grandMockBaseUrl/$id');
     final Map<String, String> headers = await _getAuthHeaders();
 
     if (!headers.containsKey('Authorization')) {
       throw Exception('Please log in first. Your session may have expired.');
     }
 
-    try {
-      final response = await http.get(url, headers: headers).timeout(_timeout);
+    final candidateUrls = [
+      Uri.parse('$_grandMockBaseUrl/$id'),
+      Uri.parse('${ApiConstants.exams}/$id'),
+    ];
 
-      Map<String, dynamic> responseData = {};
-      if (response.body.isNotEmpty) {
-        try {
-          final decoded = json.decode(response.body);
-          if (decoded is Map<String, dynamic>) {
-            responseData = decoded;
+    http.Response? response;
+    Map<String, dynamic> responseData = {};
+
+    for (final url in candidateUrls) {
+      try {
+        final res = await http.get(url, headers: headers).timeout(_timeout);
+        response = res;
+
+        responseData = {};
+        if (res.body.isNotEmpty) {
+          try {
+            final decoded = json.decode(res.body);
+            if (decoded is Map<String, dynamic>) {
+              responseData = decoded;
+            }
+          } catch (e) {
+            debugPrint('JSON decode error in getExamDetailsById: $e');
           }
-        } catch (e) {
-          debugPrint('JSON decode error in getExamDetailsById: $e');
         }
-      }
 
-      switch (response.statusCode) {
-        case 200:
+        if (res.statusCode == 200) {
           final bool isSuccess = responseData['success'] == true;
           if ((isSuccess || responseData['data'] != null) &&
               responseData['data'] is Map) {
@@ -350,58 +358,75 @@ class ExamService {
             );
           } else if (responseData.containsKey('questions')) {
             return ExamDetailModel.fromJson(responseData);
-          } else {
-            final String message =
-                responseData['message'] as String? ??
-                'Failed to parse Grand Mock Exam details.';
-            throw Exception(message);
           }
-
-        case 401:
-          throw Exception(
-            'Authentication required. Session expired or Bearer token missing. Please log in again.',
-          );
-
-        case 403:
-          throw Exception(
-            'Access forbidden (403). Admin permissions required.',
-          );
-
-        case 400:
-          final String message =
-              responseData['message'] as String? ?? 'Invalid Exam ID format.';
-          throw Exception(message);
-
-        case 404:
-          final String message =
-              responseData['message'] as String? ??
-              'Grand Mock Exam not found.';
-          throw Exception(message);
-
-        case 500:
-          final String message =
-              responseData['message'] as String? ??
-              'Failed to fetch Grand Mock Exam details.';
-          throw Exception(message);
-
-        default:
-          final String message =
-              responseData['message'] as String? ??
-              responseData['error'] as String? ??
-              'Server returned error code: ${response.statusCode}';
-          throw Exception(message);
+        } else if (res.statusCode == 404) {
+          continue;
+        } else {
+          break;
+        }
+      } on SocketException {
+        rethrow;
+      } on TimeoutException {
+        rethrow;
+      } catch (e) {
+        debugPrint('Error fetching exam details from $url: $e');
       }
-    } on SocketException {
-      throw Exception(
-        'Unable to connect to the server. Please check your internet connection.',
-      );
-    } on TimeoutException {
-      throw Exception(
-        'The server is taking too long to respond. Please try again.',
-      );
-    } catch (e) {
-      debugPrint('Error in ExamService.getExamDetailsById: $e');
-      rethrow;
+    }
+
+    if (response == null) {
+      throw Exception('Failed to fetch Grand Mock Exam details.');
+    }
+
+    switch (response.statusCode) {
+      case 200:
+        final bool isSuccess = responseData['success'] == true;
+        if ((isSuccess || responseData['data'] != null) &&
+            responseData['data'] is Map) {
+          return ExamDetailModel.fromJson(
+            responseData['data'] as Map<String, dynamic>,
+          );
+        } else if (responseData.containsKey('questions')) {
+          return ExamDetailModel.fromJson(responseData);
+        } else {
+          final String message =
+              responseData['message'] as String? ??
+              'Failed to parse Grand Mock Exam details.';
+          throw Exception(message);
+        }
+
+      case 401:
+        throw Exception(
+          'Authentication required. Session expired or Bearer token missing. Please log in again.',
+        );
+
+      case 403:
+        throw Exception(
+          'Access forbidden (403). Admin permissions required.',
+        );
+
+      case 400:
+        final String message =
+            responseData['message'] as String? ?? 'Invalid Exam ID format.';
+        throw Exception(message);
+
+      case 404:
+        final String message =
+            responseData['message'] as String? ??
+            'Grand Mock Exam not found.';
+        throw Exception(message);
+
+      case 500:
+        final String message =
+            responseData['message'] as String? ??
+            'Failed to fetch Grand Mock Exam details.';
+        throw Exception(message);
+
+      default:
+        final String message =
+            responseData['message'] as String? ??
+            responseData['error'] as String? ??
+            'Server returned error code: ${response.statusCode}';
+        throw Exception(message);
     }
   }
 
@@ -409,71 +434,78 @@ class ExamService {
   ///
   /// Throws an [Exception] if deletion fails or if a network error occurs.
   Future<bool> deleteExam(String id) async {
-    final Uri url = Uri.parse('$_grandMockBaseUrl/$id');
     final Map<String, String> headers = await _getAuthHeaders();
 
     if (!headers.containsKey('Authorization')) {
       throw Exception('Please log in first. Your session may have expired.');
     }
 
-    debugPrint('API URL (DELETE Exam): $url');
+    final candidateUrls = [
+      Uri.parse('$_grandMockBaseUrl/$id'),
+      Uri.parse('${ApiConstants.exams}/$id'),
+    ];
 
-    try {
-      final response = await http
-          .delete(url, headers: headers)
-          .timeout(_timeout);
+    http.Response? response;
+    Map<String, dynamic> responseData = {};
 
-      debugPrint('STATUS (DELETE Exam): ${response.statusCode}');
-      debugPrint('RESPONSE (DELETE Exam): ${response.body}');
+    for (final url in candidateUrls) {
+      debugPrint('API URL (DELETE Exam): $url');
+      try {
+        final res = await http.delete(url, headers: headers).timeout(_timeout);
+        response = res;
 
-      Map<String, dynamic> responseData = {};
-      if (response.body.isNotEmpty) {
-        try {
-          final decoded = json.decode(response.body);
-          if (decoded is Map<String, dynamic>) {
-            responseData = decoded;
+        responseData = {};
+        if (res.body.isNotEmpty) {
+          try {
+            final decoded = json.decode(res.body);
+            if (decoded is Map<String, dynamic>) {
+              responseData = decoded;
+            }
+          } catch (e) {
+            debugPrint('JSON decode error in deleteExam: $e');
           }
-        } catch (e) {
-          debugPrint('JSON decode error in deleteExam: $e');
         }
-      }
 
-      if (response.statusCode == 401) {
-        throw Exception(
-          'Authentication required. Session expired or Bearer token missing. Please log in again.',
-        );
-      }
-
-      if (response.statusCode == 403) {
-        throw Exception('Access forbidden (403). Admin permissions required.');
-      }
-
-      if (response.statusCode == 200 || response.statusCode == 204) {
-        if (responseData.isNotEmpty && responseData['success'] == false) {
-          final String errorMessage =
-              responseData['message'] as String? ??
-              'Failed to delete Grand Mock exam.';
-          throw Exception(errorMessage);
+        if (res.statusCode == 200 || res.statusCode == 204) {
+          if (responseData.isNotEmpty && responseData['success'] == false) {
+            final String errorMessage =
+                responseData['message'] as String? ??
+                'Failed to delete Grand Mock exam.';
+            throw Exception(errorMessage);
+          }
+          return true;
+        } else if (res.statusCode == 404) {
+          continue;
+        } else {
+          break;
         }
-        return true;
-      } else {
-        final String errorMessage =
-            responseData['message'] as String? ??
-            responseData['error'] as String? ??
-            'Failed to delete test (Status: ${response.statusCode}).';
-        throw Exception(errorMessage);
+      } on SocketException {
+        rethrow;
+      } on TimeoutException {
+        rethrow;
+      } catch (e) {
+        debugPrint('Error deleting exam via $url: $e');
       }
-    } on SocketException {
-      throw Exception(
-        'Unable to connect to the server. Please check your internet connection.',
-      );
-    } on TimeoutException {
-      throw Exception(
-        'The server is taking too long to respond. Please try again.',
-      );
-    } catch (e) {
-      debugPrint('Error in ExamService.deleteExam: $e');
-      rethrow;
     }
+
+    if (response == null) {
+      throw Exception('Failed to delete test.');
+    }
+
+    if (response.statusCode == 401) {
+      throw Exception(
+        'Authentication required. Session expired or Bearer token missing. Please log in again.',
+      );
+    }
+
+    if (response.statusCode == 403) {
+      throw Exception('Access forbidden (403). Admin permissions required.');
+    }
+
+    final String errorMessage =
+        responseData['message'] as String? ??
+        responseData['error'] as String? ??
+        'Failed to delete test (Status: ${response.statusCode}).';
+    throw Exception(errorMessage);
   }
 }

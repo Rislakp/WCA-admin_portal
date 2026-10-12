@@ -67,6 +67,19 @@ void main() {
       expect(json['courseIds'], ['CRS-7', 'CRS-8']);
       expect(json['registeredCourseIds'], ['CRS-7', 'CRS-8']);
     });
+
+    test('aggregates course IDs across multiple response fields without dropping any', () {
+      final student = StudentModel.fromJson({
+        'id': 'student-multi',
+        'name': 'Multi Field Student',
+        'courseIds': ['CRS-000069'],
+        'registeredCourseIds': ['CRS-000069', 'CRS-000068'],
+        'courses': ['CRS-000069', 'CRS-000068'],
+      });
+
+      expect(student.courseIds, containsAll(['CRS-000069', 'CRS-000068']));
+      expect(student.courseIds.length, 2);
+    });
   });
 
   test('enrollment count model retains zero-count courses', () {
