@@ -320,6 +320,7 @@ class StudentModel {
   final bool isApproved;
   final String accountStatus;
   final EnrolledCourse enrolledCourse;
+  final List<EnrolledCourse> enrolledCourses;
   final StudentSubscription subscriptionDetails;
   final StudentStats stats;
   final List<ExamScore> attendedExams;
@@ -345,6 +346,7 @@ class StudentModel {
     this.isApproved = false,
     this.accountStatus = 'Pending',
     EnrolledCourse? enrolledCourse,
+    this.enrolledCourses = const [],
     StudentSubscription? subscriptionDetails,
     StudentStats? stats,
     List<ExamScore>? attendedExams,
@@ -361,7 +363,10 @@ class StudentModel {
        _explicitSubscription = subscription,
        _explicitStatus = status,
        _explicitAvatarText = avatarText,
-       enrolledCourse = enrolledCourse ?? EnrolledCourse(title: course ?? ''),
+       enrolledCourse = enrolledCourse ??
+           (enrolledCourses.isNotEmpty
+               ? enrolledCourses.first
+               : EnrolledCourse(title: course ?? '')),
        subscriptionDetails =
            subscriptionDetails ??
            StudentSubscription(
@@ -371,12 +376,28 @@ class StudentModel {
        stats = stats ?? const StudentStats(),
        attendedExams = attendedExams ?? const [];
 
-  /// Get course title (backward-compatible)
+  /// Get course title (backward-compatible primary course)
   String get course {
     if (enrolledCourse.title.isNotEmpty) return enrolledCourse.title;
     final explicit = _explicitCourse;
     if (explicit != null && explicit.isNotEmpty) return explicit;
     return 'General Course';
+  }
+
+  /// Get all course titles formatted as comma-separated string
+  String get allCoursesDisplay {
+    if (enrolledCourses.isNotEmpty) {
+      final titles = <String>[];
+      final seen = <String>{};
+      for (final ec in enrolledCourses) {
+        final t = ec.title.trim();
+        if (t.isNotEmpty && seen.add(t.toLowerCase())) {
+          titles.add(t);
+        }
+      }
+      if (titles.isNotEmpty) return titles.join(', ');
+    }
+    return course;
   }
 
   /// Get subscription tier/type (backward-compatible)
@@ -483,10 +504,56 @@ class StudentModel {
       parsedCourse = const EnrolledCourse();
     }
 
-    // Course IDs parsing
+    // Course IDs and Enrolled Courses parsing
+    final List<EnrolledCourse> parsedEnrolledCourses = [];
+    final Set<String> seenCourseTitles = {};
     final Set<String> extractedCourseIds = {};
 
-    void extractFromList(dynamic list) {
+    void addEnrolledCourse(EnrolledCourse course) {
+      final cleanTitle = course.title.trim();
+      if (cleanTitle.contains(',')) {
+        for (final part in cleanTitle.split(',')) {
+          final trimmedPart = part.trim();
+          if (trimmedPart.isNotEmpty && seenCourseTitles.add(trimmedPart.toLowerCase())) {
+            parsedEnrolledCourses.add(EnrolledCourse(id: trimmedPart, title: trimmedPart));
+          }
+        }
+      } else if (cleanTitle.isNotEmpty && seenCourseTitles.add(cleanTitle.toLowerCase())) {
+        parsedEnrolledCourses.add(course);
+      }
+      if (course.id.trim().isNotEmpty && !course.id.contains(',')) {
+        extractedCourseIds.add(course.id.trim());
+      }
+    }
+
+    void extractCourseObjects(dynamic list) {
+      if (list is List) {
+        for (final item in list) {
+          if (item == null) continue;
+          if (item is Map) {
+            final map = Map<String, dynamic>.from(item);
+            final enrolled = EnrolledCourse.fromJson(map);
+            addEnrolledCourse(enrolled);
+          } else {
+            final raw = item.toString().trim();
+            if (raw.isNotEmpty) {
+              if (raw.contains(',')) {
+                for (final part in raw.split(',')) {
+                  final trimmedPart = part.trim();
+                  if (trimmedPart.isNotEmpty) {
+                    addEnrolledCourse(EnrolledCourse(id: trimmedPart, title: trimmedPart));
+                  }
+                }
+              } else {
+                addEnrolledCourse(EnrolledCourse(id: raw, title: raw));
+              }
+            }
+          }
+        }
+      }
+    }
+
+    void extractCourseIds(dynamic list) {
       if (list is List) {
         for (final item in list) {
           if (item == null) continue;
@@ -507,12 +574,17 @@ class StudentModel {
       }
     }
 
-    extractFromList(json['courseIds']);
-    extractFromList(json['registeredCourseIds']);
-    extractFromList(json['registered_course_ids']);
-    extractFromList(json['courses']);
-    extractFromList(json['enrolled_courses']);
-    extractFromList(json['enrolledCourses']);
+    extractCourseObjects(json['enrolled_courses']);
+    extractCourseObjects(json['enrolledCourses']);
+    extractCourseObjects(json['courses']);
+
+    extractCourseIds(json['courseIds']);
+    extractCourseIds(json['registeredCourseIds']);
+    extractCourseIds(json['registered_course_ids']);
+
+    if (parsedCourse.title.isNotEmpty) {
+      addEnrolledCourse(parsedCourse);
+    }
 
     if (extractedCourseIds.isEmpty) {
       final legacyIds = [
@@ -628,6 +700,7 @@ class StudentModel {
       isApproved: parsedIsApproved,
       accountStatus: parsedAccountStatus,
       enrolledCourse: parsedCourse,
+      enrolledCourses: parsedEnrolledCourses,
       subscriptionDetails: parsedSubscription,
       stats: stats,
       attendedExams: exams,
@@ -655,6 +728,7 @@ class StudentModel {
       if (qualification != null) 'qualification': qualification,
       if (profileImage != null) 'profile_image': profileImage,
       'enrolled_course': enrolledCourse.toJson(),
+      'enrolled_courses': enrolledCourses.map((e) => e.toJson()).toList(),
       'courseIds': courseIds,
       'registeredCourseIds': courseIds,
       'subscription': subscriptionDetails.toJson(),
@@ -677,6 +751,7 @@ class StudentModel {
     bool? isApproved,
     String? accountStatus,
     EnrolledCourse? enrolledCourse,
+    List<EnrolledCourse>? enrolledCourses,
     StudentSubscription? subscriptionDetails,
     StudentStats? stats,
     List<ExamScore>? attendedExams,
@@ -710,6 +785,7 @@ class StudentModel {
           (course != null
               ? EnrolledCourse(title: course)
               : this.enrolledCourse),
+      enrolledCourses: enrolledCourses ?? this.enrolledCourses,
       subscriptionDetails:
           subscriptionDetails ??
           (subscription != null || status != null || isApproved != null

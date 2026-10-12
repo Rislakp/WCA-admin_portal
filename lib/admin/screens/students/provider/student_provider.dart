@@ -113,29 +113,96 @@ class StudentProvider extends ChangeNotifier {
     return null;
   }
 
-  String displayCoursesFor(StudentModel student) {
-    final names = <String>{};
+  String displayCoursesFor(StudentModel student, {String emptyValue = '—'}) {
+    final names = <String>[];
+    final seen = <String>{};
+
+    void addName(String? raw) {
+      if (raw == null) return;
+      final cleaned = raw.trim();
+      if (cleaned.isEmpty ||
+          cleaned == '—' ||
+          cleaned.toLowerCase() == 'null' ||
+          cleaned.toLowerCase() == 'none') {
+        return;
+      }
+      if (cleaned.contains(',')) {
+        for (final part in cleaned.split(',')) {
+          addName(part);
+        }
+        return;
+      }
+      if (seen.add(cleaned.toLowerCase())) {
+        names.add(cleaned);
+      }
+    }
+
+    // 1. Enrolled course objects from student model
+    for (final ec in student.enrolledCourses) {
+      final title = ec.title.trim();
+      if (title.isNotEmpty) {
+        addName(title);
+      } else if (ec.id.trim().isNotEmpty) {
+        final resolved = courseNameForId(ec.id.trim());
+        if (resolved != null) {
+          addName(resolved);
+        } else if (!RegExp(r'^[0-9a-fA-F]{24}$').hasMatch(ec.id.trim())) {
+          addName(ec.id.trim());
+        }
+      }
+    }
+
+    // 2. Course IDs resolution: resolve against known course options, or if names is empty, use readable ID
     for (final courseId in student.courseIds) {
       final cleanedId = courseId.trim();
+      if (cleanedId.isEmpty) continue;
       final courseName = courseNameForId(cleanedId);
       if (courseName != null) {
-        names.add(courseName);
-      } else if (cleanedId.isNotEmpty &&
-          !RegExp(r'^[0-9a-fA-F]{24}$').hasMatch(cleanedId)) {
-        names.add(cleanedId);
+        addName(courseName);
+      } else if (names.isEmpty && !RegExp(r'^[0-9a-fA-F]{24}$').hasMatch(cleanedId)) {
+        addName(cleanedId);
       }
     }
-    if (names.isNotEmpty) return names.join(', ');
 
-    final legacyCourse = student.course.trim();
-    if (legacyCourse.isNotEmpty) {
-      final resolvedLegacyName = courseNameForId(legacyCourse);
-      if (resolvedLegacyName != null) return resolvedLegacyName;
-      if (!RegExp(r'^[0-9a-fA-F]{24}$').hasMatch(legacyCourse)) {
-        return legacyCourse;
+    // 3. Single enrolledCourse if specified (only if names is empty)
+    if (names.isEmpty && student.enrolledCourse.title.trim().isNotEmpty) {
+      final title = student.enrolledCourse.title.trim();
+      if (title.contains(',')) {
+        for (final part in title.split(',')) {
+          final trimmed = part.trim();
+          final resolved = courseNameForId(trimmed);
+          addName(resolved ?? trimmed);
+        }
+      } else {
+        final resolved = courseNameForId(title);
+        addName(resolved ?? title);
       }
     }
-    return '—';
+
+    // 4. Fallback legacy course field (only if names is empty)
+    if (names.isEmpty) {
+      final legacyCourse = student.course.trim();
+      if (legacyCourse.isNotEmpty &&
+          legacyCourse.toLowerCase() != 'general course') {
+        if (legacyCourse.contains(',')) {
+          for (final part in legacyCourse.split(',')) {
+            final trimmed = part.trim();
+            final resolved = courseNameForId(trimmed);
+            addName(resolved ?? trimmed);
+          }
+        } else {
+          final resolvedLegacyName = courseNameForId(legacyCourse);
+          if (resolvedLegacyName != null) {
+            addName(resolvedLegacyName);
+          } else if (!RegExp(r'^[0-9a-fA-F]{24}$').hasMatch(legacyCourse)) {
+            addName(legacyCourse);
+          }
+        }
+      }
+    }
+
+    if (names.isNotEmpty) return names.join(', ');
+    return emptyValue;
   }
 
   @override
@@ -514,6 +581,9 @@ class StudentProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      // 0. Ensure course options are loaded so IDs can be resolved to course names
+      await loadCourseOptions();
+
       // 1. Fetch complete filtered data from backend export endpoint
       final exportedStudents = await _apiService.fetchExportStudents(
         search: _searchQuery,
@@ -525,7 +595,7 @@ class StudentProvider extends ChangeNotifier {
       final listToExport = exportedStudents.isNotEmpty
           ? exportedStudents
           : _students;
-      final csvContent = _generateCsvContent(listToExport);
+      final csvContent = generateCsvContent(listToExport);
       final bytes = utf8.encode(csvContent);
 
       final now = DateTime.now();
@@ -587,7 +657,7 @@ class StudentProvider extends ChangeNotifier {
     }
   }
 
-  String _generateCsvContent(List<StudentModel> list) {
+  String generateCsvContent(List<StudentModel> list) {
     final buffer = StringBuffer();
     buffer.writeln(
       'ID,Full Name,Email,Phone,Course,Subscription Plan,Status,Joined Date',
@@ -598,7 +668,7 @@ class StudentProvider extends ChangeNotifier {
       final name = _escapeCsv(student.name);
       final email = _escapeCsv(student.email);
       final phone = _escapeCsv(student.phone);
-      final course = _escapeCsv(student.course);
+      final course = _escapeCsv(displayCoursesFor(student, emptyValue: 'None'));
       final sub = _escapeCsv(student.subscription);
       final status = _escapeCsv(student.status);
       final joined = _escapeCsv(
