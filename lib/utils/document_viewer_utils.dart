@@ -154,7 +154,12 @@ class DocumentViewerUtils {
   static String? extractS3VideoKey(String? reference) {
     final value = reference?.trim() ?? '';
     if (value.isEmpty) return null;
-    if (value.startsWith('videos/') || value.startsWith('live_records/')) return value;
+    if (value.startsWith('videos/') ||
+        value.startsWith('live_records/') ||
+        value.startsWith('pdfs/') ||
+        value.startsWith('images/')) {
+      return value;
+    }
 
     final uri = Uri.tryParse(value);
     if (uri == null || !uri.hasScheme) {
@@ -173,13 +178,20 @@ class DocumentViewerUtils {
 
     final segments = uri.pathSegments;
     final videoIndex = segments.indexWhere(
-      (s) => s == 'videos' || s == 'live_records',
+      (s) =>
+          s == 'videos' ||
+          s == 'live_records' ||
+          s == 'pdfs' ||
+          s == 'images',
     );
     if (videoIndex < 0 || videoIndex == segments.length - 1) {
       return null;
     }
     return segments.skip(videoIndex).join('/');
   }
+
+  /// Extracts any S3 object key from an S3 reference or URL.
+  static String? extractS3Key(String? reference) => extractS3VideoKey(reference);
 
   /// Resolves a raw path to an absolute URL **and** percent-encodes it
   /// exactly once, even if the input already contains percent-encoded

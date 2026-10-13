@@ -2340,6 +2340,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                   context,
                   videoUrl: target,
                   s3Key: resolvedKey,
+                  courseId: widget.courseId,
                   title: vpTitle,
                 );
               }
@@ -2946,6 +2947,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       videos: videosList,
       pdfs: pdfsList,
       assignments: assignmentsList,
+      courseId: widget.courseId,
       onEditPressed: () => _handleEditLesson(context, provider, module, lesson),
       onDeletePressed: () =>
           _handleDeleteLesson(context, provider, module, lesson),

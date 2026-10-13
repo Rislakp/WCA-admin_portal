@@ -236,8 +236,12 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
             if (secureUrl != null && secureUrl.isNotEmpty)
               'secureUrl': secureUrl,
             if (item['url'] != null) 'url': item['url'],
-            if (item['fileName'] != null) 'fileName': item['fileName'],
+            'fileName': (item['fileName'] ?? item['originalFileName'] ?? name).toString(),
+            'originalFileName': (item['originalFileName'] ?? item['fileName'] ?? name).toString(),
             if (item['contentType'] != null) 'contentType': item['contentType'],
+            if (item['size'] != null) 'size': item['size'],
+            if (item['fileSize'] != null) 'fileSize': item['fileSize'],
+            if (item['uploadStatus'] != null) 'uploadStatus': item['uploadStatus'],
           };
         }
         if (secureUrl != null && secureUrl.isNotEmpty) {
@@ -251,9 +255,14 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         }
       }
 
-      // Resource identity is the Cloudinary public ID or URL, never the filename.
+      // Resource identity is S3 key, Cloudinary public ID, or URL.
       final alreadyExists = _attachments.any((a) {
         if (a.category != category) return false;
+        final aS3 = (a.s3Metadata?['s3Key'] ?? a.s3Metadata?['key'])?.toString().trim();
+        final curS3 = (storageMetadata?['s3Key'] ?? storageMetadata?['key'])?.toString().trim();
+        if (aS3 != null && aS3.isNotEmpty && curS3 != null && curS3.isNotEmpty) {
+          return aS3 == curS3;
+        }
         if (publicId != null && publicId.isNotEmpty) {
           return a.publicId == publicId;
         }
@@ -270,6 +279,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
             (a) => a.category == 'PDF Notes' && a.publicId == publicId,
           );
         }
+        final hasS3Key = storageMetadata != null &&
+            (storageMetadata['s3Key'] != null &&
+                storageMetadata['s3Key'].toString().trim().isNotEmpty);
         _attachments.add(
           LessonAttachmentItem(
             name: name,
@@ -278,7 +290,12 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
             secureUrl: secureUrl,
             resourceType: resType,
             s3Metadata: storageMetadata,
-            isUploaded: secureUrl != null && secureUrl.isNotEmpty,
+            isUploaded: (secureUrl != null && secureUrl.isNotEmpty) || hasS3Key,
+            uploadState: hasS3Key
+                ? VideoUploadState.ready
+                : (secureUrl != null && secureUrl.isNotEmpty
+                    ? VideoUploadState.uploaded
+                    : VideoUploadState.selected),
           ),
         );
       }
@@ -291,11 +308,14 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     final seen = <String>{};
     final result = <Map<String, dynamic>>[];
     for (final item in list) {
+      final s3Key = (item['s3Key'] ?? item['key'])?.toString().trim();
       final pubId = (item['public_id'] ?? item['publicId'])?.toString().trim();
       final secUrl = (item['secure_url'] ?? item['secureUrl'] ?? item['url'])
           ?.toString()
           .trim();
-      final key = (pubId != null && pubId.isNotEmpty)
+      final key = (s3Key != null && s3Key.isNotEmpty)
+          ? 's3:$s3Key'
+          : (pubId != null && pubId.isNotEmpty)
           ? 'id:$pubId'
           : (secUrl != null && secUrl.isNotEmpty)
           ? 'url:$secUrl'
@@ -4033,6 +4053,17 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                       }
                                     }
 
+                                    String? topS3Key;
+                                    String? topStorageProvider;
+                                    for (final vp in videoPartsList) {
+                                      final k = (vp['s3Key'] ?? vp['key'])?.toString().trim();
+                                      if (k != null && k.isNotEmpty) {
+                                        topS3Key = k;
+                                        topStorageProvider = vp['storageProvider']?.toString().trim() ?? 's3';
+                                        break;
+                                      }
+                                    }
+
                                     widget.onUpdate?.call({
                                       'title': lessonTitle,
                                       'category': normalizedLessonType,
@@ -4047,6 +4078,11 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                       'hasPdfNotes': hasPdfNotes,
                                       'hasAssignment': hasAssignment,
                                       'videoParts': videoPartsList,
+                                      if (topS3Key != null) ...{
+                                        's3Key': topS3Key,
+                                        'videoS3Key': topS3Key,
+                                        'storageProvider': topStorageProvider ?? 's3',
+                                      },
                                       'pdfNotes': pdfNotesList,
                                       'pdfFiles': pdfNotesList,
                                       'assignmentFiles': assignmentFilesList,
