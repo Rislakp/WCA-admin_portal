@@ -3932,10 +3932,16 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       await _previewCourseResource(
         context,
         reference,
-        title: (reference['title'] ?? reference['name'] ?? '$lessonTitle - Notes').toString(),
-        mimeType: (reference['mimetype'] ?? reference['mimeType'] ?? '').toString(),
-        resourceType: (reference['resource_type'] ?? reference['resourceType'] ?? 'raw').toString(),
-        publicId: (reference['public_id'] ?? reference['publicId'] ?? '').toString(),
+        title:
+            (reference['title'] ?? reference['name'] ?? '$lessonTitle - Notes')
+                .toString(),
+        mimeType:
+            (reference['mimetype'] ?? reference['mimeType'] ?? '').toString(),
+        resourceType:
+            (reference['resource_type'] ?? reference['resourceType'] ?? 'raw')
+                .toString(),
+        publicId:
+            (reference['public_id'] ?? reference['publicId'] ?? '').toString(),
       );
       return;
     }
@@ -3949,16 +3955,26 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       await _previewCourseResource(
         context,
         reference,
-        title: (reference['title'] ?? reference['name'] ?? '$lessonTitle - Attachment').toString(),
-        mimeType: (reference['mimetype'] ?? reference['mimeType'] ?? '').toString(),
-        resourceType: (reference['resource_type'] ?? reference['resourceType'] ?? 'raw').toString(),
-        publicId: (reference['public_id'] ?? reference['publicId'] ?? '').toString(),
+        title:
+            (reference['title'] ??
+                    reference['name'] ??
+                    '$lessonTitle - Attachment')
+                .toString(),
+        mimeType:
+            (reference['mimetype'] ?? reference['mimeType'] ?? '').toString(),
+        resourceType:
+            (reference['resource_type'] ?? reference['resourceType'] ?? 'raw')
+                .toString(),
+        publicId:
+            (reference['public_id'] ?? reference['publicId'] ?? '').toString(),
       );
       return;
     }
 
     final rawAssignments =
-        lesson['assignmentFiles'] ?? lesson['assignments'] ?? lesson['taskFiles'];
+        lesson['assignmentFiles'] ??
+        lesson['assignments'] ??
+        lesson['taskFiles'];
     if (rawAssignments is List && rawAssignments.isNotEmpty) {
       final firstAssignment = rawAssignments.first;
       final reference = firstAssignment is Map
@@ -3967,10 +3983,18 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       await _previewCourseResource(
         context,
         reference,
-        title: (reference['title'] ?? reference['name'] ?? '$lessonTitle - Assignment').toString(),
-        mimeType: (reference['mimetype'] ?? reference['mimeType'] ?? '').toString(),
-        resourceType: (reference['resource_type'] ?? reference['resourceType'] ?? 'raw').toString(),
-        publicId: (reference['public_id'] ?? reference['publicId'] ?? '').toString(),
+        title:
+            (reference['title'] ??
+                    reference['name'] ??
+                    '$lessonTitle - Assignment')
+                .toString(),
+        mimeType:
+            (reference['mimetype'] ?? reference['mimeType'] ?? '').toString(),
+        resourceType:
+            (reference['resource_type'] ?? reference['resourceType'] ?? 'raw')
+                .toString(),
+        publicId:
+            (reference['public_id'] ?? reference['publicId'] ?? '').toString(),
       );
       return;
     }
@@ -4023,151 +4047,6 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         publicId: (lesson['public_id'] ?? lesson['publicId'] ?? '').toString(),
       );
       return;
-    }
-
-    // 2. Check PDF Notes
-    final rawPdfList =
-        lesson['pdfNotes'] ?? lesson['pdfFiles'] ?? lesson['pdfAttachments'];
-    if (rawPdfList is List && rawPdfList.isNotEmpty) {
-      final firstPdf = rawPdfList.first;
-      final pdfUrl = getDocumentUrl(firstPdf);
-      if (pdfUrl.isNotEmpty) {
-        final title =
-            (firstPdf is Map ? (firstPdf['name'] ?? firstPdf['title']) : null)
-                ?.toString() ??
-            '$lessonTitle - Notes';
-        PDFPreviewScreen.show(
-          context,
-          pdfUrl: getSafeFileUrl(pdfUrl),
-          title: title,
-          mimeType:
-              (firstPdf is Map
-                      ? (firstPdf['mimetype'] ?? firstPdf['mimeType'])
-                      : null)
-                  ?.toString() ??
-              '',
-          resourceType:
-              (firstPdf is Map
-                      ? (firstPdf['resource_type'] ?? firstPdf['resourceType'])
-                      : null)
-                  ?.toString() ??
-              'raw',
-          publicId:
-              (firstPdf is Map
-                      ? (firstPdf['public_id'] ?? firstPdf['publicId'])
-                      : null)
-                  ?.toString() ??
-              '',
-        );
-        return;
-      }
-    }
-
-    // 3. Check Attachments
-    if (lesson['attachments'] is List &&
-        (lesson['attachments'] as List).isNotEmpty) {
-      final firstAtt = (lesson['attachments'] as List).first;
-      final attUrl = getDocumentUrl(firstAtt);
-      if (attUrl.isNotEmpty) {
-        final title =
-            (firstAtt is Map ? (firstAtt['name'] ?? firstAtt['title']) : null)
-                ?.toString() ??
-            '$lessonTitle - Attachment';
-        final isPdf =
-            attUrl.toLowerCase().contains('.pdf') ||
-            (firstAtt is Map &&
-                (firstAtt['mimeType'] ?? firstAtt['mimetype'] ?? '')
-                    .toString()
-                    .contains('pdf'));
-        if (isPdf) {
-          PDFPreviewScreen.show(
-            context,
-            pdfUrl: getSafeFileUrl(attUrl),
-            title: title,
-            mimeType:
-                (firstAtt is Map
-                        ? (firstAtt['mimetype'] ?? firstAtt['mimeType'])
-                        : null)
-                    ?.toString() ??
-                '',
-            resourceType:
-                (firstAtt is Map
-                        ? (firstAtt['resource_type'] ??
-                              firstAtt['resourceType'])
-                        : null)
-                    ?.toString() ??
-                'raw',
-            publicId:
-                (firstAtt is Map
-                        ? (firstAtt['public_id'] ?? firstAtt['publicId'])
-                        : null)
-                    ?.toString() ??
-                '',
-          );
-        } else {
-          DocumentViewerUtils.launchDocumentUrl(
-            context,
-            getSafeFileUrl(attUrl),
-            title: title,
-          );
-        }
-        return;
-      }
-    }
-
-    // 3b. Check Assignment / Task Files
-    final rawAssList =
-        lesson['assignmentFiles'] ??
-        lesson['assignments'] ??
-        lesson['taskFiles'];
-    if (rawAssList is List && rawAssList.isNotEmpty) {
-      final firstAss = rawAssList.first;
-      final assUrl = getDocumentUrl(firstAss);
-      if (assUrl.isNotEmpty) {
-        final title =
-            (firstAss is Map ? (firstAss['name'] ?? firstAss['title']) : null)
-                ?.toString() ??
-            '$lessonTitle - Assignment';
-        final isPdf =
-            assUrl.toLowerCase().contains('.pdf') ||
-            (firstAss is Map &&
-                (firstAss['mimeType'] ?? firstAss['mimetype'] ?? '')
-                    .toString()
-                    .contains('pdf'));
-        if (isPdf) {
-          PDFPreviewScreen.show(
-            context,
-            pdfUrl: getSafeFileUrl(assUrl),
-            title: title,
-            mimeType:
-                (firstAss is Map
-                        ? (firstAss['mimetype'] ?? firstAss['mimeType'])
-                        : null)
-                    ?.toString() ??
-                '',
-            resourceType:
-                (firstAss is Map
-                        ? (firstAss['resource_type'] ??
-                              firstAss['resourceType'])
-                        : null)
-                    ?.toString() ??
-                'raw',
-            publicId:
-                (firstAss is Map
-                        ? (firstAss['public_id'] ?? firstAss['publicId'])
-                        : null)
-                    ?.toString() ??
-                '',
-          );
-        } else {
-          DocumentViewerUtils.launchDocumentUrl(
-            context,
-            getSafeFileUrl(assUrl),
-            title: title,
-          );
-        }
-        return;
-      }
     }
 
     // 4. Check Video Parts

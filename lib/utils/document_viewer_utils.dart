@@ -64,6 +64,46 @@ class DocumentViewerUtils {
       reference['uri'],
     ]);
     final title = firstValue([reference['title'], reference['name']]);
+    final storedFileName = firstValue([
+      reference['originalFileName'],
+      reference['originalname'],
+      reference['fileName'],
+      reference['filename'],
+    ]);
+
+    final normalizedRawName = _fileNameFromReference(rawUrl);
+    final parsed = Uri.tryParse(rawUrl);
+    final isAbsolute = parsed?.hasScheme == true &&
+        (parsed?.scheme == 'http' || parsed?.scheme == 'https');
+    final isS3Url = parsed != null && _isS3Host(parsed.host);
+    final isUploadsPath = rawUrl.startsWith('/uploads/') ||
+        rawUrl.startsWith('uploads/') ||
+        (parsed?.path.startsWith('/uploads/') ?? false);
+    final hasFileExtension =
+        RegExp(r'\.[a-zA-Z0-9]{1,10}$').hasMatch(normalizedRawName);
+    final titleLooksLikeDisplayLabel = title.isNotEmpty &&
+        (rawUrl == title || normalizedRawName == title) &&
+        !RegExp(r'\.[a-zA-Z0-9]{1,10}$').hasMatch(normalizedRawName);
+    if ((isAbsolute && !isS3Url) || isUploadsPath) {
+      if (isUploadsPath && !hasFileExtension) {
+        throw const FormatException(
+          'The upload reference has no stored filename.',
+        );
+      }
+      if (titleLooksLikeDisplayLabel) {
+        throw const FormatException('No stored file location is available.');
+      }
+      final resolvedUrl = getSafeFileUrl(rawUrl);
+      if (resolvedUrl.isEmpty) {
+        throw const FormatException('The stored file location is invalid.');
+      }
+      return (
+        url: resolvedUrl,
+        fileName: storedFileName.isNotEmpty
+            ? storedFileName
+            : normalizedRawName,
+      );
+    }
 
     String? s3Key;
     if (explicitKey.isNotEmpty &&
@@ -86,12 +126,11 @@ class DocumentViewerUtils {
       }
     }
 
-    final storedFileName = firstValue([
-      reference['originalFileName'],
-      reference['originalname'],
-      reference['fileName'],
-      reference['filename'],
-    ]);
+    if (isS3Url && s3Key == null) {
+      throw const FormatException(
+        'The S3 object is outside the supported media folders.',
+      );
+    }
 
     if (s3Key != null) {
       if (!_looksLikeS3Key(s3Key)) {
@@ -109,23 +148,10 @@ class DocumentViewerUtils {
       );
     }
 
-    final normalizedRawName = _fileNameFromReference(rawUrl);
-    final titleLooksLikeDisplayLabel =
-        title.isNotEmpty &&
-        (rawUrl == title || normalizedRawName == title) &&
-        (storedFileName.isEmpty || normalizedRawName != storedFileName);
     if (rawUrl.isEmpty || titleLooksLikeDisplayLabel) {
       throw const FormatException('No stored file location is available.');
     }
-    final parsed = Uri.tryParse(rawUrl);
-    final isAbsolute = parsed?.hasScheme == true &&
-        (parsed?.scheme == 'http' || parsed?.scheme == 'https');
-    final isUploadsPath = rawUrl.startsWith('/uploads/') ||
-        rawUrl.startsWith('uploads/') ||
-        (parsed?.path.startsWith('/uploads/') ?? false);
-    final hasFileExtension =
-        RegExp(r'\.[a-zA-Z0-9]{1,10}$').hasMatch(normalizedRawName);
-    if (isUploadsPath && !hasFileExtension && storedFileName.isEmpty) {
+    if (isUploadsPath && !hasFileExtension) {
       throw const FormatException('The upload reference has no stored filename.');
     }
     final isLegacyFileName = !rawUrl.startsWith('/') &&

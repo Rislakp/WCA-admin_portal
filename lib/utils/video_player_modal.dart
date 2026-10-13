@@ -70,7 +70,14 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
           courseId: widget.courseId,
         );
       } else {
-        _resolvedUrl = normalizeAndResolveUrl(widget.videoUrl);
+        final file = await DocumentViewerUtils.resolveStoredDocument(
+          reference: {'url': widget.videoUrl},
+          signS3Key: (key) => CourseApiService().getS3MediaAccessUrl(
+            key,
+            courseId: widget.courseId,
+          ),
+        );
+        _resolvedUrl = file.url;
       }
       if (_resolvedUrl.isEmpty) throw Exception('No video URL is available.');
 

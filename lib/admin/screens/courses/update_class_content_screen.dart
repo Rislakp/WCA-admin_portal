@@ -215,11 +215,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
       if (map['videoParts'] is List) {
         for (final vp in (map['videoParts'] as List)) {
           if (vp is Map) {
-            _existingVideoParts.add({
-              'title':
-                  vp['title']?.toString() ?? vp['url']?.toString() ?? 'Video',
-              'url': vp['url']?.toString() ?? '',
-            });
+            _existingVideoParts.add(_existingFileRecord(vp, 'Video'));
           } else if (vp is String && vp.isNotEmpty) {
             _existingVideoParts.add({'title': vp, 'url': vp});
           }
@@ -232,13 +228,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
       if (rawPdf is List) {
         for (final pdf in rawPdf) {
           if (pdf is Map) {
-            _existingPdfNotes.add({
-              'title':
-                  pdf['title']?.toString() ??
-                  pdf['url']?.toString() ??
-                  'Document',
-              'url': pdf['url']?.toString() ?? '',
-            });
+            _existingPdfNotes.add(_existingFileRecord(pdf, 'Document'));
           } else if (pdf is String && pdf.isNotEmpty) {
             _existingPdfNotes.add({'title': pdf, 'url': pdf});
           }
@@ -251,13 +241,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
       if (rawAssign is List) {
         for (final a in rawAssign) {
           if (a is Map) {
-            _existingAttachments.add({
-              'title':
-                  a['title']?.toString() ??
-                  a['url']?.toString() ??
-                  'Attachment',
-              'url': a['url']?.toString() ?? '',
-            });
+            _existingAttachments.add(_existingFileRecord(a, 'Attachment'));
           } else if (a is String && a.isNotEmpty) {
             _existingAttachments.add({'title': a, 'url': a});
           }
@@ -288,11 +272,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
             if (isDuplicateOfPdfNote) continue;
 
             if (a is Map) {
-              _existingAttachments.add({
-                'title': a['title']?.toString() ?? a['name']?.toString() ?? url,
-                'url': url,
-                'public_id': publicId,
-              });
+              _existingAttachments.add(_existingFileRecord(a, 'Attachment'));
             } else if (a is String && a.isNotEmpty) {
               _existingAttachments.add({'title': a, 'url': a});
             }
@@ -346,6 +326,69 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
     _descriptionController.dispose();
     _meetingUrlController.dispose();
     super.dispose();
+  }
+
+  Map<String, dynamic> _existingFileRecord(dynamic value, String fallback) {
+    if (value is Map) {
+      final record = Map<String, dynamic>.from(value);
+      record['title'] = (value['title'] ??
+              value['name'] ??
+              value['fileName'] ??
+              value['filename'] ??
+              fallback)
+          .toString();
+      return record;
+    }
+    final reference = value?.toString() ?? '';
+    return {
+      'title': reference.isNotEmpty ? reference : fallback,
+      'url': reference,
+    };
+  }
+
+  Future<({String url, String fileName})> _resolveExistingFile(
+    Map<dynamic, dynamic> reference,
+  ) => DocumentViewerUtils.resolveStoredDocument(
+    reference: reference,
+    signS3Key: (key) => CourseApiService().getS3MediaAccessUrl(
+      key,
+      courseId: widget.courseId,
+    ),
+  );
+
+  Future<void> _previewExistingFile(Map<String, dynamic> reference) async {
+    try {
+      final file = await _resolveExistingFile(reference);
+      if (!mounted) return;
+      await DocumentViewerUtils.launchDocumentUrl(
+        context,
+        file.url,
+        title: (reference['title'] ?? file.fileName).toString(),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Document unavailable: $error')),
+      );
+    }
+  }
+
+  Future<void> _downloadExistingFile(Map<String, dynamic> reference) async {
+    try {
+      final file = await _resolveExistingFile(reference);
+      if (!mounted) return;
+      await DocumentViewerUtils.downloadFile(
+        context,
+        file.url,
+        fileName: file.fileName,
+        title: (reference['title'] ?? file.fileName).toString(),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Document unavailable: $error')),
+      );
+    }
   }
 
   Future<void> _pickVideoFiles() async {
@@ -1535,11 +1578,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         tooltip: 'Open video in browser',
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
-                        onPressed: () => openDocumentUrl(
-                          context,
-                          getDocumentUrl(vp),
-                          title: vp['title']?.toString(),
-                        ),
+                        onPressed: () => _previewExistingFile(vp),
                         icon: const Icon(
                           Icons.open_in_new_rounded,
                           size: 18,
@@ -1552,13 +1591,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         tooltip: 'Download video',
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
-                        onPressed: () => downloadDocument(
-                          context,
-                          getDocumentDownloadUrl(vp).isNotEmpty
-                              ? getDocumentDownloadUrl(vp)
-                              : getDocumentUrl(vp),
-                          title: vp['title']?.toString(),
-                        ),
+                        onPressed: () => _downloadExistingFile(vp),
                         icon: const Icon(
                           Icons.download_rounded,
                           size: 18,
@@ -1863,11 +1896,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         tooltip: 'Preview PDF',
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
-                        onPressed: () => openDocumentUrl(
-                          context,
-                          getDocumentUrl(pdf),
-                          title: pdf['title']?.toString(),
-                        ),
+                        onPressed: () => _previewExistingFile(pdf),
                         icon: const Icon(
                           Icons.visibility_outlined,
                           size: 18,
@@ -1880,13 +1909,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         tooltip: 'Download PDF',
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
-                        onPressed: () => downloadDocument(
-                          context,
-                          getDocumentDownloadUrl(pdf).isNotEmpty
-                              ? getDocumentDownloadUrl(pdf)
-                              : getDocumentUrl(pdf),
-                          title: pdf['title']?.toString(),
-                        ),
+                        onPressed: () => _downloadExistingFile(pdf),
                         icon: const Icon(
                           Icons.download_rounded,
                           size: 18,
@@ -2191,11 +2214,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         tooltip: 'Open attachment',
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
-                        onPressed: () => openDocumentUrl(
-                          context,
-                          getDocumentUrl(att),
-                          title: att['title']?.toString(),
-                        ),
+                        onPressed: () => _previewExistingFile(att),
                         icon: const Icon(
                           Icons.open_in_new_rounded,
                           size: 18,
@@ -2208,13 +2227,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         tooltip: 'Download attachment',
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
-                        onPressed: () => downloadDocument(
-                          context,
-                          getDocumentDownloadUrl(att).isNotEmpty
-                              ? getDocumentDownloadUrl(att)
-                              : getDocumentUrl(att),
-                          title: att['title']?.toString(),
-                        ),
+                        onPressed: () => _downloadExistingFile(att),
                         icon: const Icon(
                           Icons.download_rounded,
                           size: 18,
