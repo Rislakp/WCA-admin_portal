@@ -91,10 +91,36 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
       _uploadingFileNames.add(file.name);
     });
     try {
-      final Map<String, dynamic> asset;
+      Map<String, dynamic> asset;
       final extension = (file.extension ?? '').toLowerCase();
+      final isDocExt = [
+        'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt', 'csv', 'zip', 'rar'
+      ].contains(extension);
       if (resourceType == 'video') {
         asset = await S3MediaUploadService.instance.uploadVideo(file: file);
+      } else if (isDocExt || (resourceType == 'raw' && isDocExt)) {
+        try {
+          asset = await S3MediaUploadService.instance.uploadObject(
+            file: file,
+            resourceType: 'document',
+          );
+        } catch (_) {
+          final legacy = await CloudinaryUploadService.uploadFile(
+            file: file,
+            folder: folder,
+            resourceTypeOverride: 'raw',
+          );
+          asset = {
+            'url': legacy.url,
+            'secureUrl': legacy.secureUrl,
+            'title': file.name,
+            'fileName': file.name,
+            'resourceType': legacy.resourceType,
+            'resource_type': legacy.resourceType,
+            'public_id': legacy.publicId,
+            'storageProvider': 'cloudinary',
+          };
+        }
       } else if (resourceType == 'raw' ||
           (resourceType == 'pdf' && extension != 'pdf')) {
         final legacy = await CloudinaryUploadService.uploadFile(

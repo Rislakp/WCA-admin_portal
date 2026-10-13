@@ -650,8 +650,20 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         'webp',
         'svg',
       ].contains(ext);
+      final isDocument = [
+        'doc',
+        'docx',
+        'ppt',
+        'pptx',
+        'xls',
+        'xlsx',
+        'txt',
+        'csv',
+        'zip',
+        'rar',
+      ].contains(ext);
       final Map<String, dynamic> metadata;
-      if (!isVideo && !isPdf && !isImage) {
+      if (!isVideo && !isPdf && !isImage && !isDocument) {
         final legacy = await CloudinaryUploadService.uploadFile(
           file: file,
           folder: folder,
@@ -678,7 +690,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
               )
             : await S3MediaUploadService.instance.uploadObject(
                 file: file,
-                resourceType: isPdf ? 'pdf' : 'image',
+                resourceType: isPdf ? 'pdf' : (isImage ? 'image' : 'document'),
                 onProgress: (progress) {
                   if (mounted)
                     setState(() => item.uploadPercent = progress * 100);

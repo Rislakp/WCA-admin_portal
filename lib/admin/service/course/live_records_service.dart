@@ -252,6 +252,8 @@ class LiveRecordsService {
   Future<Map<String, dynamic>?> uploadRecording({
     required String recordId,
     List<int>? bytes,
+    String? directS3Key,
+    String? directUrl,
     String filename = 'recording.mp4',
     String? contentType,
     int? duration,
@@ -263,6 +265,8 @@ class LiveRecordsService {
         final res = await _apiService.uploadRecordingFile(
           recordingId: recordId,
           bytes: bytes,
+          s3Key: directS3Key,
+          directUrl: directUrl,
           filename: filename,
           contentType: contentType,
           duration: duration,

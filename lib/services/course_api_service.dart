@@ -2191,6 +2191,8 @@ class CourseApiService {
   Future<Map<String, dynamic>> uploadRecordingFile({
     required String recordingId,
     List<int>? bytes,
+    String? s3Key,
+    String? directUrl,
     String filename = 'recording.mp4',
     String? contentType,
     int? duration,
@@ -2210,6 +2212,13 @@ class CourseApiService {
       }
       if (fileSizeMb != null && fileSizeMb > 0) {
         request.fields['fileSizeMb'] = fileSizeMb.toString();
+      }
+      if (s3Key != null && s3Key.isNotEmpty) {
+        request.fields['s3Key'] = s3Key;
+      }
+      if (directUrl != null && directUrl.isNotEmpty) {
+        request.fields['secure_url'] = directUrl;
+        request.fields['videoUrl'] = directUrl;
       }
 
       if (bytes != null && bytes.isNotEmpty) {

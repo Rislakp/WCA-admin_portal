@@ -51,13 +51,14 @@ class S3MediaUploadService {
   }
 
   Future<Map<String, dynamic>> uploadObject({required PlatformFile file, required String resourceType, CancelToken? cancelToken, void Function(double)? onProgress}) async {
-    if (resourceType != 'image' && resourceType != 'pdf') {
-      throw ArgumentError.value(resourceType, 'resourceType', 'Object uploads support only image or pdf media.');
+    final effectiveType = (resourceType == 'doc' || resourceType == 'document' || resourceType == 'attachment') ? 'document' : resourceType;
+    if (effectiveType != 'image' && effectiveType != 'pdf' && effectiveType != 'document') {
+      throw ArgumentError.value(resourceType, 'resourceType', 'Object uploads support only image, pdf, or document media.');
     }
     if (file.size <= 0) throw Exception('The selected file is empty.');
     final name = file.name;
     final extension = name.split('.').last.toLowerCase();
-    final contentType = switch (resourceType) {
+    final contentType = switch (effectiveType) {
       'image' => switch (extension) {
           'jpg' || 'jpeg' => 'image/jpeg',
           'png' => 'image/png',
@@ -69,10 +70,23 @@ class S3MediaUploadService {
       'pdf' => extension == 'pdf'
           ? 'application/pdf'
           : throw ArgumentError.value(name, 'file', 'Only PDF files are supported for S3 uploads.'),
-      _ => throw ArgumentError.value(resourceType, 'resourceType', 'Object uploads support only image or pdf media.'),
+      'document' => switch (extension) {
+          'doc' => 'application/msword',
+          'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'ppt' => 'application/vnd.ms-powerpoint',
+          'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+          'xls' => 'application/vnd.ms-excel',
+          'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'txt' => 'text/plain',
+          'csv' => 'text/csv',
+          'zip' => 'application/zip',
+          'rar' => 'application/vnd.rar',
+          _ => 'application/octet-stream',
+        },
+      _ => throw ArgumentError.value(resourceType, 'resourceType', 'Object uploads support only image, pdf, or document media.'),
     };
     final headers = await _headers();
-    final mediaType = resourceType == 'image' ? 'image' : 'pdf';
+    final mediaType = effectiveType == 'image' ? 'image' : (effectiveType == 'pdf' ? 'pdf' : 'document');
     final presign = _map((await _dio.post(ApiConstants.s3Presign, data: {'mediaType': mediaType, 'fileName': name, 'contentType': contentType, 'fileSize': file.size}, options: Options(headers: headers))).data);
     final putUrl = _first(presign, ['uploadUrl', 'presignedUrl', 'presigned_url', 'url']);
     final key = _first(presign, ['s3Key', 'key', 'objectKey']);
@@ -81,7 +95,7 @@ class S3MediaUploadService {
       final source = await _objectStream(file);
       await _dio.put(putUrl, data: source.stream, options: Options(headers: {'Content-Type': contentType, 'Content-Length': source.length}, responseType: ResponseType.plain), onSendProgress: (sent, total) { if (total > 0) onProgress?.call(sent / total); }, cancelToken: cancelToken);
       final complete = _map((await _dio.post(ApiConstants.s3Complete, data: {'mediaType': mediaType, 'key': key, 'fileName': name, 'contentType': contentType, 'fileSize': file.size}, options: Options(headers: headers), cancelToken: cancelToken)).data);
-      return _mediaResult(complete, key, name, resourceType, contentType, file.size);
+      return _mediaResult(complete, key, name, effectiveType, contentType, file.size);
     } catch (error) { throw Exception('S3 object upload or completion failed: $error'); }
   }
 
@@ -109,8 +123,29 @@ class S3MediaUploadService {
         final grant = _map((await _dio.post(ApiConstants.s3MultipartPartUrl, data: {'uploadId': uploadId, 'key': key, 'partNumber': partNo}, options: Options(headers: headers), cancelToken: cancelToken)).data);
         final partUrl = _first(grant, ['uploadUrl', 'presignedUrl', 'presigned_url', 'url']);
         if (partUrl.isEmpty) throw Exception('No presigned URL was returned for video part $partNo.');
-        final response = await _dio.put(partUrl, data: Stream<List<int>>.value(bytes), options: Options(headers: {'Content-Length': bytes.length, 'Content-Type': 'application/octet-stream'}, responseType: ResponseType.plain), cancelToken: cancelToken);
-        final etag = response.headers.value('etag') ?? response.headers.value('ETag');
+        Response? response;
+        for (var attempt = 1; attempt <= 3; attempt++) {
+          try {
+            response = await _dio.put(
+              partUrl,
+              data: Stream<List<int>>.value(bytes),
+              options: Options(
+                headers: {
+                  'Content-Length': bytes.length,
+                  'Content-Type': 'application/octet-stream',
+                },
+                responseType: ResponseType.plain,
+              ),
+              cancelToken: cancelToken,
+            );
+            break;
+          } on DioException {
+            if (cancelToken?.isCancelled == true) rethrow;
+            if (attempt == 3) rethrow;
+            await Future.delayed(Duration(milliseconds: 500 * attempt));
+          }
+        }
+        final etag = response?.headers.value('etag') ?? response?.headers.value('ETag');
         if (etag == null || etag.isEmpty) throw Exception('S3 did not return an ETag for video part $partNo.');
         sentTotal += bytes.length;
         parts.add({'partNumber': partNo, 'etag': etag});
@@ -157,8 +192,8 @@ class _S3PartReader {
   Future<Uint8List> read(int count) async {
     if (_bytes != null) {
       final end = _byteOffset + count;
-      if (end > _bytes!.length) throw Exception('Unexpected end of selected file.');
-      final chunk = Uint8List.fromList(_bytes!.sublist(_byteOffset, end));
+      if (end > _bytes.length) throw Exception('Unexpected end of selected file.');
+      final chunk = Uint8List.fromList(_bytes.sublist(_byteOffset, end));
       _byteOffset = end;
       return chunk;
     }

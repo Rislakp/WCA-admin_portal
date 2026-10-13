@@ -1,3 +1,5 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:homeopathy/services/s3_media_upload_service.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'utils/screen_recorder_helper.dart';
@@ -422,15 +424,45 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
           throw StateError('No recording data found to upload');
         }
 
-        uploadResult = await _recordsService.uploadRecording(
-          recordId: record.id,
-          bytes: bytes,
-          filename:
-              '${record.lessonTitle.replaceAll(RegExp(r'[^\w\s-]'), '_')}_recording.$fileExtension',
-          contentType: uploadContentType,
-          duration: finalDuration,
-          fileSizeMb: sizeInMbNum,
+        final recFilename = '${record.lessonTitle.replaceAll(RegExp(r'[^\w\s-]'), '_')}_recording.$fileExtension';
+        final platformFile = PlatformFile(
+          name: recFilename,
+          size: bytes.length,
+          bytes: Uint8List.fromList(bytes),
         );
+
+        // Upload directly via S3 multipart pipeline for recordings
+        try {
+          final s3Result = await S3MediaUploadService.instance.uploadVideo(
+            file: platformFile,
+          );
+          final s3Key = s3Result['s3Key']?.toString() ?? s3Result['key']?.toString() ?? '';
+          if (s3Key.isNotEmpty) {
+            uploadResult = await _recordsService.uploadRecording(
+              recordId: record.id,
+              bytes: null,
+              directS3Key: s3Key,
+              directUrl: s3Result['secureUrl']?.toString() ?? s3Result['url']?.toString(),
+              filename: recFilename,
+              contentType: uploadContentType,
+              duration: finalDuration,
+              fileSizeMb: sizeInMbNum,
+            );
+          }
+        } catch (s3Err) {
+          debugPrint('[LiveRecords] Direct S3 multipart upload failed: $s3Err, falling back to backend upload');
+        }
+
+        if (uploadResult == null) {
+          uploadResult = await _recordsService.uploadRecording(
+            recordId: record.id,
+            bytes: bytes,
+            filename: recFilename,
+            contentType: uploadContentType,
+            duration: finalDuration,
+            fileSizeMb: sizeInMbNum,
+          );
+        }
       }
     } catch (e) {
       debugPrint('[LiveRecords] Upload recording error: $e');
