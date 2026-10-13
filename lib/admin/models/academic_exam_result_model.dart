@@ -21,8 +21,10 @@ class AcademicExamResultModel {
       _stringValue(['studentId', 'student_id', 'userId']);
   String? get studentEmail =>
       _stringValue(['student.email', 'user.email', 'studentEmail', 'email']);
-  Object? get score => _firstValue(['score', 'marksObtained', 'totalScore']);
-  Object? get totalMarks => _firstValue(['totalMarks', 'maxMarks']);
+  Object? get score =>
+      _firstValue(['score', 'marksObtained', 'totalScore', 'finalScore']);
+  Object? get totalMarks =>
+      _firstValue(['totalMarks', 'maxMarks', 'maximumScore']);
   Object? get percentage => _firstValue(['percentage']);
   Object? get totalAttempted =>
       _firstValue(['totalAttempted', 'attempted', 'questionsAttempted']);
@@ -34,7 +36,7 @@ class AcademicExamResultModel {
       _firstValue(['unanswered', 'totalUnanswered', 'unansweredQuestions']);
   String? get attemptStatus => _stringValue(['attemptStatus', 'status']);
   String? get submittedAt =>
-      _stringValue(['submittedAt', 'submitted_at', 'submittedDate']);
+      _stringValue(['submittedAt', 'submitted_at', 'submittedDate', 'createdAt']);
 
   List<({String label, Object value})> get availableDetails => [
     if (resultId != null) (label: 'Result ID', value: resultId!),

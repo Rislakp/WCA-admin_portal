@@ -87,7 +87,9 @@ class ApiConstants {
   static String get grandMock => '$baseUrl/exams/grand-mock';
   static String get exams => '$baseUrl/exams';
   static String adminExamResults(String examId) =>
-      '$baseUrl/v1/admin/exams/${examId.trim()}/results';
+      '$_apiBaseUrl/v1/admin/exams/${examId.trim()}/results';
+  static String adminExamResultsAlt(String examId) =>
+      '$_apiBaseUrl/admin/exams/${examId.trim()}/results';
   static String get testQuestions => '$baseUrl/test-questions';
   static String get studentResults => '$baseUrl/student/results';
   static String get studentExams => '$baseUrl/student/exams';

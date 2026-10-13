@@ -13,8 +13,13 @@ import 'package:universal_html/html.dart' as html;
 
 class AcademicExamResultsDialog extends StatefulWidget {
   final ExamSummaryModel exam;
+  final ExamService? examService;
 
-  const AcademicExamResultsDialog({super.key, required this.exam});
+  const AcademicExamResultsDialog({
+    super.key,
+    required this.exam,
+    this.examService,
+  });
 
   @override
   State<AcademicExamResultsDialog> createState() =>
@@ -22,7 +27,7 @@ class AcademicExamResultsDialog extends StatefulWidget {
 }
 
 class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
-  final ExamService _examService = ExamService();
+  late final ExamService _examService = widget.examService ?? ExamService();
   final TextEditingController _searchController = TextEditingController();
   Timer? _searchDebounce;
   bool _isLoading = true;
@@ -79,7 +84,9 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
         _results = response.data
             .where(
               (result) =>
-                  result.examId == null || result.examId == widget.exam.id,
+                  result.examId == null ||
+                  result.examId!.trim().isEmpty ||
+                  result.examId!.trim() == widget.exam.id.trim(),
             )
             .toList();
         _currentPage = response.pagination.page;
@@ -114,7 +121,10 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
           search: search,
         );
         allResults.addAll(response.data.where(
-          (result) => result.examId == null || result.examId == widget.exam.id,
+          (result) =>
+              result.examId == null ||
+              result.examId!.trim().isEmpty ||
+              result.examId!.trim() == widget.exam.id.trim(),
         ));
         totalPages = response.pagination.totalPages;
         page++;
@@ -492,61 +502,65 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
       );
 
   Widget _buildErrorState(ColorScheme colorScheme) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.cloud_off_rounded, size: 48, color: colorScheme.error),
-          const SizedBox(height: 12),
-          Text(
-            _errorMessage ?? 'Unable to load exam results.',
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: _loadResults,
-            icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Retry'),
-          ),
-        ],
+    child: SingleChildScrollView(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.cloud_off_rounded, size: 48, color: colorScheme.error),
+            const SizedBox(height: 12),
+            Text(
+              _errorMessage ?? 'Unable to load exam results.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: _loadResults,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
       ),
     ),
   );
 
   Widget _buildEmptyState(ColorScheme colorScheme) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.assignment_outlined,
-            size: 48,
-            color: colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            _search.isEmpty
-                ? 'No student attempts recorded yet'
-                : 'No students found for "$_search"',
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            _search.isEmpty
-                ? 'Student scores will appear here once students submit this test.'
-                : 'Try searching with a different name or email.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: colorScheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: _loadResults,
-            icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Refresh'),
-          ),
-        ],
+    child: SingleChildScrollView(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.assignment_outlined,
+              size: 48,
+              color: colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _search.isEmpty
+                  ? 'No student attempts recorded yet'
+                  : 'No students found for "$_search"',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _search.isEmpty
+                  ? 'Student scores will appear here once students submit this test.'
+                  : 'Try searching with a different name or email.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: _loadResults,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Refresh'),
+            ),
+          ],
+        ),
       ),
     ),
   );

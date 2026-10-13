@@ -13,6 +13,12 @@ import 'package:homeopathy/admin/models/academic_exam_result_model.dart';
 
 /// Service responsible for managing exam API requests.
 class ExamService {
+  final http.Client? client;
+  final String? _authTokenOverride;
+
+  ExamService({this.client, String? authToken})
+      : _authTokenOverride = authToken;
+
   static String get _grandMockBaseUrl => ApiConstants.grandMock;
 
   /// Timeout for all requests. 15s covers standard network delay while preventing UI freeze.
@@ -30,6 +36,14 @@ class ExamService {
 
   /// Retrieves authorization headers with Bearer token, with SharedPreferences fallback.
   Future<Map<String, String>> _getAuthHeaders() async {
+    final tokenOverride = _authTokenOverride;
+    if (tokenOverride != null && tokenOverride.trim().isNotEmpty) {
+      return {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'Authorization': 'Bearer ${tokenOverride.trim()}',
+      };
+    }
     String? token = await AuthService().getToken();
     if (token == null || token.trim().isEmpty) {
       try {
@@ -224,97 +238,152 @@ class ExamService {
       throw ArgumentError.value(examId, 'examId', 'Must not be empty');
     }
 
-    final url = Uri.parse(ApiConstants.adminExamResults(cleanExamId)).replace(
-      queryParameters: {
-        'page': '$page',
-        'limit': '$limit',
-        if (search.trim().isNotEmpty) 'search': search.trim(),
-      },
-    );
+    final queryParams = {
+      'page': '$page',
+      'limit': '$limit',
+      if (search.trim().isNotEmpty) 'search': search.trim(),
+    };
+
+    final candidateUrls = [
+      Uri.parse(ApiConstants.adminExamResults(cleanExamId)).replace(
+        queryParameters: queryParams,
+      ),
+      Uri.parse(ApiConstants.adminExamResultsAlt(cleanExamId)).replace(
+        queryParameters: queryParams,
+      ),
+    ];
     final headers = await _getAuthHeaders();
     if (!headers.containsKey('Authorization')) {
       throw Exception('Please log in first. Your session may have expired.');
     }
 
-    try {
-      final response = await http.get(url, headers: headers).timeout(_timeout);
-      dynamic decoded;
-      if (response.body.isNotEmpty) {
-        try {
-          decoded = json.decode(response.body);
-        } catch (_) {
-          throw Exception('The exam results response was not valid JSON.');
-        }
-      }
+    http.Response? lastResponse;
+    dynamic lastDecoded;
 
-      if (response.statusCode != 200) {
-        final responseMap = decoded is Map ? decoded : const {};
-        final message =
-            responseMap['message']?.toString() ??
-            responseMap['error']?.toString() ??
-            'Failed to fetch exam results (Status: ${response.statusCode}).';
-        throw Exception(message);
-      }
+    for (var i = 0; i < candidateUrls.length; i++) {
+      final url = candidateUrls[i];
+      try {
+        final clientGet = client?.get ?? http.get;
+        final response = await clientGet(url, headers: headers).timeout(_timeout);
+        lastResponse = response;
 
-      List<dynamic>? rows;
-      dynamic paginationData;
-      if (decoded is List) {
-        rows = decoded;
-      } else if (decoded is Map) {
-        final data = decoded['data'];
-        paginationData = decoded['pagination'] ?? decoded['meta'];
-        if (data is List) {
-          rows = data;
-        } else if (decoded['results'] is List) {
-          rows = decoded['results'] as List<dynamic>;
-        } else if (decoded['students'] is List) {
-          rows = decoded['students'] as List<dynamic>;
-        } else if (data is Map) {
-          paginationData ??= data['pagination'] ?? data['meta'];
-          if (data['results'] is List) {
-            rows = data['results'] as List<dynamic>;
-          } else if (data['items'] is List) {
-            rows = data['items'] as List<dynamic>;
-          } else if (data['students'] is List) {
-            rows = data['students'] as List<dynamic>;
+        dynamic decoded;
+        if (response.body.isNotEmpty) {
+          try {
+            decoded = json.decode(response.body);
+          } catch (_) {
+            decoded = null;
           }
         }
-        rows ??= decoded['items'] is List
-            ? decoded['items'] as List<dynamic>
-            : null;
-      }
+        lastDecoded = decoded;
 
-      if (rows == null) {
+        if (response.statusCode == 200) {
+          List<dynamic>? rows;
+          dynamic paginationData;
+          if (decoded is List) {
+            rows = decoded;
+          } else if (decoded is Map) {
+            final data = decoded['data'];
+            paginationData = decoded['pagination'] ?? decoded['meta'];
+            if (data is List) {
+              rows = data;
+            } else if (decoded['results'] is List) {
+              rows = decoded['results'] as List<dynamic>;
+            } else if (decoded['students'] is List) {
+              rows = decoded['students'] as List<dynamic>;
+            } else if (data is Map) {
+              paginationData ??= data['pagination'] ?? data['meta'];
+              if (data['results'] is List) {
+                rows = data['results'] as List<dynamic>;
+              } else if (data['items'] is List) {
+                rows = data['items'] as List<dynamic>;
+              } else if (data['students'] is List) {
+                rows = data['students'] as List<dynamic>;
+              }
+            }
+            rows ??= decoded['items'] is List
+                ? decoded['items'] as List<dynamic>
+                : null;
+          }
+
+          if (rows == null) {
+            throw Exception(
+              'The exam results response did not contain a result list.',
+            );
+          }
+
+          final results = rows
+              .whereType<Map>()
+              .map(
+                (row) => AcademicExamResultModel.fromJson(
+                  Map<String, dynamic>.from(row),
+                ),
+              )
+              .toList();
+          return PaginatedResponse<AcademicExamResultModel>(
+            data: results,
+            pagination: PaginationMeta.fromJson(
+              paginationData,
+              defaultLimit: limit,
+              fallbackTotal: results.length,
+            ),
+          );
+        } else if (response.statusCode == 404 && i + 1 < candidateUrls.length) {
+          // Fall back to alternative candidate route if primary is 404
+          continue;
+        } else {
+          break;
+        }
+      } on SocketException {
         throw Exception(
-          'The exam results response did not contain a result list.',
+          'Unable to connect to the server. Please check your internet connection.',
+        );
+      } on TimeoutException {
+        throw Exception(
+          'The server is taking too long to respond. Please retry.',
         );
       }
+    }
 
-      final results = rows
-          .whereType<Map>()
-          .map(
-            (row) => AcademicExamResultModel.fromJson(
-              Map<String, dynamic>.from(row),
-            ),
-          )
-          .toList();
-      return PaginatedResponse<AcademicExamResultModel>(
-        data: results,
-        pagination: PaginationMeta.fromJson(
-          paginationData,
-          defaultLimit: limit,
-          fallbackTotal: results.length,
-        ),
-      );
-    } on SocketException {
+    if (lastResponse == null) {
       throw Exception(
-        'Unable to connect to the server. Please check your internet connection.',
-      );
-    } on TimeoutException {
-      throw Exception(
-        'The server is taking too long to respond. Please retry.',
+        'Unable to fetch exam results. Please check your internet connection.',
       );
     }
+
+    if (lastResponse.statusCode == 401) {
+      throw Exception(
+        'Please log in first. Your session may have expired.',
+      );
+    }
+
+    if (lastResponse.statusCode == 403) {
+      throw Exception(
+        'Access forbidden (403). Admin permissions required to view results.',
+      );
+    }
+
+    if (lastResponse.statusCode == 404) {
+      final responseMap = lastDecoded is Map ? lastDecoded : const {};
+      final serverMsg = (responseMap['message'] ?? responseMap['error'])?.toString();
+      if (serverMsg != null && serverMsg.toLowerCase().contains('academic exam not found')) {
+        throw Exception('Academic exam not found. The exam may have been removed.');
+      }
+      throw Exception('Exam results not found for this test.');
+    }
+
+    if (lastResponse.statusCode >= 500) {
+      throw Exception(
+        'Server error (${lastResponse.statusCode}). Please try again later.',
+      );
+    }
+
+    final responseMap = lastDecoded is Map ? lastDecoded : const {};
+    final message =
+        responseMap['message']?.toString() ??
+        responseMap['error']?.toString() ??
+        'Failed to fetch exam results (Status: ${lastResponse.statusCode}).';
+    throw Exception(message);
   }
 
   Future<ExamDetailModel> _loadExamDetailsByIdInternal(String id) async {
