@@ -5,7 +5,9 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:universal_html/html.dart' as html;
 import 'package:video_player/video_player.dart';
 
+import '../admin/screens/live_records/utils/web_media_event_tracker.dart';
 import '../services/course_api_service.dart';
+import '../services/video_metadata_resolver.dart';
 import 'document_viewer_utils.dart';
 import 'media_duration_formatter.dart';
 
@@ -14,6 +16,7 @@ class VideoPlayerModal extends StatefulWidget {
   final String? s3Key;
   final String? courseId;
   final String title;
+  final int? initialDurationSeconds;
 
   const VideoPlayerModal({
     super.key,
@@ -21,6 +24,7 @@ class VideoPlayerModal extends StatefulWidget {
     this.s3Key,
     this.courseId,
     required this.title,
+    this.initialDurationSeconds,
   });
 
   static Future<void> show(
@@ -29,6 +33,7 @@ class VideoPlayerModal extends StatefulWidget {
     String? s3Key,
     String? courseId,
     required String title,
+    int? initialDurationSeconds,
   }) {
     return showDialog(
       context: context,
@@ -38,6 +43,7 @@ class VideoPlayerModal extends StatefulWidget {
         s3Key: s3Key,
         courseId: courseId,
         title: title,
+        initialDurationSeconds: initialDurationSeconds,
       ),
     );
   }
@@ -48,6 +54,8 @@ class VideoPlayerModal extends StatefulWidget {
 
 class _VideoPlayerModalState extends State<VideoPlayerModal> {
   VideoPlayerController? _controller;
+  WebMediaEventTracker? _webTracker;
+
   bool _isInitialized = false;
   bool _hasError = false;
   String _errorMessage = '';
@@ -55,9 +63,27 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
   /// The resolved URL used for playback and the modal's external actions.
   String _resolvedUrl = '';
 
+  // Playback state
+  Duration? _duration;
+  Duration _position = Duration.zero;
+  bool _isPlaying = false;
+  bool _isBuffering = false;
+  bool _isSeeking = false;
+  double _volume = 1.0;
+  double _playbackSpeed = 1.0;
+
+  // Drag-to-seek state
+  bool _isDragging = false;
+  double _dragPositionMs = 0.0;
+  bool _wasPlayingBeforeDrag = false;
+
   @override
   void initState() {
     super.initState();
+    if (widget.initialDurationSeconds != null &&
+        widget.initialDurationSeconds! > 0) {
+      _duration = Duration(seconds: widget.initialDurationSeconds!);
+    }
     _initPlayer();
   }
 
@@ -81,6 +107,65 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
       }
       if (_resolvedUrl.isEmpty) throw Exception('No video URL is available.');
 
+      // Check cached duration if available
+      final cachedSec =
+          VideoMetadataResolver.instance.getCachedDuration(_resolvedUrl) ??
+              VideoMetadataResolver.instance.getCachedDuration(widget.videoUrl);
+      if (cachedSec != null && cachedSec > 0 && _duration == null) {
+        _duration = Duration(milliseconds: (cachedSec * 1000).round());
+      } else if (_duration == null) {
+        // Proactively probe metadata in background without blocking player initialization
+        VideoMetadataResolver.instance.resolveDuration(_resolvedUrl).then((sec) {
+          if (mounted && sec != null && sec > 0 && _duration == null) {
+            setState(() {
+              _duration = Duration(milliseconds: (sec * 1000).round());
+            });
+          }
+        });
+      }
+
+      // Initialize WebMediaEventTracker to capture browser HTML5 media events
+      _webTracker = WebMediaEventTracker(
+        videoUrl: _resolvedUrl,
+        onDurationDiscovered: (discovered) {
+          if (!mounted) return;
+          if (MediaDurationFormatter.isValidDuration(discovered)) {
+            setState(() {
+              _duration = discovered;
+            });
+            VideoMetadataResolver.instance.cacheDuration(
+              _resolvedUrl,
+              discovered.inMilliseconds / 1000.0,
+            );
+          }
+        },
+        onPositionUpdate: (pos) {
+          if (!mounted || _isDragging) return;
+          setState(() {
+            _position = pos;
+          });
+        },
+        onSeekStateChanged: (seeking) {
+          if (!mounted) return;
+          setState(() {
+            _isSeeking = seeking;
+          });
+        },
+        onCanPlay: () {
+          if (!mounted) return;
+          setState(() {
+            _isInitialized = true;
+          });
+        },
+        onMediaError: (err) {
+          if (!mounted) return;
+          setState(() {
+            _hasError = true;
+            _errorMessage = err;
+          });
+        },
+      )..initialize();
+
       final uri = Uri.parse(_resolvedUrl);
       _controller = VideoPlayerController.networkUrl(
         uri,
@@ -90,8 +175,23 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
         },
       );
       await _controller!.initialize();
+      _controller!.addListener(_handleControllerListener);
+
       if (mounted) {
-        setState(() => _isInitialized = true);
+        final ctrlDur = _controller!.value.duration;
+        setState(() {
+          _isInitialized = true;
+          _isPlaying = true;
+          _volume = _controller!.value.volume;
+          _playbackSpeed = _controller!.value.playbackSpeed;
+          if (MediaDurationFormatter.isValidDuration(ctrlDur)) {
+            _duration = ctrlDur;
+            VideoMetadataResolver.instance.cacheDuration(
+              _resolvedUrl,
+              ctrlDur.inMilliseconds / 1000.0,
+            );
+          }
+        });
         _controller!.play();
       }
     } catch (e) {
@@ -104,6 +204,150 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
               ? 'Could not get secure access to this S3 video. $e'
               : e.toString();
         });
+      }
+    }
+  }
+
+  void _handleControllerListener() {
+    if (!mounted || _controller == null) return;
+    final value = _controller!.value;
+
+    if (value.hasError) {
+      setState(() {
+        _hasError = true;
+        _errorMessage = value.errorDescription ?? 'Playback error';
+      });
+      return;
+    }
+
+    final isPlaying = value.isPlaying;
+    final isBuffering = value.isBuffering;
+    final pos = value.position;
+    final dur = value.duration;
+    final vol = value.volume;
+    final spd = value.playbackSpeed;
+
+    bool needsUpdate = false;
+
+    if (isPlaying != _isPlaying) {
+      _isPlaying = isPlaying;
+      needsUpdate = true;
+    }
+
+    if (isBuffering != _isBuffering) {
+      _isBuffering = isBuffering;
+      needsUpdate = true;
+    }
+
+    if (vol != _volume) {
+      _volume = vol;
+      needsUpdate = true;
+    }
+
+    if (spd != _playbackSpeed) {
+      _playbackSpeed = spd;
+      needsUpdate = true;
+    }
+
+    // Only update position if user is not currently dragging the seekbar
+    if (!_isDragging && pos != _position && pos.inMilliseconds >= 0) {
+      _position = pos;
+      needsUpdate = true;
+    }
+
+    // Update duration if finite and valid
+    if (MediaDurationFormatter.isValidDuration(dur) && dur != _duration) {
+      _duration = dur;
+      VideoMetadataResolver.instance.cacheDuration(
+        _resolvedUrl,
+        dur.inMilliseconds / 1000.0,
+      );
+      needsUpdate = true;
+    }
+
+    if (needsUpdate) {
+      setState(() {});
+    }
+  }
+
+  void _togglePlayPause() {
+    if (_controller == null || !_isInitialized) return;
+    if (_controller!.value.isPlaying) {
+      _controller!.pause();
+    } else {
+      // If at or near end of video, restart from beginning
+      if (_duration != null &&
+          _position >= _duration! - const Duration(milliseconds: 300)) {
+        _handleSeek(0.0);
+      }
+      _controller!.play();
+    }
+  }
+
+  void _onSeekStart(double val) {
+    if (_controller == null) return;
+    _wasPlayingBeforeDrag = _controller!.value.isPlaying;
+    if (_wasPlayingBeforeDrag) {
+      _controller!.pause();
+    }
+    setState(() {
+      _isDragging = true;
+      _dragPositionMs = val;
+    });
+  }
+
+  void _onSeekChanged(double val) {
+    setState(() {
+      _dragPositionMs = val;
+    });
+  }
+
+  void _onSeekEnd(double val) async {
+    await _handleSeek(val);
+    if (_wasPlayingBeforeDrag && mounted && _controller != null) {
+      _controller!.play();
+    }
+  }
+
+  Future<void> _handleSeek(double targetMs) async {
+    if (_controller == null) {
+      setState(() => _isDragging = false);
+      return;
+    }
+
+    final maxDurMs = MediaDurationFormatter.isValidDuration(_duration)
+        ? _duration!.inMilliseconds.toDouble()
+        : _controller!.value.duration.inMilliseconds.toDouble();
+
+    if (maxDurMs <= 0) {
+      setState(() => _isDragging = false);
+      return;
+    }
+
+    double clampedMs = targetMs.clamp(0.0, maxDurMs);
+
+    // If web tracker has seekable range, clamp within it
+    final range = _webTracker?.getSeekableRangeMs();
+    if (range != null && range.length >= 2) {
+      clampedMs = clampedMs.clamp(range[0], range[1]);
+    }
+
+    final targetDuration = Duration(milliseconds: clampedMs.round());
+
+    setState(() {
+      _position = targetDuration;
+      _isDragging = false;
+      _isSeeking = true;
+    });
+
+    try {
+      await _controller!.seekTo(targetDuration);
+      _webTracker?.seekToMilliseconds(clampedMs);
+    } catch (e) {
+      debugPrint('[VideoPlayerModal] seek error: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isSeeking = false);
       }
     }
   }
@@ -190,9 +434,19 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
     );
   }
 
+  void _disposeCurrentPlayback() {
+    _webTracker?.dispose();
+    _webTracker = null;
+    if (_controller != null) {
+      _controller!.removeListener(_handleControllerListener);
+      _controller!.dispose();
+      _controller = null;
+    }
+  }
+
   @override
   void dispose() {
-    _controller?.dispose();
+    _disposeCurrentPlayback();
     super.dispose();
   }
 
@@ -216,8 +470,11 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.play_circle_fill_rounded,
-                      color: Colors.blueAccent, size: 22),
+                  const Icon(
+                    Icons.play_circle_fill_rounded,
+                    color: Colors.blueAccent,
+                    size: 22,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -233,13 +490,19 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
                   // Always-visible open-in-browser escape hatch
                   IconButton(
                     tooltip: 'Open in browser',
-                    icon: const Icon(Icons.open_in_new_rounded,
-                        color: Colors.white54, size: 20),
+                    icon: const Icon(
+                      Icons.open_in_new_rounded,
+                      color: Colors.white54,
+                      size: 20,
+                    ),
                     onPressed: _openInBrowser,
                   ),
                   IconButton(
                     tooltip: 'Close',
-                    icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Colors.white70,
+                    ),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
@@ -297,8 +560,11 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
               color: Colors.redAccent.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.videocam_off_rounded,
-                color: Colors.redAccent, size: 44),
+            child: const Icon(
+              Icons.videocam_off_rounded,
+              color: Colors.redAccent,
+              size: 44,
+            ),
           ),
           const SizedBox(height: 16),
           Text(
@@ -313,8 +579,10 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
           const SizedBox(height: 8),
           Text(
             _friendlyError(_errorMessage),
-            style:
-                GoogleFonts.inter(color: const Color(0xFF94A3B8), fontSize: 12),
+            style: GoogleFonts.inter(
+              color: const Color(0xFF94A3B8),
+              fontSize: 12,
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 6),
@@ -355,7 +623,8 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
               OutlinedButton.icon(
@@ -371,22 +640,28 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
               TextButton.icon(
                 onPressed: () {
-                  _controller?.dispose();
-                  _controller = null;
+                  _disposeCurrentPlayback();
                   setState(() {
                     _hasError = false;
                     _errorMessage = '';
                     _isInitialized = false;
+                    _isDragging = false;
+                    _position = Duration.zero;
+                    _duration = null;
                   });
                   _initPlayer();
                 },
-                icon: const Icon(Icons.refresh_rounded,
-                    size: 16, color: Colors.white38),
+                icon: const Icon(
+                  Icons.refresh_rounded,
+                  size: 16,
+                  color: Colors.white38,
+                ),
                 label: Text(
                   'Retry',
                   style: GoogleFonts.inter(color: Colors.white38),
@@ -401,176 +676,293 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
 
   Widget _buildPlayer() {
     final controller = _controller!;
+    final isAtEnd = MediaDurationFormatter.isValidDuration(_duration) &&
+        _duration != null &&
+        _position >= _duration! - const Duration(milliseconds: 300);
+
     return Column(
       children: [
+        // Video Viewport
         Expanded(
-          child: Center(
-            child: AspectRatio(
-              aspectRatio: controller.value.aspectRatio > 0
-                  ? controller.value.aspectRatio
-                  : 16 / 9,
-              child: Stack(
-                alignment: Alignment.bottomCenter,
-                children: [
-                  VideoPlayer(controller),
-                  _buildControls(controller),
-                ],
+          child: Container(
+            color: Colors.black,
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: controller.value.aspectRatio > 0
+                    ? controller.value.aspectRatio
+                    : 16 / 9,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _togglePlayPause,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      VideoPlayer(controller),
+                      // Big Center Play / Replay button when paused
+                      if (!_isPlaying && !_isSeeking)
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.55),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            isAtEnd
+                                ? Icons.replay_rounded
+                                : Icons.play_arrow_rounded,
+                            color: Colors.white,
+                            size: 44,
+                          ),
+                        ),
+                      // Seeking / Buffering Spinner
+                      if (_isSeeking || _isBuffering)
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.4),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: CircularProgressIndicator(
+                              color: Colors.blueAccent,
+                              strokeWidth: 3,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
         ),
+
+        // Dedicated Bottom Controls Bar
+        _buildControls(controller),
       ],
     );
   }
 
   Widget _buildControls(VideoPlayerController controller) {
+    final hasValidDur = MediaDurationFormatter.isValidDuration(_duration);
+    final maxDurMs = hasValidDur
+        ? _duration!.inMilliseconds.toDouble()
+        : (_controller?.value.duration.inMilliseconds.toDouble() ?? 1.0);
+    final double safeMax = maxDurMs > 0 ? maxDurMs : 1.0;
+
+    final displayPosMs = _isDragging
+        ? _dragPositionMs
+        : _position.inMilliseconds.toDouble();
+    final double currentSliderVal = displayPosMs.clamp(0.0, safeMax);
+
+    final displayPos = _isDragging
+        ? Duration(milliseconds: _dragPositionMs.round())
+        : _position;
+
+    final timestampText = MediaDurationFormatter.formatTimestampPair(
+      position: displayPos,
+      duration: _duration,
+    );
+
+    // Calculate secondary (buffered) progress if available
+    double? secondaryProgressMs;
+    if (hasValidDur && controller.value.buffered.isNotEmpty) {
+      try {
+        final lastBuffered = controller.value.buffered.last.end;
+        secondaryProgressMs =
+            lastBuffered.inMilliseconds.toDouble().clamp(0.0, safeMax);
+      } catch (_) {}
+    }
+
+    final isAtEnd = hasValidDur &&
+        _duration != null &&
+        _position >= _duration! - const Duration(milliseconds: 300);
+
     return Container(
-      color: Colors.black54,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Row(
+      decoration: const BoxDecoration(
+        color: Color(0xFF0F172A),
+        border: Border(
+          top: BorderSide(color: Color(0xFF1E293B), width: 1),
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Play / Pause
-          ValueListenableBuilder(
-            valueListenable: controller,
-            builder: (context, VideoPlayerValue value, child) => IconButton(
-              icon: Icon(
-                value.isPlaying
-                    ? Icons.pause_rounded
-                    : Icons.play_arrow_rounded,
-                color: Colors.white,
+          // 1. Working Interactive Progress / Seek Bar
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 4,
+              trackShape: const RectangularSliderTrackShape(),
+              thumbShape: const RoundSliderThumbShape(
+                enabledThumbRadius: 6,
+                elevation: 3,
+                pressedElevation: 6,
               ),
-              onPressed: () {
-                setState(() {
-                  value.isPlaying ? controller.pause() : controller.play();
-                });
-              },
-            ),
-          ),
-          // Current Position
-          ValueListenableBuilder(
-            valueListenable: controller,
-            builder: (context, VideoPlayerValue value, child) => Text(
-              MediaDurationFormatter.formatPosition(
-                value.position,
-                totalDuration: value.duration,
+              overlayShape: const RoundSliderOverlayShape(
+                overlayRadius: 14,
               ),
-              style: GoogleFonts.inter(color: Colors.white, fontSize: 12),
+              activeTrackColor: Colors.blueAccent,
+              inactiveTrackColor: Colors.white24,
+              secondaryActiveTrackColor: Colors.white38,
+              thumbColor: Colors.blueAccent,
+              overlayColor: Colors.blueAccent.withValues(alpha: 0.2),
+              disabledActiveTrackColor: Colors.white24,
+              disabledInactiveTrackColor: Colors.white12,
+              disabledThumbColor: Colors.white24,
+            ),
+            child: Slider(
+              value: currentSliderVal,
+              max: safeMax,
+              secondaryTrackValue: secondaryProgressMs,
+              onChanged: hasValidDur ? _onSeekChanged : null,
+              onChangeStart: hasValidDur ? _onSeekStart : null,
+              onChangeEnd: hasValidDur ? _onSeekEnd : null,
             ),
           ),
-          const SizedBox(width: 8),
-          // Scrub bar (Slider)
-          Expanded(
-            child: ValueListenableBuilder(
-              valueListenable: controller,
-              builder: (context, VideoPlayerValue value, child) {
-                final hasValidDur =
-                    MediaDurationFormatter.isValidDuration(value.duration);
-                final double maxDur = hasValidDur
-                    ? value.duration.inMilliseconds.toDouble()
-                    : 1.0;
-                final double currentVal =
-                    value.position.inMilliseconds.toDouble().clamp(0.0, maxDur);
-                return SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 3,
-                    thumbShape:
-                        const RoundSliderThumbShape(enabledThumbRadius: 6),
-                    overlayShape:
-                        const RoundSliderOverlayShape(overlayRadius: 12),
-                    activeTrackColor: Colors.blueAccent,
-                    inactiveTrackColor: Colors.white24,
-                    thumbColor: Colors.blueAccent,
-                    disabledActiveTrackColor: Colors.white24,
-                    disabledInactiveTrackColor: Colors.white12,
-                    disabledThumbColor: Colors.white24,
+
+          // 2. Control Buttons & Status Row
+          Row(
+            children: [
+              // Play / Pause / Replay Button
+              IconButton(
+                icon: Icon(
+                  isAtEnd
+                      ? Icons.replay_rounded
+                      : (_isPlaying
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded),
+                  color: Colors.white,
+                  size: 24,
+                ),
+                tooltip: isAtEnd
+                    ? 'Replay'
+                    : (_isPlaying ? 'Pause' : 'Play'),
+                onPressed: _togglePlayPause,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              ),
+              const SizedBox(width: 8),
+
+              // Elapsed Time and Total Video Duration: e.g. "00:06 / 12:45"
+              Text(
+                timestampText,
+                style: GoogleFonts.inter(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.5,
+                ),
+              ),
+
+              if (_isSeeking) ...[
+                const SizedBox(width: 10),
+                const SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.blueAccent,
                   ),
-                  child: Slider(
-                    value: currentVal,
-                    max: maxDur,
-                    onChanged: hasValidDur
-                        ? (val) {
-                            controller.seekTo(Duration(milliseconds: val.toInt()));
-                          }
-                        : null,
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(width: 8),
-          // Total Duration
-          ValueListenableBuilder(
-            valueListenable: controller,
-            builder: (context, VideoPlayerValue value, child) => Text(
-              _fmt(value.duration),
-              style: GoogleFonts.inter(color: Colors.white, fontSize: 12),
-            ),
-          ),
-          const SizedBox(width: 8),
-          // Speed Control
-          ValueListenableBuilder(
-            valueListenable: controller,
-            builder: (context, VideoPlayerValue value, child) {
-              return PopupMenuButton<double>(
-                initialValue: value.playbackSpeed,
+                ),
+              ],
+
+              const Spacer(),
+
+              // Playback Speed Selector (0.5x - 2.0x)
+              PopupMenuButton<double>(
+                initialValue: _playbackSpeed,
                 tooltip: 'Playback speed',
                 onSelected: (speed) {
                   controller.setPlaybackSpeed(speed);
+                  setState(() => _playbackSpeed = speed);
                 },
                 itemBuilder: (context) {
                   return [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0].map((speed) {
+                    final label =
+                        '${speed == speed.toInt() ? speed.toInt() : speed}x';
                     return PopupMenuItem<double>(
                       value: speed,
                       child: Text(
-                        '${speed == speed.toInt() ? speed.toInt() : speed}x',
-                        style: GoogleFonts.inter(fontSize: 14),
+                        label,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: speed == _playbackSpeed
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          color: speed == _playbackSpeed
+                              ? Colors.blueAccent
+                              : null,
+                        ),
                       ),
                     );
                   }).toList();
                 },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '${value.playbackSpeed == value.playbackSpeed.toInt() ? value.playbackSpeed.toInt() : value.playbackSpeed}x',
+                        '${_playbackSpeed == _playbackSpeed.toInt() ? _playbackSpeed.toInt() : _playbackSpeed}x',
                         style: GoogleFonts.inter(
-                            color: Colors.white, fontSize: 12),
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      const Icon(Icons.arrow_drop_down,
-                          color: Colors.white, size: 16),
+                      const SizedBox(width: 2),
+                      const Icon(
+                        Icons.arrow_drop_down,
+                        color: Colors.white70,
+                        size: 16,
+                      ),
                     ],
                   ),
                 ),
-              );
-            },
-          ),
-          const SizedBox(width: 4),
-          // Volume mute / unmute
-          ValueListenableBuilder(
-            valueListenable: controller,
-            builder: (context, VideoPlayerValue value, child) => IconButton(
-              icon: Icon(
-                value.volume > 0
-                    ? Icons.volume_up_rounded
-                    : Icons.volume_off_rounded,
-                color: Colors.white70,
-                size: 20,
               ),
-              onPressed: () {
-                setState(() {
-                  controller.setVolume(value.volume > 0 ? 0 : 1.0);
-                });
-              },
-            ),
-          ),
-          // External open shortcut in controls bar
-          IconButton(
-            tooltip: 'Open in browser',
-            icon: const Icon(Icons.open_in_new_rounded,
-                color: Colors.white54, size: 18),
-            onPressed: _openInBrowser,
+              const SizedBox(width: 10),
+
+              // Volume Mute / Unmute
+              IconButton(
+                tooltip: _volume > 0 ? 'Mute' : 'Unmute',
+                icon: Icon(
+                  _volume > 0
+                      ? Icons.volume_up_rounded
+                      : Icons.volume_off_rounded,
+                  color: Colors.white70,
+                  size: 20,
+                ),
+                onPressed: () {
+                  final nextVol = _volume > 0 ? 0.0 : 1.0;
+                  controller.setVolume(nextVol);
+                  setState(() => _volume = nextVol);
+                },
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              ),
+              const SizedBox(width: 4),
+
+              // Open in Browser
+              IconButton(
+                tooltip: 'Open in browser',
+                icon: const Icon(
+                  Icons.open_in_new_rounded,
+                  color: Colors.white54,
+                  size: 18,
+                ),
+                onPressed: _openInBrowser,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              ),
+            ],
           ),
         ],
       ),
@@ -578,10 +970,6 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
   }
 
   // --- Helpers -------------------------------------------------------------
-
-  String _fmt(Duration d) {
-    return MediaDurationFormatter.formatDuration(d);
-  }
 
   /// Maps raw exception strings to short, human-readable messages.
   String _friendlyError(String raw) {

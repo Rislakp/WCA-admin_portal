@@ -87,6 +87,10 @@ class WebMediaEventTracker {
       if (videos.length == 1 && videos.first is html.VideoElement) {
         return videos.first as html.VideoElement;
       }
+      // If modal or dialog is open, the topmost video element is videos.last
+      if (videos.isNotEmpty && videos.last is html.VideoElement) {
+        return videos.last as html.VideoElement;
+      }
     } catch (e) {
       debugPrint('[WebMediaEventTracker] Error locating video element: $e');
     }
@@ -201,7 +205,7 @@ class WebMediaEventTracker {
 
   bool _checkSeekableRange(html.VideoElement video) {
     try {
-      final seekable = video.seekable;
+      final dynamic seekable = video.seekable;
       if (seekable != null && seekable.length > 0) {
         final endSec = seekable.end(seekable.length - 1);
         if (endSec.isFinite && !endSec.isNaN && endSec > 0) {
@@ -240,7 +244,7 @@ class WebMediaEventTracker {
   List<double>? getSeekableRangeMs() {
     if (_attachedElement == null) return null;
     try {
-      final seekable = _attachedElement!.seekable;
+      final dynamic seekable = _attachedElement!.seekable;
       if (seekable != null && seekable.length > 0) {
         final start = seekable.start(0) * 1000.0;
         final end = seekable.end(seekable.length - 1) * 1000.0;

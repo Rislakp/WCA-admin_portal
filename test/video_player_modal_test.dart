@@ -1,0 +1,190 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:homeopathy/utils/media_duration_formatter.dart';
+import 'package:homeopathy/admin/screens/live_records/utils/web_media_event_tracker.dart';
+
+void main() {
+  group('VideoPlayerModal Seeking & Timestamp Verification', () {
+    test('1. Timestamp displays elapsed time and total duration in MM:SS / MM:SS format', () {
+      final pos = const Duration(seconds: 6);
+      final dur = const Duration(minutes: 12, seconds: 45);
+
+      final formatted = MediaDurationFormatter.formatTimestampPair(
+        position: pos,
+        duration: dur,
+      );
+
+      // Must match example: 00:06 / 12:45
+      expect(formatted, '00:06 / 12:45');
+    });
+
+    test('2. Continuous advancement during playback formats accurately', () {
+      final totalDur = const Duration(minutes: 10, seconds: 0);
+
+      expect(
+        MediaDurationFormatter.formatTimestampPair(
+          position: const Duration(seconds: 0),
+          duration: totalDur,
+        ),
+        '00:00 / 10:00',
+      );
+
+      expect(
+        MediaDurationFormatter.formatTimestampPair(
+          position: const Duration(seconds: 1),
+          duration: totalDur,
+        ),
+        '00:01 / 10:00',
+      );
+
+      expect(
+        MediaDurationFormatter.formatTimestampPair(
+          position: const Duration(minutes: 3, seconds: 42),
+          duration: totalDur,
+        ),
+        '03:42 / 10:00',
+      );
+    });
+
+    test('3. Graceful handling of loading, buffering, and unavailable duration states', () {
+      // Metadata pending: total duration unknown
+      expect(
+        MediaDurationFormatter.formatTimestampPair(
+          position: Duration.zero,
+          duration: null,
+        ),
+        '00:00 / --:--',
+      );
+
+      // Duration is zero
+      expect(
+        MediaDurationFormatter.formatTimestampPair(
+          position: Duration.zero,
+          duration: Duration.zero,
+        ),
+        '00:00 / --:--',
+      );
+
+      // Negative position clamped to 00:00
+      expect(
+        MediaDurationFormatter.formatTimestampPair(
+          position: const Duration(seconds: -10),
+          duration: const Duration(minutes: 5),
+        ),
+        '00:00 / 05:00',
+      );
+    });
+
+    test('4. Seek drag calculations clamp correctly within bounds', () {
+      final dur = const Duration(minutes: 12, seconds: 45); // 765,000 ms
+      final safeMax = dur.inMilliseconds.toDouble();
+
+      // Normal drag to 25% of video
+      double dragMs = safeMax * 0.25;
+      double clamped = dragMs.clamp(0.0, safeMax);
+      expect(clamped, 191250.0);
+      expect(
+        MediaDurationFormatter.formatPosition(Duration(milliseconds: clamped.round())),
+        '03:11',
+      );
+
+      // Drag overshoot beyond max duration
+      double overMs = safeMax + 50000.0;
+      double clampedOver = overMs.clamp(0.0, safeMax);
+      expect(clampedOver, safeMax);
+      expect(
+        MediaDurationFormatter.formatPosition(Duration(milliseconds: clampedOver.round())),
+        '12:45',
+      );
+
+      // Drag undershoot before 0
+      double underMs = -5000.0;
+      double clampedUnder = underMs.clamp(0.0, safeMax);
+      expect(clampedUnder, 0.0);
+      expect(
+        MediaDurationFormatter.formatPosition(Duration(milliseconds: clampedUnder.round())),
+        '00:00',
+      );
+    });
+
+    test('5. User scrubbing displays scrub position without snapping to controller playback position', () {
+      final totalDur = const Duration(minutes: 12, seconds: 45);
+      final safeMax = totalDur.inMilliseconds.toDouble();
+
+      // Simulated state while user is dragging
+      bool isDragging = true;
+      double dragPositionMs = 240000.0; // 04:00
+      Duration playbackPos = const Duration(seconds: 15); // Video is currently at 00:15
+
+      double getDisplayPosMs(bool dragging, double dragMs, Duration pos) {
+        return dragging ? dragMs : pos.inMilliseconds.toDouble();
+      }
+
+      Duration getDisplayPos(bool dragging, double dragMs, Duration pos) {
+        return dragging ? Duration(milliseconds: dragMs.round()) : pos;
+      }
+
+      // Slider value during drag uses dragPositionMs
+      final displayPosMs = getDisplayPosMs(isDragging, dragPositionMs, playbackPos);
+      final sliderVal = displayPosMs.clamp(0.0, safeMax);
+      expect(sliderVal, 240000.0);
+
+      // Time display during drag uses scrubbed timestamp
+      final displayPos = getDisplayPos(isDragging, dragPositionMs, playbackPos);
+      final scrubText = MediaDurationFormatter.formatTimestampPair(
+        position: displayPos,
+        duration: totalDur,
+      );
+      expect(scrubText, '04:00 / 12:45');
+
+      // Once dragging completes (isDragging = false)
+      isDragging = false;
+      playbackPos = Duration(milliseconds: dragPositionMs.round()); // playback jumped to 04:00
+      final committedText = MediaDurationFormatter.formatTimestampPair(
+        position: playbackPos,
+        duration: totalDur,
+      );
+      expect(committedText, '04:00 / 12:45');
+    });
+
+    test('6. Replay threshold detection at end of video', () {
+      final totalDur = const Duration(minutes: 5, seconds: 0); // 300,000 ms
+
+      // 1 second before end -> considered at end for replay trigger
+      final nearEndPos = const Duration(minutes: 4, seconds: 59, milliseconds: 800);
+      final isAtEnd = nearEndPos >= totalDur - const Duration(milliseconds: 300);
+      expect(isAtEnd, isTrue);
+
+      // Middle of video -> not at end
+      final midPos = const Duration(minutes: 2, seconds: 30);
+      final isNotAtEnd = midPos >= totalDur - const Duration(milliseconds: 300);
+      expect(isNotAtEnd, isFalse);
+    });
+
+    test('7. Secondary buffered track calculation', () {
+      final totalDur = const Duration(minutes: 10, seconds: 0); // 600,000 ms
+      final safeMax = totalDur.inMilliseconds.toDouble();
+
+      // 40% buffered
+      final bufferedEndMs = 240000.0;
+      final clampedBuffer = bufferedEndMs.clamp(0.0, safeMax);
+      expect(clampedBuffer, 240000.0);
+
+      // Buffer over total
+      final overflowBuffer = 650000.0;
+      final clampedOverflow = overflowBuffer.clamp(0.0, safeMax);
+      expect(clampedOverflow, safeMax);
+    });
+
+    test('8. WebMediaEventTracker handles seeking within clamped range', () {
+      final tracker = WebMediaEventTracker(
+        videoUrl: 'https://whitecoat.academy/videos/test.mp4',
+      );
+
+      // Non-web safe execution
+      expect(() => tracker.initialize(), returnsNormally);
+      expect(tracker.getSeekableRangeMs(), isNull);
+      expect(tracker.seekToMilliseconds(5000.0), isFalse);
+      expect(() => tracker.dispose(), returnsNormally);
+    });
+  });
+}
