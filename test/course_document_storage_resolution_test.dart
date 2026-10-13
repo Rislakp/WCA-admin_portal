@@ -80,5 +80,33 @@ void main() {
       );
       expect(signerCalled, isFalse);
     });
+
+    test('does not resolve a title-only PDF reference as a local upload', () async {
+      var signerCalled = false;
+      await expectLater(
+        DocumentViewerUtils.resolveStoredDocument(
+          reference: {'title': 'PDF Note', 'name': 'PDF Note'},
+          signS3Key: (_) async {
+            signerCalled = true;
+            return '';
+          },
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      expect(signerCalled, isFalse);
+    });
+
+    test('rejects an extensionless uploads URL from a lesson display field', () async {
+      await expectLater(
+        DocumentViewerUtils.resolveStoredDocument(
+          reference: {
+            'title': 'testing',
+            'mediaUrlOrPath': 'https://api.whitecoat.academy/uploads/PDF%20Note',
+          },
+          signS3Key: (_) async => '',
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    });
   });
 }

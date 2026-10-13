@@ -40,7 +40,11 @@ class DocumentViewerUtils {
       reference['storageProvider'],
       reference['storage_provider'],
     ]).toLowerCase();
-    final explicitKey = firstValue([reference['s3Key'], reference['key']]);
+    final explicitKey = firstValue([
+      reference['s3Key'],
+      reference['videoS3Key'],
+      reference['key'],
+    ]);
     final rawUrl = firstValue([
       reference['download_url'],
       reference['downloadUrl'],
@@ -51,6 +55,10 @@ class DocumentViewerUtils {
       reference['documentUrl'],
       reference['document_url'],
       reference['pdfUrl'],
+      reference['mediaUrlOrPath'],
+      reference['mediaUrl'],
+      reference['fileOrLink'],
+      reference['videoUrl'],
       reference['path'],
       reference['file'],
       reference['uri'],
@@ -113,7 +121,13 @@ class DocumentViewerUtils {
     final isAbsolute = parsed?.hasScheme == true &&
         (parsed?.scheme == 'http' || parsed?.scheme == 'https');
     final isUploadsPath = rawUrl.startsWith('/uploads/') ||
-        rawUrl.startsWith('uploads/');
+        rawUrl.startsWith('uploads/') ||
+        (parsed?.path.startsWith('/uploads/') ?? false);
+    final hasFileExtension =
+        RegExp(r'\.[a-zA-Z0-9]{1,10}$').hasMatch(normalizedRawName);
+    if (isUploadsPath && !hasFileExtension && storedFileName.isEmpty) {
+      throw const FormatException('The upload reference has no stored filename.');
+    }
     final isLegacyFileName = !rawUrl.startsWith('/') &&
         !rawUrl.contains('/') &&
         RegExp(r'\.[a-zA-Z0-9]{1,10}$').hasMatch(rawUrl);

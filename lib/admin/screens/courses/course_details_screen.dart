@@ -1768,6 +1768,40 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     }
   }
 
+  Future<void> _previewCourseResource(
+    BuildContext context,
+    Map<dynamic, dynamic> reference, {
+    required String title,
+    String mimeType = '',
+    String resourceType = 'raw',
+    String publicId = '',
+  }) async {
+    try {
+      final file = await _resolveCourseDocument(reference);
+      if (!context.mounted) return;
+      final isPdf = file.fileName.toLowerCase().endsWith('.pdf') ||
+          mimeType.toLowerCase().contains('pdf');
+      if (isPdf) {
+        PDFPreviewScreen.show(
+          context,
+          pdfUrl: file.url,
+          title: title,
+          mimeType: mimeType,
+          resourceType: resourceType,
+          publicId: publicId,
+          downloadUrl: getDownloadUrl(file.url),
+        );
+      } else {
+        DocumentViewerUtils.launchDocumentUrl(context, file.url, title: title);
+      }
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to preview this file: $error')),
+      );
+    }
+  }
+
   Future<void> _downloadCourseDocument(
     BuildContext context,
     Map<dynamic, dynamic> reference, {
@@ -3879,12 +3913,67 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   }
 
   // Preview Handler: Opens primary PDF, video, or attachment directly
-  void _previewLessonContent(
+  Future<void> _previewLessonContent(
     BuildContext context,
     Map<String, dynamic> lesson,
-  ) {
+  ) async {
     final lessonTitle = (lesson['title'] ?? lesson['lessonTitle'] ?? 'Lesson')
         .toString();
+
+    // Use each resource's persisted reference before lesson-level display
+    // fields such as mediaUrlOrPath, which may contain a title only.
+    final rawPdfList =
+        lesson['pdfNotes'] ?? lesson['pdfFiles'] ?? lesson['pdfAttachments'];
+    if (rawPdfList is List && rawPdfList.isNotEmpty) {
+      final firstPdf = rawPdfList.first;
+      final reference = firstPdf is Map
+          ? Map<dynamic, dynamic>.from(firstPdf)
+          : {'url': firstPdf.toString()};
+      await _previewCourseResource(
+        context,
+        reference,
+        title: (reference['title'] ?? reference['name'] ?? '$lessonTitle - Notes').toString(),
+        mimeType: (reference['mimetype'] ?? reference['mimeType'] ?? '').toString(),
+        resourceType: (reference['resource_type'] ?? reference['resourceType'] ?? 'raw').toString(),
+        publicId: (reference['public_id'] ?? reference['publicId'] ?? '').toString(),
+      );
+      return;
+    }
+
+    final rawAttachments = lesson['attachments'];
+    if (rawAttachments is List && rawAttachments.isNotEmpty) {
+      final firstAttachment = rawAttachments.first;
+      final reference = firstAttachment is Map
+          ? Map<dynamic, dynamic>.from(firstAttachment)
+          : {'url': firstAttachment.toString()};
+      await _previewCourseResource(
+        context,
+        reference,
+        title: (reference['title'] ?? reference['name'] ?? '$lessonTitle - Attachment').toString(),
+        mimeType: (reference['mimetype'] ?? reference['mimeType'] ?? '').toString(),
+        resourceType: (reference['resource_type'] ?? reference['resourceType'] ?? 'raw').toString(),
+        publicId: (reference['public_id'] ?? reference['publicId'] ?? '').toString(),
+      );
+      return;
+    }
+
+    final rawAssignments =
+        lesson['assignmentFiles'] ?? lesson['assignments'] ?? lesson['taskFiles'];
+    if (rawAssignments is List && rawAssignments.isNotEmpty) {
+      final firstAssignment = rawAssignments.first;
+      final reference = firstAssignment is Map
+          ? Map<dynamic, dynamic>.from(firstAssignment)
+          : {'url': firstAssignment.toString()};
+      await _previewCourseResource(
+        context,
+        reference,
+        title: (reference['title'] ?? reference['name'] ?? '$lessonTitle - Assignment').toString(),
+        mimeType: (reference['mimetype'] ?? reference['mimeType'] ?? '').toString(),
+        resourceType: (reference['resource_type'] ?? reference['resourceType'] ?? 'raw').toString(),
+        publicId: (reference['public_id'] ?? reference['publicId'] ?? '').toString(),
+      );
+      return;
+    }
 
     // 1. Direct document / media URL on the lesson
     final directDocUrl = getDocumentUrl(lesson);
@@ -3904,35 +3993,15 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         : directMediaUrl;
 
     if (primaryUrl.isNotEmpty) {
-      final safeUrl = getSafeFileUrl(primaryUrl);
-      final isPdf =
-          safeUrl.toLowerCase().contains('.pdf') ||
-          (lesson['mimeType'] ?? lesson['mimetype'] ?? '').toString().contains(
-            'pdf',
-          );
       final isVideo =
-          safeUrl.toLowerCase().contains('.mp4') ||
-          safeUrl.toLowerCase().contains('.m3u8') ||
-          safeUrl.toLowerCase().contains('.webm') ||
+          primaryUrl.toLowerCase().contains('.mp4') ||
+          primaryUrl.toLowerCase().contains('.m3u8') ||
+          primaryUrl.toLowerCase().contains('.webm') ||
           (lesson['type'] ?? lesson['lessonType'] ?? '')
               .toString()
               .toLowerCase()
               .contains('video');
 
-      if (isPdf) {
-        PDFPreviewScreen.show(
-          context,
-          pdfUrl: safeUrl,
-          title: lessonTitle,
-          mimeType: (lesson['mimeType'] ?? lesson['mimetype'] ?? '').toString(),
-          resourceType:
-              (lesson['resource_type'] ?? lesson['resourceType'] ?? 'raw')
-                  .toString(),
-          publicId: (lesson['public_id'] ?? lesson['publicId'] ?? '')
-              .toString(),
-        );
-        return;
-      }
       if (isVideo) {
         VideoPlayerModal.show(
           context,
@@ -3943,10 +4012,15 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         );
         return;
       }
-      DocumentViewerUtils.launchDocumentUrl(
+      await _previewCourseResource(
         context,
-        safeUrl,
+        lesson,
         title: lessonTitle,
+        mimeType: (lesson['mimeType'] ?? lesson['mimetype'] ?? '').toString(),
+        resourceType:
+            (lesson['resource_type'] ?? lesson['resourceType'] ?? 'raw')
+                .toString(),
+        publicId: (lesson['public_id'] ?? lesson['publicId'] ?? '').toString(),
       );
       return;
     }
