@@ -22,7 +22,7 @@ void main() {
     await Hive.openBox('auth_box');
   });
 
-  test('E2E Real Image Upload, Cloudinary URL Extraction, Model Parsing & UI Display Verification', () async {
+  test('E2E Real Image Upload, Cloudinary URL Extraction, Model Parsing & UI Display Verification', () async{
     print('================================================================');
     print('  REAL END-TO-END IMAGE UPLOAD, CLOUDINARY & UI VERIFICATION');
     print('================================================================\n');
