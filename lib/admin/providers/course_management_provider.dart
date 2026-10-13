@@ -44,8 +44,18 @@ class CourseManagementNotifier extends ChangeNotifier {
   ];
 
   final List<String> statuses = ['All Status', 'Published', 'Draft'];
-  final List<String> languages = ['All Languages', 'English', 'Hindi', 'Bilingual'];
-  final List<String> sortOptions = ['Newest', 'Popularity', 'Rating', 'Price: Low to High'];
+  final List<String> languages = [
+    'All Languages',
+    'English',
+    'Hindi',
+    'Bilingual',
+  ];
+  final List<String> sortOptions = [
+    'Newest',
+    'Popularity',
+    'Rating',
+    'Price: Low to High',
+  ];
 
   List<CourseItem> _courses = [];
   final Map<String, int> _enrollmentCounts = {};
@@ -56,25 +66,60 @@ class CourseManagementNotifier extends ChangeNotifier {
 
   List<CourseItem> get filteredCourses {
     return _courses.where((c) {
-      final matchSearch = searchQuery.isEmpty ||
+      final matchSearch =
+          searchQuery.isEmpty ||
           c.name.toLowerCase().contains(searchQuery.toLowerCase()) ||
           c.instructor.toLowerCase().contains(searchQuery.toLowerCase());
-      final matchCat = selectedCategory == 'All Categories' || c.category == selectedCategory;
-      final matchInst = selectedInstructor == 'All Instructors' || c.instructor == selectedInstructor;
-      final matchStatus = selectedStatus == 'All Status' || c.status == selectedStatus;
-      final matchLang = selectedLanguage == 'All Languages' || c.language == selectedLanguage;
+      final matchCat =
+          selectedCategory == 'All Categories' ||
+          c.category == selectedCategory;
+      final matchInst =
+          selectedInstructor == 'All Instructors' ||
+          c.instructor == selectedInstructor;
+      final matchStatus =
+          selectedStatus == 'All Status' || c.status == selectedStatus;
+      final matchLang =
+          selectedLanguage == 'All Languages' || c.language == selectedLanguage;
 
       return matchSearch && matchCat && matchInst && matchStatus && matchLang;
     }).toList();
   }
 
-  void setSearch(String val) { searchQuery = val; notifyListeners(); }
-  void setCategory(String val) { selectedCategory = val; notifyListeners(); }
-  void setInstructor(String val) { selectedInstructor = val; notifyListeners(); }
-  void setStatus(String val) { selectedStatus = val; notifyListeners(); }
-  void setLanguage(String val) { selectedLanguage = val; notifyListeners(); }
-  void setSort(String val) { selectedSort = val; notifyListeners(); }
-  void addCourse(CourseItem item) { _courses.insert(0, item); notifyListeners(); }
+  void setSearch(String val) {
+    searchQuery = val;
+    notifyListeners();
+  }
+
+  void setCategory(String val) {
+    selectedCategory = val;
+    notifyListeners();
+  }
+
+  void setInstructor(String val) {
+    selectedInstructor = val;
+    notifyListeners();
+  }
+
+  void setStatus(String val) {
+    selectedStatus = val;
+    notifyListeners();
+  }
+
+  void setLanguage(String val) {
+    selectedLanguage = val;
+    notifyListeners();
+  }
+
+  void setSort(String val) {
+    selectedSort = val;
+    notifyListeners();
+  }
+
+  void addCourse(CourseItem item) {
+    _courses.insert(0, item);
+    notifyListeners();
+  }
+
   void deleteCourse(String id) {
     _courses.removeWhere((c) => c.id == id);
     if (selectedCourseData?.id == id) {
@@ -86,9 +131,11 @@ class CourseManagementNotifier extends ChangeNotifier {
   CourseDetailModel? selectedCourseData;
   List<VersionHistoryItem> versionHistory = [];
   bool isLoading = false;
+  String? errorMessage;
 
   Future<void> fetchCourses() async {
     isLoading = true;
+    errorMessage = null;
     notifyListeners();
     try {
       final apiService = CourseApiService();
@@ -105,21 +152,27 @@ class CourseManagementNotifier extends ChangeNotifier {
         _enrollmentCounts[count.courseId] = count.enrolledStudentCount;
       }
 
-      _courses = apiCourses.map((c) => CourseItem(
-        id: c.id,
-        name: c.title,
-        category: c.category,
-        instructor: c.instructor,
-        duration: c.duration,
-        price: '₹${c.price.toStringAsFixed(0)}',
-        students: _enrollmentCounts[c.id] ?? 0,
-        rating: 4.8,
-        status: c.status,
-        thumbnailIcon: Icons.menu_book_rounded,
-        thumbnailBgColor: const Color(0xFF16A34A),
-      )).toList();
+      _courses = apiCourses
+          .map(
+            (c) => CourseItem(
+              id: c.id,
+              name: c.title,
+              category: c.category,
+              instructor: c.instructor,
+              duration: c.duration,
+              price: '₹${c.price.toStringAsFixed(0)}',
+              students: _enrollmentCounts[c.id] ?? 0,
+              rating: 4.8,
+              status: c.status,
+              thumbnailIcon: Icons.menu_book_rounded,
+              thumbnailBgColor: const Color(0xFF16A34A),
+            ),
+          )
+          .toList();
+      errorMessage = null;
     } catch (e) {
       debugPrint('Error fetching courses in provider: $e');
+      errorMessage = e.toString().replaceFirst('Exception: ', '');
       _courses = [];
     } finally {
       isLoading = false;
@@ -153,35 +206,42 @@ class CourseManagementNotifier extends ChangeNotifier {
         for (var l in rawLessons) {
           if (l is Map<String, dynamic>) {
             final id = (l['_id'] ?? l['id'] ?? '').toString();
-            final lTitle = (l['lessonTitle'] ?? l['title'] ?? 'Untitled Lesson').toString();
-            final rawType = (l['lessonType'] ?? l['type'] ?? 'Recorded Video').toString();
-            final duration = (l['durationOrPages'] ?? l['duration'] ?? '').toString();
+            final lTitle = (l['lessonTitle'] ?? l['title'] ?? 'Untitled Lesson')
+                .toString();
+            final rawType = (l['lessonType'] ?? l['type'] ?? 'Recorded Video')
+                .toString();
+            final duration = (l['durationOrPages'] ?? l['duration'] ?? '')
+                .toString();
             final status = (l['status'] ?? 'Published').toString();
             final isLocked = l['isLocked'] == true;
 
             LessonType type = LessonType.video;
             if (rawType.toLowerCase().contains('live')) {
               type = LessonType.live;
-            } else if (rawType.toLowerCase().contains('pdf') || rawType.toLowerCase().contains('file') || rawType.toLowerCase().contains('doc')) {
+            } else if (rawType.toLowerCase().contains('pdf') ||
+                rawType.toLowerCase().contains('file') ||
+                rawType.toLowerCase().contains('doc')) {
               type = LessonType.file;
             }
 
-            lessons.add(LessonDetailModel(
-              id: id,
-              title: lTitle,
-              subtitle: duration.isNotEmpty ? '$rawType • $duration' : rawType,
-              type: type,
-              status: status,
-              isLocked: isLocked,
-            ));
+            lessons.add(
+              LessonDetailModel(
+                id: id,
+                title: lTitle,
+                subtitle: duration.isNotEmpty
+                    ? '$rawType • $duration'
+                    : rawType,
+                type: type,
+                status: status,
+                isLocked: isLocked,
+              ),
+            );
           }
         }
 
-        modules.add(ModuleDetailModel(
-          id: modId,
-          title: title,
-          lessons: lessons,
-        ));
+        modules.add(
+          ModuleDetailModel(id: modId, title: title, lessons: lessons),
+        );
       }
 
       CourseItem? existingItem;
@@ -302,11 +362,19 @@ class CourseManagementNotifier extends ChangeNotifier {
 
     final updatedModules = selectedCourseData!.modules.map((m) {
       final normModuleId = m.id.trim();
-      if (normModuleId == targetModuleId || normModuleId.isEmpty || targetModuleId.isEmpty) {
+      if (normModuleId == targetModuleId ||
+          normModuleId.isEmpty ||
+          targetModuleId.isEmpty) {
         return ModuleDetailModel(
           id: m.id,
           title: m.title,
-          lessons: List<LessonDetailModel>.from(m.lessons)..removeWhere((l) => l.id.trim() == targetLessonId || l.id.trim().contains(targetLessonId) || targetLessonId.contains(l.id.trim())),
+          lessons: List<LessonDetailModel>.from(m.lessons)
+            ..removeWhere(
+              (l) =>
+                  l.id.trim() == targetLessonId ||
+                  l.id.trim().contains(targetLessonId) ||
+                  targetLessonId.contains(l.id.trim()),
+            ),
         );
       }
       return m;

@@ -17,6 +17,7 @@ class AdminDashboardScreen extends StatefulWidget {
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   bool isLoading = true;
+  String? _errorMessage;
   Map<String, dynamic>? statsData;
   List<dynamic> activities = [];
   bool _showAllActivities = false;
@@ -28,6 +29,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Future<void> _loadData({bool force = false}) async {
+    setState(() {
+      isLoading = true;
+      _errorMessage = null;
+    });
     try {
       final results = await Future.wait([
         DashboardService.fetchDashboardStats(forceRefresh: force),
@@ -37,12 +42,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         setState(() {
           statsData = results[0] as Map<String, dynamic>;
           activities = results[1] as List<dynamic>;
+          _errorMessage = null;
           isLoading = false;
         });
       }
     } catch (e) {
       if (mounted) {
-        setState(() => isLoading = false);
+        setState(() {
+          _errorMessage = e.toString().replaceFirst('Exception: ', '');
+          isLoading = false;
+        });
       }
     }
   }
@@ -89,6 +98,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const AdminBreadcrumbs(menuItem: AdminMenuItem.dashboard),
+          if (_errorMessage != null) ...[
+            const SizedBox(height: 12),
+            _buildErrorBanner(),
+          ],
+          const SizedBox(height: 16),
 
           // Welcome Banner
           if (isLoading)
@@ -572,6 +586,73 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             borderRadius: BorderRadius.circular(10),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildErrorBanner() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF2F2),
+        borderRadius: BorderRadius.circular(AppColors.cardRadius),
+        border: Border.all(color: const Color(0xFFF87171)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.cloud_off_rounded,
+            color: Color(0xFFDC2626),
+            size: 22,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Dashboard service issue',
+                  style: TextStyle(
+                    color: Color(0xFF991B1B),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+                Text(
+                  _errorMessage ??
+                      'Unable to fetch dashboard metrics. Please retry.',
+                  style: const TextStyle(
+                    color: Color(0xFFB91C1C),
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          TextButton.icon(
+            onPressed: () => _loadData(force: true),
+            icon: const Icon(
+              Icons.refresh_rounded,
+              size: 16,
+              color: Color(0xFF991B1B),
+            ),
+            label: const Text(
+              'Retry',
+              style: TextStyle(
+                color: Color(0xFF991B1B),
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+              ),
+            ),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: Color(0xFFFCA5A5)),
+            ),
+          ),
+        ],
       ),
     );
   }

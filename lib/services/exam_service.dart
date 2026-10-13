@@ -17,7 +17,7 @@ class ExamService {
   final String? _authTokenOverride;
 
   ExamService({this.client, String? authToken})
-      : _authTokenOverride = authToken;
+    : _authTokenOverride = authToken;
 
   static String get _grandMockBaseUrl => ApiConstants.grandMock;
 
@@ -188,10 +188,20 @@ class ExamService {
           throw Exception(errorMessage);
         }
       } else {
+        final status = response.statusCode;
+        final String fallbackMsg = status == 502
+            ? 'Backend service is temporarily unavailable (502 Bad Gateway). The server may be restarting. Please retry in a moment.'
+            : status == 503
+            ? 'Backend service is temporarily unavailable (503 Service Unavailable). Please retry shortly.'
+            : status == 504
+            ? 'Gateway timeout (504). The backend server took too long to respond. Please retry.'
+            : status == 429
+            ? 'Too many requests (429). Please retry in a moment.'
+            : 'Failed to fetch Grand Mock exams (Status: $status).';
         final String errorMessage =
             responseData['message'] as String? ??
             responseData['error'] as String? ??
-            'Failed to fetch Grand Mock exams (Status: ${response.statusCode}).';
+            fallbackMsg;
         throw Exception(errorMessage);
       }
     } on SocketException {
@@ -245,12 +255,12 @@ class ExamService {
     };
 
     final candidateUrls = [
-      Uri.parse(ApiConstants.adminExamResults(cleanExamId)).replace(
-        queryParameters: queryParams,
-      ),
-      Uri.parse(ApiConstants.adminExamResultsAlt(cleanExamId)).replace(
-        queryParameters: queryParams,
-      ),
+      Uri.parse(
+        ApiConstants.adminExamResults(cleanExamId),
+      ).replace(queryParameters: queryParams),
+      Uri.parse(
+        ApiConstants.adminExamResultsAlt(cleanExamId),
+      ).replace(queryParameters: queryParams),
     ];
     final headers = await _getAuthHeaders();
     if (!headers.containsKey('Authorization')) {
@@ -264,7 +274,10 @@ class ExamService {
       final url = candidateUrls[i];
       try {
         final clientGet = client?.get ?? http.get;
-        final response = await clientGet(url, headers: headers).timeout(_timeout);
+        final response = await clientGet(
+          url,
+          headers: headers,
+        ).timeout(_timeout);
         lastResponse = response;
 
         dynamic decoded;
@@ -352,9 +365,7 @@ class ExamService {
     }
 
     if (lastResponse.statusCode == 401) {
-      throw Exception(
-        'Please log in first. Your session may have expired.',
-      );
+      throw Exception('Please log in first. Your session may have expired.');
     }
 
     if (lastResponse.statusCode == 403) {
@@ -365,17 +376,33 @@ class ExamService {
 
     if (lastResponse.statusCode == 404) {
       final responseMap = lastDecoded is Map ? lastDecoded : const {};
-      final serverMsg = (responseMap['message'] ?? responseMap['error'])?.toString();
-      if (serverMsg != null && serverMsg.toLowerCase().contains('academic exam not found')) {
-        throw Exception('Academic exam not found. The exam may have been removed.');
+      final serverMsg = (responseMap['message'] ?? responseMap['error'])
+          ?.toString();
+      if (serverMsg != null &&
+          serverMsg.toLowerCase().contains('academic exam not found')) {
+        throw Exception(
+          'Academic exam not found. The exam may have been removed.',
+        );
       }
       throw Exception('Exam results not found for this test.');
     }
 
     if (lastResponse.statusCode >= 500) {
-      throw Exception(
-        'Server error (${lastResponse.statusCode}). Please try again later.',
-      );
+      final status = lastResponse.statusCode;
+      if (status == 502) {
+        throw Exception(
+          'Backend service is temporarily unavailable (502 Bad Gateway). Please retry in a moment.',
+        );
+      } else if (status == 503) {
+        throw Exception(
+          'Backend service is temporarily unavailable (503 Service Unavailable). Please retry shortly.',
+        );
+      } else if (status == 504) {
+        throw Exception(
+          'Gateway timeout (504). The server took too long to respond. Please retry.',
+        );
+      }
+      throw Exception('Server error ($status). Please try again later.');
     }
 
     final responseMap = lastDecoded is Map ? lastDecoded : const {};
@@ -469,9 +496,7 @@ class ExamService {
         );
 
       case 403:
-        throw Exception(
-          'Access forbidden (403). Admin permissions required.',
-        );
+        throw Exception('Access forbidden (403). Admin permissions required.');
 
       case 400:
         final String message =
@@ -480,8 +505,7 @@ class ExamService {
 
       case 404:
         final String message =
-            responseData['message'] as String? ??
-            'Grand Mock Exam not found.';
+            responseData['message'] as String? ?? 'Grand Mock Exam not found.';
         throw Exception(message);
 
       case 500:
@@ -491,10 +515,20 @@ class ExamService {
         throw Exception(message);
 
       default:
+        final status = response.statusCode;
+        final String fallbackMsg = status == 502
+            ? 'Backend service is temporarily unavailable (502 Bad Gateway). The server may be restarting. Please retry in a moment.'
+            : status == 503
+            ? 'Backend service is temporarily unavailable (503 Service Unavailable). Please retry shortly.'
+            : status == 504
+            ? 'Gateway timeout (504). The backend server took too long to respond. Please retry.'
+            : status == 429
+            ? 'Too many requests (429). Please retry in a moment.'
+            : 'Server returned error code: $status';
         final String message =
             responseData['message'] as String? ??
             responseData['error'] as String? ??
-            'Server returned error code: ${response.statusCode}';
+            fallbackMsg;
         throw Exception(message);
     }
   }

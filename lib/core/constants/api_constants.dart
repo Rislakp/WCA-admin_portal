@@ -30,10 +30,8 @@ class ApiConstants {
   static String get login => '$baseUrl/auth/login';
   static String get studentLogin => '$baseUrl/auth/student/login';
   static String get adminLogin => '$baseUrl/admin/auth/login';
-  static String get adminDashboardStats =>
-      '$baseUrl${baseUrl.endsWith('/api') ? '' : '/api'}/admin/dashboard-stats';
-  static String get adminActivities =>
-      '$baseUrl${baseUrl.endsWith('/api') ? '' : '/api'}/admin/activities';
+  static String get adminDashboardStats => '$_apiBaseUrl/admin/dashboard-stats';
+  static String get adminActivities => '$_apiBaseUrl/admin/activities';
   static String get register => '$baseUrl/auth/register';
   static String get me => '$baseUrl/auth/me';
 
@@ -42,7 +40,8 @@ class ApiConstants {
       '$baseUrl/v1/admin/users/$userId/role';
 
   /// S3 Media and Upload Endpoints (routed via /api/s3-upload)
-  static String get s3MediaAccessUrl => '$_apiBaseUrl/s3-upload/media/access-url';
+  static String get s3MediaAccessUrl =>
+      '$_apiBaseUrl/s3-upload/media/access-url';
   static String get s3Presign => '$_apiBaseUrl/s3-upload/objects/presign';
   static String get s3Complete => '$_apiBaseUrl/s3-upload/objects/complete';
   static String get s3MultipartInitiate =>

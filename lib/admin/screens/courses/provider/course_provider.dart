@@ -112,7 +112,7 @@ class CourseProvider extends ChangeNotifier {
     } catch (e) {
       if (_isDisposed) return;
       debugPrint('Error loading courses: $e');
-      _errorMessage = e.toString();
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
     } finally {
       if (!_isDisposed) {
         _isLoading = false;

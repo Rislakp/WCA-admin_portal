@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -124,6 +125,21 @@ class CourseApiService {
     if (status == 403) {
       return 'Access forbidden (403). Admin permissions required.';
     }
+    if (status == 502) {
+      return 'Backend service is temporarily unavailable (502 Bad Gateway). The server may be restarting. Please retry in a moment.';
+    }
+    if (status == 503) {
+      return 'Backend service is temporarily unavailable (503 Service Unavailable). Please retry shortly.';
+    }
+    if (status == 504) {
+      return 'Gateway timeout (504). The backend server took too long to respond. Please retry.';
+    }
+    if (status == 429) {
+      return 'Too many requests (429). Please slow down and retry in a moment.';
+    }
+    if (status == 422) {
+      return 'Validation error (422). Please verify the submitted data.';
+    }
 
     try {
       final dynamic decoded = json.decode(response.body);
@@ -206,43 +222,54 @@ class CourseApiService {
     for (final item in items) {
       if (item is Map) {
         final unnested = (item['_doc'] is Map)
-            ? (Map<String, dynamic>.from(item['_doc'] as Map)..addAll(Map<String, dynamic>.from(item)))
+            ? (Map<String, dynamic>.from(item['_doc'] as Map)
+                ..addAll(Map<String, dynamic>.from(item)))
             : item;
-        final s3Key = (unnested['s3Key'] ?? unnested['key'])?.toString().trim() ?? '';
+        final s3Key =
+            (unnested['s3Key'] ?? unnested['key'])?.toString().trim() ?? '';
         final storageProvider =
             (unnested['storageProvider'] ?? unnested['storage_provider'] ?? '')
                 .toString()
                 .trim()
                 .toLowerCase();
         if (s3Key.isNotEmpty &&
-            (storageProvider == 's3' || unnested['s3Key'] != null || unnested['key'] != null)) {
-          final title = (unnested['title'] ?? unnested['name'] ?? unnested['fileName'] ?? 'Resource')
-              .toString()
-              .trim();
+            (storageProvider == 's3' ||
+                unnested['s3Key'] != null ||
+                unnested['key'] != null)) {
+          final title =
+              (unnested['title'] ??
+                      unnested['name'] ??
+                      unnested['fileName'] ??
+                      'Resource')
+                  .toString()
+                  .trim();
           result.add({
             'title': title.isNotEmpty ? title : 'Resource',
             'name': title.isNotEmpty ? title : 'Resource',
             'storageProvider': 's3',
             's3Key': s3Key,
             'key': s3Key,
-            'resourceType': (unnested['resourceType'] ??
-                    unnested['resource_type'] ??
-                    unnested['type'] ??
-                    'auto')
-                .toString(),
+            'resourceType':
+                (unnested['resourceType'] ??
+                        unnested['resource_type'] ??
+                        unnested['type'] ??
+                        'auto')
+                    .toString(),
             if (unnested['contentType'] != null)
               'contentType': unnested['contentType'].toString(),
             if (unnested['mimetype'] != null)
               'mimetype': unnested['mimetype'].toString(),
-            'fileName': (unnested['fileName'] ?? unnested['originalFileName'] ?? title).toString(),
-            'originalFileName': (unnested['originalFileName'] ?? unnested['fileName'] ?? title).toString(),
-            if (unnested['fileSize'] != null)
-              'fileSize': unnested['fileSize'],
+            'fileName':
+                (unnested['fileName'] ?? unnested['originalFileName'] ?? title)
+                    .toString(),
+            'originalFileName':
+                (unnested['originalFileName'] ?? unnested['fileName'] ?? title)
+                    .toString(),
+            if (unnested['fileSize'] != null) 'fileSize': unnested['fileSize'],
             if (unnested['size'] != null) 'size': unnested['size'],
             if (unnested['videoBytes'] != null)
               'videoBytes': unnested['videoBytes'],
-            if (unnested['duration'] != null)
-              'duration': unnested['duration'],
+            if (unnested['duration'] != null) 'duration': unnested['duration'],
             if (unnested['videoDuration'] != null)
               'videoDuration': unnested['videoDuration'],
             if (unnested['uploadStatus'] != null)
@@ -301,10 +328,14 @@ class CourseApiService {
             'resource_type': resourceType,
             if (category.isNotEmpty) 'category': category,
             if (item['size'] != null) 'size': item['size'].toString(),
-            if (item['fileSize'] != null) 'fileSize': item['fileSize'].toString(),
-            if (item['videoBytes'] != null) 'videoBytes': item['videoBytes'].toString(),
-            if (item['duration'] != null) 'duration': item['duration'].toString(),
-            if (item['videoDuration'] != null) 'videoDuration': item['videoDuration'].toString(),
+            if (item['fileSize'] != null)
+              'fileSize': item['fileSize'].toString(),
+            if (item['videoBytes'] != null)
+              'videoBytes': item['videoBytes'].toString(),
+            if (item['duration'] != null)
+              'duration': item['duration'].toString(),
+            if (item['videoDuration'] != null)
+              'videoDuration': item['videoDuration'].toString(),
           });
         }
       } else if (item is String && item.trim().isNotEmpty) {
@@ -329,8 +360,9 @@ class CourseApiService {
 
   /// Sanitizes raw lesson data from API response or database subdocuments,
   /// unwrapping Mongoose `_doc` metadata and ensuring S3 video resources are synthesized.
-  static Map<String, dynamic> sanitizeLessonData(Map<String, dynamic> rawLesson) =>
-      _sanitizeLessonMap(rawLesson);
+  static Map<String, dynamic> sanitizeLessonData(
+    Map<String, dynamic> rawLesson,
+  ) => _sanitizeLessonMap(rawLesson);
 
   /// Appends local files from an items list to an [http.MultipartRequest].
   static Future<void> _addLocalFiles(
@@ -391,28 +423,43 @@ class CourseApiService {
     final sanitized = Map<String, dynamic>.from(unnestedRaw);
 
     // 1. Normalized ID
-    final id = (unnestedRaw['_id'] ?? unnestedRaw['id'] ?? unnestedRaw['lessonId'] ?? '').toString();
+    final id =
+        (unnestedRaw['_id'] ??
+                unnestedRaw['id'] ??
+                unnestedRaw['lessonId'] ??
+                '')
+            .toString();
     sanitized['_id'] = id;
     sanitized['id'] = id;
 
     // 2. Normalized Title & Type
     final title =
-        (unnestedRaw['lessonTitle'] ?? unnestedRaw['title'] ?? unnestedRaw['name'] ?? 'Untitled Lesson')
+        (unnestedRaw['lessonTitle'] ??
+                unnestedRaw['title'] ??
+                unnestedRaw['name'] ??
+                'Untitled Lesson')
             .toString();
     sanitized['lessonTitle'] = title;
     sanitized['title'] = title;
 
-    final type = (unnestedRaw['lessonType'] ?? unnestedRaw['type'] ?? 'Recorded Video')
-        .toString();
+    final type =
+        (unnestedRaw['lessonType'] ?? unnestedRaw['type'] ?? 'Recorded Video')
+            .toString();
     sanitized['lessonType'] = type;
     sanitized['type'] = type;
 
     sanitized['durationOrPages'] =
-        (unnestedRaw['durationOrPages'] ?? unnestedRaw['duration'] ?? unnestedRaw['pages'] ?? '')
+        (unnestedRaw['durationOrPages'] ??
+                unnestedRaw['duration'] ??
+                unnestedRaw['pages'] ??
+                '')
             .toString();
     sanitized['description'] = (unnestedRaw['description'] ?? '').toString();
     sanitized['meetingUrl'] =
-        (unnestedRaw['meetingUrl'] ?? unnestedRaw['liveLink'] ?? unnestedRaw['meetingLink'] ?? '')
+        (unnestedRaw['meetingUrl'] ??
+                unnestedRaw['liveLink'] ??
+                unnestedRaw['meetingLink'] ??
+                '')
             .toString();
     sanitized['status'] = (unnestedRaw['status'] ?? 'Published').toString();
 
@@ -423,7 +470,8 @@ class CourseApiService {
       for (final vp in rawVideoParts) {
         if (vp is Map) {
           final unnestedVp = (vp['_doc'] is Map)
-              ? (Map<String, dynamic>.from(vp['_doc'] as Map)..addAll(Map<String, dynamic>.from(vp)))
+              ? (Map<String, dynamic>.from(vp['_doc'] as Map)
+                  ..addAll(Map<String, dynamic>.from(vp)))
               : Map<String, dynamic>.from(vp);
           final vpMap = unnestedVp;
           final s3Key = (vpMap['s3Key'] ?? vpMap['key'])?.toString().trim();
@@ -440,8 +488,12 @@ class CourseApiService {
                   .toString();
           final resolvedUrl = DocumentViewerUtils.resolveUrl(rawUrl);
           final url = resolvedUrl.isNotEmpty ? resolvedUrl : (s3Key ?? '');
-          final partTitle = (vpMap['title'] ?? vpMap['name'] ?? vpMap['fileName'] ?? 'Video Part')
-              .toString();
+          final partTitle =
+              (vpMap['title'] ??
+                      vpMap['name'] ??
+                      vpMap['fileName'] ??
+                      'Video Part')
+                  .toString();
           final videoModel = VideoPartModel.fromJson(vpMap);
           cleanVideoParts.add({
             ...vpMap,
@@ -464,7 +516,10 @@ class CourseApiService {
           });
         } else if (vp is String && vp.trim().isNotEmpty) {
           final url = DocumentViewerUtils.resolveUrl(vp.trim());
-          final videoModel = VideoPartModel.fromJson({'url': url, 'title': url.split('/').last});
+          final videoModel = VideoPartModel.fromJson({
+            'url': url,
+            'title': url.split('/').last,
+          });
           cleanVideoParts.add({
             ...videoModel.toJson(),
             'formattedSize': videoModel.formattedSize,
@@ -483,7 +538,9 @@ class CourseApiService {
     }
 
     if (cleanVideoParts.isEmpty) {
-      final s3Key = (unnestedRaw['s3Key'] ?? unnestedRaw['videoS3Key'])?.toString().trim();
+      final s3Key = (unnestedRaw['s3Key'] ?? unnestedRaw['videoS3Key'])
+          ?.toString()
+          .trim();
       if (s3Key != null && s3Key.isNotEmpty) {
         final videoModel = VideoPartModel.fromJson({
           'title': title.isNotEmpty ? title : 'Video Part',
@@ -498,11 +555,14 @@ class CourseApiService {
 
     sanitized['videoParts'] = cleanVideoParts;
 
-    final lessonS3Key = (unnestedRaw['s3Key'] ??
-            unnestedRaw['videoS3Key'] ??
-            (cleanVideoParts.isNotEmpty ? cleanVideoParts.first['s3Key'] : null))
-        ?.toString()
-        .trim();
+    final lessonS3Key =
+        (unnestedRaw['s3Key'] ??
+                unnestedRaw['videoS3Key'] ??
+                (cleanVideoParts.isNotEmpty
+                    ? cleanVideoParts.first['s3Key']
+                    : null))
+            ?.toString()
+            .trim();
     if (lessonS3Key != null && lessonS3Key.isNotEmpty) {
       sanitized['s3Key'] = lessonS3Key;
       sanitized['videoS3Key'] = lessonS3Key;
@@ -511,13 +571,16 @@ class CourseApiService {
 
     // 4. Normalized PDF Notes Array
     final rawPdfNotes =
-        unnestedRaw['pdfNotes'] ?? unnestedRaw['pdfFiles'] ?? unnestedRaw['pdfAttachments'];
+        unnestedRaw['pdfNotes'] ??
+        unnestedRaw['pdfFiles'] ??
+        unnestedRaw['pdfAttachments'];
     final List<Map<String, dynamic>> cleanPdfNotes = [];
     if (rawPdfNotes is List) {
       for (final p in rawPdfNotes) {
         if (p is Map) {
           final pMap = (p['_doc'] is Map)
-              ? (Map<String, dynamic>.from(p['_doc'] as Map)..addAll(Map<String, dynamic>.from(p)))
+              ? (Map<String, dynamic>.from(p['_doc'] as Map)
+                  ..addAll(Map<String, dynamic>.from(p)))
               : Map<String, dynamic>.from(p);
           final model = PdfNoteModel.fromJson(pMap);
           cleanPdfNotes.add({
@@ -550,7 +613,8 @@ class CourseApiService {
       for (final a in rawAttachments) {
         if (a is Map) {
           final aMap = (a['_doc'] is Map)
-              ? (Map<String, dynamic>.from(a['_doc'] as Map)..addAll(Map<String, dynamic>.from(a)))
+              ? (Map<String, dynamic>.from(a['_doc'] as Map)
+                  ..addAll(Map<String, dynamic>.from(a)))
               : Map<String, dynamic>.from(a);
           final model = ResourceModel.fromJson(aMap);
           cleanAttachments.add({
@@ -577,13 +641,16 @@ class CourseApiService {
 
     // 6. Preserve assignment resources independently from generic attachments.
     final rawAssignments =
-        unnestedRaw['assignmentFiles'] ?? unnestedRaw['assignments'] ?? unnestedRaw['taskFiles'];
+        unnestedRaw['assignmentFiles'] ??
+        unnestedRaw['assignments'] ??
+        unnestedRaw['taskFiles'];
     final List<Map<String, dynamic>> cleanAssignments = [];
     if (rawAssignments is List) {
       for (final assignment in rawAssignments) {
         if (assignment is Map) {
           final assignmentMap = (assignment['_doc'] is Map)
-              ? (Map<String, dynamic>.from(assignment['_doc'] as Map)..addAll(Map<String, dynamic>.from(assignment)))
+              ? (Map<String, dynamic>.from(assignment['_doc'] as Map)
+                  ..addAll(Map<String, dynamic>.from(assignment)))
               : Map<String, dynamic>.from(assignment);
           final rawUrl =
               (assignmentMap['fileUrl'] ??
@@ -732,7 +799,8 @@ class CourseApiService {
   /// cached so retries and later playback requests receive a fresh signature.
   Future<String> getS3MediaAccessUrl(String s3Key, {String? courseId}) async {
     final key = s3Key.trim();
-    final isAllowedPrefix = key.startsWith('videos/') ||
+    final isAllowedPrefix =
+        key.startsWith('videos/') ||
         key.startsWith('live_records/') ||
         key.startsWith('pdfs/') ||
         key.startsWith('images/') ||
@@ -775,7 +843,9 @@ class CourseApiService {
       final signedUrl = (decoded['url'] ?? '').toString().trim();
       final signedUri = Uri.tryParse(signedUrl);
       if (signedUri == null || !signedUri.hasScheme || signedUrl.isEmpty) {
-        throw Exception('The S3 media API did not return a valid playback URL.');
+        throw Exception(
+          'The S3 media API did not return a valid playback URL.',
+        );
       }
       return signedUrl;
     } catch (error) {
@@ -843,6 +913,10 @@ class CourseApiService {
         );
         throw Exception(errorMessage);
       }
+    } on TimeoutException {
+      throw Exception(
+        'The server is taking too long to respond. The backend may be starting up — please wait a moment and retry.',
+      );
     } catch (e) {
       debugPrint('[CourseApiService] Error in getCourses: $e');
       rethrow;
@@ -855,7 +929,10 @@ class CourseApiService {
     // _baseUrl is usually /api/courses. Let's build the correct URL.
     final uriStr = _baseUrl.contains('/admin/')
         ? '$_baseUrl/enrollment-counts'
-        : _baseUrl.replaceFirst('/api/courses', '/api/admin/courses/enrollment-counts');
+        : _baseUrl.replaceFirst(
+            '/api/courses',
+            '/api/admin/courses/enrollment-counts',
+          );
     final url = Uri.parse(uriStr);
 
     final headers = await _getAuthHeaders();
@@ -863,7 +940,12 @@ class CourseApiService {
 
     try {
       final response = await http.get(url, headers: headers).timeout(_timeout);
-      _logResponse('GET Enrollment Counts', url.toString(), response.statusCode, response.body);
+      _logResponse(
+        'GET Enrollment Counts',
+        url.toString(),
+        response.statusCode,
+        response.body,
+      );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final decoded = json.decode(response.body);
@@ -960,10 +1042,8 @@ class CourseApiService {
       'description': desc,
     };
     final thumbnailMedia = course?.thumbnailMedia;
-    final hasS3Banner = thumbnailMedia?['storageProvider']
-            ?.toString()
-            .toLowerCase() ==
-        's3';
+    final hasS3Banner =
+        thumbnailMedia?['storageProvider']?.toString().toLowerCase() == 's3';
     if (!hasS3Banner && banner != null && banner.trim().isNotEmpty) {
       bodyData['courseBanner'] = banner.trim();
     }
@@ -1048,10 +1128,8 @@ class CourseApiService {
     if (stat != null) bodyData['status'] = stat.trim();
     if (desc != null) bodyData['description'] = desc.trim();
     final thumbnailMedia = course?.thumbnailMedia;
-    final hasS3Banner = thumbnailMedia?['storageProvider']
-            ?.toString()
-            .toLowerCase() ==
-        's3';
+    final hasS3Banner =
+        thumbnailMedia?['storageProvider']?.toString().toLowerCase() == 's3';
     if (!hasS3Banner && banner != null && banner.trim().isNotEmpty) {
       final cleanBanner = banner.trim();
       bodyData['courseBanner'] = cleanBanner;
@@ -1208,10 +1286,9 @@ class CourseApiService {
     if (payload is Map) {
       payload = payload['data'] ?? payload;
       if (payload is Map) {
-        payload = payload['modules'] ??
-            (payload['course'] is Map
-                ? payload['course']['modules']
-                : null) ??
+        payload =
+            payload['modules'] ??
+            (payload['course'] is Map ? payload['course']['modules'] : null) ??
             (payload['courses'] is List ? payload['courses'] : payload);
       }
     }
@@ -1227,7 +1304,9 @@ class CourseApiService {
     }
     return flattenedModules
         .whereType<Map>()
-        .map((item) => CourseModuleItem.fromJson(Map<String, dynamic>.from(item)))
+        .map(
+          (item) => CourseModuleItem.fromJson(Map<String, dynamic>.from(item)),
+        )
         .toList();
   }
 
@@ -1489,11 +1568,25 @@ class CourseApiService {
       'mediaUrlOrPath': (mediaUrlOrPath ?? fileOrLink ?? '').trim(),
       'videoParts': remoteVideoParts,
       if (remoteVideoParts.any((vp) => (vp['s3Key'] ?? vp['key']) != null)) ...{
-        's3Key': remoteVideoParts.firstWhere((vp) => (vp['s3Key'] ?? vp['key']) != null)['s3Key'] ??
-            remoteVideoParts.firstWhere((vp) => (vp['s3Key'] ?? vp['key']) != null)['key'],
-        'videoS3Key': remoteVideoParts.firstWhere((vp) => (vp['s3Key'] ?? vp['key']) != null)['s3Key'] ??
-            remoteVideoParts.firstWhere((vp) => (vp['s3Key'] ?? vp['key']) != null)['key'],
-        'storageProvider': remoteVideoParts.firstWhere((vp) => (vp['s3Key'] ?? vp['key']) != null)['storageProvider'] ?? 's3',
+        's3Key':
+            remoteVideoParts.firstWhere(
+              (vp) => (vp['s3Key'] ?? vp['key']) != null,
+            )['s3Key'] ??
+            remoteVideoParts.firstWhere(
+              (vp) => (vp['s3Key'] ?? vp['key']) != null,
+            )['key'],
+        'videoS3Key':
+            remoteVideoParts.firstWhere(
+              (vp) => (vp['s3Key'] ?? vp['key']) != null,
+            )['s3Key'] ??
+            remoteVideoParts.firstWhere(
+              (vp) => (vp['s3Key'] ?? vp['key']) != null,
+            )['key'],
+        'storageProvider':
+            remoteVideoParts.firstWhere(
+              (vp) => (vp['s3Key'] ?? vp['key']) != null,
+            )['storageProvider'] ??
+            's3',
       },
       if (videoUrl != null && videoUrl.trim().isNotEmpty)
         'videoUrl': videoUrl.trim(),
@@ -2637,7 +2730,9 @@ class CourseModuleItem {
         if (l is Map<String, dynamic>) {
           return CourseApiService.sanitizeLessonData(l);
         } else if (l is Map) {
-          return CourseApiService.sanitizeLessonData(Map<String, dynamic>.from(l));
+          return CourseApiService.sanitizeLessonData(
+            Map<String, dynamic>.from(l),
+          );
         }
         return l;
       }).toList();

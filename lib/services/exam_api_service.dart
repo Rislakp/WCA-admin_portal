@@ -217,7 +217,13 @@ class ExamApiService {
             responseData['details'] ??
             (response.body.isNotEmpty
                 ? response.body
-                : 'Extraction Failed (${streamedResponse.statusCode})');
+                : (streamedResponse.statusCode == 502
+                      ? 'Backend service is temporarily unavailable (502 Bad Gateway). Please retry in a moment.'
+                      : streamedResponse.statusCode == 503
+                      ? 'Backend service is temporarily unavailable (503 Service Unavailable). Please retry shortly.'
+                      : streamedResponse.statusCode == 504
+                      ? 'Gateway timeout (504). Please retry.'
+                      : 'Extraction Failed (${streamedResponse.statusCode})'));
         throw Exception(errorMessage.toString());
       }
     } catch (e) {
@@ -379,7 +385,13 @@ class ExamApiService {
             responseData['error'] ??
             (response.body.isNotEmpty
                 ? response.body
-                : 'Server error (${response.statusCode})');
+                : (response.statusCode == 502
+                      ? 'Backend service is temporarily unavailable (502 Bad Gateway). The server may be restarting. Please retry in a moment.'
+                      : response.statusCode == 503
+                      ? 'Backend service is temporarily unavailable (503 Service Unavailable). Please retry shortly.'
+                      : response.statusCode == 504
+                      ? 'Gateway timeout (504). The backend server took too long to respond. Please retry.'
+                      : 'Server error (${response.statusCode})'));
         throw Exception(errorMessage);
       }
     } catch (e) {

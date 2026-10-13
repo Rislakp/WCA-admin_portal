@@ -156,10 +156,21 @@ class _AdminCourseManagementScreenState
                       },
                     )
                   : provider.courses.isEmpty
-                  ? _buildEmptyState(provider)
-                  : _isGridView
-                  ? _buildCourseGrid(context, provider)
-                  : _buildCourseTable(context, provider, isMobile),
+                  ? (provider.errorMessage != null
+                        ? _buildErrorState(provider)
+                        : _buildEmptyState(provider))
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (provider.errorMessage != null) ...[
+                          _buildErrorBanner(provider),
+                          const SizedBox(height: 16),
+                        ],
+                        _isGridView
+                            ? _buildCourseGrid(context, provider)
+                            : _buildCourseTable(context, provider, isMobile),
+                      ],
+                    ),
             ],
           ),
         ),
@@ -176,10 +187,12 @@ class _AdminCourseManagementScreenState
     final totalStudents = allCountsKnown
         ? courses.fold<int>(
             0,
-            (sum, item) => sum + courseProvider.getKnownEnrollmentCount(item.id)!,
+            (sum, item) =>
+                sum + courseProvider.getKnownEnrollmentCount(item.id)!,
           )
         : null;
-    final totalStudentsLabel = totalStudents?.toString() ??
+    final totalStudentsLabel =
+        totalStudents?.toString() ??
         (courseProvider.isLoadingEnrollmentCounts ? 'Loading…' : 'Unavailable');
     final publishedCount = courses
         .where((c) => c.status.toLowerCase() == 'published')
@@ -1051,7 +1064,9 @@ class _AdminCourseManagementScreenState
       return 'Enrollment count unavailable · tap to retry';
     }
     final count = provider.getKnownEnrollmentCount(courseId);
-    return count == null ? 'Enrollment count unavailable' : '$count Students Enrolled';
+    return count == null
+        ? 'Enrollment count unavailable'
+        : '$count Students Enrolled';
   }
 
   Widget _buildCourseTable(
@@ -1456,6 +1471,130 @@ class _AdminCourseManagementScreenState
             style: AppTextStyles.headlineSmall.copyWith(
               color: Theme.of(context).colorScheme.onSurface,
               fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorState(CourseProvider provider) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.red.withValues(alpha: 0.1),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.cloud_off_rounded,
+              size: 48,
+              color: Color(0xFFDC2626),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Unable to Load Courses',
+            style: AppTextStyles.headlineSmall.copyWith(
+              color: theme.colorScheme.onSurface,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Text(
+              provider.errorMessage ??
+                  'An unexpected error occurred while loading courses.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: isDark
+                    ? const Color(0xFF94A3B8)
+                    : const Color(0xFF64748B),
+                fontSize: 14,
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          ElevatedButton.icon(
+            onPressed: () => provider.fetchCourses(forceRefresh: true),
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Retry'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorBanner(CourseProvider provider) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF2F2),
+        borderRadius: BorderRadius.circular(AppColors.cardRadius),
+        border: Border.all(color: const Color(0xFFF87171)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.cloud_off_rounded,
+            color: Color(0xFFDC2626),
+            size: 20,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              provider.errorMessage ??
+                  'Course service is temporarily unavailable. Please retry.',
+              style: const TextStyle(
+                color: Color(0xFF991B1B),
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          TextButton.icon(
+            onPressed: () => provider.fetchCourses(forceRefresh: true),
+            icon: const Icon(
+              Icons.refresh_rounded,
+              size: 16,
+              color: Color(0xFF991B1B),
+            ),
+            label: const Text(
+              'Retry',
+              style: TextStyle(
+                color: Color(0xFF991B1B),
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+              ),
+            ),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: Color(0xFFFCA5A5)),
             ),
           ),
         ],
