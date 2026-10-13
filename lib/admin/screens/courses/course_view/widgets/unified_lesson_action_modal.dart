@@ -29,6 +29,7 @@ class UnifiedLessonActionModal {
     List<Map<String, dynamic>>? videos,
     List<Map<String, dynamic>>? pdfs,
     List<Map<String, dynamic>>? assignments,
+    String? courseId,
     VoidCallback? onEditPressed,
     VoidCallback? onDeletePressed,
   }) {
@@ -440,6 +441,7 @@ class UnifiedLessonActionModal {
                                               context,
                                               videoUrl: fullVideoUrl,
                                               s3Key: s3Key,
+                                              courseId: courseId,
                                               title: video['title'] ?? title,
                                             );
                                           } else {

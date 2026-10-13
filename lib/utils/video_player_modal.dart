@@ -111,10 +111,41 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
 
   // --- External open / download -------------------------------------------
 
+  Future<String?> _resolveTargetUrl() async {
+    if (_resolvedUrl.isNotEmpty) return _resolvedUrl;
+    final s3Key = _s3KeyForPlayback();
+    if (s3Key != null && s3Key.isNotEmpty) {
+      try {
+        _resolvedUrl = await CourseApiService().getS3MediaAccessUrl(
+          s3Key,
+          courseId: widget.courseId,
+        );
+        return _resolvedUrl;
+      } catch (e) {
+        debugPrint('[VideoPlayerModal] Could not resolve S3 URL for action: $e');
+        return null;
+      }
+    }
+    final raw = widget.videoUrl.trim();
+    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      return normalizeAndResolveUrl(raw);
+    }
+    return null;
+  }
+
   Future<void> _openInBrowser() async {
-    final targetUrl =
-        _resolvedUrl.isNotEmpty ? _resolvedUrl : widget.videoUrl.trim();
-    if (targetUrl.isEmpty) return;
+    final targetUrl = await _resolveTargetUrl();
+    if (targetUrl == null || targetUrl.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Cannot open video without a valid authorized URL.'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+      return;
+    }
     if (kIsWeb) {
       try {
         html.window.open(targetUrl, '_blank');
@@ -128,14 +159,22 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
   }
 
   Future<void> _downloadVideo() async {
-    final targetUrl =
-        _resolvedUrl.isNotEmpty ? _resolvedUrl : widget.videoUrl.trim();
-    if (targetUrl.isEmpty) return;
+    final targetUrl = await _resolveTargetUrl();
+    if (targetUrl == null || targetUrl.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Cannot download video without a valid authorized URL.'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+      return;
+    }
     final fileName = targetUrl.split('/').last.split('?').first;
     final resolvedFileName =
         fileName.isNotEmpty ? fileName : '${widget.title}.mp4';
-    // Use the centralised download utility which handles blob download,
-    // fl_attachment Cloudinary URLs, CORS fallback, and snackbar feedback.
+    if (!mounted) return;
     await DocumentViewerUtils.downloadFile(
       context,
       targetUrl,
@@ -542,6 +581,17 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
     if (raw.isEmpty) {
       return 'The video format may not be supported by this browser.';
     }
+    if (raw.contains('S3 media was not found in this course')) {
+      final cid = widget.courseId ?? 'unspecified';
+      return 'S3 media was not found associated with this course ($cid).\n'
+          'The media exists in S3 storage but is not registered to this lesson in the course database.';
+    }
+    if (raw.contains('TokenExpired') ||
+        raw.contains('Request has expired') ||
+        raw.contains('expired')) {
+      return 'The temporary video playback link has expired.\n'
+          'Click "Retry" below to generate a fresh authorized access link.';
+    }
     if (raw.contains('MEDIA_ERR_SRC_NOT_SUPPORTED') ||
         raw.contains('src_not_supported')) {
       return 'This video format is not supported for in-browser streaming.\n'
@@ -551,7 +601,9 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
       return 'Video file not found on the server (404). '
           'The file may have been moved or deleted.';
     }
-    if (raw.contains('403') || raw.contains('Forbidden')) {
+    if (raw.contains('403') ||
+        raw.contains('Forbidden') ||
+        raw.contains('unauthorized')) {
       return 'Access denied (403). '
           'You may not have permission to view this video.';
     }

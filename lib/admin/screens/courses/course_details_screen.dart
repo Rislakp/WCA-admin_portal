@@ -172,7 +172,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         final List<Map<String, dynamic>> parsedLessons = [];
         for (var l in rawLessons) {
           if (l is Map) {
-            final map = Map<String, dynamic>.from(l);
+            final map = CourseApiService.sanitizeLessonData(
+              Map<String, dynamic>.from(l),
+            );
             final lId = (map['_id'] ?? map['id'] ?? map['lessonId'] ?? '')
                 .toString();
 
@@ -2250,7 +2252,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                   ],
                                 ),
                               ),
-                              if (!isNarrow)
+                              if (!isNarrow) ...[
                                 TextButton.icon(
                                   onPressed: () {
                                     final s3Key = (vp['s3Key'] ?? vp['key'])
@@ -2303,6 +2305,84 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                         MaterialTapTargetSize.shrinkWrap,
                                   ),
                                 ),
+                                const SizedBox(width: 4),
+                                TextButton.icon(
+                                  onPressed: () async {
+                                    final s3Key = (vp['s3Key'] ?? vp['key'])
+                                        ?.toString();
+                                    String downloadUrl = urlStr;
+                                    if (s3Key != null && s3Key.isNotEmpty) {
+                                      try {
+                                        downloadUrl = await CourseApiService()
+                                            .getS3MediaAccessUrl(
+                                          s3Key,
+                                          courseId: widget.course.id,
+                                        );
+                                      } catch (e) {
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'Failed to authorize download: $e',
+                                              ),
+                                              backgroundColor:
+                                                  Colors.redAccent,
+                                            ),
+                                          );
+                                        }
+                                        return;
+                                      }
+                                    }
+                                    if (downloadUrl.trim().isEmpty) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'No download URL available',
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                      return;
+                                    }
+                                    final fileName = titleStr.endsWith('.mp4')
+                                        ? titleStr
+                                        : '$titleStr.mp4';
+                                    if (context.mounted) {
+                                      await DocumentViewerUtils.downloadFile(
+                                        context,
+                                        downloadUrl,
+                                        fileName: fileName,
+                                        title: titleStr,
+                                      );
+                                    }
+                                  },
+                                  icon: const Icon(
+                                    Icons.download_rounded,
+                                    size: 15,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  label: const Text(
+                                    'Download',
+                                    style: TextStyle(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                           if (isNarrow) ...[
@@ -2348,6 +2428,83 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                     'Play',
                                     style: TextStyle(
                                       color: AppColors.primary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                TextButton.icon(
+                                  onPressed: () async {
+                                    final s3Key = (vp['s3Key'] ?? vp['key'])
+                                        ?.toString();
+                                    String downloadUrl = urlStr;
+                                    if (s3Key != null && s3Key.isNotEmpty) {
+                                      try {
+                                        downloadUrl = await CourseApiService()
+                                            .getS3MediaAccessUrl(
+                                          s3Key,
+                                          courseId: widget.course.id,
+                                        );
+                                      } catch (e) {
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'Failed to authorize download: $e',
+                                              ),
+                                              backgroundColor:
+                                                  Colors.redAccent,
+                                            ),
+                                          );
+                                        }
+                                        return;
+                                      }
+                                    }
+                                    if (downloadUrl.trim().isEmpty) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'No download URL available',
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                      return;
+                                    }
+                                    final fileName = titleStr.endsWith('.mp4')
+                                        ? titleStr
+                                        : '$titleStr.mp4';
+                                    if (context.mounted) {
+                                      await DocumentViewerUtils.downloadFile(
+                                        context,
+                                        downloadUrl,
+                                        fileName: fileName,
+                                        title: titleStr,
+                                      );
+                                    }
+                                  },
+                                  icon: const Icon(
+                                    Icons.download_rounded,
+                                    size: 15,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  label: const Text(
+                                    'Download',
+                                    style: TextStyle(
+                                      color: AppColors.textSecondary,
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -2419,7 +2576,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                   fallback: 'PDF Document',
                 );
                 // Priority: secure_url → secureUrl → url → path
-                final urlStr = getDocumentUrl(pdf) ?? '';
+                final urlStr = getDocumentUrl(pdf);
                 final downloadUrl = getDocumentDownloadUrl(pdf);
                 final resType =
                     (pdf['resource_type'] ?? pdf['resourceType'] ?? 'raw')
@@ -2741,7 +2898,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                   fallback: 'Resource Document',
                 );
                 // Priority: secure_url → secureUrl → url → path
-                final urlStr = getDocumentUrl(att) ?? '';
+                final urlStr = getDocumentUrl(att);
                 final downloadUrl = getDocumentDownloadUrl(att);
                 final resType =
                     (att['resource_type'] ?? att['resourceType'] ?? '')
@@ -3853,7 +4010,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                 '')
             .toString()
             .trim();
-    final primaryUrl = (directDocUrl != null && directDocUrl.isNotEmpty)
+    final primaryUrl = directDocUrl.isNotEmpty
         ? directDocUrl
         : directMediaUrl;
 
@@ -3892,6 +4049,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           context,
           videoUrl: primaryUrl,
           s3Key: (lesson['videoS3Key'] ?? lesson['s3Key'])?.toString(),
+          courseId: widget.course.id,
           title: lessonTitle,
         );
         return;
@@ -4054,16 +4212,18 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         (lesson['videoParts'] as List).isNotEmpty) {
       final firstVp = (lesson['videoParts'] as List).first;
       final vpUrl = getDocumentUrl(firstVp);
-      if (vpUrl.isNotEmpty) {
+      final s3Key = firstVp is Map
+          ? (firstVp['s3Key'] ?? firstVp['key'])?.toString()
+          : null;
+      if (vpUrl.isNotEmpty || (s3Key != null && s3Key.isNotEmpty)) {
         final title =
             (firstVp is Map ? firstVp['title'] : null)?.toString() ??
             '$lessonTitle - Video';
         VideoPlayerModal.show(
           context,
-          videoUrl: vpUrl,
-          s3Key: firstVp is Map
-              ? (firstVp['s3Key'] ?? firstVp['key'])?.toString()
-              : null,
+          videoUrl: vpUrl.isNotEmpty ? vpUrl : (s3Key ?? ''),
+          s3Key: s3Key,
+          courseId: widget.course.id,
           title: title,
         );
         return;
@@ -4167,7 +4327,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     }
 
     final docUrl = getDocumentUrl(lesson);
-    if (pdfs.isEmpty && docUrl != null && docUrl.isNotEmpty) {
+    if (pdfs.isEmpty && docUrl.isNotEmpty) {
       pdfs.add({'title': lesson['title'] ?? 'Document Notes', 'url': docUrl});
     }
 
@@ -4190,6 +4350,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       videos: videos,
       pdfs: pdfs,
       assignments: assignments,
+      courseId: widget.course.id,
       onEditPressed: () => _showEditLessonDialog(context, lesson),
       onDeletePressed: () =>
           _showDeleteLessonConfirmationDialog(context, lesson),
@@ -4255,6 +4416,32 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             ),
           );
         }
+      }
+    }
+
+    // Fallback: If no video parts were found, but lesson has top-level s3Key
+    if (existingAttachments.where((a) => a.category.contains('Video')).isEmpty) {
+      final lessonS3 =
+          (lesson['s3Key'] ?? lesson['videoS3Key'])?.toString().trim();
+      if (lessonS3 != null && lessonS3.isNotEmpty) {
+        final name = (lesson['title'] ??
+                lesson['lessonTitle'] ??
+                lesson['name'] ??
+                'Part 1: Main Video')
+            .toString();
+        existingAttachments.add(
+          LessonAttachmentItem(
+            name: name,
+            category: 'Video Part 1',
+            s3Metadata: {
+              'storageProvider': 's3',
+              's3Key': lessonS3,
+              'fileName': name,
+            },
+            isUploaded: true,
+            uploadState: VideoUploadState.ready,
+          ),
+        );
       }
     }
 
@@ -4392,6 +4579,25 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               }
               if (data['meetingUrl'] != null) {
                 lesson['meetingUrl'] = data['meetingUrl'];
+              }
+              if (data['videoParts'] != null) {
+                lesson['videoParts'] = data['videoParts'];
+              }
+              if (data['s3Key'] != null) {
+                lesson['s3Key'] = data['s3Key'];
+                lesson['videoS3Key'] = data['s3Key'];
+              }
+              if (data['storageProvider'] != null) {
+                lesson['storageProvider'] = data['storageProvider'];
+              }
+              if (data['pdfNotes'] != null) {
+                lesson['pdfNotes'] = data['pdfNotes'];
+              }
+              if (data['assignmentFiles'] != null) {
+                lesson['assignmentFiles'] = data['assignmentFiles'];
+              }
+              if (data['attachments'] != null) {
+                lesson['attachments'] = data['attachments'];
               }
             });
           }

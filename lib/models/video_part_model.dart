@@ -17,6 +17,9 @@ class VideoPartModel {
   final String? contentType;
   final String? resourceType;
   final String? publicId;
+  final String? fileName;
+  final String? originalFileName;
+  final String? uploadStatus;
 
   const VideoPartModel({
     this.id = '',
@@ -32,6 +35,9 @@ class VideoPartModel {
     this.contentType,
     this.resourceType = 'video',
     this.publicId,
+    this.fileName,
+    this.originalFileName,
+    this.uploadStatus,
   });
 
   /// Human-readable file size (KB, MB, GB).
@@ -289,6 +295,9 @@ class VideoPartModel {
       contentType: (effectiveJson['contentType'] ?? effectiveJson['mimetype'] ?? effectiveJson['mimeType'])?.toString().trim(),
       resourceType: (effectiveJson['resource_type'] ?? effectiveJson['resourceType'] ?? 'video').toString(),
       publicId: (effectiveJson['public_id'] ?? effectiveJson['publicId'] ?? '').toString(),
+      fileName: (effectiveJson['fileName'] ?? effectiveJson['filename'] ?? rawTitle).toString().trim(),
+      originalFileName: (effectiveJson['originalFileName'] ?? effectiveJson['originalname'] ?? effectiveJson['fileName'] ?? rawTitle).toString().trim(),
+      uploadStatus: (effectiveJson['uploadStatus'] ?? effectiveJson['upload_status'])?.toString().trim(),
     );
   }
 
@@ -302,6 +311,9 @@ class VideoPartModel {
       'secure_url': url,
       if (s3Key != null && s3Key!.isNotEmpty) 's3Key': s3Key,
       if (storageProvider != null && storageProvider!.isNotEmpty) 'storageProvider': storageProvider,
+      if (fileName != null && fileName!.isNotEmpty) 'fileName': fileName,
+      if (originalFileName != null && originalFileName!.isNotEmpty) 'originalFileName': originalFileName,
+      if (uploadStatus != null && uploadStatus!.isNotEmpty) 'uploadStatus': uploadStatus,
       if (size != null && size! > 0) 'size': size,
       if (size != null && size! > 0) 'fileSize': size,
       if (size != null && size! > 0) 'videoBytes': size,
