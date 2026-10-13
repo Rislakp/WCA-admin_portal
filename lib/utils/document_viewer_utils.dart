@@ -8,6 +8,154 @@ import 'package:path_provider/path_provider.dart';
 import '../core/constants/api_constants.dart';
 
 class DocumentViewerUtils {
+  static const _s3MediaPrefixes = <String>[
+    'videos/',
+    'images/',
+    'pdfs/',
+    'documents/',
+    'attachments/',
+    'live_records/',
+    'reviews/',
+    'unani_ranks/',
+    'grand_mock_questions/',
+  ];
+
+  /// Resolves an actual persisted file reference for course lesson actions.
+  /// S3 keys are authorized by the caller through the existing backend signer;
+  /// legacy absolute URLs and /uploads paths continue to work unchanged.
+  /// Display titles are never treated as storage locations.
+  static Future<({String url, String fileName})> resolveStoredDocument({
+    required Map<dynamic, dynamic> reference,
+    required Future<String> Function(String key) signS3Key,
+  }) async {
+    String firstValue(Iterable<dynamic> values) {
+      for (final value in values) {
+        final text = value?.toString().trim() ?? '';
+        if (text.isNotEmpty) return text;
+      }
+      return '';
+    }
+
+    final storageProvider = firstValue([
+      reference['storageProvider'],
+      reference['storage_provider'],
+    ]).toLowerCase();
+    final explicitKey = firstValue([reference['s3Key'], reference['key']]);
+    final rawUrl = firstValue([
+      reference['download_url'],
+      reference['downloadUrl'],
+      reference['fileUrl'],
+      reference['url'],
+      reference['secure_url'],
+      reference['secureUrl'],
+      reference['documentUrl'],
+      reference['document_url'],
+      reference['pdfUrl'],
+      reference['path'],
+      reference['file'],
+      reference['uri'],
+    ]);
+    final title = firstValue([reference['title'], reference['name']]);
+
+    String? s3Key;
+    if (explicitKey.isNotEmpty &&
+        (storageProvider == 's3' || _looksLikeS3Key(explicitKey))) {
+      s3Key = explicitKey;
+    } else if (_looksLikeS3Key(rawUrl)) {
+      s3Key = rawUrl;
+    } else {
+      final uri = Uri.tryParse(rawUrl);
+      if (uri != null && _isS3Host(uri.host)) {
+        final segments = uri.pathSegments;
+        final prefixIndex = segments.indexWhere(
+          (segment) => _s3MediaPrefixes.any(
+            (prefix) => prefix.startsWith('$segment/'),
+          ),
+        );
+        if (prefixIndex >= 0 && prefixIndex < segments.length - 1) {
+          s3Key = segments.skip(prefixIndex).join('/');
+        }
+      }
+    }
+
+    final storedFileName = firstValue([
+      reference['originalFileName'],
+      reference['originalname'],
+      reference['fileName'],
+      reference['filename'],
+    ]);
+
+    if (s3Key != null) {
+      if (!_looksLikeS3Key(s3Key)) {
+        throw const FormatException('The stored S3 file reference is invalid.');
+      }
+      final signedUrl = (await signS3Key(s3Key)).trim();
+      if (signedUrl.isEmpty || Uri.tryParse(signedUrl)?.hasScheme != true) {
+        throw const FormatException('The stored S3 file is unavailable.');
+      }
+      return (
+        url: signedUrl,
+        fileName: storedFileName.isNotEmpty
+            ? storedFileName
+            : _fileNameFromReference(s3Key),
+      );
+    }
+
+    final normalizedRawName = _fileNameFromReference(rawUrl);
+    final titleLooksLikeDisplayLabel =
+        title.isNotEmpty &&
+        (rawUrl == title || normalizedRawName == title) &&
+        (storedFileName.isEmpty || normalizedRawName != storedFileName);
+    if (rawUrl.isEmpty || titleLooksLikeDisplayLabel) {
+      throw const FormatException('No stored file location is available.');
+    }
+    final parsed = Uri.tryParse(rawUrl);
+    final isAbsolute = parsed?.hasScheme == true &&
+        (parsed?.scheme == 'http' || parsed?.scheme == 'https');
+    final isUploadsPath = rawUrl.startsWith('/uploads/') ||
+        rawUrl.startsWith('uploads/');
+    final isLegacyFileName = !rawUrl.startsWith('/') &&
+        !rawUrl.contains('/') &&
+        RegExp(r'\.[a-zA-Z0-9]{1,10}$').hasMatch(rawUrl);
+    if (!isAbsolute && !isUploadsPath && !isLegacyFileName) {
+      throw const FormatException('The stored file location is invalid.');
+    }
+
+    final resolvedUrl = getSafeFileUrl(rawUrl);
+    if (resolvedUrl.isEmpty) {
+      throw const FormatException('The stored file location is invalid.');
+    }
+    return (
+      url: resolvedUrl,
+      fileName: storedFileName.isNotEmpty
+          ? storedFileName
+          : _fileNameFromReference(rawUrl),
+    );
+  }
+
+  static bool _looksLikeS3Key(String value) =>
+      _s3MediaPrefixes.any(value.startsWith) &&
+      !value.contains('..') &&
+      !value.contains('//') &&
+      !value.contains('\\') &&
+      !RegExp(r'[\r\n]').hasMatch(value);
+
+  static bool _isS3Host(String host) =>
+      host.toLowerCase().endsWith('.amazonaws.com') &&
+      (host.toLowerCase().contains('.s3.') || host.toLowerCase().startsWith('s3.'));
+
+  static String _fileNameFromReference(String value) {
+    final parsed = Uri.tryParse(value);
+    final path = parsed?.path ?? value;
+    final segments = path.split('/').where((part) => part.isNotEmpty).toList();
+    final last = segments.isNotEmpty ? segments.last : '';
+    try {
+      return Uri.decodeComponent(last);
+    } catch (_) {
+      return last;
+    }
+  }
+
   /// Whether [url] is delivered directly by Cloudinary. Cloudinary assets are
   /// public delivery URLs and must not receive application auth headers.
   static bool isCloudinaryUrl(String url) {

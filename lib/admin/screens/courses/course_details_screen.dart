@@ -1728,6 +1728,68 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     );
   }
 
+  Future<({String url, String fileName})> _resolveCourseDocument(
+    Map<dynamic, dynamic> reference,
+  ) => DocumentViewerUtils.resolveStoredDocument(
+    reference: reference,
+    signS3Key: (key) => CourseApiService().getS3MediaAccessUrl(
+      key,
+      courseId: widget.course.id.isNotEmpty
+          ? widget.course.id
+          : widget.course.courseId,
+    ),
+  );
+
+  Future<void> _previewCourseDocument(
+    BuildContext context,
+    Map<dynamic, dynamic> reference, {
+    required String title,
+    String mimeType = '',
+    String resourceType = 'raw',
+    String publicId = '',
+  }) async {
+    try {
+      final file = await _resolveCourseDocument(reference);
+      if (!context.mounted) return;
+      PDFPreviewScreen.show(
+        context,
+        pdfUrl: file.url,
+        title: title,
+        mimeType: mimeType,
+        resourceType: resourceType,
+        publicId: publicId,
+        downloadUrl: getDownloadUrl(file.url),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to preview this file: $error')),
+      );
+    }
+  }
+
+  Future<void> _downloadCourseDocument(
+    BuildContext context,
+    Map<dynamic, dynamic> reference, {
+    required String title,
+  }) async {
+    try {
+      final file = await _resolveCourseDocument(reference);
+      if (!context.mounted) return;
+      DocumentViewerUtils.downloadFile(
+        context,
+        getDownloadUrl(file.url),
+        fileName: file.fileName,
+        title: title,
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to download this file: $error')),
+      );
+    }
+  }
+
   Widget _buildLessonMaterialBreakdown(Map<String, dynamic> lesson) {
     final rawType = (lesson['lessonType'] ?? lesson['type'] ?? 'Recorded Video')
         .toString();
@@ -2575,9 +2637,6 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       pdf['subtitle'],
                   fallback: 'PDF Document',
                 );
-                // Priority: secure_url → secureUrl → url → path
-                final urlStr = getDocumentUrl(pdf);
-                final downloadUrl = getDocumentDownloadUrl(pdf);
                 final resType =
                     (pdf['resource_type'] ?? pdf['resourceType'] ?? 'raw')
                         .toString();
@@ -2589,6 +2648,19 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                         .toString();
                 final publicId = (pdf['public_id'] ?? pdf['publicId'] ?? '')
                     .toString();
+                Future<void> previewPdf() => _previewCourseDocument(
+                  context,
+                  pdf,
+                  title: titleStr,
+                  mimeType: mimeType,
+                  resourceType: resType,
+                  publicId: publicId,
+                );
+                Future<void> downloadPdf() => _downloadCourseDocument(
+                  context,
+                  pdf,
+                  title: titleStr,
+                );
 
                 return Container(
                   padding: const EdgeInsets.symmetric(
@@ -2639,35 +2711,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                               ),
                               if (!isNarrow) ...[
                                 TextButton.icon(
-                                  onPressed: () {
-                                    final rawTarget = urlStr.isNotEmpty
-                                        ? urlStr
-                                        : mediaUrlOrPath;
-                                    final fullPdfUrl = getSafeFileUrl(
-                                      rawTarget,
-                                    );
-                                    if (fullPdfUrl.trim().isEmpty) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'PDF file path is empty or not available',
-                                          ),
-                                        ),
-                                      );
-                                      return;
-                                    }
-                                    PDFPreviewScreen.show(
-                                      context,
-                                      pdfUrl: fullPdfUrl,
-                                      title: titleStr,
-                                      mimeType: mimeType,
-                                      resourceType: resType,
-                                      publicId: publicId,
-                                      downloadUrl: downloadUrl,
-                                    );
-                                  },
+                                  onPressed: previewPdf,
                                   icon: const Icon(
                                     Icons.visibility_rounded,
                                     size: 16,
@@ -2693,25 +2737,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                 ),
                                 const SizedBox(width: 4),
                                 TextButton.icon(
-                                  onPressed: () {
-                                    final rawTarget = urlStr.isNotEmpty
-                                        ? urlStr
-                                        : mediaUrlOrPath;
-                                    final resolvedUrl =
-                                        DocumentViewerUtils.getFileUrl(
-                                          rawTarget,
-                                        );
-                                    final targetDownloadUrl =
-                                        downloadUrl.isNotEmpty
-                                        ? downloadUrl
-                                        : getDownloadUrl(resolvedUrl);
-                                    DocumentViewerUtils.downloadFile(
-                                      context,
-                                      targetDownloadUrl,
-                                      fileName: titleStr,
-                                      title: titleStr,
-                                    );
-                                  },
+                                  onPressed: downloadPdf,
                                   icon: const Icon(
                                     Icons.download_rounded,
                                     size: 16,
@@ -2745,35 +2771,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                               spacing: 8,
                               children: [
                                 TextButton.icon(
-                                  onPressed: () {
-                                    final rawTarget = urlStr.isNotEmpty
-                                        ? urlStr
-                                        : mediaUrlOrPath;
-                                    final fullPdfUrl = getSafeFileUrl(
-                                      rawTarget,
-                                    );
-                                    if (fullPdfUrl.trim().isEmpty) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'PDF file path is empty or not available',
-                                          ),
-                                        ),
-                                      );
-                                      return;
-                                    }
-                                    PDFPreviewScreen.show(
-                                      context,
-                                      pdfUrl: fullPdfUrl,
-                                      title: titleStr,
-                                      mimeType: mimeType,
-                                      resourceType: resType,
-                                      publicId: publicId,
-                                      downloadUrl: downloadUrl,
-                                    );
-                                  },
+                                  onPressed: previewPdf,
                                   icon: const Icon(
                                     Icons.visibility_rounded,
                                     size: 16,
@@ -2798,25 +2796,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                   ),
                                 ),
                                 TextButton.icon(
-                                  onPressed: () {
-                                    final rawTarget = urlStr.isNotEmpty
-                                        ? urlStr
-                                        : mediaUrlOrPath;
-                                    final resolvedUrl =
-                                        DocumentViewerUtils.getFileUrl(
-                                          rawTarget,
-                                        );
-                                    final targetDownloadUrl =
-                                        downloadUrl.isNotEmpty
-                                        ? downloadUrl
-                                        : getDownloadUrl(resolvedUrl);
-                                    DocumentViewerUtils.downloadFile(
-                                      context,
-                                      targetDownloadUrl,
-                                      fileName: titleStr,
-                                      title: titleStr,
-                                    );
-                                  },
+                                  onPressed: downloadPdf,
                                   icon: const Icon(
                                     Icons.download_rounded,
                                     size: 16,
@@ -2897,9 +2877,6 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       att['category'],
                   fallback: 'Resource Document',
                 );
-                // Priority: secure_url → secureUrl → url → path
-                final urlStr = getDocumentUrl(att);
-                final downloadUrl = getDocumentDownloadUrl(att);
                 final resType =
                     (att['resource_type'] ?? att['resourceType'] ?? '')
                         .toString();
@@ -2911,6 +2888,42 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                         .toString();
                 final publicId = (att['public_id'] ?? att['publicId'] ?? '')
                     .toString();
+                Future<void> previewAttachment() async {
+                  try {
+                    final file = await _resolveCourseDocument(att);
+                    if (!context.mounted) return;
+                    final isPdf = file.fileName.toLowerCase().endsWith('.pdf') ||
+                        titleStr.toLowerCase().endsWith('.pdf') ||
+                        mimeType.contains('pdf');
+                    if (isPdf) {
+                      PDFPreviewScreen.show(
+                        context,
+                        pdfUrl: file.url,
+                        title: titleStr,
+                        mimeType: mimeType,
+                        resourceType: resType,
+                        publicId: publicId,
+                        downloadUrl: getDownloadUrl(file.url),
+                      );
+                    } else {
+                      DocumentViewerUtils.launchDocumentUrl(
+                        context,
+                        file.url,
+                        title: titleStr,
+                      );
+                    }
+                  } catch (error) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Unable to preview this file: $error')),
+                    );
+                  }
+                }
+                Future<void> downloadAttachment() => _downloadCourseDocument(
+                  context,
+                  att,
+                  title: titleStr,
+                );
 
                 return Container(
                   padding: const EdgeInsets.symmetric(
@@ -2961,51 +2974,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                               ),
                               if (!isNarrow) ...[
                                 TextButton.icon(
-                                  onPressed: () {
-                                    final rawTarget = urlStr.isNotEmpty
-                                        ? urlStr
-                                        : mediaUrlOrPath;
-                                    final resolvedUrl = getSafeFileUrl(
-                                      rawTarget,
-                                    );
-                                    if (resolvedUrl.trim().isEmpty) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Assignment file URL is empty or not available',
-                                          ),
-                                        ),
-                                      );
-                                      return;
-                                    }
-                                    final isPdf =
-                                        resolvedUrl.toLowerCase().contains(
-                                          '.pdf',
-                                        ) ||
-                                        titleStr.toLowerCase().contains(
-                                          '.pdf',
-                                        ) ||
-                                        mimeType.contains('pdf');
-                                    if (isPdf) {
-                                      PDFPreviewScreen.show(
-                                        context,
-                                        pdfUrl: resolvedUrl,
-                                        title: titleStr,
-                                        mimeType: mimeType,
-                                        resourceType: resType,
-                                        publicId: publicId,
-                                        downloadUrl: downloadUrl,
-                                      );
-                                    } else {
-                                      DocumentViewerUtils.launchDocumentUrl(
-                                        context,
-                                        resolvedUrl,
-                                        title: titleStr,
-                                      );
-                                    }
-                                  },
+                                  onPressed: previewAttachment,
                                   icon: const Icon(
                                     Icons.visibility_rounded,
                                     size: 16,
@@ -3031,25 +3000,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                 ),
                                 const SizedBox(width: 4),
                                 TextButton.icon(
-                                  onPressed: () {
-                                    final rawTarget = urlStr.isNotEmpty
-                                        ? urlStr
-                                        : mediaUrlOrPath;
-                                    final resolvedUrl =
-                                        DocumentViewerUtils.getFileUrl(
-                                          rawTarget,
-                                        );
-                                    final targetDownloadUrl =
-                                        downloadUrl.isNotEmpty
-                                        ? downloadUrl
-                                        : getDownloadUrl(resolvedUrl);
-                                    DocumentViewerUtils.downloadFile(
-                                      context,
-                                      targetDownloadUrl,
-                                      fileName: titleStr,
-                                      title: titleStr,
-                                    );
-                                  },
+                                  onPressed: downloadAttachment,
                                   icon: const Icon(
                                     Icons.download_rounded,
                                     size: 16,
@@ -3083,51 +3034,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                               spacing: 8,
                               children: [
                                 TextButton.icon(
-                                  onPressed: () {
-                                    final rawTarget = urlStr.isNotEmpty
-                                        ? urlStr
-                                        : mediaUrlOrPath;
-                                    final resolvedUrl = getSafeFileUrl(
-                                      rawTarget,
-                                    );
-                                    if (resolvedUrl.trim().isEmpty) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Assignment file URL is empty or not available',
-                                          ),
-                                        ),
-                                      );
-                                      return;
-                                    }
-                                    final isPdf =
-                                        resolvedUrl.toLowerCase().contains(
-                                          '.pdf',
-                                        ) ||
-                                        titleStr.toLowerCase().contains(
-                                          '.pdf',
-                                        ) ||
-                                        mimeType.contains('pdf');
-                                    if (isPdf) {
-                                      PDFPreviewScreen.show(
-                                        context,
-                                        pdfUrl: resolvedUrl,
-                                        title: titleStr,
-                                        mimeType: mimeType,
-                                        resourceType: resType,
-                                        publicId: publicId,
-                                        downloadUrl: downloadUrl,
-                                      );
-                                    } else {
-                                      DocumentViewerUtils.launchDocumentUrl(
-                                        context,
-                                        resolvedUrl,
-                                        title: titleStr,
-                                      );
-                                    }
-                                  },
+                                  onPressed: previewAttachment,
                                   icon: const Icon(
                                     Icons.visibility_rounded,
                                     size: 16,
@@ -3152,25 +3059,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                   ),
                                 ),
                                 TextButton.icon(
-                                  onPressed: () {
-                                    final rawTarget = urlStr.isNotEmpty
-                                        ? urlStr
-                                        : mediaUrlOrPath;
-                                    final resolvedUrl =
-                                        DocumentViewerUtils.getFileUrl(
-                                          rawTarget,
-                                        );
-                                    final targetDownloadUrl =
-                                        downloadUrl.isNotEmpty
-                                        ? downloadUrl
-                                        : getDownloadUrl(resolvedUrl);
-                                    DocumentViewerUtils.downloadFile(
-                                      context,
-                                      targetDownloadUrl,
-                                      fileName: titleStr,
-                                      title: titleStr,
-                                    );
-                                  },
+                                  onPressed: downloadAttachment,
                                   icon: const Icon(
                                     Icons.download_rounded,
                                     size: 16,

@@ -13,6 +13,17 @@ import 'widgets/unified_lesson_action_modal.dart';
 
 // MODELS
 
+Future<({String url, String fileName})> _resolveCourseContentFile(
+  Map<dynamic, dynamic> reference,
+  String? courseId,
+) => DocumentViewerUtils.resolveStoredDocument(
+  reference: reference,
+  signS3Key: (key) => CourseApiService().getS3MediaAccessUrl(
+    key,
+    courseId: courseId,
+  ),
+);
+
 String _resolvedMediaUrl(Map<dynamic, dynamic> item) {
   final docUrl = getDocumentUrl(item);
   if (docUrl != null && docUrl.isNotEmpty) return docUrl;
@@ -2371,9 +2382,6 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
           pdf['size'] ?? pdf['fileSize'] ?? pdf['bytes'] ?? pdf['subtitle'],
           fallback: 'PDF Document',
         );
-        // Priority: secure_url → secureUrl → url → path
-        final pdfUrl = getDocumentUrl(pdf) ?? '';
-        final pdfDownloadUrl = getDocumentDownloadUrl(pdf);
         final pdfResourceType =
             (pdf['resource_type'] ?? pdf['resourceType'] ?? 'raw').toString();
         final pdfMimeType =
@@ -2392,39 +2400,42 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             secondaryTextColor: secondaryTextColor,
             borderColor: borderColor,
             isPdf: true,
-            onPreview: () {
-              final target = pdfUrl.isNotEmpty ? pdfUrl : lesson.mediaUrlOrPath;
-              final safeUrl = getSafeFileUrl(target);
-              if (safeUrl.trim().isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text("No PDF URL available for '$pdfTitle'"),
-                    backgroundColor: Colors.redAccent,
-                  ),
+            onPreview: () async {
+              try {
+                final file = await _resolveCourseContentFile(pdf, widget.courseId);
+                if (!context.mounted) return;
+                PDFPreviewScreen.show(
+                  context,
+                  pdfUrl: file.url,
+                  title: pdfTitle,
+                  mimeType: pdfMimeType,
+                  resourceType: pdfResourceType,
+                  publicId: pdfPublicId,
+                  downloadUrl: getDownloadUrl(file.url),
                 );
-                return;
+              } catch (error) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Unable to preview this file: $error')),
+                );
               }
-              PDFPreviewScreen.show(
-                context,
-                pdfUrl: safeUrl,
-                title: pdfTitle,
-                mimeType: pdfMimeType,
-                resourceType: pdfResourceType,
-                publicId: pdfPublicId,
-                downloadUrl: pdfDownloadUrl,
-              );
             },
-            onAction: () {
-              final target = pdfUrl.isNotEmpty ? pdfUrl : lesson.mediaUrlOrPath;
-              final downloadUrl = pdfDownloadUrl.isNotEmpty
-                  ? pdfDownloadUrl
-                  : getDownloadUrl(getSafeFileUrl(target));
-              DocumentViewerUtils.downloadFile(
-                context,
-                downloadUrl,
-                fileName: pdfTitle,
-                title: pdfTitle,
-              );
+            onAction: () async {
+              try {
+                final file = await _resolveCourseContentFile(pdf, widget.courseId);
+                if (!context.mounted) return;
+                DocumentViewerUtils.downloadFile(
+                  context,
+                  getDownloadUrl(file.url),
+                  fileName: file.fileName,
+                  title: pdfTitle,
+                );
+              } catch (error) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Unable to download this file: $error')),
+                );
+              }
             },
           ),
         );
@@ -2466,9 +2477,6 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
           asgn['size'] ?? asgn['fileSize'] ?? asgn['bytes'] ?? asgn['subtitle'],
           fallback: 'Assignment Worksheet',
         );
-        // Priority: secure_url → secureUrl → url → path
-        final asgnUrl = getDocumentUrl(asgn) ?? '';
-        final asgnDownloadUrl = getDocumentDownloadUrl(asgn);
         final asgnResourceType =
             (asgn['resource_type'] ?? asgn['resourceType'] ?? 'raw').toString();
         final asgnMimeType =
@@ -2478,7 +2486,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             .toString();
         // Treat as PDF if the URL ends with .pdf OR resource_type is raw with a pdf mime
         final isPdfAsgn =
-            asgnUrl.toLowerCase().contains('.pdf') ||
+            (asgn['fileName'] ?? asgn['originalFileName'] ?? asgnTitle)
+                    .toString()
+                    .toLowerCase()
+                    .endsWith('.pdf') ||
             asgnMimeType.contains('pdf');
         if (idx > 0) sections.add(const SizedBox(height: 6));
         sections.add(
@@ -2492,53 +2503,46 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             borderColor: borderColor,
             isPdf: true,
             isAssignment: true,
-            onPreview: () {
-              final target = asgnUrl.isNotEmpty
-                  ? asgnUrl
-                  : lesson.mediaUrlOrPath;
-              final safeUrl = getSafeFileUrl(target);
-              if (safeUrl.trim().isEmpty) {
+            onPreview: () async {
+              try {
+                final file = await _resolveCourseContentFile(asgn, widget.courseId);
+                if (!context.mounted) return;
+                if (isPdfAsgn) {
+                  PDFPreviewScreen.show(
+                    context,
+                    pdfUrl: file.url,
+                    title: asgnTitle,
+                    mimeType: asgnMimeType,
+                    resourceType: asgnResourceType,
+                    publicId: asgnPublicId,
+                    downloadUrl: getDownloadUrl(file.url),
+                  );
+                } else {
+                  DocumentViewerUtils.launchDocumentUrl(context, file.url, title: asgnTitle);
+                }
+              } catch (error) {
+                if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      "No assignment URL available for '$asgnTitle'",
-                    ),
-                    backgroundColor: Colors.redAccent,
-                  ),
-                );
-                return;
-              }
-              if (isPdfAsgn) {
-                PDFPreviewScreen.show(
-                  context,
-                  pdfUrl: safeUrl,
-                  title: asgnTitle,
-                  mimeType: asgnMimeType,
-                  resourceType: asgnResourceType,
-                  publicId: asgnPublicId,
-                  downloadUrl: asgnDownloadUrl,
-                );
-              } else {
-                DocumentViewerUtils.launchDocumentUrl(
-                  context,
-                  safeUrl,
-                  title: asgnTitle,
+                  SnackBar(content: Text('Unable to preview this file: $error')),
                 );
               }
             },
-            onAction: () {
-              final target = asgnUrl.isNotEmpty
-                  ? asgnUrl
-                  : lesson.mediaUrlOrPath;
-              final downloadUrl = asgnDownloadUrl.isNotEmpty
-                  ? asgnDownloadUrl
-                  : getDownloadUrl(getSafeFileUrl(target));
-              DocumentViewerUtils.downloadFile(
-                context,
-                downloadUrl,
-                fileName: asgnTitle,
-                title: asgnTitle,
-              );
+            onAction: () async {
+              try {
+                final file = await _resolveCourseContentFile(asgn, widget.courseId);
+                if (!context.mounted) return;
+                DocumentViewerUtils.downloadFile(
+                  context,
+                  getDownloadUrl(file.url),
+                  fileName: file.fileName,
+                  title: asgnTitle,
+                );
+              } catch (error) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Unable to download this file: $error')),
+                );
+              }
             },
           ),
         );
@@ -2585,9 +2589,6 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               att['category'],
           fallback: 'File Attachment',
         );
-        // Priority: secure_url → secureUrl → url → path
-        final attUrl = getDocumentUrl(att) ?? '';
-        final attDownloadUrl = getDocumentDownloadUrl(att);
         final attResourceType =
             (att['resource_type'] ?? att['resourceType'] ?? '').toString();
         final attMimeType =
@@ -2596,8 +2597,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
         final attPublicId = (att['public_id'] ?? att['publicId'] ?? '')
             .toString();
         final isPdfAtt =
-            attTitle.toLowerCase().contains('.pdf') ||
-            attUrl.toLowerCase().contains('.pdf') ||
+            (att['fileName'] ?? att['originalFileName'] ?? attTitle)
+                    .toString()
+                    .toLowerCase()
+                    .endsWith('.pdf') ||
             attMimeType.contains('pdf');
         if (idx > 0) sections.add(const SizedBox(height: 6));
         sections.add(
@@ -2610,49 +2613,46 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             secondaryTextColor: secondaryTextColor,
             borderColor: borderColor,
             isPdf: isPdfAtt,
-            onPreview: () {
-              final target = attUrl.isNotEmpty ? attUrl : lesson.mediaUrlOrPath;
-              final safeUrl = getSafeFileUrl(target);
-              if (safeUrl.trim().isEmpty) {
+            onPreview: () async {
+              try {
+                final file = await _resolveCourseContentFile(att, widget.courseId);
+                if (!context.mounted) return;
+                if (isPdfAtt) {
+                  PDFPreviewScreen.show(
+                    context,
+                    pdfUrl: file.url,
+                    title: attTitle,
+                    mimeType: attMimeType,
+                    resourceType: attResourceType,
+                    publicId: attPublicId,
+                    downloadUrl: getDownloadUrl(file.url),
+                  );
+                } else {
+                  DocumentViewerUtils.launchDocumentUrl(context, file.url, title: attTitle);
+                }
+              } catch (error) {
+                if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      "No attachment URL available for '$attTitle'",
-                    ),
-                    backgroundColor: Colors.redAccent,
-                  ),
-                );
-                return;
-              }
-              if (isPdfAtt) {
-                PDFPreviewScreen.show(
-                  context,
-                  pdfUrl: safeUrl,
-                  title: attTitle,
-                  mimeType: attMimeType,
-                  resourceType: attResourceType,
-                  publicId: attPublicId,
-                  downloadUrl: attDownloadUrl,
-                );
-              } else {
-                DocumentViewerUtils.launchDocumentUrl(
-                  context,
-                  safeUrl,
-                  title: attTitle,
+                  SnackBar(content: Text('Unable to preview this file: $error')),
                 );
               }
             },
-            onAction: () {
-              final target = attUrl.isNotEmpty ? attUrl : lesson.mediaUrlOrPath;
-              final downloadUrl = attDownloadUrl.isNotEmpty
-                  ? attDownloadUrl
-                  : getDownloadUrl(getSafeFileUrl(target));
-              DocumentViewerUtils.downloadFile(
-                context,
-                downloadUrl,
-                fileName: attTitle,
-                title: attTitle,
-              );
+            onAction: () async {
+              try {
+                final file = await _resolveCourseContentFile(att, widget.courseId);
+                if (!context.mounted) return;
+                DocumentViewerUtils.downloadFile(
+                  context,
+                  getDownloadUrl(file.url),
+                  fileName: file.fileName,
+                  title: attTitle,
+                );
+              } catch (error) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Unable to download this file: $error')),
+                );
+              }
             },
           ),
         );

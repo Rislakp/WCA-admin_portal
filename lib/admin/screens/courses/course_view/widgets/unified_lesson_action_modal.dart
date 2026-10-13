@@ -6,6 +6,18 @@ import 'package:homeopathy/admin/screens/courses/widgets/pdf_preview_screen.dart
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
 import 'package:homeopathy/models/video_part_model.dart';
+import 'package:homeopathy/services/course_api_service.dart';
+
+Future<({String url, String fileName})> _resolveLessonFile(
+  Map<dynamic, dynamic> reference,
+  String? courseId,
+) => DocumentViewerUtils.resolveStoredDocument(
+  reference: reference,
+  signS3Key: (key) => CourseApiService().getS3MediaAccessUrl(
+    key,
+    courseId: courseId,
+  ),
+);
 
 /// Unified action modal manager and widget builder for lesson rows.
 /// Handles View (item-by-item detailed metadata modal), Edit (pre-filled form modal with Update button),
@@ -516,13 +528,9 @@ class UnifiedLessonActionModal {
                             const SizedBox(height: 8),
                             Column(
                               children: pdfList.map((pdf) {
-                                final pdfUrl = getDocumentUrl(pdf) ?? '';
                                 final pdfTitle =
                                     (pdf['title'] ?? 'Document Notes.pdf')
                                         .toString();
-                                final pdfDownloadUrl = getDocumentDownloadUrl(
-                                  pdf,
-                                );
                                 return Container(
                                   margin: const EdgeInsets.only(bottom: 8),
                                   padding: const EdgeInsets.all(10),
@@ -589,28 +597,25 @@ class UnifiedLessonActionModal {
                                         tooltip: "View PDF",
                                         padding: EdgeInsets.zero,
                                         constraints: const BoxConstraints(),
-                                        onPressed: () {
-                                          DocumentPreviewDialog.show(
-                                            context,
-                                            url: pdfUrl,
-                                            title: pdfTitle,
-                                            mimeType:
-                                                (pdf['mimetype'] ??
-                                                        pdf['mimeType'] ??
-                                                        '')
-                                                    .toString(),
-                                            resourceType:
-                                                (pdf['resource_type'] ??
-                                                        pdf['resourceType'] ??
-                                                        'raw')
-                                                    .toString(),
-                                            publicId:
-                                                (pdf['public_id'] ??
-                                                        pdf['publicId'] ??
-                                                        '')
-                                                    .toString(),
-                                            downloadUrl: pdfDownloadUrl,
-                                          );
+                                        onPressed: () async {
+                                          try {
+                                            final file = await _resolveLessonFile(pdf, courseId);
+                                            if (!context.mounted) return;
+                                            DocumentPreviewDialog.show(
+                                              context,
+                                              url: file.url,
+                                              title: pdfTitle,
+                                              mimeType: (pdf['mimetype'] ?? pdf['mimeType'] ?? '').toString(),
+                                              resourceType: (pdf['resource_type'] ?? pdf['resourceType'] ?? 'raw').toString(),
+                                              publicId: (pdf['public_id'] ?? pdf['publicId'] ?? '').toString(),
+                                              downloadUrl: getDownloadUrl(file.url),
+                                            );
+                                          } catch (error) {
+                                            if (!context.mounted) return;
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(content: Text('Unable to preview this file: $error')),
+                                            );
+                                          }
                                         },
                                       ),
                                       const SizedBox(width: 8),
@@ -623,15 +628,22 @@ class UnifiedLessonActionModal {
                                         tooltip: "Download PDF",
                                         padding: EdgeInsets.zero,
                                         constraints: const BoxConstraints(),
-                                        onPressed: () {
-                                          DocumentViewerUtils.downloadFile(
-                                            context,
-                                            pdfDownloadUrl.isNotEmpty
-                                                ? pdfDownloadUrl
-                                                : pdfUrl,
-                                            fileName: pdfTitle,
-                                            title: pdfTitle,
-                                          );
+                                        onPressed: () async {
+                                          try {
+                                            final file = await _resolveLessonFile(pdf, courseId);
+                                            if (!context.mounted) return;
+                                            DocumentViewerUtils.downloadFile(
+                                              context,
+                                              getDownloadUrl(file.url),
+                                              fileName: file.fileName,
+                                              title: pdfTitle,
+                                            );
+                                          } catch (error) {
+                                            if (!context.mounted) return;
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(content: Text('Unable to download this file: $error')),
+                                            );
+                                          }
                                         },
                                       ),
                                     ],
@@ -665,19 +677,19 @@ class UnifiedLessonActionModal {
                             const SizedBox(height: 8),
                             Column(
                               children: assignmentList.map((assign) {
-                                final assignUrl = getDocumentUrl(assign) ?? '';
                                 final assignTitle =
                                     (assign['title'] ?? 'Worksheet.pdf')
                                         .toString();
-                                final assignDownloadUrl =
-                                    getDocumentDownloadUrl(assign);
                                 final assignMimeType =
                                     (assign['mimetype'] ??
                                             assign['mimeType'] ??
                                             '')
                                         .toString();
                                 final isPdfAssignment =
-                                    assignUrl.toLowerCase().contains('.pdf') ||
+                                    (assign['fileName'] ?? assign['originalFileName'] ?? assignTitle)
+                                            .toString()
+                                            .toLowerCase()
+                                            .endsWith('.pdf') ||
                                     assignTitle.toLowerCase().contains(
                                       '.pdf',
                                     ) ||
@@ -748,30 +760,31 @@ class UnifiedLessonActionModal {
                                         tooltip: "View Worksheet",
                                         padding: EdgeInsets.zero,
                                         constraints: const BoxConstraints(),
-                                        onPressed: () {
-                                          if (isPdfAssignment) {
-                                            DocumentPreviewDialog.show(
-                                              context,
-                                              url: assignUrl,
-                                              title: assignTitle,
-                                              mimeType: assignMimeType,
-                                              resourceType:
-                                                  (assign['resource_type'] ??
-                                                          assign['resourceType'] ??
-                                                          'raw')
-                                                      .toString(),
-                                              publicId:
-                                                  (assign['public_id'] ??
-                                                          assign['publicId'] ??
-                                                          '')
-                                                      .toString(),
-                                              downloadUrl: assignDownloadUrl,
-                                            );
-                                          } else {
-                                            DocumentViewerUtils.launchDocumentUrl(
-                                              context,
-                                              assignUrl,
-                                              title: assignTitle,
+                                        onPressed: () async {
+                                          try {
+                                            final file = await _resolveLessonFile(assign, courseId);
+                                            if (!context.mounted) return;
+                                            if (isPdfAssignment) {
+                                              DocumentPreviewDialog.show(
+                                                context,
+                                                url: file.url,
+                                                title: assignTitle,
+                                                mimeType: assignMimeType,
+                                                resourceType: (assign['resource_type'] ?? assign['resourceType'] ?? 'raw').toString(),
+                                                publicId: (assign['public_id'] ?? assign['publicId'] ?? '').toString(),
+                                                downloadUrl: getDownloadUrl(file.url),
+                                              );
+                                            } else {
+                                              DocumentViewerUtils.launchDocumentUrl(
+                                                context,
+                                                file.url,
+                                                title: assignTitle,
+                                              );
+                                            }
+                                          } catch (error) {
+                                            if (!context.mounted) return;
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(content: Text('Unable to preview this file: $error')),
                                             );
                                           }
                                         },
@@ -786,15 +799,22 @@ class UnifiedLessonActionModal {
                                         tooltip: "Download Worksheet",
                                         padding: EdgeInsets.zero,
                                         constraints: const BoxConstraints(),
-                                        onPressed: () {
-                                          DocumentViewerUtils.downloadFile(
-                                            context,
-                                            assignDownloadUrl.isNotEmpty
-                                                ? assignDownloadUrl
-                                                : assignUrl,
-                                            fileName: assignTitle,
-                                            title: assignTitle,
-                                          );
+                                        onPressed: () async {
+                                          try {
+                                            final file = await _resolveLessonFile(assign, courseId);
+                                            if (!context.mounted) return;
+                                            DocumentViewerUtils.downloadFile(
+                                              context,
+                                              getDownloadUrl(file.url),
+                                              fileName: file.fileName,
+                                              title: assignTitle,
+                                            );
+                                          } catch (error) {
+                                            if (!context.mounted) return;
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(content: Text('Unable to download this file: $error')),
+                                            );
+                                          }
                                         },
                                       ),
                                     ],
