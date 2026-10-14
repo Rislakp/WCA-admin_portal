@@ -369,6 +369,14 @@ class LiveRecordsService {
 
   /// Delete a record from both local cache and backend.
   Future<bool> deleteLiveRecord(LiveRecordModel record) async {
+    // If it has a remote ID, call backend delete first
+    if (record.id.isNotEmpty && !record.id.startsWith('rec_')) {
+      final success = await _apiService.deleteRecording(record.id);
+      if (!success) {
+        return false;
+      }
+    }
+
     _cachedRecords.removeWhere(
       (r) =>
           (r.id.isNotEmpty && r.id == record.id) ||
@@ -376,15 +384,6 @@ class LiveRecordsService {
     );
 
     await _saveToPreferences(_cachedRecords);
-
-    // If it has a remote ID, call backend delete
-    if (record.id.isNotEmpty && !record.id.startsWith('rec_')) {
-      try {
-        return await _apiService.deleteRecording(record.id);
-      } catch (e) {
-        debugPrint('[LiveRecordsService] Remote delete error: $e');
-      }
-    }
     return true;
   }
 

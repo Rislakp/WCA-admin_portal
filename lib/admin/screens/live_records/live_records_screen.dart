@@ -58,6 +58,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
   // Active recording sessions keyed by record ID
   final Map<String, _RecordingSessionState> _activeRecordings = {};
 
+  // Track record IDs currently being deleted to show loading state and prevent duplicate requests
+  final Set<String> _deletingRecordIds = {};
+
   @override
   void initState() {
     super.initState();
@@ -597,6 +600,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
   }
 
   Future<void> _handleDelete(LiveRecordModel record) async {
+    final recordId = record.id.isNotEmpty ? record.id : record.lessonId;
+    if (_deletingRecordIds.contains(recordId)) return;
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -632,9 +638,16 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
 
     if (confirmed != true) return;
 
+    setState(() {
+      _deletingRecordIds.add(recordId);
+    });
+
     try {
       // Call DELETE /api/recordings/:id to remove the item from the grid
-      await _recordsService.deleteLiveRecord(record);
+      final success = await _recordsService.deleteLiveRecord(record);
+      if (!success) {
+        throw Exception('Failed to delete live record from server.');
+      }
       if (mounted) {
         setState(() {
           _allRecords = _allRecords.where((r) => r.id != record.id).toList();
@@ -660,6 +673,12 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
             behavior: SnackBarBehavior.floating,
           ),
         );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _deletingRecordIds.remove(recordId);
+        });
       }
     }
   }
@@ -1448,6 +1467,9 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
     bool isPaused,
     bool hasRecordedVideo,
   ) {
+    final recordKey = record.id.isNotEmpty ? record.id : record.lessonId;
+    final isDeleting = _deletingRecordIds.contains(recordKey);
+
     return Row(
       children: [
         // Left side: Metadata date, file size, and duration length
@@ -1603,8 +1625,17 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
           ),
           const SizedBox(width: 10),
           OutlinedButton.icon(
-            onPressed: () => _handleDelete(record),
-            icon: const Icon(Icons.delete_outline_rounded, size: 18),
+            onPressed: isDeleting ? null : () => _handleDelete(record),
+            icon: isDeleting
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.redAccent,
+                    ),
+                  )
+                : const Icon(Icons.delete_outline_rounded, size: 18),
             label: const Text('Delete'),
             style: OutlinedButton.styleFrom(
               foregroundColor: Colors.redAccent,
@@ -1633,6 +1664,29 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
                 borderRadius: BorderRadius.circular(8),
               ),
               elevation: 0,
+            ),
+          ),
+          const SizedBox(width: 10),
+          OutlinedButton.icon(
+            onPressed: isDeleting ? null : () => _handleDelete(record),
+            icon: isDeleting
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.redAccent,
+                    ),
+                  )
+                : const Icon(Icons.delete_outline_rounded, size: 18),
+            label: const Text('Delete'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.redAccent,
+              side: const BorderSide(color: Colors.redAccent),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
           ),
         ],
