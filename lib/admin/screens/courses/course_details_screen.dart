@@ -2404,8 +2404,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                 const SizedBox(width: 4),
                                 TextButton.icon(
                                   onPressed: () async {
-                                    final s3Key = (vp['s3Key'] ?? vp['key'])
+                                    final explicitKey = (vp['s3Key'] ?? vp['key'])
                                         ?.toString();
+                                    final s3Key = (explicitKey != null &&
+                                            explicitKey.trim().isNotEmpty)
+                                        ? explicitKey.trim()
+                                        : DocumentViewerUtils.extractS3VideoKey(urlStr);
                                     String downloadUrl = urlStr;
                                     if (s3Key != null && s3Key.isNotEmpty) {
                                       try {
@@ -2541,8 +2545,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                 const SizedBox(width: 4),
                                 TextButton.icon(
                                   onPressed: () async {
-                                    final s3Key = (vp['s3Key'] ?? vp['key'])
+                                    final explicitKey = (vp['s3Key'] ?? vp['key'])
                                         ?.toString();
+                                    final s3Key = (explicitKey != null &&
+                                            explicitKey.trim().isNotEmpty)
+                                        ? explicitKey.trim()
+                                        : DocumentViewerUtils.extractS3VideoKey(urlStr);
                                     String downloadUrl = urlStr;
                                     if (s3Key != null && s3Key.isNotEmpty) {
                                       try {

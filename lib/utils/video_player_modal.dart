@@ -362,21 +362,28 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
 
   // --- External open / download -------------------------------------------
 
-  Future<String?> _resolveTargetUrl() async {
-    if (_resolvedUrl.isNotEmpty) return _resolvedUrl;
+  Future<String?> _resolveTargetUrl({bool forceFresh = false}) async {
     final s3Key = _s3KeyForPlayback();
     if (s3Key != null && s3Key.isNotEmpty) {
-      try {
-        _resolvedUrl = await CourseApiService().getS3MediaAccessUrl(
-          s3Key,
-          courseId: widget.courseId,
-        );
-        return _resolvedUrl;
-      } catch (e) {
-        debugPrint('[VideoPlayerModal] Could not resolve S3 URL for action: $e');
-        return null;
+      if (forceFresh || _resolvedUrl.isEmpty) {
+        try {
+          final fresh = await CourseApiService().getS3MediaAccessUrl(
+            s3Key,
+            courseId: widget.courseId,
+          );
+          if (fresh.isNotEmpty) {
+            _resolvedUrl = fresh;
+            return fresh;
+          }
+        } catch (e) {
+          debugPrint('[VideoPlayerModal] Could not resolve fresh S3 URL for action: $e');
+          if (!forceFresh && _resolvedUrl.isNotEmpty) return _resolvedUrl;
+          return null;
+        }
       }
+      return _resolvedUrl;
     }
+    if (_resolvedUrl.isNotEmpty) return _resolvedUrl;
     final raw = widget.videoUrl.trim();
     if (raw.startsWith('http://') || raw.startsWith('https://')) {
       return normalizeAndResolveUrl(raw);
@@ -385,7 +392,7 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
   }
 
   Future<void> _openInBrowser() async {
-    final targetUrl = await _resolveTargetUrl();
+    final targetUrl = await _resolveTargetUrl(forceFresh: true);
     if (targetUrl == null || targetUrl.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -401,7 +408,17 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
       try {
         html.window.open(targetUrl, '_blank');
         return;
-      } catch (_) {}
+      } catch (_) {
+        try {
+          final anchor = html.AnchorElement(href: targetUrl)
+            ..target = '_blank'
+            ..rel = 'noopener noreferrer';
+          html.document.body?.children.add(anchor);
+          anchor.click();
+          anchor.remove();
+          return;
+        } catch (_) {}
+      }
     }
     final uri = Uri.tryParse(targetUrl);
     if (uri != null && await canLaunchUrl(uri)) {
@@ -410,7 +427,7 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
   }
 
   Future<void> _downloadVideo() async {
-    final targetUrl = await _resolveTargetUrl();
+    final targetUrl = await _resolveTargetUrl(forceFresh: true);
     if (targetUrl == null || targetUrl.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

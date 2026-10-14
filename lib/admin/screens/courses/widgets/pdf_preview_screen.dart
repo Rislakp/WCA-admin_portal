@@ -24,7 +24,9 @@ class PDFPreviewScreen extends StatefulWidget {
     this.resourceType = '',
     this.publicId = '',
     this.downloadUrl = '',
-  }) : pdfUrl = DocumentViewerUtils.sanitizeDocumentUrl(pdfUrl);
+  }) : pdfUrl = DocumentViewerUtils.isPresignedS3Url(pdfUrl)
+            ? pdfUrl.trim()
+            : DocumentViewerUtils.sanitizeDocumentUrl(pdfUrl);
 
   static void show(
     BuildContext context, {
@@ -35,11 +37,13 @@ class PDFPreviewScreen extends StatefulWidget {
     String publicId = '',
     String downloadUrl = '',
   }) {
-    final resolved = DocumentViewerUtils.sanitizeDocumentUrl(pdfUrl);
+    final resolved = DocumentViewerUtils.isPresignedS3Url(pdfUrl)
+        ? pdfUrl.trim()
+        : DocumentViewerUtils.sanitizeDocumentUrl(pdfUrl);
     debugPrint('');
     debugPrint('========== DOCUMENT PREVIEW ==========');
     debugPrint('Title        : $title');
-    debugPrint('URL          : $resolved');
+    debugPrint('URL          : ${DocumentViewerUtils.maskUrlForLogging(resolved)}');
     debugPrint(
       'MIME         : ${mimeType.isNotEmpty ? mimeType : "(unknown)"}',
     );
@@ -85,7 +89,9 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
 
   void _handleBypassAutoRoute(String reason) {
     if (!mounted) return;
-    final sanitizedUrl = DocumentViewerUtils.sanitizeDocumentUrl(widget.pdfUrl);
+    final sanitizedUrl = DocumentViewerUtils.isPresignedS3Url(widget.pdfUrl)
+        ? widget.pdfUrl.trim()
+        : DocumentViewerUtils.sanitizeDocumentUrl(widget.pdfUrl);
     setState(() {
       _loadFailed = true;
       _failureReason = reason;
@@ -95,7 +101,7 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
     if (!_hasAutoRouted) {
       _hasAutoRouted = true;
       debugPrint(
-        '[PDFPreviewScreen] Auto-routing broken inline viewer to browser/download: $sanitizedUrl',
+        '[PDFPreviewScreen] Auto-routing broken inline viewer to browser/download: ${DocumentViewerUtils.maskUrlForLogging(sanitizedUrl)}',
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -107,9 +113,10 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
 
   Future<void> _fetchPdfBytes() async {
     try {
-      // Determine if we need auth headers
+      // Determine if we need auth headers. Do not send auth headers to S3 or Cloudinary.
       Map<String, String>? headers;
-      if (!DocumentViewerUtils.isCloudinaryUrl(widget.pdfUrl)) {
+      if (!DocumentViewerUtils.isCloudinaryUrl(widget.pdfUrl) &&
+          !DocumentViewerUtils.isPresignedS3Url(widget.pdfUrl)) {
         final authService = AuthService();
         final token =
             await authService.getAdminToken() ?? await authService.getToken();
@@ -510,11 +517,13 @@ class DocumentPreviewDialog extends StatefulWidget {
     String publicId = '',
     String downloadUrl = '',
   }) {
-    final resolved = DocumentViewerUtils.sanitizeDocumentUrl(url);
+    final resolved = DocumentViewerUtils.isPresignedS3Url(url)
+        ? url.trim()
+        : DocumentViewerUtils.sanitizeDocumentUrl(url);
     debugPrint('');
     debugPrint('========== DOCUMENT PREVIEW (Dialog) ==========');
     debugPrint('Title        : $title');
-    debugPrint('URL          : $resolved');
+    debugPrint('URL          : ${DocumentViewerUtils.maskUrlForLogging(resolved)}');
     debugPrint(
       'MIME         : ${mimeType.isNotEmpty ? mimeType : "(unknown)"}',
     );
@@ -560,7 +569,9 @@ class _DocumentPreviewDialogState extends State<DocumentPreviewDialog> {
 
   void _handleBypassAutoRoute(String reason) {
     if (!mounted) return;
-    final sanitizedUrl = DocumentViewerUtils.sanitizeDocumentUrl(widget.url);
+    final sanitizedUrl = DocumentViewerUtils.isPresignedS3Url(widget.url)
+        ? widget.url.trim()
+        : DocumentViewerUtils.sanitizeDocumentUrl(widget.url);
     setState(() {
       _loadFailed = true;
       _failureReason = reason;
@@ -570,7 +581,7 @@ class _DocumentPreviewDialogState extends State<DocumentPreviewDialog> {
     if (!_hasAutoRouted) {
       _hasAutoRouted = true;
       debugPrint(
-        '[DocumentPreviewDialog] Auto-routing broken inline viewer to browser/download: $sanitizedUrl',
+        '[DocumentPreviewDialog] Auto-routing broken inline viewer to browser/download: ${DocumentViewerUtils.maskUrlForLogging(sanitizedUrl)}',
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {

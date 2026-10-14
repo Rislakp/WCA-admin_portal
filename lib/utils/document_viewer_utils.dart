@@ -184,6 +184,36 @@ class DocumentViewerUtils {
       host.toLowerCase().endsWith('.amazonaws.com') &&
       (host.toLowerCase().contains('.s3.') || host.toLowerCase().startsWith('s3.'));
 
+  /// Whether [url] is an AWS S3 presigned URL or signed media URL.
+  /// Presigned URLs contain cryptographic signatures (SigV4) in query parameters
+  /// and must NEVER be decoded, re-encoded, or altered in any way.
+  static bool isPresignedS3Url(String url) {
+    final trimmed = url.trim();
+    if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+      return false;
+    }
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null) return false;
+    if (_isS3Host(uri.host)) return true;
+    return uri.queryParameters.containsKey('X-Amz-Signature') ||
+        uri.queryParameters.containsKey('X-Amz-Algorithm') ||
+        uri.queryParameters.containsKey('X-Amz-Credential') ||
+        uri.queryParameters.containsKey('Signature') ||
+        trimmed.contains('X-Amz-Signature=') ||
+        trimmed.contains('X-Amz-Algorithm=');
+  }
+
+  /// Returns a sanitized URL for safe logging, stripping presigned query tokens/credentials.
+  static String maskUrlForLogging(String url) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return '';
+    final uri = Uri.tryParse(trimmed);
+    if (uri != null && uri.hasQuery) {
+      return '${uri.scheme}://${uri.host}${uri.path}?[QUERY_PARAMS_HIDDEN]';
+    }
+    return trimmed;
+  }
+
   static String _fileNameFromReference(String value) {
     final parsed = Uri.tryParse(value);
     final path = parsed?.path ?? value;
@@ -220,6 +250,10 @@ class DocumentViewerUtils {
     final trimmed = rawUrl.trim();
     if (trimmed.isEmpty) return '';
 
+    if (isPresignedS3Url(trimmed)) {
+      return trimmed;
+    }
+
     String url = normalizeAndResolveUrl(trimmed);
     if (url.isEmpty) return '';
 
@@ -254,7 +288,9 @@ class DocumentViewerUtils {
     String rawUrl, {
     String target = '_blank',
   }) async {
-    final sanitizedUrl = sanitizeDocumentUrl(rawUrl);
+    final sanitizedUrl = isPresignedS3Url(rawUrl)
+        ? rawUrl.trim()
+        : sanitizeDocumentUrl(rawUrl);
     if (sanitizedUrl.isEmpty) return;
 
     if (kIsWeb) {
@@ -263,6 +299,15 @@ class DocumentViewerUtils {
         return;
       } catch (e) {
         debugPrint('Web document preview error: $e');
+        try {
+          final anchor = html.AnchorElement(href: sanitizedUrl)
+            ..target = target
+            ..rel = 'noopener noreferrer';
+          html.document.body?.children.add(anchor);
+          anchor.click();
+          anchor.remove();
+          return;
+        } catch (_) {}
       }
     }
 
@@ -315,6 +360,7 @@ class DocumentViewerUtils {
         p.startsWith('https://') ||
         p.startsWith('data:') ||
         p.startsWith('blob:')) {
+      if (isPresignedS3Url(p)) return p;
       return p.replaceAll(' ', '%20');
     }
 
@@ -342,10 +388,7 @@ class DocumentViewerUtils {
   static String? extractS3VideoKey(String? reference) {
     final value = reference?.trim() ?? '';
     if (value.isEmpty) return null;
-    if (value.startsWith('videos/') ||
-        value.startsWith('live_records/') ||
-        value.startsWith('pdfs/') ||
-        value.startsWith('images/')) {
+    if (_s3MediaPrefixes.any(value.startsWith)) {
       return value;
     }
 
@@ -360,42 +403,31 @@ class DocumentViewerUtils {
       return null;
     }
     final host = uri.host.toLowerCase();
-    final isS3Host = host.endsWith('.amazonaws.com') &&
-        (host.contains('.s3.') || host.startsWith('s3.'));
+    final isS3Host = _isS3Host(host);
     if (!isS3Host) return null;
 
     final segments = uri.pathSegments;
-    final videoIndex = segments.indexWhere(
-      (s) =>
-          s == 'videos' ||
-          s == 'live_records' ||
-          s == 'pdfs' ||
-          s == 'images',
+    final prefixIndex = segments.indexWhere(
+      (s) => _s3MediaPrefixes.any((prefix) => prefix.startsWith('$s/')),
     );
-    if (videoIndex < 0 || videoIndex == segments.length - 1) {
-      return null;
+    if (prefixIndex >= 0 && prefixIndex < segments.length) {
+      return segments.skip(prefixIndex).join('/');
     }
-    return segments.skip(videoIndex).join('/');
+    if (segments.isNotEmpty) {
+      return segments.join('/');
+    }
+    return null;
   }
 
   /// Extracts any S3 object key from an S3 reference or URL.
   static String? extractS3Key(String? reference) => extractS3VideoKey(reference);
 
-  /// Resolves a raw path to an absolute URL **and** percent-encodes it
-  /// exactly once, even if the input already contains percent-encoded
-  /// characters (avoids the double-encoding bug).
+  /// Resolves a raw path to an absolute URL without altering signed parameters.
+  /// Preserves presigned S3 URLs exactly as received from the backend.
   static String normalizeAndResolveUrl(String path) {
     final resolved = resolveUrl(path);
     if (resolved.isEmpty) return '';
-    // Decode fully first (idempotent if nothing was encoded), then encode.
-    // This guarantees a single clean encoding regardless of input state.
-    try {
-      final decoded = Uri.decodeFull(resolved);
-      return Uri.encodeFull(decoded);
-    } catch (_) {
-      // If decoding fails (malformed), fall back to raw encodeFull.
-      return Uri.encodeFull(resolved);
-    }
+    return resolved;
   }
 
   /// Returns a formatted, fully-qualified URL for an attachment string.
@@ -423,13 +455,11 @@ class DocumentViewerUtils {
       return;
     }
 
-    // Always use Cloudinary's attachment delivery flag when possible. This
-    // makes cross-origin downloads reliable even though browsers ignore an
-    // anchor's `download` attribute for many remote origins.
-    final String fileUrl = getSafeFileUrl(getDownloadUrl(urlStr));
+    final String trimmed = urlStr;
+    final String fileUrl = isPresignedS3Url(trimmed)
+        ? trimmed
+        : getSafeFileUrl(getDownloadUrl(trimmed));
 
-    // getSafeFileUrl already normalizes and encodes exactly once. Encoding it
-    // again turns `%20` into `%2520`, which makes otherwise valid files fail.
     final String encodedUrl = fileUrl;
 
     final String resolvedFileName =
@@ -473,15 +503,25 @@ class DocumentViewerUtils {
           );
         }
 
-        // Helper: fallback to window.open with fl_attachment URL so the
+        // Helper: fallback to window.open or anchor click so the
         // browser's native download manager handles the save.
         void webFallbackDownload() {
           debugPrint(
-            "Web download: falling back to window.open with fl_attachment URL",
+            "Web download: falling back to direct browser download for: $resolvedFileName",
           );
           try {
             html.window.open(encodedUrl, '_blank');
-          } catch (_) {}
+          } catch (_) {
+            try {
+              final anchor = html.AnchorElement(href: encodedUrl)
+                ..download = resolvedFileName
+                ..target = '_blank'
+                ..rel = 'noopener noreferrer';
+              html.document.body?.children.add(anchor);
+              anchor.click();
+              anchor.remove();
+            } catch (_) {}
+          }
           if (context.mounted) {
             ScaffoldMessenger.of(context).clearSnackBars();
             ScaffoldMessenger.of(context).showSnackBar(
@@ -571,14 +611,14 @@ class DocumentViewerUtils {
             debugPrint(
               "Web download HTTP error: ${request.status} ${request.statusText}",
             );
-            // HTTP error — fall back to window.open
+            // HTTP error — fall back to window.open / anchor download
             webFallbackDownload();
           }
         });
 
         request.onError.listen((_) {
           debugPrint("Web download CORS/network error — using fallback");
-          // CORS or network error — fall back to window.open
+          // CORS or network error — fall back to direct download
           webFallbackDownload();
         });
 
@@ -586,41 +626,50 @@ class DocumentViewerUtils {
         return;
       } catch (e) {
         debugPrint("Web blob download error: $e");
-        // Top-level catch — try the window.open fallback
         try {
           html.window.open(encodedUrl, '_blank');
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).clearSnackBars();
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Row(
-                  children: [
-                    const Icon(
-                      Icons.download_rounded,
-                      color: Colors.white,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        "Download started for '$resolvedFileName'.",
-                        style: GoogleFonts.inter(
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                        overflow: TextOverflow.ellipsis,
+        } catch (_) {
+          try {
+            final anchor = html.AnchorElement(href: encodedUrl)
+              ..download = resolvedFileName
+              ..target = '_blank'
+              ..rel = 'noopener noreferrer';
+            html.document.body?.children.add(anchor);
+            anchor.click();
+            anchor.remove();
+          } catch (_) {}
+        }
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).clearSnackBars();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  const Icon(
+                    Icons.download_rounded,
+                    color: Colors.white,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      "Download started for '$resolvedFileName'.",
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
                       ),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ],
-                ),
-                backgroundColor: const Color(0xFF1E293B),
-                behavior: SnackBarBehavior.floating,
-                duration: const Duration(seconds: 3),
+                  ),
+                ],
               ),
-            );
-          }
-          return;
-        } catch (_) {}
+              backgroundColor: const Color(0xFF1E293B),
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+        return;
       }
     }
 
@@ -788,7 +837,10 @@ class DocumentViewerUtils {
     }
 
     if (context.mounted) {
-      _showErrorSnackBar(context, "Could not download file: $encodedUrl");
+      _showErrorSnackBar(
+        context,
+        "Could not download file: ${maskUrlForLogging(encodedUrl)}",
+      );
     }
   }
 
@@ -810,7 +862,9 @@ class DocumentViewerUtils {
       }
       return;
     }
-    final String fileUrl = getSafeFileUrl(urlStr);
+    final String fileUrl = isPresignedS3Url(urlStr)
+        ? urlStr
+        : getSafeFileUrl(urlStr);
     if (fileUrl.trim().isEmpty) {
       if (context.mounted) {
         _showErrorSnackBar(
@@ -829,10 +883,21 @@ class DocumentViewerUtils {
         return;
       } catch (e) {
         debugPrint('Web document preview error: $e');
+        try {
+          final anchor = html.AnchorElement(href: fileUrl)
+            ..target = '_blank'
+            ..rel = 'noopener noreferrer';
+          html.document.body?.children.add(anchor);
+          anchor.click();
+          anchor.remove();
+          return;
+        } catch (_) {}
       }
     }
 
-    final Uri? uri = Uri.tryParse(Uri.encodeFull(fileUrl));
+    final Uri? uri = isPresignedS3Url(fileUrl)
+        ? Uri.tryParse(fileUrl)
+        : Uri.tryParse(Uri.encodeFull(fileUrl));
     if (uri != null) {
       try {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -842,7 +907,10 @@ class DocumentViewerUtils {
       }
     }
     if (context.mounted) {
-      _showErrorSnackBar(context, "Could not open: $fileUrl");
+      _showErrorSnackBar(
+        context,
+        "Could not open: ${maskUrlForLogging(fileUrl)}",
+      );
     }
   }
 
