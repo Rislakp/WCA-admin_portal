@@ -666,9 +666,10 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
       }
     } catch (e) {
       if (mounted) {
+        final errorMsg = e.toString().replaceFirst('Exception: ', '');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error deleting record: $e'),
+            content: Text(errorMsg),
             backgroundColor: Colors.red,
             behavior: SnackBarBehavior.floating,
           ),

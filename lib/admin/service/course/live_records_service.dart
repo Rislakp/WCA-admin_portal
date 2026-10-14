@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'course_api_service.dart';
 
@@ -368,10 +369,10 @@ class LiveRecordsService {
   }
 
   /// Delete a record from both local cache and backend.
-  Future<bool> deleteLiveRecord(LiveRecordModel record) async {
-    // If it has a remote ID, call backend delete first
-    if (record.id.isNotEmpty && !record.id.startsWith('rec_')) {
-      final success = await _apiService.deleteRecording(record.id);
+  Future<bool> deleteLiveRecord(LiveRecordModel record, {http.Client? client}) async {
+    final recordingId = record.id.trim();
+    if (recordingId.isNotEmpty) {
+      final success = await _apiService.deleteRecording(recordingId, client: client);
       if (!success) {
         return false;
       }

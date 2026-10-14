@@ -2274,19 +2274,29 @@ class CourseApiService {
   }
 
   /// DELETE /api/recordings/:id
-  Future<bool> deleteRecording(String recordingId) async {
+  Future<bool> deleteRecording(String recordingId, {http.Client? client}) async {
     try {
       final headers = await _getAuthHeaders();
       final url = ApiConstants.recordingById(recordingId);
 
       _logRequest('DELETE Recording', url, headers: headers);
 
-      final response = await http
-          .delete(Uri.parse(url), headers: headers)
-          .timeout(_timeout);
+      final response = client != null
+          ? await client.delete(Uri.parse(url), headers: headers)
+          : await http
+              .delete(Uri.parse(url), headers: headers)
+              .timeout(_timeout);
       _logResponse('DELETE Recording', url, response.statusCode, response.body);
 
-      return response.statusCode == 200 || response.statusCode == 204;
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return true;
+      } else {
+        final errorMessage = _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to delete recording (${response.statusCode})',
+        );
+        throw Exception(errorMessage);
+      }
     } catch (e) {
       debugPrint('[CourseApiService] Error in deleteRecording: $e');
       rethrow;

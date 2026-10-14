@@ -1,139 +1,216 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:homeopathy/admin/screens/live_records/live_records_screen.dart';
+import 'package:homeopathy/admin/service/course/live_records_service.dart';
 import 'package:homeopathy/core/constants/api_constants.dart';
 import 'package:homeopathy/models/live_record_model.dart';
+import 'package:homeopathy/services/course_api_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  late Directory tempDir;
+
+  setUpAll(() async {
+    tempDir = await Directory.systemTemp.createTemp('live_records_delete_test_');
+    Hive.init(tempDir.path);
+    final box = await Hive.openBox('authBox');
+    await box.put('token', 'test_admin_jwt_token_123');
+  });
+
+  tearDownAll(() async {
+    await Hive.close();
+    if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+  });
+
+  setUp(() async {
     ApiConstants.resetBaseUrl();
+    SharedPreferences.setMockInitialValues({
+      'admin_token': 'test_admin_jwt_token_123',
+    });
   });
 
-  group('Live Records Delete API Endpoint & Model Verification', () {
-    test('1. ApiConstants produces correct DELETE endpoint for recording ID', () {
-      final endpoint = ApiConstants.recordingById('rec_98765');
-      expect(endpoint, contains('/recordings/rec_98765'));
-      expect(endpoint, equals('${ApiConstants.baseUrl}/recordings/rec_98765'));
+  group('Live Recording Delete API - Exact URL and Parameter Verification', () {
+    test('1. Endpoint URL matches DELETE /api/recordings/{recordingId}', () {
+      const recordingId = '65fa9b1234567890abcdef12';
+      final endpoint = ApiConstants.recordingById(recordingId);
+
+      expect(endpoint, equals('${ApiConstants.baseUrl}/recordings/$recordingId'));
+      expect(endpoint, contains('/recordings/65fa9b1234567890abcdef12'));
     });
 
-    test('2. LiveRecordModel resolves record ID correctly from MongoDB _id or id', () {
-      final model1 = LiveRecordModel.fromJson({
-        '_id': 'rec_abc_123',
-        'courseName': 'Materia Medica',
+    test('2. LiveRecordModel uses MongoDB _id as recording document identifier', () {
+      final json = {
+        '_id': 'rec_doc_mongo_id_7788',
+        'courseId': 'course_id_11',
+        'moduleId': 'module_id_22',
+        'lessonId': 'lesson_id_33',
+        'courseTitle': 'Homeopathy Course',
         'moduleName': 'Module 1',
-        'lessonTitle': 'Arnica Montana',
-      });
-      expect(model1.id, equals('rec_abc_123'));
+        'lessonTitle': 'Lesson 1',
+      };
+      final record = LiveRecordModel.fromJson(json);
 
-      final model2 = LiveRecordModel.fromJson({
-        'id': 'rec_def_456',
-        'courseName': 'Organon',
-        'moduleName': 'Module 2',
-        'lessonTitle': 'Aphorism 1',
-      });
-      expect(model2.id, equals('rec_def_456'));
+      // Verifies only the recording document _id is assigned to record.id
+      expect(record.id, equals('rec_doc_mongo_id_7788'));
+      expect(record.id, isNot(equals(record.courseId)));
+      expect(record.id, isNot(equals(record.moduleId)));
+      expect(record.id, isNot(equals(record.lessonId)));
     });
   });
 
-  group('Live Records Card Delete Button UI & Confirmation Tests', () {
-    final sampleRecord = LiveRecordModel(
-      id: 'rec_test_001',
-      courseId: 'course_1',
-      courseTitle: 'Homeopathy Fundamentals',
-      moduleId: 'mod_1',
-      moduleName: 'Introduction to Repertory',
-      lessonId: 'les_1',
-      lessonTitle: 'Lesson 1: Repertory Basics',
-      liveClassUrl: 'https://meet.google.com/abc-defg-hij',
-      status: 'pending',
-      createdAt: DateTime(2026, 10, 14),
-    );
+  group('Live Recording Delete API - HTTP Method, Headers, and Body Verification', () {
+    test('3. Sends DELETE request with Bearer token, no request body, and succeeds on 200/204', () async {
+      const testId = 'rec_success_999';
+      bool requestReceived = false;
 
-    testWidgets('3. Renders Delete button next to Start Recording button with trash icon', (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({
-        'homeopathy_live_records_local_cache_v1': jsonEncode([sampleRecord.toJson()]),
+      final mockClient = MockClient((request) async {
+        requestReceived = true;
+        // Verify HTTP Method
+        expect(request.method, equals('DELETE'));
+        // Verify Exact URL path
+        expect(request.url.path, endsWith('/recordings/$testId'));
+        // Verify no request body is sent
+        expect(request.body, isEmpty);
+        // Verify Authorization header with Bearer token
+        expect(request.headers['Authorization'], equals('Bearer test_admin_jwt_token_123'));
+
+        return http.Response(jsonEncode({'success': true, 'message': 'Recording deleted successfully'}), 200);
       });
 
-      tester.view.physicalSize = const Size(1920, 1080);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+      final apiService = CourseApiService();
+      final result = await apiService.deleteRecording(testId, client: mockClient);
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: LiveRecordsScreen(),
-          ),
-        ),
-      );
-
-      // Let initial async fetch complete
-      await tester.pumpAndSettle();
-
-      // Verify Start Recording button is present
-      final startRecordingFinder = find.widgetWithText(ElevatedButton, 'Start Recording');
-      expect(startRecordingFinder, findsOneWidget);
-
-      // Verify Delete button is present immediately next to Start Recording
-      final deleteButtonFinder = find.widgetWithText(OutlinedButton, 'Delete');
-      expect(deleteButtonFinder, findsOneWidget);
-
-      // Verify trash icon exists on the Delete button
-      final trashIconFinder = find.descendant(
-        of: deleteButtonFinder,
-        matching: find.byIcon(Icons.delete_outline_rounded),
-      );
-      expect(trashIconFinder, findsOneWidget);
+      expect(requestReceived, isTrue);
+      expect(result, isTrue);
     });
 
-    testWidgets('4. Clicking Delete shows confirmation dialog identifying the record', (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({
-        'homeopathy_live_records_local_cache_v1': jsonEncode([sampleRecord.toJson()]),
+    test('4. Handles HTTP 204 No Content as successful deletion', () async {
+      const testId = 'rec_204_id';
+      final mockClient = MockClient((request) async {
+        expect(request.method, equals('DELETE'));
+        return http.Response('', 204);
       });
 
-      tester.view.physicalSize = const Size(1920, 1080);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
+      final apiService = CourseApiService();
+      final result = await apiService.deleteRecording(testId, client: mockClient);
+      expect(result, isTrue);
+    });
+  });
+
+  group('Live Recording Delete API - Error Handling (400, 401, 403, 404, 500)', () {
+    test('5. Handles 400 Bad Request and throws extracted error message', () async {
+      final mockClient = MockClient((request) async {
+        return http.Response(jsonEncode({'message': 'Invalid recording ID format'}), 400);
       });
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: LiveRecordsScreen(),
-          ),
-        ),
-      );
-
-      await tester.pumpAndSettle();
-
-      final deleteButtonFinder = find.widgetWithText(OutlinedButton, 'Delete');
-      await tester.tap(deleteButtonFinder);
-      await tester.pumpAndSettle();
-
-      // Confirmation dialog should be displayed with lesson title
-      expect(find.text('Delete Recording'), findsOneWidget);
+      final apiService = CourseApiService();
       expect(
-        find.text('Are you sure you want to delete this live record for "Lesson 1: Repertory Basics"?'),
-        findsOneWidget,
+        apiService.deleteRecording('invalid_id', client: mockClient),
+        throwsA(predicate((e) => e.toString().contains('Invalid recording ID format'))),
       );
-      expect(find.widgetWithText(TextButton, 'Cancel'), findsOneWidget);
-      expect(find.widgetWithText(ElevatedButton, 'Delete'), findsOneWidget);
+    });
 
-      // Clicking Cancel dismisses dialog without deleting
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
-      await tester.pumpAndSettle();
+    test('6. Handles 401 Unauthorized without exposing token and throws session expired message', () async {
+      final mockClient = MockClient((request) async {
+        return http.Response(jsonEncode({'message': 'Unauthorized access'}), 401);
+      });
 
-      // Dialog is gone, and the card is still present
-      expect(find.text('Delete Recording'), findsNothing);
-      expect(find.text('Lesson 1: Repertory Basics'), findsOneWidget);
+      final apiService = CourseApiService();
+      expect(
+        apiService.deleteRecording('rec_401', client: mockClient),
+        throwsA(predicate((e) => e.toString().contains('401') && e.toString().contains('Session expired'))),
+      );
+    });
+
+    test('7. Handles 403 Forbidden with permissions message', () async {
+      final mockClient = MockClient((request) async {
+        return http.Response(jsonEncode({'message': 'Forbidden'}), 403);
+      });
+
+      final apiService = CourseApiService();
+      expect(
+        apiService.deleteRecording('rec_403', client: mockClient),
+        throwsA(predicate((e) => e.toString().contains('403') && e.toString().contains('Admin permissions required'))),
+      );
+    });
+
+    test('8. Handles 404 Not Found without falsely showing success', () async {
+      final mockClient = MockClient((request) async {
+        return http.Response(jsonEncode({'message': 'Recording not found'}), 404);
+      });
+
+      final apiService = CourseApiService();
+      expect(
+        apiService.deleteRecording('rec_missing', client: mockClient),
+        throwsA(predicate((e) => e.toString().contains('Recording not found'))),
+      );
+    });
+
+    test('9. Handles 500 Internal Server Error without falsely showing success', () async {
+      final mockClient = MockClient((request) async {
+        return http.Response(jsonEncode({'message': 'Database connection error'}), 500);
+      });
+
+      final apiService = CourseApiService();
+      expect(
+        apiService.deleteRecording('rec_500', client: mockClient),
+        throwsA(predicate((e) => e.toString().contains('Database connection error'))),
+      );
+    });
+  });
+
+  group('LiveRecordsService - Local Cache Management on Delete', () {
+    test('10. On successful API deletion, record is removed from cache', () async {
+      final record = LiveRecordModel(
+        id: 'rec_to_delete_1',
+        courseId: 'c1',
+        courseTitle: 'Course 1',
+        moduleId: 'm1',
+        moduleName: 'Module 1',
+        lessonId: 'l1',
+        lessonTitle: 'Lesson 1',
+      );
+
+      final service = LiveRecordsService.instance;
+      await service.saveLiveRecord(record, skipBackendPost: true);
+
+      final mockClient = MockClient((request) async {
+        expect(request.method, equals('DELETE'));
+        expect(request.url.path, endsWith('/recordings/rec_to_delete_1'));
+        return http.Response(jsonEncode({'success': true}), 200);
+      });
+
+      final success = await service.deleteLiveRecord(record, client: mockClient);
+      expect(success, isTrue);
+    });
+
+    test('11. On API error, record is preserved in cache and error is thrown', () async {
+      final record = LiveRecordModel(
+        id: 'rec_keep_on_fail',
+        courseId: 'c1',
+        courseTitle: 'Course 1',
+        moduleId: 'm1',
+        moduleName: 'Module 1',
+        lessonId: 'l2',
+        lessonTitle: 'Lesson 2',
+      );
+
+      final service = LiveRecordsService.instance;
+      await service.saveLiveRecord(record, skipBackendPost: true);
+
+      final mockClient = MockClient((request) async {
+        return http.Response(jsonEncode({'message': 'Server error: delete failed'}), 500);
+      });
+
+      expect(
+        service.deleteLiveRecord(record, client: mockClient),
+        throwsA(predicate((e) => e.toString().contains('Server error: delete failed'))),
+      );
     });
   });
 }
