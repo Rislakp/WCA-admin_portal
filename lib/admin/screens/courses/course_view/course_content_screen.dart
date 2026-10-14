@@ -233,9 +233,17 @@ class CourseContentProvider extends ChangeNotifier {
                 '')
             .toString();
     final fileOrLink = (map['fileOrLink'] ?? '').toString();
-    final meetingUrl =
+    String meetingUrl =
         (map['meetingUrl'] ?? map['liveLink'] ?? map['meetingLink'] ?? '')
-            .toString();
+            .toString()
+            .trim();
+    if (meetingUrl.isEmpty) {
+      if (DocumentViewerUtils.isMeetingUrl(mediaUrlOrPath)) {
+        meetingUrl = mediaUrlOrPath;
+      } else if (DocumentViewerUtils.isMeetingUrl(fileOrLink)) {
+        meetingUrl = fileOrLink;
+      }
+    }
     final description = (map['description'] ?? '').toString();
     final hasVideo = map['hasVideo'] == true;
     final hasPdfNotes = map['hasPdfNotes'] == true;
@@ -253,12 +261,23 @@ class CourseContentProvider extends ChangeNotifier {
     if (map['videoParts'] is List && (map['videoParts'] as List).isNotEmpty) {
       for (var vp in map['videoParts']) {
         if (vp is Map) {
-          parsedVideoParts.add(_normalizeMediaItem(vp));
-        } else if (vp is String && vp.isNotEmpty) {
+          final normalized = _normalizeMediaItem(vp);
+          if (DocumentViewerUtils.hasValidResourceContent(
+            normalized,
+            meetingUrl: meetingUrl,
+          )) {
+            parsedVideoParts.add(normalized);
+          }
+        } else if (vp is String && vp.trim().isNotEmpty) {
+          final str = vp.trim();
+          if (DocumentViewerUtils.isMeetingUrl(str) ||
+              (meetingUrl.isNotEmpty && str == meetingUrl)) {
+            continue;
+          }
           parsedVideoParts.add({
-            'title': vp,
+            'title': str,
             'subtitle': 'Video Part',
-            'url': mediaUrlOrPath,
+            'url': mediaUrlOrPath.isNotEmpty ? mediaUrlOrPath : str,
           });
         }
       }
@@ -269,18 +288,21 @@ class CourseContentProvider extends ChangeNotifier {
         hasVideo || hasPdfNotes || hasAssignment || meetingUrl.isNotEmpty;
     if (parsedVideoParts.isEmpty &&
         !isMultiResource &&
-        (parsedType == LessonType.video ||
-            parsedType == LessonType.liveClass)) {
+        parsedType == LessonType.video) {
       final defaultUrl = mediaUrlOrPath.isNotEmpty
           ? mediaUrlOrPath
           : (fileOrLink.isNotEmpty ? fileOrLink : '');
-      parsedVideoParts.add({
-        'title': 'Part 1 — $title',
-        'subtitle': durationOrPages.isNotEmpty
-            ? durationOrPages
-            : 'HD Video Content',
-        'url': defaultUrl,
-      });
+      if (defaultUrl.isNotEmpty &&
+          !DocumentViewerUtils.isMeetingUrl(defaultUrl) &&
+          (meetingUrl.isEmpty || defaultUrl != meetingUrl)) {
+        parsedVideoParts.add({
+          'title': 'Part 1 — $title',
+          'subtitle': durationOrPages.isNotEmpty
+              ? durationOrPages
+              : 'HD Video Content',
+          'url': defaultUrl,
+        });
+      }
     }
 
     // Parse attachments array (generic)
@@ -288,12 +310,23 @@ class CourseContentProvider extends ChangeNotifier {
     if (map['attachments'] is List && (map['attachments'] as List).isNotEmpty) {
       for (var att in map['attachments']) {
         if (att is Map) {
-          parsedAttachments.add(_normalizeMediaItem(att));
-        } else if (att is String && att.isNotEmpty) {
+          final normalized = _normalizeMediaItem(att);
+          if (DocumentViewerUtils.hasValidResourceContent(
+            normalized,
+            meetingUrl: meetingUrl,
+          )) {
+            parsedAttachments.add(normalized);
+          }
+        } else if (att is String && att.trim().isNotEmpty) {
+          final str = att.trim();
+          if (DocumentViewerUtils.isMeetingUrl(str) ||
+              (meetingUrl.isNotEmpty && str == meetingUrl)) {
+            continue;
+          }
           parsedAttachments.add({
-            'name': att,
+            'name': str,
             'size': 'Document File',
-            'url': att,
+            'url': str,
           });
         }
       }
@@ -312,9 +345,20 @@ class CourseContentProvider extends ChangeNotifier {
     if (rawPdfKey is List && rawPdfKey.isNotEmpty) {
       for (var pdf in rawPdfKey) {
         if (pdf is Map) {
-          parsedPdfFiles.add(_normalizeMediaItem(pdf));
-        } else if (pdf is String && pdf.isNotEmpty) {
-          parsedPdfFiles.add({'name': pdf, 'size': 'PDF Notes', 'url': pdf});
+          final normalized = _normalizeMediaItem(pdf);
+          if (DocumentViewerUtils.hasValidResourceContent(
+            normalized,
+            meetingUrl: meetingUrl,
+          )) {
+            parsedPdfFiles.add(normalized);
+          }
+        } else if (pdf is String && pdf.trim().isNotEmpty) {
+          final str = pdf.trim();
+          if (DocumentViewerUtils.isMeetingUrl(str) ||
+              (meetingUrl.isNotEmpty && str == meetingUrl)) {
+            continue;
+          }
+          parsedPdfFiles.add({'name': str, 'size': 'PDF Notes', 'url': str});
         }
       }
     }
@@ -332,12 +376,23 @@ class CourseContentProvider extends ChangeNotifier {
     if (rawAssKey is List && rawAssKey.isNotEmpty) {
       for (var asgn in rawAssKey) {
         if (asgn is Map) {
-          parsedAssignmentFiles.add(_normalizeMediaItem(asgn));
-        } else if (asgn is String && asgn.isNotEmpty) {
+          final normalized = _normalizeMediaItem(asgn);
+          if (DocumentViewerUtils.hasValidResourceContent(
+            normalized,
+            meetingUrl: meetingUrl,
+          )) {
+            parsedAssignmentFiles.add(normalized);
+          }
+        } else if (asgn is String && asgn.trim().isNotEmpty) {
+          final str = asgn.trim();
+          if (DocumentViewerUtils.isMeetingUrl(str) ||
+              (meetingUrl.isNotEmpty && str == meetingUrl)) {
+            continue;
+          }
           parsedAssignmentFiles.add({
-            'name': asgn,
+            'name': str,
             'size': 'Assignment',
-            'url': asgn,
+            'url': str,
           });
         }
       }
@@ -348,19 +403,24 @@ class CourseContentProvider extends ChangeNotifier {
         parsedPdfFiles.isEmpty &&
         parsedAssignmentFiles.isEmpty &&
         !isMultiResource &&
+        meetingUrl.isEmpty &&
         (parsedType == LessonType.document ||
             parsedType == LessonType.assignment ||
             parsedType == LessonType.quiz)) {
       final fileName = fileOrLink.isNotEmpty
           ? fileOrLink
-          : (mediaUrlOrPath.isNotEmpty ? mediaUrlOrPath : '${title}_Notes.pdf');
-      parsedAttachments.add({
-        'name': fileName,
-        'size': durationOrPages.isNotEmpty
-            ? durationOrPages
-            : '1.8 MB • PDF Document',
-        'url': mediaUrlOrPath.isNotEmpty ? mediaUrlOrPath : fileOrLink,
-      });
+          : (mediaUrlOrPath.isNotEmpty ? mediaUrlOrPath : '');
+      final isMeeting = DocumentViewerUtils.isMeetingUrl(fileName) ||
+          (meetingUrl.isNotEmpty && fileName == meetingUrl);
+      if (fileName.isNotEmpty && !isMeeting) {
+        parsedAttachments.add({
+          'name': fileName,
+          'size': durationOrPages.isNotEmpty
+              ? durationOrPages
+              : '1.8 MB • PDF Document',
+          'url': fileName,
+        });
+      }
     }
 
     // Deduplicate and strictly separate pdfFiles, assignmentFiles, and generic attachments
@@ -2274,29 +2334,42 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
           borderColor: borderColor,
           isPdf: false,
           isLink: true,
-          onAction: () => DocumentViewerUtils.downloadFile(
-            context,
-            lesson.meetingUrl,
-            title: 'Meeting Link',
-          ),
+          onAction: () async {
+            final uri = Uri.tryParse(lesson.meetingUrl);
+            if (uri != null && await canLaunchUrl(uri)) {
+              await launchUrl(uri, mode: LaunchMode.externalApplication);
+            } else if (context.mounted) {
+              DocumentViewerUtils.launchDocumentUrl(
+                context,
+                lesson.meetingUrl,
+                title: 'Meeting Link',
+              );
+            }
+          },
         ),
       );
     }
 
     // ── 2. Recorded Video Parts ───────────────────────────────────────────────
-    if (lesson.videoParts.isNotEmpty) {
+    final validVideoParts = lesson.videoParts
+        .where((vp) => DocumentViewerUtils.hasValidResourceContent(
+              vp,
+              meetingUrl: lesson.meetingUrl,
+            ))
+        .toList();
+    if (validVideoParts.isNotEmpty) {
       if (sections.isNotEmpty) sections.add(const SizedBox(height: 14));
       sections.add(
         _buildResourceSectionHeader(
           icon: Icons.play_circle_fill_rounded,
           iconColor: AppColors.primary,
-          label: 'Recorded Video Parts (${lesson.videoParts.length})',
+          label: 'Recorded Video Parts (${validVideoParts.length})',
           primaryTextColor: primaryTextColor,
         ),
       );
       sections.add(const SizedBox(height: 6));
-      for (var idx = 0; idx < lesson.videoParts.length; idx++) {
-        final vp = lesson.videoParts[idx];
+      for (var idx = 0; idx < validVideoParts.length; idx++) {
+        final vp = validVideoParts[idx];
         final videoModel = VideoPartModel.fromJson(vp);
         final vpTitle = videoModel.title; final _ = (vp['title'] ?? vp['name'] ?? 'Part ${idx + 1}')
             .toString();
@@ -2362,7 +2435,12 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     }
 
     // ── 3. PDF Notes ──────────────────────────────────────────────────────────
-    final allPdfs = [...lesson.pdfFiles];
+    final allPdfs = lesson.pdfFiles
+        .where((pdf) => DocumentViewerUtils.hasValidResourceContent(
+              pdf,
+              meetingUrl: lesson.meetingUrl,
+            ))
+        .toList();
     if (allPdfs.isNotEmpty) {
       if (sections.isNotEmpty) sections.add(const SizedBox(height: 14));
       sections.add(
@@ -2444,8 +2522,17 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
 
     // ── 4. Assignment Files ───────────────────────────────────────────────────
     final allAssignments = [
-      ...lesson.assignmentFiles,
+      ...lesson.assignmentFiles.where((a) => DocumentViewerUtils.hasValidResourceContent(
+            a,
+            meetingUrl: lesson.meetingUrl,
+          )),
       ...lesson.attachments.where((a) {
+        if (!DocumentViewerUtils.hasValidResourceContent(
+              a,
+              meetingUrl: lesson.meetingUrl,
+            )) {
+          return false;
+        }
         final cat = (a['category'] ?? '').toString().toLowerCase();
         final name = (a['name'] ?? a['title'] ?? '').toString().toLowerCase();
         return cat.contains('assign') ||
@@ -2551,9 +2638,15 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
 
     // ── Generic attachments (not categorised above) ───────────────────────────
     final uncategorised = lesson.attachments.where((a) {
+      if (!DocumentViewerUtils.hasValidResourceContent(
+            a,
+            meetingUrl: lesson.meetingUrl,
+          )) {
+        return false;
+      }
       final aUrl = (a['url'] ?? a['secure_url'] ?? '').toString();
       final aPublicId = (a['public_id'] ?? a['publicId'] ?? '').toString();
-      final isAccidentalPdfDuplicate = lesson.pdfFiles.any((pdf) {
+      final isAccidentalPdfDuplicate = allPdfs.any((pdf) {
         final pdfUrl = (pdf['url'] ?? pdf['secure_url'] ?? '').toString();
         final pdfPublicId = (pdf['public_id'] ?? pdf['publicId'] ?? '')
             .toString();
@@ -2863,6 +2956,12 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
   ) {
     final List<Map<String, dynamic>> videosList = [];
     for (var vp in lesson.videoParts) {
+      if (!DocumentViewerUtils.hasValidResourceContent(
+            vp,
+            meetingUrl: lesson.meetingUrl,
+          )) {
+        continue;
+      }
       final videoModel = VideoPartModel.fromJson(vp);
       videosList.add({
         ...videoModel.toJson(),
@@ -2876,6 +2975,12 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
 
     final List<Map<String, dynamic>> pdfsList = [];
     for (var pdf in lesson.pdfFiles) {
+      if (!DocumentViewerUtils.hasValidResourceContent(
+            pdf,
+            meetingUrl: lesson.meetingUrl,
+          )) {
+        continue;
+      }
       pdfsList.add({
         ...pdf,
         'title': (pdf['name'] ?? pdf['title'] ?? 'PDF Document').toString(),
@@ -2889,6 +2994,12 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
 
     final List<Map<String, dynamic>> assignmentsList = [];
     for (var asgn in lesson.assignmentFiles) {
+      if (!DocumentViewerUtils.hasValidResourceContent(
+            asgn,
+            meetingUrl: lesson.meetingUrl,
+          )) {
+        continue;
+      }
       assignmentsList.add({
         ...asgn,
         'title': (asgn['name'] ?? asgn['title'] ?? 'Assignment Worksheet')
@@ -2902,6 +3013,12 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     }
 
     for (var att in lesson.attachments) {
+      if (!DocumentViewerUtils.hasValidResourceContent(
+            att,
+            meetingUrl: lesson.meetingUrl,
+          )) {
+        continue;
+      }
       final name = (att['name'] ?? att['title'] ?? '').toString();
       final url = (att['url'] ?? att['secure_url'] ?? att['path'] ?? '')
           .toString();
@@ -2912,8 +3029,9 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
         if (url.isNotEmpty && pdfUrl.isNotEmpty && url == pdfUrl) return true;
         if (att['public_id'] != null &&
             pdfPublicId.isNotEmpty &&
-            att['public_id'] == pdfPublicId)
+            att['public_id'] == pdfPublicId) {
           return true;
+        }
         return false;
       });
       if (!isAccidentalPdfDuplicate &&

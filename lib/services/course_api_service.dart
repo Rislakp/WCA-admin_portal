@@ -427,6 +427,10 @@ class CourseApiService {
   /// Normalizes a single lesson map from backend response to ensure null-safe and robust properties.
   static Map<String, dynamic> sanitizeLessonMap(Map<String, dynamic> raw) =>
       _sanitizeLessonMap(raw);
+  @visibleForTesting
+  static Map<String, dynamic> sanitizeLessonMapForTesting(Map<String, dynamic> raw) =>
+      _sanitizeLessonMap(raw);
+
   static Map<String, dynamic> _sanitizeLessonMap(Map<String, dynamic> raw) {
     final unnestedRaw = (raw['_doc'] is Map)
         ? (Map<String, dynamic>.from(raw['_doc'] as Map)..addAll(raw))
@@ -466,12 +470,25 @@ class CourseApiService {
                 '')
             .toString();
     sanitized['description'] = (unnestedRaw['description'] ?? '').toString();
-    sanitized['meetingUrl'] =
+    String meetingUrl =
         (unnestedRaw['meetingUrl'] ??
                 unnestedRaw['liveLink'] ??
                 unnestedRaw['meetingLink'] ??
                 '')
-            .toString();
+            .toString()
+            .trim();
+    if (meetingUrl.isEmpty) {
+      final cand = (unnestedRaw['mediaUrlOrPath'] ??
+              unnestedRaw['fileOrLink'] ??
+              unnestedRaw['url'])
+          ?.toString()
+          .trim() ??
+          '';
+      if (DocumentViewerUtils.isMeetingUrl(cand)) {
+        meetingUrl = cand;
+      }
+    }
+    sanitized['meetingUrl'] = meetingUrl;
     sanitized['status'] = (unnestedRaw['status'] ?? 'Published').toString();
 
     // 3. Normalized Video Parts Array
@@ -496,7 +513,14 @@ class CourseApiService {
                       vpMap['videoUrl'] ??
                       vpMap['path'] ??
                       '')
-                  .toString();
+                  .toString()
+                  .trim();
+          final isMeeting = DocumentViewerUtils.isMeetingUrl(rawUrl) ||
+              (meetingUrl.isNotEmpty && rawUrl == meetingUrl);
+          final hasValidMedia = (s3Key != null && s3Key.isNotEmpty) ||
+              (rawUrl.isNotEmpty && !isMeeting);
+          if (!hasValidMedia) continue;
+
           final resolvedUrl = DocumentViewerUtils.resolveUrl(rawUrl);
           final url = resolvedUrl.isNotEmpty ? resolvedUrl : (s3Key ?? '');
           final partTitle =
@@ -526,7 +550,12 @@ class CourseApiService {
             'sizeStr': videoModel.formattedSize,
           });
         } else if (vp is String && vp.trim().isNotEmpty) {
-          final url = DocumentViewerUtils.resolveUrl(vp.trim());
+          final str = vp.trim();
+          if (DocumentViewerUtils.isMeetingUrl(str) ||
+              (meetingUrl.isNotEmpty && str == meetingUrl)) {
+            continue;
+          }
+          final url = DocumentViewerUtils.resolveUrl(str);
           final videoModel = VideoPartModel.fromJson({
             'url': url,
             'title': url.split('/').last,
@@ -593,6 +622,28 @@ class CourseApiService {
               ? (Map<String, dynamic>.from(p['_doc'] as Map)
                   ..addAll(Map<String, dynamic>.from(p)))
               : Map<String, dynamic>.from(p);
+          final s3Key = (pMap['s3Key'] ?? pMap['key'])?.toString().trim();
+          final pubId = (pMap['public_id'] ?? pMap['publicId'] ?? '')
+              .toString()
+              .trim();
+          final rawUrl = (pMap['fileUrl'] ??
+                  pMap['url'] ??
+                  pMap['secure_url'] ??
+                  pMap['secureUrl'] ??
+                  pMap['documentUrl'] ??
+                  pMap['document_url'] ??
+                  pMap['pdfUrl'] ??
+                  pMap['path'] ??
+                  '')
+              .toString()
+              .trim();
+          final isMeeting = DocumentViewerUtils.isMeetingUrl(rawUrl) ||
+              (meetingUrl.isNotEmpty && rawUrl == meetingUrl);
+          final hasValid = (s3Key != null && s3Key.isNotEmpty) ||
+              pubId.isNotEmpty ||
+              (rawUrl.isNotEmpty && !isMeeting);
+          if (!hasValid) continue;
+
           final model = PdfNoteModel.fromJson(pMap);
           cleanPdfNotes.add({
             ...pMap,
@@ -601,7 +652,12 @@ class CourseApiService {
             'sizeStr': model.formattedSize,
           });
         } else if (p is String && p.trim().isNotEmpty) {
-          final url = DocumentViewerUtils.resolveUrl(p.trim());
+          final str = p.trim();
+          if (DocumentViewerUtils.isMeetingUrl(str) ||
+              (meetingUrl.isNotEmpty && str == meetingUrl)) {
+            continue;
+          }
+          final url = DocumentViewerUtils.resolveUrl(str);
           final model = PdfNoteModel.fromJson({
             'title': url.split('/').last,
             'url': url,
@@ -627,6 +683,27 @@ class CourseApiService {
               ? (Map<String, dynamic>.from(a['_doc'] as Map)
                   ..addAll(Map<String, dynamic>.from(a)))
               : Map<String, dynamic>.from(a);
+          final s3Key = (aMap['s3Key'] ?? aMap['key'])?.toString().trim();
+          final pubId = (aMap['public_id'] ?? aMap['publicId'] ?? '')
+              .toString()
+              .trim();
+          final rawUrl = (aMap['fileUrl'] ??
+                  aMap['url'] ??
+                  aMap['secure_url'] ??
+                  aMap['secureUrl'] ??
+                  aMap['documentUrl'] ??
+                  aMap['document_url'] ??
+                  aMap['path'] ??
+                  '')
+              .toString()
+              .trim();
+          final isMeeting = DocumentViewerUtils.isMeetingUrl(rawUrl) ||
+              (meetingUrl.isNotEmpty && rawUrl == meetingUrl);
+          final hasValid = (s3Key != null && s3Key.isNotEmpty) ||
+              pubId.isNotEmpty ||
+              (rawUrl.isNotEmpty && !isMeeting);
+          if (!hasValid) continue;
+
           final model = ResourceModel.fromJson(aMap);
           cleanAttachments.add({
             ...aMap,
@@ -635,7 +712,12 @@ class CourseApiService {
             'sizeStr': model.formattedSize,
           });
         } else if (a is String && a.trim().isNotEmpty) {
-          final url = DocumentViewerUtils.resolveUrl(a.trim());
+          final str = a.trim();
+          if (DocumentViewerUtils.isMeetingUrl(str) ||
+              (meetingUrl.isNotEmpty && str == meetingUrl)) {
+            continue;
+          }
+          final url = DocumentViewerUtils.resolveUrl(str);
           final model = ResourceModel.fromJson({
             'title': url.split('/').last,
             'url': url,
@@ -663,6 +745,14 @@ class CourseApiService {
               ? (Map<String, dynamic>.from(assignment['_doc'] as Map)
                   ..addAll(Map<String, dynamic>.from(assignment)))
               : Map<String, dynamic>.from(assignment);
+          final s3Key = (assignmentMap['s3Key'] ?? assignmentMap['key'])
+              ?.toString()
+              .trim();
+          final pubId = (assignmentMap['public_id'] ??
+                  assignmentMap['publicId'] ??
+                  '')
+              .toString()
+              .trim();
           final rawUrl =
               (assignmentMap['fileUrl'] ??
                       assignmentMap['url'] ??
@@ -672,7 +762,15 @@ class CourseApiService {
                       assignmentMap['document_url'] ??
                       assignmentMap['path'] ??
                       '')
-                  .toString();
+                  .toString()
+                  .trim();
+          final isMeeting = DocumentViewerUtils.isMeetingUrl(rawUrl) ||
+              (meetingUrl.isNotEmpty && rawUrl == meetingUrl);
+          final hasValid = (s3Key != null && s3Key.isNotEmpty) ||
+              pubId.isNotEmpty ||
+              (rawUrl.isNotEmpty && !isMeeting);
+          if (!hasValid) continue;
+
           final url = DocumentViewerUtils.resolveUrl(rawUrl);
           final title =
               (assignmentMap['title'] ?? assignmentMap['name'] ?? 'Assignment')
@@ -681,22 +779,24 @@ class CourseApiService {
             ...assignmentMap,
             'title': title,
             'name': title,
-            'url': url,
-            'fileUrl': url,
-            'documentUrl': url,
-            'secure_url': url,
-            'public_id':
-                (assignmentMap['public_id'] ?? assignmentMap['publicId'] ?? '')
-                    .toString(),
-            'resource_type':
-                (assignmentMap['resource_type'] ??
-                        assignmentMap['resourceType'] ??
-                        'raw')
-                    .toString(),
+            'url': url.isNotEmpty ? url : (s3Key ?? ''),
+            'fileUrl': url.isNotEmpty ? url : (s3Key ?? ''),
+            'documentUrl': url.isNotEmpty ? url : (s3Key ?? ''),
+            'secure_url': url.isNotEmpty ? url : (s3Key ?? ''),
+            'public_id': pubId,
+            'resource_type': (assignmentMap['resource_type'] ??
+                    assignmentMap['resourceType'] ??
+                    'raw')
+                .toString(),
             'category': 'assignment',
           });
         } else if (assignment is String && assignment.trim().isNotEmpty) {
-          final url = DocumentViewerUtils.resolveUrl(assignment.trim());
+          final str = assignment.trim();
+          if (DocumentViewerUtils.isMeetingUrl(str) ||
+              (meetingUrl.isNotEmpty && str == meetingUrl)) {
+            continue;
+          }
+          final url = DocumentViewerUtils.resolveUrl(str);
           cleanAssignments.add({
             'title': url.split('/').last,
             'name': url.split('/').last,

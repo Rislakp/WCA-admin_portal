@@ -1865,6 +1865,14 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       meetingUrl = '';
     }
 
+    if (meetingUrl.isEmpty) {
+      if (DocumentViewerUtils.isMeetingUrl(mediaUrlOrPath)) {
+        meetingUrl = mediaUrlOrPath;
+      } else if (DocumentViewerUtils.isMeetingUrl(fileOrLink)) {
+        meetingUrl = fileOrLink;
+      }
+    }
+
     // 1. Extract or synthesize video parts
     List<Map<String, dynamic>> videoParts = [];
     if (lesson['videoParts'] is List &&
@@ -1882,7 +1890,14 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                   unnested['fileUrl'] ??
                   unnested['path'] ??
                   '')
-              .toString();
+              .toString()
+              .trim();
+          final isMeeting = DocumentViewerUtils.isMeetingUrl(rawUrl) ||
+              (meetingUrl.isNotEmpty && rawUrl == meetingUrl);
+          final hasValidMedia = (s3Key != null && s3Key.isNotEmpty) ||
+              (rawUrl.isNotEmpty && !isMeeting);
+          if (!hasValidMedia) continue;
+
           final url = rawUrl.isNotEmpty ? rawUrl : (s3Key ?? '');
           unnested['url'] = url;
           if (s3Key != null && s3Key.isNotEmpty) {
@@ -1890,26 +1905,39 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             unnested['storageProvider'] = 's3';
           }
           videoParts.add(unnested);
-        } else if (vp is String && vp.isNotEmpty) {
+        } else if (vp is String && vp.trim().isNotEmpty) {
+          final str = vp.trim();
+          if (DocumentViewerUtils.isMeetingUrl(str) ||
+              (meetingUrl.isNotEmpty && str == meetingUrl)) {
+            continue;
+          }
           videoParts.add({
-            'title': vp,
+            'title': str,
             'subtitle': 'Video Part',
-            'url': mediaUrlOrPath.isNotEmpty ? mediaUrlOrPath : vp,
+            'url': mediaUrlOrPath.isNotEmpty ? mediaUrlOrPath : str,
           });
         }
       }
     }
-    if (videoParts.isEmpty &&
-        (isVideoOrLive ||
-            (lesson['s3Key'] != null && lesson['s3Key'].toString().isNotEmpty) ||
-            (lesson['videoS3Key'] != null && lesson['videoS3Key'].toString().isNotEmpty))) {
-      final s3Key = (lesson['s3Key'] ?? lesson['videoS3Key'])?.toString().trim() ??
-          (DocumentViewerUtils.extractS3VideoKey(mediaUrlOrPath) ??
-              DocumentViewerUtils.extractS3VideoKey(fileOrLink));
-      final url = mediaUrlOrPath.isNotEmpty
-          ? mediaUrlOrPath
-          : (fileOrLink.isNotEmpty ? fileOrLink : (s3Key ?? ''));
-      if (url.isNotEmpty || (s3Key != null && s3Key.isNotEmpty)) {
+    if (videoParts.isEmpty) {
+      final s3Key = (lesson['s3Key'] ?? lesson['videoS3Key'])?.toString().trim();
+      final hasS3Key = s3Key != null && s3Key.isNotEmpty;
+      final videoCandidate = mediaUrlOrPath.isNotEmpty ? mediaUrlOrPath : fileOrLink;
+      final isMeeting = DocumentViewerUtils.isMeetingUrl(videoCandidate) ||
+          (meetingUrl.isNotEmpty && videoCandidate == meetingUrl);
+      final hasVideoUrl = videoCandidate.isNotEmpty &&
+          !isMeeting &&
+          (DocumentViewerUtils.extractS3VideoKey(videoCandidate) != null ||
+              videoCandidate.toLowerCase().contains('.mp4') ||
+              videoCandidate.toLowerCase().contains('/videos/') ||
+              videoCandidate.toLowerCase().contains('cloudinary.com/video') ||
+              videoCandidate.toLowerCase().contains('res.cloudinary.com'));
+
+      if (hasS3Key ||
+          (hasVideoUrl &&
+              isVideoOrLive &&
+              !rawType.toLowerCase().contains('live'))) {
+        final url = hasVideoUrl ? videoCandidate : (s3Key ?? '');
         videoParts.add({
           'title': lessonTitle.isNotEmpty ? lessonTitle : 'Part 1: Main Video',
           'subtitle': durationOrPages.isNotEmpty
@@ -1947,6 +1975,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       for (var pdf in rawPdfKey) {
         if (pdf is Map) {
           final normalized = Map<String, dynamic>.from(pdf);
+          final s3Key = (pdf['s3Key'] ?? pdf['key'])?.toString().trim();
+          final pubId = (pdf['public_id'] ?? pdf['publicId'] ?? '')
+              .toString()
+              .trim();
           final url =
               (pdf['url'] ??
                       pdf['fileUrl'] ??
@@ -1957,7 +1989,15 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       pdf['pdfUrl'] ??
                       pdf['path'] ??
                       '')
-                  .toString();
+                  .toString()
+                  .trim();
+          final isMeeting = DocumentViewerUtils.isMeetingUrl(url) ||
+              (meetingUrl.isNotEmpty && url == meetingUrl);
+          final hasValid = (s3Key != null && s3Key.isNotEmpty) ||
+              pubId.isNotEmpty ||
+              (url.isNotEmpty && !isMeeting);
+          if (!hasValid) continue;
+
           normalized['url'] = url;
 
           final key = getCanonicalKey(pdf, url);
@@ -1968,12 +2008,17 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           if (!isDuplicate) {
             pdfNotes.add(normalized);
           }
-        } else if (pdf is String && pdf.isNotEmpty) {
+        } else if (pdf is String && pdf.trim().isNotEmpty) {
+          final str = pdf.trim();
+          if (DocumentViewerUtils.isMeetingUrl(str) ||
+              (meetingUrl.isNotEmpty && str == meetingUrl)) {
+            continue;
+          }
           final isDuplicate = pdfNotes.any(
-            (p) => (p['url'] ?? '').toString() == pdf,
+            (p) => (p['url'] ?? '').toString() == str,
           );
           if (!isDuplicate) {
-            pdfNotes.add({'name': pdf, 'size': 'PDF Notes', 'url': pdf});
+            pdfNotes.add({'name': str, 'size': 'PDF Notes', 'url': str});
           }
         }
       }
@@ -1986,6 +2031,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       for (var att in lesson['attachments']) {
         if (att is Map) {
           final normalized = Map<String, dynamic>.from(att);
+          final s3Key = (att['s3Key'] ?? att['key'])?.toString().trim();
+          final pubId = (att['public_id'] ?? att['publicId'] ?? '')
+              .toString()
+              .trim();
           final url =
               (att['url'] ??
                       att['fileUrl'] ??
@@ -1995,11 +2044,17 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       att['secureUrl'] ??
                       att['path'] ??
                       '')
-                  .toString();
-          final publicId = (att['public_id'] ?? att['publicId'] ?? '')
-              .toString();
+                  .toString()
+                  .trim();
+          final isMeeting = DocumentViewerUtils.isMeetingUrl(url) ||
+              (meetingUrl.isNotEmpty && url == meetingUrl);
+          final hasValid = (s3Key != null && s3Key.isNotEmpty) ||
+              pubId.isNotEmpty ||
+              (url.isNotEmpty && !isMeeting);
+          if (!hasValid) continue;
+
           normalized['url'] = url;
-          if (publicId.isNotEmpty) normalized['public_id'] = publicId;
+          if (pubId.isNotEmpty) normalized['public_id'] = pubId;
 
           // Prevent accidental duplicate if exact same URL or public_id exists in pdfNotes
           final isAccidentalPdfDuplicate = pdfNotes.any((p) {
@@ -2007,9 +2062,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             final pPublicId = (p['public_id'] ?? p['publicId'] ?? '')
                 .toString();
             if (url.isNotEmpty && pUrl.isNotEmpty && url == pUrl) return true;
-            if (publicId.isNotEmpty &&
+            if (pubId.isNotEmpty &&
                 pPublicId.isNotEmpty &&
-                publicId == pPublicId)
+                pubId == pPublicId)
               return true;
             return false;
           });
@@ -2017,13 +2072,18 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           if (!isAccidentalPdfDuplicate) {
             attachments.add(normalized);
           }
-        } else if (att is String && att.isNotEmpty) {
+        } else if (att is String && att.trim().isNotEmpty) {
+          final str = att.trim();
+          if (DocumentViewerUtils.isMeetingUrl(str) ||
+              (meetingUrl.isNotEmpty && str == meetingUrl)) {
+            continue;
+          }
           final isAccidentalPdfDuplicate = pdfNotes.any((p) {
             final pUrl = getDocumentUrl(p);
-            return pUrl.isNotEmpty && pUrl == att;
+            return pUrl.isNotEmpty && pUrl == str;
           });
           if (!isAccidentalPdfDuplicate) {
-            attachments.add({'name': att, 'size': 'Document File', 'url': att});
+            attachments.add({'name': str, 'size': 'Document File', 'url': str});
           }
         }
       }
@@ -2037,6 +2097,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       for (var asgn in rawAssKey) {
         if (asgn is Map) {
           final normalized = Map<String, dynamic>.from(asgn);
+          final s3Key = (asgn['s3Key'] ?? asgn['key'])?.toString().trim();
+          final pubId = (asgn['public_id'] ?? asgn['publicId'] ?? '')
+              .toString()
+              .trim();
           final url =
               (asgn['url'] ??
                       asgn['fileUrl'] ??
@@ -2046,20 +2110,26 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       asgn['secureUrl'] ??
                       asgn['path'] ??
                       '')
-                  .toString();
-          final publicId = (asgn['public_id'] ?? asgn['publicId'] ?? '')
-              .toString();
+                  .toString()
+                  .trim();
+          final isMeeting = DocumentViewerUtils.isMeetingUrl(url) ||
+              (meetingUrl.isNotEmpty && url == meetingUrl);
+          final hasValid = (s3Key != null && s3Key.isNotEmpty) ||
+              pubId.isNotEmpty ||
+              (url.isNotEmpty && !isMeeting);
+          if (!hasValid) continue;
+
           normalized['url'] = url;
-          if (publicId.isNotEmpty) normalized['public_id'] = publicId;
+          if (pubId.isNotEmpty) normalized['public_id'] = pubId;
 
           final isDuplicateInPdf = pdfNotes.any((p) {
             final pUrl = getDocumentUrl(p);
             final pPublicId = (p['public_id'] ?? p['publicId'] ?? '')
                 .toString();
             if (url.isNotEmpty && pUrl.isNotEmpty && url == pUrl) return true;
-            if (publicId.isNotEmpty &&
+            if (pubId.isNotEmpty &&
                 pPublicId.isNotEmpty &&
-                publicId == pPublicId)
+                pubId == pPublicId)
               return true;
             return false;
           });
@@ -2069,9 +2139,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             final aPublicId = (a['public_id'] ?? a['publicId'] ?? '')
                 .toString();
             if (url.isNotEmpty && aUrl.isNotEmpty && url == aUrl) return true;
-            if (publicId.isNotEmpty &&
+            if (pubId.isNotEmpty &&
                 aPublicId.isNotEmpty &&
-                publicId == aPublicId)
+                pubId == aPublicId)
               return true;
             return false;
           });
@@ -2079,12 +2149,17 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           if (!isDuplicateInPdf && !isAlreadyInAttachments) {
             attachments.add(normalized);
           }
-        } else if (asgn is String && asgn.isNotEmpty) {
-          if (!attachments.any((a) => a['url'] == asgn)) {
+        } else if (asgn is String && asgn.trim().isNotEmpty) {
+          final str = asgn.trim();
+          if (DocumentViewerUtils.isMeetingUrl(str) ||
+              (meetingUrl.isNotEmpty && str == meetingUrl)) {
+            continue;
+          }
+          if (!attachments.any((a) => a['url'] == str)) {
             attachments.add({
-              'name': asgn,
+              'name': str,
               'size': 'Assignment Task',
-              'url': asgn,
+              'url': str,
             });
           }
         }
@@ -2096,16 +2171,14 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         attachments.isEmpty &&
         !isVideoOrLive &&
         meetingUrl.isEmpty) {
-      final fileName = fileOrLink.isNotEmpty
-          ? fileOrLink
-          : (mediaUrlOrPath.isNotEmpty
-                ? mediaUrlOrPath
-                : '${lessonTitle}_Notes.pdf');
-      if (fileName.isNotEmpty) {
+      final docCandidate = fileOrLink.isNotEmpty ? fileOrLink : mediaUrlOrPath;
+      final isMeeting = DocumentViewerUtils.isMeetingUrl(docCandidate) ||
+          (meetingUrl.isNotEmpty && docCandidate == meetingUrl);
+      if (docCandidate.isNotEmpty && !isMeeting) {
         pdfNotes.add({
-          'name': fileName,
+          'name': docCandidate,
           'size': durationOrPages.isNotEmpty ? durationOrPages : 'PDF Document',
-          'url': mediaUrlOrPath.isNotEmpty ? mediaUrlOrPath : fileOrLink,
+          'url': docCandidate,
         });
       }
     }
@@ -4113,21 +4186,29 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     BuildContext context,
     Map<String, dynamic> lesson,
   ) {
+    String meetingUrl =
+        (lesson['meetingUrl'] ??
+                lesson['liveLink'] ??
+                lesson['meetingLink'] ??
+                '')
+            .toString()
+            .trim();
+    final mediaCandidate =
+        (lesson['mediaUrlOrPath'] ?? lesson['fileOrLink'] ?? lesson['url'] ?? '')
+            .toString()
+            .trim();
+    if (meetingUrl.isEmpty && DocumentViewerUtils.isMeetingUrl(mediaCandidate)) {
+      meetingUrl = mediaCandidate;
+    }
+
     final List<Map<String, dynamic>> videos = [];
     if (lesson['videoParts'] is List) {
       for (var vp in (lesson['videoParts'] as List)) {
-        if (vp is Map<String, dynamic>) {
-          final model = VideoPartModel.fromJson(vp);
-          videos.add({
-            ...vp,
-            ...model.toJson(),
-            'size': model.formattedSize,
-            'formattedSize': model.formattedSize,
-            'duration': model.formattedDuration ?? '',
-            'subtitle': model.displaySubtitle,
-          });
-        } else if (vp is Map) {
+        if (vp is Map) {
           final vpMap = Map<String, dynamic>.from(vp);
+          if (!DocumentViewerUtils.hasValidResourceContent(vpMap, meetingUrl: meetingUrl)) {
+            continue;
+          }
           final model = VideoPartModel.fromJson(vpMap);
           videos.add({
             ...vpMap,
@@ -4145,19 +4226,23 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         lesson['pdfNotes'] ?? lesson['pdfFiles'] ?? lesson['pdfAttachments'];
     if (rawPdfList is List) {
       for (var p in rawPdfList) {
-        if (p is Map<String, dynamic>) {
-          pdfs.add(p);
-        } else if (p is Map) {
-          pdfs.add(Map<String, dynamic>.from(p));
+        if (p is Map) {
+          final pMap = Map<String, dynamic>.from(p);
+          if (!DocumentViewerUtils.hasValidResourceContent(pMap, meetingUrl: meetingUrl)) {
+            continue;
+          }
+          pdfs.add(pMap);
         }
       }
     }
     if (lesson['attachments'] is List) {
       for (var a in (lesson['attachments'] as List)) {
-        if (a is Map<String, dynamic>) {
-          pdfs.add(a);
-        } else if (a is Map) {
-          pdfs.add(Map<String, dynamic>.from(a));
+        if (a is Map) {
+          final aMap = Map<String, dynamic>.from(a);
+          if (!DocumentViewerUtils.hasValidResourceContent(aMap, meetingUrl: meetingUrl)) {
+            continue;
+          }
+          pdfs.add(aMap);
         }
       }
     }
@@ -4168,25 +4253,23 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         lesson['taskFiles'];
     if (rawAssList is List) {
       for (var af in rawAssList) {
-        if (af is Map<String, dynamic>) {
-          assignments.add(af);
-        } else if (af is Map) {
-          assignments.add(Map<String, dynamic>.from(af));
+        if (af is Map) {
+          final afMap = Map<String, dynamic>.from(af);
+          if (!DocumentViewerUtils.hasValidResourceContent(afMap, meetingUrl: meetingUrl)) {
+            continue;
+          }
+          assignments.add(afMap);
         }
       }
     }
 
     final docUrl = getDocumentUrl(lesson);
-    if (pdfs.isEmpty && docUrl.isNotEmpty) {
+    if (pdfs.isEmpty &&
+        docUrl.isNotEmpty &&
+        !DocumentViewerUtils.isMeetingUrl(docUrl) &&
+        (meetingUrl.isEmpty || docUrl != meetingUrl)) {
       pdfs.add({'title': lesson['title'] ?? 'Document Notes', 'url': docUrl});
     }
-
-    final meetingUrl =
-        (lesson['meetingUrl'] ??
-                lesson['liveLink'] ??
-                lesson['meetingLink'] ??
-                '')
-            .toString();
 
     UnifiedLessonActionModal.showViewModal(
       context: context,

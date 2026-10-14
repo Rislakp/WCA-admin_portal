@@ -924,6 +924,74 @@ class DocumentViewerUtils {
       ),
     );
   }
+  /// Checks if a given string or URL represents a live meeting or web conference link
+  /// (e.g. Google Meet, Zoom, Microsoft Teams, Webex, Jitsi, Chime).
+  static bool isMeetingUrl(dynamic url) {
+    if (url == null) return false;
+    final s = url.toString().trim().toLowerCase();
+    if (s.isEmpty) return false;
+    return s.contains('meet.google.com') ||
+        s.contains('tel.meet') ||
+        s.contains('zoom.us') ||
+        s.contains('teams.microsoft.com') ||
+        s.contains('webex.com') ||
+        s.contains('gotomeeting.com') ||
+        s.contains('chime.aws') ||
+        s.contains('meet.jit.si');
+  }
+
+  /// Validates whether a resource map or string represents an actual, non-empty media or document item.
+  /// Returns false for empty maps, blank URLs, and live meeting links.
+  static bool hasValidResourceContent(dynamic resource, {String? meetingUrl}) {
+    if (resource == null) return false;
+    if (resource is String) {
+      final s = resource.trim();
+      if (s.isEmpty) return false;
+      if (isMeetingUrl(s)) return false;
+      if (meetingUrl != null &&
+          meetingUrl.trim().isNotEmpty &&
+          s == meetingUrl.trim()) {
+        return false;
+      }
+      return true;
+    }
+    if (resource is Map) {
+      final s3Key = (resource['s3Key'] ?? resource['key'])?.toString().trim();
+      if (s3Key != null && s3Key.isNotEmpty) return true;
+      final pubId = (resource['public_id'] ?? resource['publicId'])
+          ?.toString()
+          .trim();
+      if (pubId != null && pubId.isNotEmpty) return true;
+      final rawUrl = (resource['fileUrl'] ??
+              resource['url'] ??
+              resource['secure_url'] ??
+              resource['secureUrl'] ??
+              resource['documentUrl'] ??
+              resource['document_url'] ??
+              resource['pdfUrl'] ??
+              resource['videoUrl'] ??
+              resource['path'] ??
+              '')
+          .toString()
+          .trim();
+      if (rawUrl.isEmpty) return false;
+      if (isMeetingUrl(rawUrl)) return false;
+      if (meetingUrl != null &&
+          meetingUrl.trim().isNotEmpty &&
+          rawUrl == meetingUrl.trim()) {
+        return false;
+      }
+      final itemMeeting = (resource['meetingUrl'] ??
+              resource['liveLink'] ??
+              resource['meetingLink'] ??
+              '')
+          .toString()
+          .trim();
+      if (itemMeeting.isNotEmpty && rawUrl == itemMeeting) return false;
+      return true;
+    }
+    return false;
+  }
 }
 
 /// ─── Top-level convenience aliases ──────────────────────────────────────────
@@ -980,10 +1048,21 @@ Future<void> downloadDocument(
 /// Priority order: `fileUrl` → `url` → `secure_url` → `secureUrl` → `documentUrl` → `document_url` → `pdfUrl` → `mediaUrlOrPath` → `mediaUrl` → `fileOrLink` → `videoUrl` → `path` → `file` → `uri`
 ///
 /// Returns the first non-empty value, or an empty string if none is found.
+/// Never returns a live class meeting URL.
 String getDocumentUrl(dynamic document) {
   if (document == null) return '';
-  if (document is String) return document.trim();
+  if (document is String) {
+    final s = document.trim();
+    if (DocumentViewerUtils.isMeetingUrl(s)) return '';
+    return s;
+  }
   if (document is Map) {
+    final explicitMeeting = (document['meetingUrl'] ??
+            document['liveLink'] ??
+            document['meetingLink'] ??
+            '')
+        .toString()
+        .trim();
     final candidates = [
       document['fileUrl'],
       document['url'],
@@ -1002,7 +1081,10 @@ String getDocumentUrl(dynamic document) {
     ];
     for (final v in candidates) {
       if (v != null && v.toString().trim().isNotEmpty) {
-        return v.toString().trim();
+        final str = v.toString().trim();
+        if (DocumentViewerUtils.isMeetingUrl(str)) continue;
+        if (explicitMeeting.isNotEmpty && str == explicitMeeting) continue;
+        return str;
       }
     }
   }

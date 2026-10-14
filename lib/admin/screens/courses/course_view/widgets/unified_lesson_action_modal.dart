@@ -50,9 +50,17 @@ class UnifiedLessonActionModal {
     final textColor = isDark ? Colors.white : AppColors.textPrimary;
     final secColor = isDark ? const Color(0xFF94A3B8) : AppColors.textSecondary;
 
-    final videoList = videos ?? [];
-    final pdfList = pdfs ?? [];
-    final assignmentList = assignments ?? [];
+    final cleanMeetingUrl = (meetingUrl ?? '').trim();
+    final hasMeeting = cleanMeetingUrl.isNotEmpty;
+    final videoList = (videos ?? [])
+        .where((v) => DocumentViewerUtils.hasValidResourceContent(v, meetingUrl: cleanMeetingUrl))
+        .toList();
+    final pdfList = (pdfs ?? [])
+        .where((p) => DocumentViewerUtils.hasValidResourceContent(p, meetingUrl: cleanMeetingUrl))
+        .toList();
+    final assignmentList = (assignments ?? [])
+        .where((a) => DocumentViewerUtils.hasValidResourceContent(a, meetingUrl: cleanMeetingUrl))
+        .toList();
 
     showDialog(
       context: context,
@@ -329,7 +337,7 @@ class UnifiedLessonActionModal {
                                       Icons.open_in_new_rounded,
                                       size: 14,
                                     ),
-                                    label: const Text("Join Live"),
+                                    label: const Text("Open Link"),
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: Colors.purple,
                                       foregroundColor: Colors.white,
@@ -821,6 +829,46 @@ class UnifiedLessonActionModal {
                                   ),
                                 );
                               }).toList(),
+                            ),
+                          ],
+                          if (!hasMeeting &&
+                              videoList.isEmpty &&
+                              pdfList.isEmpty &&
+                              assignmentList.isEmpty) ...[
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF0F172A)
+                                    : const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFE2E8F0),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.folder_open_rounded,
+                                    size: 18,
+                                    color: secColor,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      "No content or resources added to this lesson yet.",
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12.5,
+                                        color: secColor,
+                                        fontStyle: FontStyle.italic,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ],
