@@ -369,12 +369,28 @@ class LiveRecordsService {
   }
 
   /// Delete a record from both local cache and backend.
+  ///
+  /// For HTTP 200/204: deletes from backend and local cache.
+  /// For HTTP 404: the record no longer exists on backend (stale), so it is safely
+  /// removed from local in-memory cache and SharedPreferences.
+  /// For HTTP 401/403/500 or network errors: throws exception and preserves cache.
   Future<bool> deleteLiveRecord(LiveRecordModel record, {http.Client? client}) async {
     final recordingId = record.id.trim();
     if (recordingId.isNotEmpty) {
-      final success = await _apiService.deleteRecording(recordingId, client: client);
-      if (!success) {
-        return false;
+      try {
+        final success = await _apiService.deleteRecording(recordingId, client: client);
+        if (!success) {
+          return false;
+        }
+      } on CourseApiException catch (e) {
+        if (e.statusCode == 404) {
+          // Stale record: record no longer exists on backend. Safely remove from local cache.
+          debugPrint(
+            '[LiveRecordsService] Recording $recordingId returned 404 (not found). Cleaning up stale local record.',
+          );
+        } else {
+          rethrow;
+        }
       }
     }
 

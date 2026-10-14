@@ -650,10 +650,26 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
       }
       if (mounted) {
         setState(() {
-          _allRecords = _allRecords.where((r) => r.id != record.id).toList();
+          _allRecords = _allRecords.where(
+            (r) =>
+                !(r.id.isNotEmpty && r.id == record.id) &&
+                !(r.lessonId.isNotEmpty && r.lessonId == record.lessonId),
+          ).toList();
           _applyFilter(_searchController.text);
         });
       }
+
+      // Background refresh from existing GET API to ensure consistency with backend
+      _recordsService.getLiveRecords(forceRefresh: true).then((records) {
+        if (mounted) {
+          setState(() {
+            _allRecords = List<LiveRecordModel>.from(records);
+            _applyFilter(_searchController.text);
+          });
+        }
+      }).catchError((e) {
+        debugPrint('[LiveRecordsScreen] Background refresh note: $e');
+      });
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
