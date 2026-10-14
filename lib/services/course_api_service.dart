@@ -18,6 +18,17 @@ import '../models/video_part_model.dart';
 import '../utils/document_viewer_utils.dart';
 import 'auth_service.dart';
 
+/// Custom exception for Course API errors with HTTP status code.
+class CourseApiException implements Exception {
+  final String message;
+  final int statusCode;
+
+  const CourseApiException(this.message, {this.statusCode = 500});
+
+  @override
+  String toString() => message;
+}
+
 /// Centralized API Service for Course, Module, Lesson, Demo Video, and Live Recording management.
 class CourseApiService {
   static const Duration _timeout = Duration(seconds: 20);
@@ -2295,7 +2306,7 @@ class CourseApiService {
           response,
           defaultMsg: 'Failed to delete recording (${response.statusCode})',
         );
-        throw Exception(errorMessage);
+        throw CourseApiException(errorMessage, statusCode: response.statusCode);
       }
     } catch (e) {
       debugPrint('[CourseApiService] Error in deleteRecording: $e');
