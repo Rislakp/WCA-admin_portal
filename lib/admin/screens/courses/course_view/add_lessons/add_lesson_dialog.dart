@@ -414,10 +414,40 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       } else if (source != null) {
         try {
           final model = source as dynamic;
-          _addLessonAttachments(model.videoParts, 'Video Part 1');
-          _addLessonAttachments(model.pdfFiles, 'PDF Notes');
-          _addLessonAttachments(model.assignmentFiles, 'Assignment');
-          _addLessonAttachments(model.attachments, 'Attachment');
+          try {
+            _addLessonAttachments(model.videoParts, 'Video Part 1');
+          } catch (_) {}
+          try {
+            dynamic pdfs;
+            try {
+              pdfs = model.pdfNotes;
+            } catch (_) {}
+            pdfs ??= () {
+              try {
+                return model.pdfFiles;
+              } catch (_) {
+                return null;
+              }
+            }();
+            _addLessonAttachments(pdfs, 'PDF Notes');
+          } catch (_) {}
+          try {
+            dynamic assignments;
+            try {
+              assignments = model.assignmentFiles;
+            } catch (_) {}
+            assignments ??= () {
+              try {
+                return model.assignments;
+              } catch (_) {
+                return null;
+              }
+            }();
+            _addLessonAttachments(assignments, 'Assignment');
+          } catch (_) {}
+          try {
+            _addLessonAttachments(model.attachments, 'Attachment');
+          } catch (_) {}
         } catch (_) {}
       }
       if (_attachments.isEmpty && lessonMediaUrl.isNotEmpty) {
@@ -684,24 +714,27 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
             ? await S3MediaUploadService.instance.uploadVideo(
                 file: file,
                 onProgress: (progress) {
-                  if (mounted)
+                  if (mounted) {
                     setState(() => item.uploadPercent = progress * 100);
+                  }
                 },
               )
             : await S3MediaUploadService.instance.uploadObject(
                 file: file,
                 resourceType: isPdf ? 'pdf' : (isImage ? 'image' : 'document'),
                 onProgress: (progress) {
-                  if (mounted)
+                  if (mounted) {
                     setState(() => item.uploadPercent = progress * 100);
+                  }
                 },
               );
       }
       if (mounted) {
         setState(() {
           if (metadata['storageProvider'] == 's3') item.s3Metadata = metadata;
-          if (metadata['public_id'] != null)
+          if (metadata['public_id'] != null) {
             item.publicId = metadata['public_id'].toString();
+          }
           item.secureUrl = (metadata['secureUrl'] ?? metadata['url'])
               ?.toString();
           item.resourceType = metadata['resourceType']?.toString();
@@ -862,15 +895,25 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           'png',
           'webp',
         ],
-        allowMultiple: false,
-        withData: false,
+        allowMultiple: true,
+        withData: kIsWeb,
         withReadStream: true,
       );
       if (result != null && result.files.isNotEmpty) {
         final newItems = <LessonAttachmentItem>[];
         final uploadTasks =
             <({LessonAttachmentItem item, PlatformFile file})>[];
+        final existingNames = _pdfAttachments
+            .map((a) => a.name.trim().toLowerCase())
+            .toSet();
+
         for (var file in result.files) {
+          final fileNameLower = file.name.trim().toLowerCase();
+          if (existingNames.contains(fileNameLower)) {
+            continue;
+          }
+          existingNames.add(fileNameLower);
+
           String? filePath;
           try {
             if (!kIsWeb) {
@@ -885,28 +928,27 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
             sizeInBytes: file.size,
             localPath: filePath,
             bytes: file.bytes,
+            originalFile: file,
             isUploading: true,
           );
           newItems.add(item);
           uploadTasks.add((item: item, file: file));
         }
 
-        setState(() {
-          _attachments.removeWhere(
-            (a) => a.category == 'PDF Notes' || _pdfAttachments.contains(a),
-          );
-          _pdfAttachments.clear();
-          _pdfAttachments.addAll(newItems);
-          _attachments.addAll(newItems);
-          _isUploading = true;
-        });
+        if (newItems.isNotEmpty) {
+          setState(() {
+            _pdfAttachments.addAll(newItems);
+            _attachments.addAll(newItems);
+            _isUploading = true;
+          });
 
-        for (final task in uploadTasks) {
-          _uploadAttachmentAsync(
-            task.item,
-            task.file,
-            'homeopathy/lessons/notes',
-          );
+          for (final task in uploadTasks) {
+            _uploadAttachmentAsync(
+              task.item,
+              task.file,
+              'homeopathy/lessons/notes',
+            );
+          }
         }
       }
     } catch (e) {
@@ -1279,9 +1321,21 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: const ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'txt'],
+        allowedExtensions: const [
+          'pdf',
+          'doc',
+          'docx',
+          'ppt',
+          'pptx',
+          'txt',
+          'jpg',
+          'jpeg',
+          'png',
+          'webp',
+        ],
         allowMultiple: false,
-        withData: true,
+        withData: kIsWeb,
+        withReadStream: true,
       );
       if (result != null && result.files.isNotEmpty) {
         final picked = result.files.first;
@@ -1300,11 +1354,14 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           sizeInBytes: picked.size,
           localPath: filePath,
           bytes: picked.bytes,
+          originalFile: picked,
           isUploading: true,
         );
 
         setState(() {
           final oldItem = _pdfAttachments[index];
+          oldItem.cancelToken?.cancel();
+          oldItem.s3CancelToken?.cancel();
           _pdfAttachments[index] = pickedItem;
           final attIdx = _attachments.indexOf(oldItem);
           if (attIdx != -1) {
@@ -1312,9 +1369,12 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           } else {
             _attachments.insert(0, pickedItem);
           }
-          _selectedFileName = picked.name;
-          _selectedFilePath = filePath;
-          _isNewFileSelected = true;
+          if (_selectedFileName == oldItem.name ||
+              _selectedFileName == oldItem.secureUrl) {
+            _selectedFileName = picked.name;
+            _selectedFilePath = filePath;
+            _isNewFileSelected = true;
+          }
           _isUploading = true;
         });
 
@@ -2818,24 +2878,30 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.picture_as_pdf_rounded,
-                                        size: 18,
-                                        color: AppColors.primary,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        "3. PDF Notes & Study Documents (${_pdfAttachments.length})",
-                                        style: GoogleFonts.inter(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.bold,
-                                          color: textColor,
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.picture_as_pdf_rounded,
+                                          size: 18,
+                                          color: AppColors.primary,
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            "3. PDF Notes & Study Documents (${_pdfAttachments.length})",
+                                            style: GoogleFonts.inter(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.bold,
+                                              color: textColor,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
+                                  const SizedBox(width: 8),
                                   OutlinedButton.icon(
                                     onPressed: _pickPdfFiles,
                                     icon: const Icon(
@@ -2927,13 +2993,30 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                                     ),
                                                     overflow:
                                                         TextOverflow.ellipsis,
+                                                  )
+                                                else if (item.s3Metadata !=
+                                                        null &&
+                                                    (item.s3Metadata!['s3Key'] ??
+                                                            item.s3Metadata!['key']) !=
+                                                        null)
+                                                  Text(
+                                                    "S3: ${(item.s3Metadata!['s3Key'] ?? item.s3Metadata!['key'])}",
+                                                    style: GoogleFonts.inter(
+                                                      fontSize: 10,
+                                                      color:
+                                                          Colors.green.shade600,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                    ),
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
                                                   ),
                                               ],
                                             ),
                                           ),
                                           if (item.isUploading)
-                                            const Padding(
-                                              padding: EdgeInsets.symmetric(
+                                            Padding(
+                                              padding: const EdgeInsets.symmetric(
                                                 horizontal: 6,
                                               ),
                                               child: SizedBox(
@@ -2941,6 +3024,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                                 height: 14,
                                                 child:
                                                     CircularProgressIndicator(
+                                                      value: item.uploadPercent > 0
+                                                          ? item.uploadPercent / 100
+                                                          : null,
                                                       strokeWidth: 2,
                                                     ),
                                               ),
@@ -2950,7 +3036,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                                   item.secureUrl!.isNotEmpty))
                                             Tooltip(
                                               message:
-                                                  "Synced to Cloudinary (${item.publicId ?? 'ready'})",
+                                                  "Synced (${item.publicId ?? item.s3Metadata?['s3Key'] ?? item.s3Metadata?['key'] ?? 'ready'})",
                                               child: Padding(
                                                 padding:
                                                     const EdgeInsets.symmetric(
@@ -2991,22 +3077,14 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                                 final removed = _pdfAttachments
                                                     .removeAt(index);
                                                 _attachments.remove(removed);
+                                                removed.cancelToken?.cancel();
+                                                removed.s3CancelToken?.cancel();
                                                 if (_selectedFileName ==
                                                         removed.name ||
                                                     _selectedFileName ==
                                                         removed.secureUrl) {
-                                                  _selectedFileName =
-                                                      _pdfAttachments.isNotEmpty
-                                                      ? _pdfAttachments
-                                                            .first
-                                                            .name
-                                                      : null;
-                                                  _selectedFilePath =
-                                                      _pdfAttachments.isNotEmpty
-                                                      ? _pdfAttachments
-                                                            .first
-                                                            .localPath
-                                                      : null;
+                                                  _selectedFileName = null;
+                                                  _selectedFilePath = null;
                                                   _isNewFileSelected = false;
                                                 }
                                                 _isUploading =
