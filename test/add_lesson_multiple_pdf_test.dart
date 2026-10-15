@@ -1,17 +1,191 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:hive/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:homeopathy/admin/screens/courses/course_view/add_lessons/add_lesson_dialog.dart';
 
-class MockFilePicker extends FilePicker {
-  List<PlatformFile>? nextFiles;
-  bool? lastAllowMultiple;
-  List<String>? lastAllowedExtensions;
-  int pickCallCount = 0;
+class MockHttpHeaders extends Fake implements HttpHeaders {
+  final Map<String, List<String>> _headers = {};
+
+  @override
+  ContentType? contentType;
+
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) {
+    _headers[name.toLowerCase()] = [value.toString()];
+  }
+
+  @override
+  void add(String name, Object value, {bool preserveHeaderCase = false}) {
+    _headers.putIfAbsent(name.toLowerCase(), () => []).add(value.toString());
+  }
+
+  @override
+  List<String>? operator [](String name) => _headers[name.toLowerCase()];
+
+  @override
+  String? value(String name) => _headers[name.toLowerCase()]?.firstOrNull;
+
+  @override
+  void forEach(void Function(String name, List<String> values) action) {
+    _headers.forEach(action);
+  }
+
+  @override
+  void remove(String name, Object value) {
+    _headers[name.toLowerCase()]?.remove(value.toString());
+  }
+
+  @override
+  void removeAll(String name) {
+    _headers.remove(name.toLowerCase());
+  }
+}
+
+class MockHttpClientResponse extends Fake implements HttpClientResponse {
+  @override
+  int get statusCode => 200;
+
+  @override
+  int get contentLength => -1;
+
+  @override
+  HttpClientResponseCompressionState get compressionState =>
+      HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  bool get isRedirect => false;
+
+  @override
+  bool get persistentConnection => true;
+
+  @override
+  String get reasonPhrase => 'OK';
+
+  @override
+  List<RedirectInfo> get redirects => const [];
+
+  @override
+  final HttpHeaders headers = MockHttpHeaders();
+
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) {
+    final responseBody = utf8.encode(jsonEncode({
+      'success': true,
+      'status': 'success',
+      'uploadUrl': 'http://localhost/upload',
+      'url': 'https://s3.example.com/mock.pdf',
+      'secureUrl': 'https://s3.example.com/mock.pdf',
+      's3Key': 'courses/mod1/mock.pdf',
+      'key': 'courses/mod1/mock.pdf',
+      'data': {
+        'uploadUrl': 'http://localhost/upload',
+        'url': 'https://s3.example.com/mock.pdf',
+        'secureUrl': 'https://s3.example.com/mock.pdf',
+        's3Key': 'courses/mod1/mock.pdf',
+        'key': 'courses/mod1/mock.pdf',
+      },
+    }));
+    return Stream<List<int>>.value(responseBody).listen(
+      onData,
+      onError: onError,
+      onDone: onDone,
+      cancelOnError: cancelOnError,
+    );
+  }
+}
+
+class MockHttpClientRequest extends Fake implements HttpClientRequest {
+  @override
+  final HttpHeaders headers = MockHttpHeaders();
+
+  @override
+  bool followRedirects = true;
+
+  @override
+  int maxRedirects = 5;
+
+  @override
+  int contentLength = -1;
+
+  @override
+  bool bufferOutput = true;
+
+  @override
+  bool persistentConnection = true;
+
+  @override
+  Future<HttpClientResponse> close() async {
+    return MockHttpClientResponse();
+  }
+
+  @override
+  void add(List<int> data) {}
+
+  @override
+  void write(Object? obj) {}
+
+  @override
+  Future addStream(Stream<List<int>> stream) async {
+    await stream.drain();
+  }
+}
+
+class MockHttpClient extends Fake implements HttpClient {
+  @override
+  bool autoUncompress = true;
+
+  @override
+  Duration? connectionTimeout;
+
+  @override
+  Duration idleTimeout = const Duration(seconds: 15);
+
+  @override
+  int? maxConnectionsPerHost;
+
+  @override
+  String? userAgent;
+
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async {
+    return MockHttpClientRequest();
+  }
+
+  @override
+  Future<HttpClientRequest> postUrl(Uri url) async => openUrl('POST', url);
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async => openUrl('GET', url);
+
+  @override
+  Future<HttpClientRequest> putUrl(Uri url) async => openUrl('PUT', url);
+
+  @override
+  Future<HttpClientRequest> deleteUrl(Uri url) async => openUrl('DELETE', url);
+
+  @override
+  void close({bool force = false}) {}
+}
+
+class MockHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => MockHttpClient();
+}
+
+class FakeFilePicker extends FilePicker {
+  List<PlatformFile>? filesToReturn;
+  bool lastAllowMultiple = false;
 
   @override
   Future<FilePickerResult?> pickFiles({
@@ -21,30 +195,28 @@ class MockFilePicker extends FilePicker {
     List<String>? allowedExtensions,
     Function(FilePickerStatus)? onFileLoading,
     bool allowCompression = true,
+    int compressionQuality = 30,
     bool allowMultiple = false,
     bool withData = false,
     bool withReadStream = false,
     bool lockParentWindow = false,
     bool readSequential = false,
-    int? compressionQuality,
   }) async {
-    pickCallCount++;
     lastAllowMultiple = allowMultiple;
-    lastAllowedExtensions = allowedExtensions;
-    if (nextFiles == null) return null;
-    return FilePickerResult(nextFiles!);
+    if (filesToReturn == null) return null;
+    return FilePickerResult(filesToReturn!);
   }
 
   @override
-  Future<bool?> clearTemporaryFiles() async => true;
+  Future<bool?> clearTemporaryFiles() async => null;
 
   @override
   Future<String?> getDirectoryPath({
     String? dialogTitle,
-    bool lockParentWindow = false,
     String? initialDirectory,
-  }) async =>
-      null;
+    bool lockParentWindow = false,
+    bool initialDirectoryCanBeNull = true,
+  }) async => null;
 
   @override
   Future<String?> saveFile({
@@ -55,309 +227,352 @@ class MockFilePicker extends FilePicker {
     List<String>? allowedExtensions,
     Uint8List? bytes,
     bool lockParentWindow = false,
-  }) async =>
-      null;
+  }) async => null;
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  late MockFilePicker mockPicker;
+  late FakeFilePicker fakePicker;
   late Directory tempDir;
 
   setUpAll(() async {
+    HttpOverrides.global = MockHttpOverrides();
     tempDir = await Directory.systemTemp.createTemp('add_lesson_pdf_test_');
     Hive.init(tempDir.path);
     final box = await Hive.openBox('authBox');
-    await box.put('token', 'test_token');
-    await box.put('admin_token', 'test_token');
-    await box.put('auth_token', 'test_token');
+    await box.put('token', 'mock_auth_token');
+    SharedPreferences.setMockInitialValues({
+      'admin_token': 'mock_auth_token',
+      'auth_token': 'mock_auth_token',
+      'token': 'mock_auth_token',
+    });
   });
 
   tearDownAll(() async {
+    HttpOverrides.global = null;
     await Hive.close();
     if (tempDir.existsSync()) {
-      try {
-        tempDir.deleteSync(recursive: true);
-      } catch (_) {}
+      tempDir.deleteSync(recursive: true);
     }
   });
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({
-      'admin_token': 'test_token',
-      'auth_token': 'test_token',
-    });
-    mockPicker = MockFilePicker();
-    FilePicker.platform = mockPicker;
+    fakePicker = FakeFilePicker();
+    FilePicker.platform = fakePicker;
   });
 
   Widget buildTestDialog({
     bool isEdit = false,
-    dynamic lesson,
+    String? initialLessonTitle = 'Test Masterclass Lesson',
     List<LessonAttachmentItem>? initialAttachments,
+    dynamic lesson,
     Function(Map<String, dynamic>)? onUpdate,
   }) {
     return MaterialApp(
       home: Scaffold(
         body: Center(
-          child: AddLessonDialog(
-            isEdit: isEdit,
-            courseId: 'CRS-TEST',
-            courseTitle: 'Test Course',
-            initialModuleId: 'MOD-1',
-            initialModuleTitle: 'Module 1',
-            initialLessonId: isEdit ? 'LES-1' : null,
-            initialLessonTitle: isEdit ? 'Existing Lesson' : null,
-            lesson: lesson,
-            initialAttachments: initialAttachments,
-            onUpdate: onUpdate,
+          child: SizedBox(
+            width: 800,
+            height: 900,
+            child: AddLessonDialog(
+              isEdit: isEdit,
+              courseId: 'course_test_123',
+              initialModuleId: 'mod_test_1',
+              initialLessonId: isEdit ? 'lesson_test_1' : null,
+              initialLessonTitle: initialLessonTitle,
+              initialAttachments: initialAttachments,
+              lesson: lesson,
+              onUpdate: onUpdate,
+            ),
           ),
         ),
       ),
     );
   }
 
-  Future<void> runWithOverflowIgnored(
-    WidgetTester tester,
-    Future<void> Function() testBody,
-  ) async {
-    tester.view.physicalSize = const Size(1920, 2400);
-    tester.view.devicePixelRatio = 1.0;
-    final defaultOnError = FlutterError.onError;
-    FlutterError.onError = (FlutterErrorDetails details) {
-      if (details.exceptionAsString().contains('overflowed') ||
-          details.exceptionAsString().contains('RenderFlex')) {
-        return;
-      }
-      defaultOnError?.call(details);
-    };
-    try {
-      await testBody();
-    } finally {
-      FlutterError.onError = defaultOnError;
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-      while (tester.takeException() != null) {}
-    }
-  }
-
-  Future<void> scrollAndTapAddPdf(WidgetTester tester) async {
-    final addButton = find.text("Add PDF Notes");
-    await tester.dragUntilVisible(
-      addButton,
-      find.byType(SingleChildScrollView).first,
-      const Offset(0, -300),
-    );
-    await tester.pump();
-    await tester.tap(addButton, warnIfMissed: false);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-  }
-
-  group('AddLessonDialog Multiple PDF Support', () {
-    testWidgets('1. Selecting one PDF adds it to the list and displays its row',
-        (tester) async {
-      await runWithOverflowIgnored(tester, () async {
-        mockPicker.nextFiles = [
-          PlatformFile(
-            name: 'notes_part1.pdf',
-            size: 1024,
-            bytes: Uint8List.fromList([1, 2, 3]),
-          ),
-        ];
-
-        await tester.pumpWidget(buildTestDialog());
-        await tester.pump();
-
-        await scrollAndTapAddPdf(tester);
-
-        expect(mockPicker.lastAllowMultiple, isTrue);
-        expect(find.text("3. PDF Notes & Study Documents (1)"), findsOneWidget);
-        expect(find.text("notes_part1.pdf"), findsOneWidget);
+  group('AddLessonDialog Multiple PDF Selection & Management', () {
+    testWidgets('1. Sequential PDF selection appends files and keeps both visible', (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
       });
+
+      await tester.pumpWidget(buildTestDialog());
+      await tester.pump();
+
+      final addPdfBtn = find.widgetWithText(OutlinedButton, 'Add PDF Notes');
+      expect(addPdfBtn, findsOneWidget);
+      await tester.ensureVisible(addPdfBtn);
+
+      // Step A: Pick first PDF
+      fakePicker.filesToReturn = [
+        PlatformFile(
+          name: 'question demo.pdf',
+          size: 1024,
+          bytes: Uint8List.fromList([1, 2, 3]),
+        ),
+      ];
+      await tester.tap(addPdfBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('question demo.pdf'), findsOneWidget);
+      expect(find.text('3. PDF Notes & Study Documents (1)'), findsOneWidget);
+      expect(fakePicker.lastAllowMultiple, isTrue, reason: 'File picker must allow multiple files');
+
+      // Step B: Pick second PDF in a separate picker action
+      fakePicker.filesToReturn = [
+        PlatformFile(
+          name: 'second.pdf',
+          size: 2048,
+          bytes: Uint8List.fromList([4, 5, 6]),
+        ),
+      ];
+      await tester.ensureVisible(addPdfBtn);
+      await tester.tap(addPdfBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Both PDFs must now be visible as separate entries!
+      expect(find.text('question demo.pdf'), findsOneWidget, reason: 'First PDF must remain visible');
+      expect(find.text('second.pdf'), findsOneWidget, reason: 'Second PDF must be visible');
+      expect(find.text('3. PDF Notes & Study Documents (2)'), findsOneWidget);
+
+      // Step C: Pick third PDF in another separate picker action
+      fakePicker.filesToReturn = [
+        PlatformFile(
+          name: 'third_notes.pdf',
+          size: 4096,
+          bytes: Uint8List.fromList([7, 8, 9]),
+        ),
+      ];
+      await tester.ensureVisible(addPdfBtn);
+      await tester.tap(addPdfBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('question demo.pdf'), findsOneWidget);
+      expect(find.text('second.pdf'), findsOneWidget);
+      expect(find.text('third_notes.pdf'), findsOneWidget);
+      expect(find.text('3. PDF Notes & Study Documents (3)'), findsOneWidget);
     });
 
-    testWidgets(
-        '2. Selecting multiple PDFs in one action adds all files and configures allowMultiple: true',
-        (tester) async {
-      await runWithOverflowIgnored(tester, () async {
-        mockPicker.nextFiles = [
-          PlatformFile(name: 'file_a.pdf', size: 1024, bytes: Uint8List(10)),
-          PlatformFile(name: 'file_b.pdf', size: 2048, bytes: Uint8List(20)),
-          PlatformFile(name: 'file_c.pdf', size: 4096, bytes: Uint8List(40)),
-        ];
-
-        await tester.pumpWidget(buildTestDialog());
-        await tester.pump();
-
-        await scrollAndTapAddPdf(tester);
-
-        expect(mockPicker.lastAllowMultiple, isTrue);
-        expect(find.text("3. PDF Notes & Study Documents (3)"), findsOneWidget);
-        expect(find.text("file_a.pdf"), findsOneWidget);
-        expect(find.text("file_b.pdf"), findsOneWidget);
-        expect(find.text("file_c.pdf"), findsOneWidget);
+    testWidgets('2. Multi-file picker action adds all selected PDFs simultaneously', (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
       });
+
+      await tester.pumpWidget(buildTestDialog());
+      await tester.pump();
+
+      final addPdfBtn = find.widgetWithText(OutlinedButton, 'Add PDF Notes');
+      await tester.ensureVisible(addPdfBtn);
+
+      // Return multiple files in a single pick action
+      fakePicker.filesToReturn = [
+        PlatformFile(name: 'doc_alpha.pdf', size: 100),
+        PlatformFile(name: 'doc_beta.pdf', size: 200),
+        PlatformFile(name: 'doc_gamma.pdf', size: 300),
+      ];
+
+      await tester.tap(addPdfBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('doc_alpha.pdf'), findsOneWidget);
+      expect(find.text('doc_beta.pdf'), findsOneWidget);
+      expect(find.text('doc_gamma.pdf'), findsOneWidget);
+      expect(find.text('3. PDF Notes & Study Documents (3)'), findsOneWidget);
     });
 
-    testWidgets(
-        '3. Adding two PDFs in separate selection actions appends rather than replaces',
-        (tester) async {
-      await runWithOverflowIgnored(tester, () async {
-        mockPicker.nextFiles = [
-          PlatformFile(
-              name: 'first_lecture.pdf', size: 1024, bytes: Uint8List(10)),
-        ];
-
-        await tester.pumpWidget(buildTestDialog());
-        await tester.pump();
-
-        await scrollAndTapAddPdf(tester);
-
-        expect(find.text("3. PDF Notes & Study Documents (1)"), findsOneWidget);
-        expect(find.text("first_lecture.pdf"), findsOneWidget);
-
-        mockPicker.nextFiles = [
-          PlatformFile(
-              name: 'second_lecture.pdf', size: 2048, bytes: Uint8List(20)),
-        ];
-
-        await scrollAndTapAddPdf(tester);
-
-        expect(find.text("3. PDF Notes & Study Documents (2)"), findsOneWidget);
-        expect(find.text("first_lecture.pdf"), findsOneWidget);
-        expect(find.text("second_lecture.pdf"), findsOneWidget);
+    testWidgets('3. Duplicate prevention does not add identical PDF twice', (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
       });
+
+      await tester.pumpWidget(buildTestDialog());
+      await tester.pump();
+
+      final addPdfBtn = find.widgetWithText(OutlinedButton, 'Add PDF Notes');
+      await tester.ensureVisible(addPdfBtn);
+
+      fakePicker.filesToReturn = [
+        PlatformFile(name: 'unique_doc.pdf', size: 1024),
+      ];
+      await tester.tap(addPdfBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('3. PDF Notes & Study Documents (1)'), findsOneWidget);
+
+      // Attempt to pick the exact same file again
+      fakePicker.filesToReturn = [
+        PlatformFile(name: 'unique_doc.pdf', size: 1024),
+      ];
+      await tester.ensureVisible(addPdfBtn);
+      await tester.tap(addPdfBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Should still be 1 item, not duplicated
+      expect(find.text('3. PDF Notes & Study Documents (1)'), findsOneWidget);
+      expect(find.text('unique_doc.pdf'), findsOneWidget);
     });
 
-    testWidgets(
-        '4. Duplicate entries are prevented when same file is picked again or event fires twice',
-        (tester) async {
-      await runWithOverflowIgnored(tester, () async {
-        mockPicker.nextFiles = [
-          PlatformFile(
-              name: 'clinical_notes.pdf', size: 1024, bytes: Uint8List(10)),
-        ];
-
-        await tester.pumpWidget(buildTestDialog());
-        await tester.pump();
-
-        await scrollAndTapAddPdf(tester);
-
-        expect(find.text("3. PDF Notes & Study Documents (1)"), findsOneWidget);
-
-        mockPicker.nextFiles = [
-          PlatformFile(
-              name: 'clinical_notes.pdf', size: 1024, bytes: Uint8List(10)),
-        ];
-
-        await scrollAndTapAddPdf(tester);
-
-        expect(find.text("3. PDF Notes & Study Documents (1)"), findsOneWidget);
-        expect(find.text("clinical_notes.pdf"), findsOneWidget);
+    testWidgets('4. Individual removal deletes only the targeted PDF and leaves others intact', (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
       });
+
+      await tester.pumpWidget(buildTestDialog());
+      await tester.pump();
+
+      final addPdfBtn = find.widgetWithText(OutlinedButton, 'Add PDF Notes');
+      await tester.ensureVisible(addPdfBtn);
+
+      fakePicker.filesToReturn = [
+        PlatformFile(name: 'keep_1.pdf', size: 100),
+        PlatformFile(name: 'delete_me.pdf', size: 200),
+        PlatformFile(name: 'keep_2.pdf', size: 300),
+      ];
+      await tester.tap(addPdfBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('3. PDF Notes & Study Documents (3)'), findsOneWidget);
+
+      // Find the remove button for delete_me.pdf (index 1)
+      final removeButtons = find.byTooltip('Remove PDF');
+      expect(removeButtons, findsNWidgets(3));
+
+      // Tap remove button for the middle PDF
+      await tester.tap(removeButtons.at(1));
+      await tester.pump();
+
+      // Verified: delete_me.pdf is gone, keep_1 and keep_2 remain
+      expect(find.text('3. PDF Notes & Study Documents (2)'), findsOneWidget);
+      expect(find.text('keep_1.pdf'), findsOneWidget);
+      expect(find.text('delete_me.pdf'), findsNothing);
+      expect(find.text('keep_2.pdf'), findsOneWidget);
     });
 
-    testWidgets(
-        '5. Removing one PDF leaves other PDFs selected and visible',
-        (tester) async {
-      await runWithOverflowIgnored(tester, () async {
-        mockPicker.nextFiles = [
-          PlatformFile(name: 'keep_me.pdf', size: 1024, bytes: Uint8List(10)),
-          PlatformFile(
-              name: 'delete_me.pdf', size: 2048, bytes: Uint8List(20)),
-        ];
-
-        await tester.pumpWidget(buildTestDialog());
-        await tester.pump();
-
-        await scrollAndTapAddPdf(tester);
-
-        expect(find.text("3. PDF Notes & Study Documents (2)"), findsOneWidget);
-        expect(find.text("keep_me.pdf"), findsOneWidget);
-        expect(find.text("delete_me.pdf"), findsOneWidget);
-
-        final removeButtons = find.byTooltip("Remove PDF");
-        expect(removeButtons, findsNWidgets(2));
-
-        await tester.tap(removeButtons.last);
-        await tester.pump();
-
-        expect(find.text("3. PDF Notes & Study Documents (1)"), findsOneWidget);
-        expect(find.text("keep_me.pdf"), findsOneWidget);
-        expect(find.text("delete_me.pdf"), findsNothing);
+    testWidgets('5. Edit Lesson loads existing PDFs and appends newly selected PDFs without overwrite', (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
       });
+
+      final existingPdfs = [
+        LessonAttachmentItem(
+          id: 'existing_pdf_1',
+          name: 'Organon_Ch1.pdf',
+          category: 'PDF Notes',
+          secureUrl: 'https://s3.example.com/organon_ch1.pdf',
+          s3Metadata: {'s3Key': 'courses/mod1/organon_ch1.pdf'},
+          isUploaded: true,
+        ),
+        LessonAttachmentItem(
+          id: 'existing_pdf_2',
+          name: 'Materia_Medica.pdf',
+          category: 'PDF Notes',
+          secureUrl: 'https://s3.example.com/materia.pdf',
+          s3Metadata: {'s3Key': 'courses/mod1/materia.pdf'},
+          isUploaded: true,
+        ),
+      ];
+
+      await tester.pumpWidget(buildTestDialog(
+        isEdit: true,
+        initialAttachments: existingPdfs,
+      ));
+      await tester.pump();
+
+      // Both existing PDFs must be loaded
+      expect(find.text('3. PDF Notes & Study Documents (2)'), findsOneWidget);
+      expect(find.text('Organon_Ch1.pdf'), findsOneWidget);
+      expect(find.text('Materia_Medica.pdf'), findsOneWidget);
+
+      // Add a third PDF during edit
+      final addPdfBtn = find.widgetWithText(OutlinedButton, 'Add PDF Notes');
+      await tester.ensureVisible(addPdfBtn);
+
+      fakePicker.filesToReturn = [
+        PlatformFile(name: 'Repertory_Addon.pdf', size: 5000),
+      ];
+      await tester.tap(addPdfBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // All 3 PDFs must be displayed!
+      expect(find.text('3. PDF Notes & Study Documents (3)'), findsOneWidget);
+      expect(find.text('Organon_Ch1.pdf'), findsOneWidget);
+      expect(find.text('Materia_Medica.pdf'), findsOneWidget);
+      expect(find.text('Repertory_Addon.pdf'), findsOneWidget);
     });
 
-    testWidgets(
-        '6. Edit mode preserves already attached PDFs and allows adding more PDFs',
-        (tester) async {
-      await runWithOverflowIgnored(tester, () async {
-        final existingPdfs = [
-          LessonAttachmentItem(
-            name: 'existing_guide.pdf',
-            category: 'PDF Notes',
-            secureUrl: 'https://storage.example/existing_guide.pdf',
-            publicId: 'pdf-exist-1',
-            isUploaded: true,
-          ),
-        ];
-
-        await tester.pumpWidget(buildTestDialog(
-          isEdit: true,
-          initialAttachments: existingPdfs,
-        ));
-        await tester.pump();
-
-        await tester.dragUntilVisible(
-          find.text("3. PDF Notes & Study Documents (1)"),
-          find.byType(SingleChildScrollView).first,
-          const Offset(0, -300),
-        );
-        await tester.pump();
-
-        expect(find.text("3. PDF Notes & Study Documents (1)"), findsOneWidget);
-        expect(find.text("existing_guide.pdf"), findsOneWidget);
-
-        mockPicker.nextFiles = [
-          PlatformFile(
-              name: 'supplemental_notes.pdf',
-              size: 3000,
-              bytes: Uint8List(30)),
-        ];
-
-        await scrollAndTapAddPdf(tester);
-
-        expect(find.text("3. PDF Notes & Study Documents (2)"), findsOneWidget);
-        expect(find.text("existing_guide.pdf"), findsOneWidget);
-        expect(find.text("supplemental_notes.pdf"), findsOneWidget);
+    testWidgets('6. Saving lesson passes all accumulated PDFs in payload data structure', (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
       });
-    });
 
-    testWidgets(
-        '7. Lesson retains multiple PDFs with separate rows and actions',
-        (tester) async {
-      await runWithOverflowIgnored(tester, () async {
-        mockPicker.nextFiles = [
-          PlatformFile(
-              name: 'module1_handout.pdf', size: 1024, bytes: Uint8List(10)),
-          PlatformFile(
-              name: 'module1_reference.pdf', size: 2048, bytes: Uint8List(20)),
-        ];
+      Map<String, dynamic>? updatedResult;
 
-        await tester.pumpWidget(buildTestDialog());
-        await tester.pump();
+      final preloadedAttachments = [
+        LessonAttachmentItem(
+          id: 'pdf_saved_1',
+          name: 'first_lecture.pdf',
+          category: 'PDF Notes',
+          secureUrl: 'https://s3.example.com/first_lecture.pdf',
+          s3Metadata: {'s3Key': 'courses/mod1/first_lecture.pdf'},
+          isUploaded: true,
+        ),
+        LessonAttachmentItem(
+          id: 'pdf_saved_2',
+          name: 'second_lecture.pdf',
+          category: 'PDF Notes',
+          secureUrl: 'https://s3.example.com/second_lecture.pdf',
+          s3Metadata: {'s3Key': 'courses/mod1/second_lecture.pdf'},
+          isUploaded: true,
+        ),
+      ];
 
-        await scrollAndTapAddPdf(tester);
+      await tester.pumpWidget(buildTestDialog(
+        isEdit: true,
+        initialAttachments: preloadedAttachments,
+        onUpdate: (data) {
+          updatedResult = data;
+        },
+      ));
+      await tester.pump();
 
-        expect(find.text("module1_handout.pdf"), findsOneWidget);
-        expect(find.text("module1_reference.pdf"), findsOneWidget);
-        expect(find.text("3. PDF Notes & Study Documents (2)"), findsOneWidget);
+      // Tap Update button
+      final updateBtn = find.widgetWithText(ElevatedButton, 'Update');
+      expect(updateBtn, findsOneWidget);
+      await tester.ensureVisible(updateBtn);
+      await tester.tap(updateBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
-        expect(find.byTooltip("Replace PDF File"), findsNWidgets(2));
-        expect(find.byTooltip("Remove PDF"), findsNWidgets(2));
-      });
+      expect(updatedResult, isNotNull);
+      final pdfNotes = updatedResult!['pdfNotes'] as List;
+      expect(pdfNotes.length, 2);
+      expect(pdfNotes.any((p) => p['title'] == 'first_lecture.pdf'), isTrue);
+      expect(pdfNotes.any((p) => p['title'] == 'second_lecture.pdf'), isTrue);
     });
   });
 }
