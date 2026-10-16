@@ -161,7 +161,7 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
 
       _controller = VideoPlayerController.networkUrl(
         uri,
-        httpHeaders: const {'Accept': 'video/mp4,video/*,*/*'},
+        httpHeaders: const {'Accept': 'video/mp4,video/webm,video/*,*/*'},
       );
       await _controller!.initialize();
 

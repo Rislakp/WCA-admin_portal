@@ -76,6 +76,12 @@ class VideoPartModel {
     } else if (dur != null) {
       return '$dur • Video Content';
     } else if (sz != null) {
+      final lowerName = fileName?.toLowerCase() ?? originalFileName?.toLowerCase() ?? '';
+      final cleanUrl = url.toLowerCase().split('?').first;
+      final ct = contentType?.toLowerCase() ?? '';
+      if (lowerName.endsWith('.webm') || cleanUrl.endsWith('.webm') || ct.contains('webm')) {
+        return '$sz • WebM Video';
+      }
       return '$sz • MP4 Video';
     }
 

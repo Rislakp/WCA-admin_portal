@@ -242,6 +242,17 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       if (cleanUrl.endsWith('.avi')) return 'avi';
     }
 
+    final s3Key = (item.s3Metadata?['s3Key'] ?? item.s3Metadata?['key'] ?? '')
+        .toString()
+        .toLowerCase();
+    if (s3Key.isNotEmpty) {
+      final cleanKey = s3Key.split('?').first;
+      if (cleanKey.endsWith('.mp4')) return 'mp4';
+      if (cleanKey.endsWith('.webm')) return 'webm';
+      if (cleanKey.endsWith('.mov')) return 'mov';
+      if (cleanKey.endsWith('.avi')) return 'avi';
+    }
+
     final ct = (item.s3Metadata?['contentType'] ?? '').toString().toLowerCase();
     if (ct.contains('mp4')) return 'mp4';
     if (ct.contains('webm')) return 'webm';
@@ -251,6 +262,15 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     if (name.endsWith('.webm')) return 'webm';
     if (name.endsWith('.mov')) return 'mov';
     if (name.endsWith('.avi')) return 'avi';
+
+    final origName = (item.originalFile?.name ??
+            item.s3Metadata?['fileName'] ??
+            item.s3Metadata?['originalFileName'] ??
+            '')
+        .toString()
+        .toLowerCase();
+    if (origName.endsWith('.mp4')) return 'mp4';
+    if (origName.endsWith('.webm')) return 'webm';
 
     return '';
   }
@@ -532,13 +552,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     }
     if (_selectedVideoFormat == null) {
       for (var att in _videoAttachments) {
-        final name = att.name.toLowerCase();
-        final url = (att.secureUrl ?? '').toLowerCase();
-        if (name.endsWith('.webm') || url.endsWith('.webm')) {
-          _selectedVideoFormat = 'webm';
-          break;
-        } else if (name.endsWith('.mp4') || url.endsWith('.mp4')) {
-          _selectedVideoFormat = 'mp4';
+        final actual = _resolveActualVideoFormat(att);
+        if (actual == 'webm' || actual == 'mp4') {
+          _selectedVideoFormat = actual;
           break;
         }
       }
@@ -691,7 +707,20 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
             item.errorMessage = 'Upload cancelled by user.';
           } else {
             item.uploadState = VideoUploadState.error;
-            final rawError = e.toString().replaceAll('Exception: ', '');
+            String rawError = e.toString().replaceAll('Exception: ', '');
+            if (e is DioException) {
+              final respData = e.response?.data;
+              if (respData is Map) {
+                final msg = respData['message'] ??
+                    respData['error'] ??
+                    respData['msg'];
+                if (msg != null && msg.toString().trim().isNotEmpty) {
+                  rawError = msg.toString().trim();
+                }
+              } else if (respData is String && respData.trim().isNotEmpty) {
+                rawError = respData.trim();
+              }
+            }
             if (rawError.contains('401') ||
                 rawError.toLowerCase().contains('unauthorized')) {
               item.errorMessage = 'Authorization failed. Please sign in again.';
@@ -783,7 +812,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       final ext = file.extension?.toLowerCase() ?? '';
       final isVideo =
           item.category.toLowerCase().contains('video') ||
-          ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'].contains(ext);
+          ['mp4', 'webm', 'avi', 'mov', 'mkv', 'flv', 'wmv'].contains(ext);
       final isPdf = ext == 'pdf';
       final isImage = [
         'jpg',
@@ -3906,7 +3935,10 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                                   .videoFormat
                                                   .isNotEmpty)
                                             'videoFormat':
-                                                a.videoMetadata!.videoFormat,
+                                                a.videoMetadata!.videoFormat
+                                          else if (_resolveActualVideoFormat(a).isNotEmpty)
+                                            'videoFormat':
+                                                _resolveActualVideoFormat(a),
                                           if (a.videoMetadata != null &&
                                               a.videoMetadata!.videoBytes > 0)
                                             'videoBytes':
@@ -4557,6 +4589,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                       'hasPdfNotes': hasPdfNotes,
                                       'hasAssignment': hasAssignment,
                                       'videoParts': videoPartsList,
+                                      if (_selectedVideoFormat != null &&
+                                          _selectedVideoFormat!.isNotEmpty)
+                                        'videoFormat': _selectedVideoFormat!,
                                       if (topS3Key != null) ...{
                                         's3Key': topS3Key,
                                         'videoS3Key': topS3Key,

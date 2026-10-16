@@ -108,7 +108,9 @@ class S3MediaUploadService {
   }) async {
     if (file.size <= 0) throw Exception('The selected video is empty.');
     final name = file.name;
-    final extension = name.contains('.') ? name.split('.').last.toLowerCase() : '';
+    final extension = (file.extension != null && file.extension!.trim().isNotEmpty)
+        ? file.extension!.trim().toLowerCase()
+        : (name.contains('.') ? name.split('.').last.trim().toLowerCase() : '');
     final contentType = extension == 'mp4'
         ? 'video/mp4'
         : extension == 'mov'

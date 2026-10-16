@@ -283,6 +283,8 @@ class CourseApiService {
             if (unnested['duration'] != null) 'duration': unnested['duration'],
             if (unnested['videoDuration'] != null)
               'videoDuration': unnested['videoDuration'],
+            if (unnested['videoFormat'] != null)
+              'videoFormat': unnested['videoFormat'].toString(),
             if (unnested['uploadStatus'] != null)
               'uploadStatus': unnested['uploadStatus'].toString(),
           });
@@ -347,6 +349,8 @@ class CourseApiService {
               'duration': item['duration'].toString(),
             if (item['videoDuration'] != null)
               'videoDuration': item['videoDuration'].toString(),
+            if (item['videoFormat'] != null)
+              'videoFormat': item['videoFormat'].toString(),
           });
         }
       } else if (item is String && item.trim().isNotEmpty) {

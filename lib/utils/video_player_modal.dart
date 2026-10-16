@@ -171,7 +171,7 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
         uri,
         httpHeaders: const {
           // Helps avoid CORS pre-flight issues on web.
-          'Accept': 'video/mp4,video/*,*/*',
+          'Accept': 'video/mp4,video/webm,video/*,*/*',
         },
       );
       await _controller!.initialize();
