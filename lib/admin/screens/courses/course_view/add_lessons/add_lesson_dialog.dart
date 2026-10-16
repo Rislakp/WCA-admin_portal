@@ -158,6 +158,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
   String? _selectedFileName;
   String? _selectedFilePath;
   bool _isNewFileSelected = false;
+  String? _selectedVideoFormat;
 
   String _normalizeCategory(String? raw) {
     if (raw == null || raw.trim().isEmpty) return 'Recorded Video';
@@ -198,6 +199,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           return (source as dynamic).status;
         case 'mediaUrlOrPath':
           return (source as dynamic).mediaUrlOrPath;
+        case 'videoFormat':
+          return (source as dynamic).videoFormat;
       }
     } catch (_) {}
     return null;
@@ -453,6 +456,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           cat.startsWith('video part') ||
           cat == 'recorded video' ||
           name.endsWith('.mp4') ||
+          name.endsWith('.webm') ||
           name.endsWith('.mov') ||
           name.endsWith('.avi') ||
           name.endsWith('.mkv')) {
@@ -468,6 +472,28 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           cat.contains('pdf note')) {
         if (!_pdfAttachments.contains(att)) {
           _pdfAttachments.add(att);
+        }
+      }
+    }
+
+    final initialFormat = _lessonField('videoFormat')
+        ?.toString()
+        .toLowerCase()
+        .replaceAll('.', '')
+        .trim();
+    if (initialFormat == 'mp4' || initialFormat == 'webm') {
+      _selectedVideoFormat = initialFormat;
+    }
+    if (_selectedVideoFormat == null) {
+      for (var att in _videoAttachments) {
+        final name = att.name.toLowerCase();
+        final url = (att.secureUrl ?? '').toLowerCase();
+        if (name.endsWith('.webm') || url.endsWith('.webm')) {
+          _selectedVideoFormat = 'webm';
+          break;
+        } else if (name.endsWith('.mp4') || url.endsWith('.mp4')) {
+          _selectedVideoFormat = 'mp4';
+          break;
         }
       }
     }
@@ -803,11 +829,28 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
 
   Future<void> _pickVideoFiles() async {
     if (_isPickingFile) return;
+    if (_selectedVideoFormat == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Please select a video format (MP4 or WebM) before choosing a video file.',
+            ),
+            backgroundColor: Colors.redAccent,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+      return;
+    }
+
     _isPickingFile = true;
     try {
+      final expectedExt =
+          _selectedVideoFormat!.toLowerCase().replaceAll('.', '').trim();
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: const ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'],
+        allowedExtensions: [expectedExt],
         allowMultiple: true,
         withData: false,
         withReadStream: true,
@@ -817,6 +860,25 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         final uploadTasks =
             <({LessonAttachmentItem item, PlatformFile file})>[];
         for (var file in result.files) {
+          String fileExt = (file.extension ?? '').trim().toLowerCase();
+          if (fileExt.isEmpty && file.name.contains('.')) {
+            fileExt = file.name.split('.').last.trim().toLowerCase();
+          }
+          if (fileExt != expectedExt) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Invalid file format: "${file.name}". Selected format is ${_selectedVideoFormat!.toUpperCase()} (.$expectedExt). Please choose a .$expectedExt file.',
+                  ),
+                  backgroundColor: Colors.redAccent,
+                  duration: const Duration(seconds: 4),
+                ),
+              );
+            }
+            continue;
+          }
+
           if (file.size > 500 * 1024 * 1024) {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
@@ -842,7 +904,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           String? blobUrl;
           if (kIsWeb && file.bytes != null && file.bytes!.isNotEmpty) {
             try {
-              final blob = html.Blob([file.bytes], 'video/mp4');
+              final mimeType =
+                  expectedExt == 'webm' ? 'video/webm' : 'video/mp4';
+              final blob = html.Blob([file.bytes], mimeType);
               blobUrl = html.Url.createObjectUrlFromBlob(blob);
             } catch (_) {}
           }
@@ -862,33 +926,35 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           uploadTasks.add((item: item, file: file));
         }
 
-        setState(() {
-          _attachments.removeWhere(
-            (a) =>
-                a.category.startsWith('Video Part') ||
-                a.category == 'Recorded Video' ||
-                _videoAttachments.contains(a),
-          );
-          for (final oldItem in _videoAttachments) {
-            oldItem.cancelToken?.cancel();
-            if (kIsWeb && oldItem.localBlobUrl != null) {
-              try {
-                html.Url.revokeObjectUrl(oldItem.localBlobUrl!);
-              } catch (_) {}
+        if (newItems.isNotEmpty) {
+          setState(() {
+            _attachments.removeWhere(
+              (a) =>
+                  a.category.startsWith('Video Part') ||
+                  a.category == 'Recorded Video' ||
+                  _videoAttachments.contains(a),
+            );
+            for (final oldItem in _videoAttachments) {
+              oldItem.cancelToken?.cancel();
+              if (kIsWeb && oldItem.localBlobUrl != null) {
+                try {
+                  html.Url.revokeObjectUrl(oldItem.localBlobUrl!);
+                } catch (_) {}
+              }
             }
-          }
-          _videoAttachments.clear();
-          _videoAttachments.addAll(newItems);
-          _attachments.addAll(newItems);
-          if (newItems.isNotEmpty) {
-            _selectedFileName = newItems.last.name;
-          }
-          _isNewFileSelected = true;
-          _isUploading = true;
-        });
+            _videoAttachments.clear();
+            _videoAttachments.addAll(newItems);
+            _attachments.addAll(newItems);
+            if (newItems.isNotEmpty) {
+              _selectedFileName = newItems.last.name;
+            }
+            _isNewFileSelected = true;
+            _isUploading = true;
+          });
 
-        for (final task in uploadTasks) {
-          _uploadVideoDirectSignedAsync(task.item, task.file);
+          for (final task in uploadTasks) {
+            _uploadVideoDirectSignedAsync(task.item, task.file);
+          }
         }
       }
     } catch (e) {
@@ -1072,151 +1138,54 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     }
   }
 
-  Future<void> _pickFileForResource() async {
-    if (_isPickingFile) return;
-    _isPickingFile = true;
-
-    try {
-      List<String>? allowedExts;
-      if (_selectedCategory == 'PDF Notes') {
-        allowedExts = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'txt'];
-      } else if (_selectedCategory == 'Recorded Video') {
-        allowedExts = ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'];
-      } else if (_selectedCategory == 'Assignment') {
-        allowedExts = ['pdf', 'doc', 'docx', 'zip', 'rar', 'txt'];
-      }
-
-      final result = await FilePicker.platform.pickFiles(
-        type: allowedExts != null ? FileType.custom : FileType.any,
-        allowedExtensions: allowedExts,
-        withData: kIsWeb,
-        withReadStream: true,
-      );
-
-      if (result != null && result.files.isNotEmpty) {
-        final picked = result.files.single;
-        if (_selectedCategory == 'Recorded Video' &&
-            picked.size > 500 * 1024 * 1024) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Video is too large. Maximum allowed size is 500 MB.',
-                ),
-                backgroundColor: Colors.redAccent,
-                duration: Duration(seconds: 4),
-              ),
-            );
-          }
-          return;
-        }
-        String? filePath;
-        try {
-          if (!kIsWeb) {
-            filePath = picked.path;
-          }
-        } catch (_) {
-          filePath = null;
-        }
-
-        String? blobUrl;
-        if (kIsWeb && picked.bytes != null && picked.bytes!.isNotEmpty) {
-          try {
-            final blob = html.Blob([picked.bytes], 'video/mp4');
-            blobUrl = html.Url.createObjectUrlFromBlob(blob);
-          } catch (_) {}
-        }
-
-        final pickedItem = LessonAttachmentItem(
-          name: picked.name,
-          category: _selectedCategory == 'Recorded Video'
-              ? 'Video Part 1'
-              : _selectedCategory == 'PDF Notes'
-              ? 'PDF Notes'
-              : 'Assignment',
-          sizeInBytes: picked.size,
-          localPath: filePath,
-          bytes: picked.bytes,
-          originalFile: picked,
-          localBlobUrl: blobUrl,
-          uploadState: VideoUploadState.selected,
-          isUploading: true,
-        );
-
-        setState(() {
-          _selectedFileName = picked.name;
-          _selectedFilePath = filePath;
-          _isNewFileSelected = true;
-          _isUploading = true;
-
-          if (_selectedCategory == 'Recorded Video') {
-            // When replacing in Recorded Video mode, clear old video parts to prevent stale URLs
-            _attachments.removeWhere(
-              (a) =>
-                  a.category.startsWith('Video Part') ||
-                  a.category == 'Recorded Video' ||
-                  _videoAttachments.contains(a),
-            );
-            for (final oldItem in _videoAttachments) {
-              oldItem.cancelToken?.cancel();
-              if (kIsWeb && oldItem.localBlobUrl != null) {
-                try {
-                  html.Url.revokeObjectUrl(oldItem.localBlobUrl!);
-                } catch (_) {}
-              }
-            }
-            _videoAttachments.clear();
-            _videoAttachments.add(pickedItem);
-            _attachments.insert(0, pickedItem);
-            _activeVideoPartIndex = 0;
-          } else if (_selectedCategory == 'PDF Notes') {
-            if (!_isDuplicatePdf(picked)) {
-              _pdfAttachments.add(pickedItem);
-              _attachments.add(pickedItem);
-            }
-          } else if (_selectedCategory == 'Assignment') {
-            _attachments.removeWhere(
-              (a) =>
-                  a.category == 'Assignment' ||
-                  _assignmentAttachments.contains(a),
-            );
-            _assignmentAttachments.clear();
-            _assignmentAttachments.add(pickedItem);
-            _attachments.insert(0, pickedItem);
-          } else {
-            _attachments.removeWhere((a) => a.name == picked.name);
-            _attachments.insert(0, pickedItem);
-          }
-        });
-
-        if (_selectedCategory == 'Recorded Video') {
-          _uploadVideoDirectSignedAsync(pickedItem, picked);
-        } else {
-          final folder = _selectedCategory == 'PDF Notes'
-              ? 'homeopathy/lessons/notes'
-              : 'homeopathy/lessons/assignments';
-          _uploadAttachmentAsync(pickedItem, picked, folder);
-        }
-      }
-    } catch (e) {
-      debugPrint("Error picking file: $e");
-    } finally {
-      _isPickingFile = false;
-    }
-  }
 
   Future<void> _replaceActiveVideo([int? targetIndex]) async {
     if (_isPickingFile) return;
+    if (_selectedVideoFormat == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Please select a video format (MP4 or WebM) before choosing a video file.',
+            ),
+            backgroundColor: Colors.redAccent,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+      return;
+    }
     _isPickingFile = true;
     try {
+      final expectedExt =
+          _selectedVideoFormat!.toLowerCase().replaceAll('.', '').trim();
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: const ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'],
+        allowedExtensions: [expectedExt],
         allowMultiple: false,
         withData: true,
       );
       if (result != null && result.files.isNotEmpty) {
         final picked = result.files.first;
+        String fileExt = (picked.extension ?? '').trim().toLowerCase();
+        if (fileExt.isEmpty && picked.name.contains('.')) {
+          fileExt = picked.name.split('.').last.trim().toLowerCase();
+        }
+        if (fileExt != expectedExt) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Invalid file format: "${picked.name}". Selected format is ${_selectedVideoFormat!.toUpperCase()} (.$expectedExt). Please choose a .$expectedExt file.',
+                ),
+                backgroundColor: Colors.redAccent,
+                duration: const Duration(seconds: 4),
+              ),
+            );
+          }
+          return;
+        }
+
         if (picked.size > 500 * 1024 * 1024) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -1243,7 +1212,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         String? blobUrl;
         if (kIsWeb && picked.bytes != null && picked.bytes!.isNotEmpty) {
           try {
-            final blob = html.Blob([picked.bytes], 'video/mp4');
+            final mimeType =
+                expectedExt == 'webm' ? 'video/webm' : 'video/mp4';
+            final blob = html.Blob([picked.bytes], mimeType);
             blobUrl = html.Url.createObjectUrlFromBlob(blob);
           } catch (_) {}
         }
@@ -1544,6 +1515,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                     a.category.startsWith('Video Part') ||
                     [
                       'mp4',
+                      'webm',
                       'avi',
                       'mov',
                       'mkv',
@@ -1564,7 +1536,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     if (activeItem == null &&
         (_selectedFileName == null || _selectedFileName!.isEmpty)) {
       return GestureDetector(
-        onTap: _pickFileForResource,
+        onTap: _pickVideoFiles,
         child: Container(
           margin: const EdgeInsets.only(top: 12),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
@@ -2831,59 +2803,230 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Row(
-                                      children: [
-                                        const Icon(
-                                          Icons.play_circle_fill_rounded,
-                                          size: 18,
-                                          color: AppColors.primary,
+                              LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final isCompact = constraints.maxWidth < 540;
+                                  final dropdownWidget = Container(
+                                    height: 32,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? const Color(0xFF0F172A)
+                                          : Colors.white,
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color: _selectedVideoFormat == null
+                                            ? (isDark
+                                                ? const Color(0xFF475569)
+                                                : const Color(0xFFCBD5E1))
+                                            : AppColors.primary,
+                                        width: 1,
+                                      ),
+                                    ),
+                                    child: DropdownButtonHideUnderline(
+                                      child: DropdownButton<String>(
+                                        key: const ValueKey(
+                                          'video_format_dropdown',
                                         ),
-                                        const SizedBox(width: 8),
-                                        Flexible(
-                                          child: Text(
-                                            "2. Recorded Video File Picker & Preview",
-                                            style: GoogleFonts.inter(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.bold,
-                                              color: textColor,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
+                                        value: _selectedVideoFormat,
+                                        hint: Text(
+                                          'Select Format',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w500,
+                                            color: secColor,
                                           ),
                                         ),
+                                        icon: const Icon(
+                                          Icons.keyboard_arrow_down_rounded,
+                                          size: 16,
+                                          color: AppColors.primary,
+                                        ),
+                                        dropdownColor: isDark
+                                            ? const Color(0xFF1E293B)
+                                            : Colors.white,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: textColor,
+                                        ),
+                                        isDense: true,
+                                        items: const [
+                                          DropdownMenuItem<String>(
+                                            key: ValueKey(
+                                              'video_format_option_mp4',
+                                            ),
+                                            value: 'mp4',
+                                            child: Text('MP4 (.mp4)'),
+                                          ),
+                                          DropdownMenuItem<String>(
+                                            key: ValueKey(
+                                              'video_format_option_webm',
+                                            ),
+                                            value: 'webm',
+                                            child: Text('WebM (.webm)'),
+                                          ),
+                                        ],
+                                        onChanged: (val) {
+                                          setState(() {
+                                            _selectedVideoFormat = val;
+                                          });
+                                        },
+                                      ),
+                                    ),
+                                  );
+
+                                  final chooseVideosButton = GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: _selectedVideoFormat == null
+                                        ? () {
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                                  const SnackBar(
+                                                    content: Text(
+                                                      'Please select a video format (MP4 or WebM) before choosing a video file.',
+                                                    ),
+                                                    backgroundColor:
+                                                        Colors.redAccent,
+                                                    duration: Duration(
+                                                      seconds: 3,
+                                                    ),
+                                                  ),
+                                                );
+                                          }
+                                        : null,
+                                    child: OutlinedButton.icon(
+                                      key: const ValueKey(
+                                        'choose_videos_button',
+                                      ),
+                                      onPressed: _selectedVideoFormat == null
+                                          ? null
+                                          : _pickVideoFiles,
+                                      icon: Icon(
+                                        Icons.video_library_rounded,
+                                        size: 16,
+                                        color: _selectedVideoFormat == null
+                                            ? (isDark
+                                                ? Colors.white38
+                                                : Colors.black38)
+                                            : AppColors.primary,
+                                      ),
+                                      label: Text(
+                                        "Choose Videos",
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: _selectedVideoFormat == null
+                                              ? (isDark
+                                                  ? Colors.white38
+                                                  : Colors.black38)
+                                              : AppColors.primary,
+                                        ),
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        side: BorderSide(
+                                          color: _selectedVideoFormat == null
+                                              ? (isDark
+                                                  ? const Color(0xFF334155)
+                                                  : const Color(0xFFCBD5E1))
+                                              : AppColors.primary,
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 6,
+                                        ),
+                                        minimumSize: const Size(0, 32),
+                                      ),
+                                    ),
+                                  );
+
+                                  final controls = Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      dropdownWidget,
+                                      const SizedBox(width: 8),
+                                      chooseVideosButton,
+                                    ],
+                                  );
+
+                                  if (isCompact) {
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            const Icon(
+                                              Icons.play_circle_fill_rounded,
+                                              size: 18,
+                                              color: AppColors.primary,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                "2. Recorded Video File Picker & Preview",
+                                                style: GoogleFonts.inter(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: textColor,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 10),
+                                        Wrap(
+                                          spacing: 8,
+                                          runSpacing: 8,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          children: [
+                                            dropdownWidget,
+                                            chooseVideosButton,
+                                          ],
+                                        ),
                                       ],
-                                    ),
-                                  ),
-                                  OutlinedButton.icon(
-                                    onPressed: _pickVideoFiles,
-                                    icon: const Icon(
-                                      Icons.video_library_rounded,
-                                      size: 16,
-                                      color: AppColors.primary,
-                                    ),
-                                    label: Text(
-                                      "Choose Videos",
-                                      style: GoogleFonts.inter(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.primary,
+                                    );
+                                  }
+
+                                  return Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      Expanded(
+                                        child: Row(
+                                          children: [
+                                            const Icon(
+                                              Icons.play_circle_fill_rounded,
+                                              size: 18,
+                                              color: AppColors.primary,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Flexible(
+                                              child: Text(
+                                                "2. Recorded Video File Picker & Preview",
+                                                style: GoogleFonts.inter(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: textColor,
+                                                ),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                    style: OutlinedButton.styleFrom(
-                                      side: const BorderSide(
-                                        color: AppColors.primary,
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 6,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                                      const SizedBox(width: 8),
+                                      controls,
+                                    ],
+                                  );
+                                },
                               ),
                               _buildInlineVideoPreviewPlayer(
                                 isDark,
