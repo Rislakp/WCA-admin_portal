@@ -616,5 +616,165 @@ void main() {
       expect(dropdownRect.right, lessThanOrEqualTo(chooseBtnRect.left + 16),
           reason: 'Dropdown must be to the left of Choose Videos button');
     });
+
+    testWidgets('9. WEBM video with MP4 selected displays actual WEBM format truthfully and passes MP4 to API', (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      Map<String, dynamic>? updatedLesson;
+
+      final webmLesson = {
+        'id': 'lesson_webm_1',
+        'title': 'Pathology WEBM Lecture',
+        'lessonType': 'Recorded Video',
+        'courseId': 'course_test_123',
+        'moduleId': 'mod_test_1',
+        'videoParts': [
+          {
+            'name': 'pathology_microscope.webm',
+            'title': 'pathology_microscope.webm',
+            'url': 'https://s3.example.com/pathology_microscope.webm',
+            'secureUrl': 'https://s3.example.com/pathology_microscope.webm',
+            's3Key': 'courses/mod1/pathology_microscope.webm',
+            'storageProvider': 's3',
+          }
+        ],
+      };
+
+      await tester.pumpWidget(buildTestDialog(
+        isEdit: true,
+        lesson: webmLesson,
+        onUpdate: (data) {
+          updatedLesson = data;
+        },
+      ));
+      await tester.pump();
+
+      // Dropdown should be initially detected as webm
+      final dropdownFinder = find.byKey(const ValueKey('video_format_dropdown'));
+      await tester.ensureVisible(dropdownFinder);
+      expect(tester.widget<DropdownButton<String>>(dropdownFinder).value, 'webm');
+
+      // Actual format badge must display WEBM
+      final badgeFinder = find.byKey(const ValueKey('video_actual_format_badge'));
+      expect(badgeFinder, findsOneWidget);
+      expect(find.descendant(of: badgeFinder, matching: find.text('WEBM')), findsOneWidget);
+
+      // Status initially shows matching output format
+      expect(find.text('Output format: WEBM'), findsOneWidget);
+
+      // Admin changes output format to MP4
+      await tester.tap(dropdownFinder);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      final mp4OptionFinder = find.byKey(const ValueKey('video_format_option_mp4')).last;
+      await tester.tap(mp4OptionFinder);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      // Dropdown value is now mp4
+      expect(tester.widget<DropdownButton<String>>(dropdownFinder).value, 'mp4');
+
+      // Actual format badge still truthfully displays WEBM (no fake conversion!)
+      expect(find.descendant(of: badgeFinder, matching: find.text('WEBM')), findsOneWidget);
+      expect(find.descendant(of: badgeFinder, matching: find.text('MP4')), findsNothing);
+
+      // Status section explains that transcoding is required server-side
+      expect(find.text('Uploaded: WEBM • Selected Output: MP4 (Transcoding required server-side)'), findsOneWidget);
+
+      // When saving the lesson, selected output format is passed to API
+      final saveBtnFinder = find.widgetWithText(ElevatedButton, 'Update');
+      await tester.ensureVisible(saveBtnFinder);
+      await tester.tap(saveBtnFinder);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(updatedLesson, isNotNull);
+      expect(updatedLesson!['videoParts'][0]['videoFormat'], 'mp4');
+    });
+
+    testWidgets('10. MP4 video with WEBM selected displays actual MP4 format truthfully and passes WEBM to API', (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      Map<String, dynamic>? updatedLesson;
+
+      final mp4Lesson = {
+        'id': 'lesson_mp4_1',
+        'title': 'Anatomy MP4 Lecture',
+        'lessonType': 'Recorded Video',
+        'courseId': 'course_test_123',
+        'moduleId': 'mod_test_1',
+        'videoParts': [
+          {
+            'name': 'anatomy_dissection.mp4',
+            'title': 'anatomy_dissection.mp4',
+            'url': 'https://s3.example.com/anatomy_dissection.mp4',
+            'secureUrl': 'https://s3.example.com/anatomy_dissection.mp4',
+            's3Key': 'courses/mod1/anatomy_dissection.mp4',
+            'storageProvider': 's3',
+          }
+        ],
+      };
+
+      await tester.pumpWidget(buildTestDialog(
+        isEdit: true,
+        lesson: mp4Lesson,
+        onUpdate: (data) {
+          updatedLesson = data;
+        },
+      ));
+      await tester.pump();
+
+      // Dropdown should be initially detected as mp4
+      final dropdownFinder = find.byKey(const ValueKey('video_format_dropdown'));
+      await tester.ensureVisible(dropdownFinder);
+      expect(tester.widget<DropdownButton<String>>(dropdownFinder).value, 'mp4');
+
+      // Actual format badge must display MP4
+      final badgeFinder = find.byKey(const ValueKey('video_actual_format_badge'));
+      expect(badgeFinder, findsOneWidget);
+      expect(find.descendant(of: badgeFinder, matching: find.text('MP4')), findsOneWidget);
+
+      // Status initially shows matching output format
+      expect(find.text('Output format: MP4'), findsOneWidget);
+
+      // Admin changes output format to WebM
+      await tester.tap(dropdownFinder);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      final webmOptionFinder = find.byKey(const ValueKey('video_format_option_webm')).last;
+      await tester.tap(webmOptionFinder);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      // Dropdown value is now webm
+      expect(tester.widget<DropdownButton<String>>(dropdownFinder).value, 'webm');
+
+      // Actual format badge still truthfully displays MP4 (no fake conversion!)
+      expect(find.descendant(of: badgeFinder, matching: find.text('MP4')), findsOneWidget);
+      expect(find.descendant(of: badgeFinder, matching: find.text('WEBM')), findsNothing);
+
+      // Status section explains that transcoding is required server-side
+      expect(find.text('Uploaded: MP4 • Selected Output: WEBM (Transcoding required server-side)'), findsOneWidget);
+
+      // When saving the lesson, selected output format is passed to API
+      final saveBtnFinder = find.widgetWithText(ElevatedButton, 'Update');
+      await tester.ensureVisible(saveBtnFinder);
+      await tester.tap(saveBtnFinder);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(updatedLesson, isNotNull);
+      expect(updatedLesson!['videoParts'][0]['videoFormat'], 'webm');
+    });
   });
 }

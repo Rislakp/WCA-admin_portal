@@ -119,13 +119,14 @@ class LessonAttachmentItem {
     this.originalFile,
     this.localBlobUrl,
   }) : id = (id != null && id.isNotEmpty)
-            ? id
-            : 'att_${DateTime.now().microsecondsSinceEpoch}_${++_idCounter}';
+           ? id
+           : 'att_${DateTime.now().microsecondsSinceEpoch}_${++_idCounter}';
 
   bool get isVideo =>
       category.toLowerCase().contains('video') ||
       category.startsWith('Video Part') ||
       name.toLowerCase().endsWith('.mp4') ||
+      name.toLowerCase().endsWith('.webm') ||
       name.toLowerCase().endsWith('.mov') ||
       name.toLowerCase().endsWith('.avi') ||
       name.toLowerCase().endsWith('.mkv');
@@ -220,6 +221,40 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     return fallback;
   }
 
+  String _resolveActualVideoFormat(LessonAttachmentItem? item) {
+    if (item == null) return '';
+    final converted =
+        item.s3Metadata?['convertedFormat'] ??
+        item.s3Metadata?['targetFormat'] ??
+        item.s3Metadata?['videoFormat'];
+    if (converted != null && converted.toString().trim().isNotEmpty) {
+      return converted.toString().trim().toLowerCase().replaceAll('.', '');
+    }
+
+    final url = (item.secureUrl ?? item.s3Metadata?['url'] ?? '')
+        .toString()
+        .toLowerCase();
+    if (url.isNotEmpty) {
+      final cleanUrl = url.split('?').first;
+      if (cleanUrl.endsWith('.mp4')) return 'mp4';
+      if (cleanUrl.endsWith('.webm')) return 'webm';
+      if (cleanUrl.endsWith('.mov')) return 'mov';
+      if (cleanUrl.endsWith('.avi')) return 'avi';
+    }
+
+    final ct = (item.s3Metadata?['contentType'] ?? '').toString().toLowerCase();
+    if (ct.contains('mp4')) return 'mp4';
+    if (ct.contains('webm')) return 'webm';
+
+    final name = item.name.toLowerCase();
+    if (name.endsWith('.mp4')) return 'mp4';
+    if (name.endsWith('.webm')) return 'webm';
+    if (name.endsWith('.mov')) return 'mov';
+    if (name.endsWith('.avi')) return 'avi';
+
+    return '';
+  }
+
   void _addLessonAttachments(dynamic items, String category) {
     if (items is! List) return;
     for (final item in items) {
@@ -245,12 +280,16 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
             if (secureUrl != null && secureUrl.isNotEmpty)
               'secureUrl': secureUrl,
             if (item['url'] != null) 'url': item['url'],
-            'fileName': (item['fileName'] ?? item['originalFileName'] ?? name).toString(),
-            'originalFileName': (item['originalFileName'] ?? item['fileName'] ?? name).toString(),
+            'fileName': (item['fileName'] ?? item['originalFileName'] ?? name)
+                .toString(),
+            'originalFileName':
+                (item['originalFileName'] ?? item['fileName'] ?? name)
+                    .toString(),
             if (item['contentType'] != null) 'contentType': item['contentType'],
             if (item['size'] != null) 'size': item['size'],
             if (item['fileSize'] != null) 'fileSize': item['fileSize'],
-            if (item['uploadStatus'] != null) 'uploadStatus': item['uploadStatus'],
+            if (item['uploadStatus'] != null)
+              'uploadStatus': item['uploadStatus'],
           };
         }
         if (secureUrl != null && secureUrl.isNotEmpty) {
@@ -267,9 +306,16 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       // Resource identity is S3 key, Cloudinary public ID, or URL.
       final alreadyExists = _attachments.any((a) {
         if (a.category != category) return false;
-        final aS3 = (a.s3Metadata?['s3Key'] ?? a.s3Metadata?['key'])?.toString().trim();
-        final curS3 = (storageMetadata?['s3Key'] ?? storageMetadata?['key'])?.toString().trim();
-        if (aS3 != null && aS3.isNotEmpty && curS3 != null && curS3.isNotEmpty) {
+        final aS3 = (a.s3Metadata?['s3Key'] ?? a.s3Metadata?['key'])
+            ?.toString()
+            .trim();
+        final curS3 = (storageMetadata?['s3Key'] ?? storageMetadata?['key'])
+            ?.toString()
+            .trim();
+        if (aS3 != null &&
+            aS3.isNotEmpty &&
+            curS3 != null &&
+            curS3.isNotEmpty) {
           return aS3 == curS3;
         }
         if (publicId != null && publicId.isNotEmpty) {
@@ -288,7 +334,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
             (a) => a.category == 'PDF Notes' && a.publicId == publicId,
           );
         }
-        final hasS3Key = storageMetadata != null &&
+        final hasS3Key =
+            storageMetadata != null &&
             (storageMetadata['s3Key'] != null &&
                 storageMetadata['s3Key'].toString().trim().isNotEmpty);
         _attachments.add(
@@ -303,8 +350,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
             uploadState: hasS3Key
                 ? VideoUploadState.ready
                 : (secureUrl != null && secureUrl.isNotEmpty
-                    ? VideoUploadState.uploaded
-                    : VideoUploadState.selected),
+                      ? VideoUploadState.uploaded
+                      : VideoUploadState.selected),
           ),
         );
       }
@@ -335,8 +382,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       } else if (itemId != null && itemId.isNotEmpty) {
         key = 'item:$itemId';
       } else if (title != null && title.isNotEmpty) {
-        final size =
-            (item['size'] ?? item['fileSize'] ?? '')?.toString().trim();
+        final size = (item['size'] ?? item['fileSize'] ?? '')
+            ?.toString()
+            .trim();
         key = 'file:$title:$size';
       } else if (secUrl != null && secUrl.isNotEmpty) {
         key = 'url:$secUrl';
@@ -476,11 +524,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       }
     }
 
-    final initialFormat = _lessonField('videoFormat')
-        ?.toString()
-        .toLowerCase()
-        .replaceAll('.', '')
-        .trim();
+    final initialFormat = _lessonField(
+      'videoFormat',
+    )?.toString().toLowerCase().replaceAll('.', '').trim();
     if (initialFormat == 'mp4' || initialFormat == 'webm') {
       _selectedVideoFormat = initialFormat;
     }
@@ -646,12 +692,14 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           } else {
             item.uploadState = VideoUploadState.error;
             final rawError = e.toString().replaceAll('Exception: ', '');
-            if (rawError.contains('401') || rawError.toLowerCase().contains('unauthorized')) {
+            if (rawError.contains('401') ||
+                rawError.toLowerCase().contains('unauthorized')) {
               item.errorMessage = 'Authorization failed. Please sign in again.';
             } else if (rawError.contains('SocketException') ||
                 rawError.toLowerCase().contains('network') ||
                 rawError.toLowerCase().contains('connection')) {
-              item.errorMessage = 'Network connection interrupted. Please check your connection and retry.';
+              item.errorMessage =
+                  'Network connection interrupted. Please check your connection and retry.';
             } else if (rawError.contains('413')) {
               item.errorMessage = 'File size exceeds server upload limit.';
             } else {
@@ -874,8 +922,10 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
 
     _isPickingFile = true;
     try {
-      final expectedExt =
-          _selectedVideoFormat!.toLowerCase().replaceAll('.', '').trim();
+      final expectedExt = _selectedVideoFormat!
+          .toLowerCase()
+          .replaceAll('.', '')
+          .trim();
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: [expectedExt],
@@ -932,8 +982,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           String? blobUrl;
           if (kIsWeb && file.bytes != null && file.bytes!.isNotEmpty) {
             try {
-              final mimeType =
-                  expectedExt == 'webm' ? 'video/webm' : 'video/mp4';
+              final mimeType = expectedExt == 'webm'
+                  ? 'video/webm'
+                  : 'video/mp4';
               final blob = html.Blob([file.bytes], mimeType);
               blobUrl = html.Url.createObjectUrlFromBlob(blob);
             } catch (_) {}
@@ -1166,7 +1217,6 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     }
   }
 
-
   Future<void> _replaceActiveVideo([int? targetIndex]) async {
     if (_isPickingFile) return;
     if (_selectedVideoFormat == null) {
@@ -1185,8 +1235,10 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     }
     _isPickingFile = true;
     try {
-      final expectedExt =
-          _selectedVideoFormat!.toLowerCase().replaceAll('.', '').trim();
+      final expectedExt = _selectedVideoFormat!
+          .toLowerCase()
+          .replaceAll('.', '')
+          .trim();
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: [expectedExt],
@@ -1241,8 +1293,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         String? blobUrl;
         if (kIsWeb && picked.bytes != null && picked.bytes!.isNotEmpty) {
           try {
-            final mimeType =
-                expectedExt == 'webm' ? 'video/webm' : 'video/mp4';
+            final mimeType = expectedExt == 'webm' ? 'video/webm' : 'video/mp4';
             final blob = html.Blob([picked.bytes], mimeType);
             blobUrl = html.Url.createObjectUrlFromBlob(blob);
           } catch (_) {}
@@ -1681,6 +1732,43 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                Builder(
+                  builder: (context) {
+                    final actualFmt = _resolveActualVideoFormat(activeItem);
+                    if (actualFmt.isEmpty) return const SizedBox.shrink();
+                    final isMp4 = actualFmt == 'mp4';
+                    return Container(
+                      key: const ValueKey('video_actual_format_badge'),
+                      margin: const EdgeInsets.only(left: 6, right: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isMp4
+                            ? const Color(0xFF0284C7).withValues(alpha: 0.2)
+                            : const Color(0xFFD97706).withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: isMp4
+                              ? const Color(0xFF38BDF8)
+                              : const Color(0xFFFBBF24),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Text(
+                        actualFmt.toUpperCase(),
+                        style: GoogleFonts.inter(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: isMp4
+                              ? const Color(0xFF38BDF8)
+                              : const Color(0xFFFBBF24),
+                        ),
+                      ),
+                    );
+                  },
+                ),
                 if (_isNewFileSelected) ...[
                   Container(
                     margin: const EdgeInsets.only(right: 6),
@@ -2093,6 +2181,45 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                   ),
                 ),
             ],
+          ),
+          Builder(
+            builder: (context) {
+              final actualFmt = _resolveActualVideoFormat(item);
+              if (actualFmt.isEmpty || _selectedVideoFormat == null) {
+                return const SizedBox.shrink();
+              }
+              final isMatch = actualFmt == _selectedVideoFormat!.toLowerCase();
+              return Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      isMatch
+                          ? Icons.check_circle_outline_rounded
+                          : Icons.info_outline_rounded,
+                      size: 14,
+                      color: isMatch
+                          ? const Color(0xFF4ADE80)
+                          : const Color(0xFFFBBF24),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        isMatch
+                            ? 'Output format: ${actualFmt.toUpperCase()}'
+                            : 'Uploaded: ${actualFmt.toUpperCase()} • Selected Output: ${_selectedVideoFormat!.toUpperCase()} (Transcoding required server-side)',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: isMatch
+                              ? Colors.white70
+                              : const Color(0xFFFDE68A),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
           if (isUploading) ...[
             const SizedBox(height: 10),
@@ -2848,8 +2975,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                       border: Border.all(
                                         color: _selectedVideoFormat == null
                                             ? (isDark
-                                                ? const Color(0xFF475569)
-                                                : const Color(0xFFCBD5E1))
+                                                  ? const Color(0xFF475569)
+                                                  : const Color(0xFFCBD5E1))
                                             : AppColors.primary,
                                         width: 1,
                                       ),
@@ -2911,19 +3038,18 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                     behavior: HitTestBehavior.opaque,
                                     onTap: _selectedVideoFormat == null
                                         ? () {
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                                  const SnackBar(
-                                                    content: Text(
-                                                      'Please select a video format (MP4 or WebM) before choosing a video file.',
-                                                    ),
-                                                    backgroundColor:
-                                                        Colors.redAccent,
-                                                    duration: Duration(
-                                                      seconds: 3,
-                                                    ),
-                                                  ),
-                                                );
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                  'Please select a video format (MP4 or WebM) before choosing a video file.',
+                                                ),
+                                                backgroundColor:
+                                                    Colors.redAccent,
+                                                duration: Duration(seconds: 3),
+                                              ),
+                                            );
                                           }
                                         : null,
                                     child: OutlinedButton.icon(
@@ -2938,8 +3064,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         size: 16,
                                         color: _selectedVideoFormat == null
                                             ? (isDark
-                                                ? Colors.white38
-                                                : Colors.black38)
+                                                  ? Colors.white38
+                                                  : Colors.black38)
                                             : AppColors.primary,
                                       ),
                                       label: Text(
@@ -2949,8 +3075,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                           fontWeight: FontWeight.bold,
                                           color: _selectedVideoFormat == null
                                               ? (isDark
-                                                  ? Colors.white38
-                                                  : Colors.black38)
+                                                    ? Colors.white38
+                                                    : Colors.black38)
                                               : AppColors.primary,
                                         ),
                                       ),
@@ -2958,8 +3084,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         side: BorderSide(
                                           color: _selectedVideoFormat == null
                                               ? (isDark
-                                                  ? const Color(0xFF334155)
-                                                  : const Color(0xFFCBD5E1))
+                                                    ? const Color(0xFF334155)
+                                                    : const Color(0xFFCBD5E1))
                                               : AppColors.primary,
                                         ),
                                         padding: const EdgeInsets.symmetric(
@@ -3685,8 +3811,11 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                     targetModuleId = matchedModule.id;
                                   }
 
-                                  final targetCourseId = widget.courseId ??
-                                      (widget.lesson is Map ? widget.lesson['courseId'] : null) ??
+                                  final targetCourseId =
+                                      widget.courseId ??
+                                      (widget.lesson is Map
+                                          ? widget.lesson['courseId']
+                                          : null) ??
                                       provider?.courseId;
                                   final lessonTitle = _titleController.text
                                       .trim();
@@ -3734,7 +3863,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                               (a.secureUrl != null &&
                                                   a.secureUrl!.isNotEmpty)
                                               ? a.secureUrl!
-                                               : (a.s3Metadata?['s3Key'] ?? a.name),
+                                              : (a.s3Metadata?['s3Key'] ??
+                                                    a.name),
                                           'title': a.name,
                                           'category': 'Recorded Video',
                                           if (a.publicId != null &&
@@ -3767,7 +3897,10 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                               a.videoMetadata!.videoHeight > 0)
                                             'videoHeight':
                                                 a.videoMetadata!.videoHeight,
-                                          if (a.videoMetadata != null &&
+                                          if (_selectedVideoFormat != null &&
+                                              _selectedVideoFormat!.isNotEmpty)
+                                            'videoFormat': _selectedVideoFormat!
+                                          else if (a.videoMetadata != null &&
                                               a
                                                   .videoMetadata!
                                                   .videoFormat
@@ -3839,7 +3972,10 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                       if (vMeta != null &&
                                           vMeta.videoHeight > 0)
                                         'videoHeight': vMeta.videoHeight,
-                                      if (vMeta != null &&
+                                      if (_selectedVideoFormat != null &&
+                                          _selectedVideoFormat!.isNotEmpty)
+                                        'videoFormat': _selectedVideoFormat!
+                                      else if (vMeta != null &&
                                           vMeta.videoFormat.isNotEmpty)
                                         'videoFormat': vMeta.videoFormat,
                                       if (vMeta != null && vMeta.videoBytes > 0)
@@ -3881,7 +4017,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                                     a.secureUrl!.isNotEmpty)
                                                 ? a.secureUrl!
                                                 : (a.s3Metadata?['s3Key'] ??
-                                                    a.name),
+                                                      a.name),
                                             'id': a.id,
                                             'title': a.name,
                                             'name': a.name,
@@ -4132,9 +4268,11 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         videoHeight: primaryVideo
                                             ?.videoMetadata
                                             ?.videoHeight,
-                                        videoFormat: primaryVideo
-                                            ?.videoMetadata
-                                            ?.videoFormat,
+                                        videoFormat:
+                                            _selectedVideoFormat ??
+                                            primaryVideo
+                                                ?.videoMetadata
+                                                ?.videoFormat,
                                         videoBytes:
                                             primaryVideo
                                                 ?.videoMetadata
@@ -4210,9 +4348,11 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         videoHeight: primaryVideo
                                             ?.videoMetadata
                                             ?.videoHeight,
-                                        videoFormat: primaryVideo
-                                            ?.videoMetadata
-                                            ?.videoFormat,
+                                        videoFormat:
+                                            _selectedVideoFormat ??
+                                            primaryVideo
+                                                ?.videoMetadata
+                                                ?.videoFormat,
                                         videoBytes:
                                             primaryVideo
                                                 ?.videoMetadata
@@ -4389,10 +4529,16 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                     String? topS3Key;
                                     String? topStorageProvider;
                                     for (final vp in videoPartsList) {
-                                      final k = (vp['s3Key'] ?? vp['key'])?.toString().trim();
+                                      final k = (vp['s3Key'] ?? vp['key'])
+                                          ?.toString()
+                                          .trim();
                                       if (k != null && k.isNotEmpty) {
                                         topS3Key = k;
-                                        topStorageProvider = vp['storageProvider']?.toString().trim() ?? 's3';
+                                        topStorageProvider =
+                                            vp['storageProvider']
+                                                ?.toString()
+                                                .trim() ??
+                                            's3';
                                         break;
                                       }
                                     }
@@ -4414,7 +4560,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                       if (topS3Key != null) ...{
                                         's3Key': topS3Key,
                                         'videoS3Key': topS3Key,
-                                        'storageProvider': topStorageProvider ?? 's3',
+                                        'storageProvider':
+                                            topStorageProvider ?? 's3',
                                       },
                                       'pdfNotes': pdfNotesList,
                                       'pdfFiles': pdfNotesList,
