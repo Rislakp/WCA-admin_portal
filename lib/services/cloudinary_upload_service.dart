@@ -532,7 +532,7 @@ class CloudinaryUploadService {
 
   /// Uploads a course video file DIRECTLY to Cloudinary using signed parameters returned by backend.
   /// NO video bytes pass through the Node backend.
-  /// Supports chunked upload for large files up to 500 MB, continuous progress callbacks, and cancellation.
+  /// Supports chunked upload for large files, continuous progress callbacks, and cancellation.
   static Future<CloudinaryVideoMetadata> uploadVideoDirectSigned({
     required PlatformFile file,
     String folder = 'homeopathy-media/videos',
@@ -543,11 +543,7 @@ class CloudinaryUploadService {
     final fileName = file.name;
     final ext = (fileName.contains('.') ? fileName.split('.').last : 'mp4').toLowerCase();
 
-    // 1. File size validation: Reject files larger than 500 MB before uploading
-    if (totalBytes > 500 * 1024 * 1024) {
-      throw Exception('Video is too large. Maximum allowed size is 500 MB.');
-    }
-
+    // 1. Empty file validation
     if (totalBytes <= 0) {
       throw Exception('Selected video file is empty (0 bytes).');
     }
@@ -581,7 +577,7 @@ class CloudinaryUploadService {
     }
 
     // 3. Perform Direct Signed Upload:
-    // Files <= 20 MB use single request; files > 20 MB (up to 500 MB) use Cloudinary chunked upload.
+    // Files <= 20 MB use single request; files > 20 MB use Cloudinary chunked upload.
     const int normalUploadThreshold = 20 * 1024 * 1024; // 20 MB
     const int chunkSize = 10 * 1024 * 1024; // 10 MB per chunk (well above Cloudinary's 5MB minimum)
     final startTime = DateTime.now();

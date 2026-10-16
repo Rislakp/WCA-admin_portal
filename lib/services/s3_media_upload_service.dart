@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show File, FileMode, RandomAccessFile;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:homeopathy/core/constants/api_constants.dart';
 import 'package:homeopathy/services/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -99,30 +101,64 @@ class S3MediaUploadService {
     } catch (error) { throw Exception('S3 object upload or completion failed: $error'); }
   }
 
-  Future<Map<String, dynamic>> uploadVideo({required PlatformFile file, CancelToken? cancelToken, void Function(double)? onProgress}) async {
+  Future<Map<String, dynamic>> uploadVideo({
+    required PlatformFile file,
+    CancelToken? cancelToken,
+    void Function(double)? onProgress,
+  }) async {
     if (file.size <= 0) throw Exception('The selected video is empty.');
     final name = file.name;
-    final extension = name.split('.').last.toLowerCase();
-    final contentType = extension == 'mp4' ? 'video/mp4' : extension == 'mov' ? 'video/quicktime' : extension == 'avi' ? 'video/x-msvideo' : extension == 'webm' ? 'video/webm' : 'video/$extension';
+    final extension = name.contains('.') ? name.split('.').last.toLowerCase() : '';
+    final contentType = extension == 'mp4'
+        ? 'video/mp4'
+        : extension == 'mov'
+            ? 'video/quicktime'
+            : extension == 'avi'
+                ? 'video/x-msvideo'
+                : extension == 'webm'
+                    ? 'video/webm'
+                    : extension.isNotEmpty
+                        ? 'video/$extension'
+                        : 'video/mp4';
     final headers = await _headers();
-    String? uploadId; String? key;
+    String? uploadId;
+    String? key;
+    final reader = _S3PartReader(file);
     try {
-      final init = _map((await _dio.post(ApiConstants.s3MultipartInitiate, data: {'fileName': name, 'contentType': contentType, 'fileSize': file.size}, options: Options(headers: headers), cancelToken: cancelToken)).data);
+      final init = _map((await _dio.post(
+        ApiConstants.s3MultipartInitiate,
+        data: {'fileName': name, 'contentType': contentType, 'fileSize': file.size},
+        options: Options(headers: headers),
+        cancelToken: cancelToken,
+      )).data);
       uploadId = _first(init, ['uploadId', 'upload_id', 'multipartUploadId']);
       key = _first(init, ['s3Key', 'key', 'objectKey']);
-      if (uploadId.isEmpty || key.isEmpty) throw Exception('The multipart API did not return an upload ID and S3 key.');
+      if (uploadId.isEmpty || key.isEmpty) {
+        throw Exception('The multipart API did not return an upload ID and S3 key.');
+      }
       final parts = <Map<String, dynamic>>[];
       final totalParts = (file.size / _partSize).ceil();
-      final reader = _S3PartReader(file);
       var sentTotal = 0;
       for (var partNo = 1; partNo <= totalParts; partNo++) {
-        if (cancelToken?.isCancelled == true) throw DioException.requestCancelled(requestOptions: RequestOptions(path: ''), reason: 'Upload cancelled');
+        if (cancelToken?.isCancelled == true) {
+          throw DioException.requestCancelled(
+            requestOptions: RequestOptions(path: ''),
+            reason: 'Upload cancelled by user',
+          );
+        }
         final start = (partNo - 1) * _partSize;
         final end = (start + _partSize < file.size) ? start + _partSize : file.size;
         final bytes = await reader.read(end - start);
-        final grant = _map((await _dio.post(ApiConstants.s3MultipartPartUrl, data: {'uploadId': uploadId, 'key': key, 'partNumber': partNo}, options: Options(headers: headers), cancelToken: cancelToken)).data);
+        final grant = _map((await _dio.post(
+          ApiConstants.s3MultipartPartUrl,
+          data: {'uploadId': uploadId, 'key': key, 'partNumber': partNo},
+          options: Options(headers: headers),
+          cancelToken: cancelToken,
+        )).data);
         final partUrl = _first(grant, ['uploadUrl', 'presignedUrl', 'presigned_url', 'url']);
-        if (partUrl.isEmpty) throw Exception('No presigned URL was returned for video part $partNo.');
+        if (partUrl.isEmpty) {
+          throw Exception('No presigned URL was returned for video part $partNo.');
+        }
         Response? response;
         for (var attempt = 1; attempt <= 3; attempt++) {
           try {
@@ -146,18 +182,33 @@ class S3MediaUploadService {
           }
         }
         final etag = response?.headers.value('etag') ?? response?.headers.value('ETag');
-        if (etag == null || etag.isEmpty) throw Exception('S3 did not return an ETag for video part $partNo.');
+        if (etag == null || etag.isEmpty) {
+          throw Exception('S3 did not return an ETag for video part $partNo.');
+        }
         sentTotal += bytes.length;
         parts.add({'partNumber': partNo, 'etag': etag});
         onProgress?.call(sentTotal / file.size);
       }
-      final done = _map((await _dio.post(ApiConstants.s3MultipartComplete, data: {'uploadId': uploadId, 'key': key, 'parts': parts}, options: Options(headers: headers), cancelToken: cancelToken)).data);
+      final done = _map((await _dio.post(
+        ApiConstants.s3MultipartComplete,
+        data: {'uploadId': uploadId, 'key': key, 'parts': parts},
+        options: Options(headers: headers),
+        cancelToken: cancelToken,
+      )).data);
       return _mediaResult(done, key, name, 'video', contentType, file.size);
     } catch (_) {
       if (uploadId != null && key != null) {
-        try { await _dio.post(ApiConstants.s3MultipartAbort, data: {'uploadId': uploadId, 'key': key}, options: Options(headers: headers)); } catch (_) {}
+        try {
+          await _dio.post(
+            ApiConstants.s3MultipartAbort,
+            data: {'uploadId': uploadId, 'key': key},
+            options: Options(headers: headers),
+          );
+        } catch (_) {}
       }
       rethrow;
+    } finally {
+      reader.close();
     }
   }
 
@@ -171,21 +222,29 @@ class S3MediaUploadService {
   Future<({Stream<List<int>> stream, int length})> _objectStream(PlatformFile file) async {
     if (file.readStream != null) return (stream: file.readStream!, length: file.size);
     if (file.bytes != null) return (stream: Stream<List<int>>.value(file.bytes!), length: file.bytes!.length);
+    if (!kIsWeb && file.path != null && file.path!.isNotEmpty) {
+      final ioFile = File(file.path!);
+      return (stream: ioFile.openRead(), length: await ioFile.length());
+    }
     throw Exception('The selected file has no readable path, byte stream, or in-memory data. Reselect the file and try again.');
   }
 }
 
-/// Reads one bounded part at a time from the picker stream. This keeps native
-/// video uploads from buffering the entire file in Dart memory.
+/// Reads one bounded part at a time from the picker stream or disk. This keeps
+/// large video uploads from buffering the entire file in Dart memory.
 class _S3PartReader {
   _S3PartReader(PlatformFile file)
       : _bytes = file.bytes,
         _iterator = file.bytes == null && file.readStream != null
             ? StreamIterator<List<int>>(file.readStream!)
+            : null,
+        _raf = (file.bytes == null && file.readStream == null && !kIsWeb && file.path != null && file.path!.isNotEmpty)
+            ? File(file.path!).openSync(mode: FileMode.read)
             : null;
 
   final Uint8List? _bytes;
   final StreamIterator<List<int>>? _iterator;
+  final RandomAccessFile? _raf;
   final BytesBuilder _pending = BytesBuilder(copy: false);
   int _byteOffset = 0;
 
@@ -195,6 +254,11 @@ class _S3PartReader {
       if (end > _bytes.length) throw Exception('Unexpected end of selected file.');
       final chunk = Uint8List.fromList(_bytes.sublist(_byteOffset, end));
       _byteOffset = end;
+      return chunk;
+    }
+    if (_raf != null) {
+      final chunk = await _raf.read(count);
+      if (chunk.isEmpty && count > 0) throw Exception('Unexpected end of selected file on disk.');
       return chunk;
     }
     final iterator = _iterator;
@@ -207,5 +271,11 @@ class _S3PartReader {
     final chunk = Uint8List.fromList(buffered.sublist(0, count));
     if (buffered.length > count) _pending.add(buffered.sublist(count));
     return chunk;
+  }
+
+  void close() {
+    try {
+      _raf?.closeSync();
+    } catch (_) {}
   }
 }

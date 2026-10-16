@@ -128,7 +128,7 @@ class CourseApiService {
 
     // HTTP Status Code shortcuts
     if (status == 413) {
-      return 'File size exceeds server upload limit (max 200MB). Please select a smaller file.';
+      return 'File size exceeds server upload limit. Please use direct storage upload or select a smaller file.';
     }
     if (status == 401) {
       return 'Session expired or unauthorized (401). Please log in again.';

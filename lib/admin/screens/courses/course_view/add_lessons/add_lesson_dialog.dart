@@ -565,21 +565,31 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         '[AddLessonDialog] Starting direct signed video upload for ${file.name} (${file.size} bytes)',
       );
 
+      final startTime = DateTime.now();
       final metadata = await S3MediaUploadService.instance.uploadVideo(
         file: file,
         cancelToken: s3Cancel,
         onProgress: (progress) {
           if (mounted) {
+            final elapsed =
+                DateTime.now().difference(startTime).inMilliseconds / 1000.0;
+            final uploaded = (file.size * progress).round();
             setState(() {
               item.uploadPercent = progress * 100;
-              item.bytesUploaded = (file.size * progress).round();
+              item.bytesUploaded = uploaded;
+              if (elapsed > 0 && uploaded > 0) {
+                final speed = uploaded / elapsed;
+                item.uploadSpeedBytesPerSec = speed;
+                final remaining = file.size - uploaded;
+                item.etaSeconds = speed > 0 ? (remaining / speed) : 0.0;
+              }
             });
           }
         },
       );
 
       if (mounted) {
-        // State 1: Uploaded (Cloudinary received all bytes)
+        // State 1: Uploaded (Storage received all bytes)
         setState(() {
           item.uploadPercent = 100.0;
           item.uploadState = VideoUploadState.uploaded;
@@ -587,7 +597,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
 
         // State 2: Processing
         await Future.delayed(const Duration(milliseconds: 500));
-        if (mounted && !cancelToken.isCancelled) {
+        if (mounted && !cancelToken.isCancelled && !s3Cancel.isCancelled) {
           setState(() {
             item.uploadState = VideoUploadState.processing;
           });
@@ -595,7 +605,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         }
 
         // State 3: Ready
-        if (mounted && !cancelToken.isCancelled) {
+        if (mounted && !cancelToken.isCancelled && !s3Cancel.isCancelled) {
           setState(() {
             item.s3Metadata = metadata;
             item.secureUrl = (metadata['secureUrl'] ?? metadata['url'])
@@ -630,12 +640,23 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       if (mounted) {
         setState(() {
           item.isUploading = false;
-          if (cancelToken.isCancelled) {
+          if (cancelToken.isCancelled || s3Cancel.isCancelled) {
             item.uploadState = VideoUploadState.cancelled;
             item.errorMessage = 'Upload cancelled by user.';
           } else {
             item.uploadState = VideoUploadState.error;
-            item.errorMessage = e.toString().replaceAll('Exception: ', '');
+            final rawError = e.toString().replaceAll('Exception: ', '');
+            if (rawError.contains('401') || rawError.toLowerCase().contains('unauthorized')) {
+              item.errorMessage = 'Authorization failed. Please sign in again.';
+            } else if (rawError.contains('SocketException') ||
+                rawError.toLowerCase().contains('network') ||
+                rawError.toLowerCase().contains('connection')) {
+              item.errorMessage = 'Network connection interrupted. Please check your connection and retry.';
+            } else if (rawError.contains('413')) {
+              item.errorMessage = 'File size exceeds server upload limit.';
+            } else {
+              item.errorMessage = rawError;
+            }
           }
           _isUploading =
               _attachments.any((a) => a.isUploading) ||
@@ -665,10 +686,17 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
   }
 
   void _retryVideoUpload(LessonAttachmentItem item) {
+    if (item.isUploading || item.isUploaded) return;
     if (item.originalFile != null) {
+      if (item.s3CancelToken != null && !item.s3CancelToken!.isCancelled) {
+        item.s3CancelToken!.cancel('Retrying upload');
+      }
       setState(() {
         item.errorMessage = null;
         item.uploadPercent = 0.0;
+        item.bytesUploaded = 0;
+        item.uploadSpeedBytesPerSec = 0.0;
+        item.etaSeconds = 0.0;
         item.uploadState = VideoUploadState.uploading;
       });
       _uploadVideoDirectSignedAsync(item, item.originalFile!);
@@ -879,15 +907,15 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
             continue;
           }
 
-          if (file.size > 500 * 1024 * 1024) {
+          if (file.size <= 0) {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
+                SnackBar(
                   content: Text(
-                    'Video is too large. Maximum allowed size is 500 MB.',
+                    'Selected video "${file.name}" is empty (0 bytes).',
                   ),
                   backgroundColor: Colors.redAccent,
-                  duration: Duration(seconds: 4),
+                  duration: const Duration(seconds: 4),
                 ),
               );
             }
@@ -1163,7 +1191,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         type: FileType.custom,
         allowedExtensions: [expectedExt],
         allowMultiple: false,
-        withData: true,
+        withData: false,
+        withReadStream: true,
       );
       if (result != null && result.files.isNotEmpty) {
         final picked = result.files.first;
@@ -1186,15 +1215,15 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           return;
         }
 
-        if (picked.size > 500 * 1024 * 1024) {
+        if (picked.size <= 0) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
+              SnackBar(
                 content: Text(
-                  'Video is too large. Maximum allowed size is 500 MB.',
+                  'Selected video "${picked.name}" is empty (0 bytes).',
                 ),
                 backgroundColor: Colors.redAccent,
-                duration: Duration(seconds: 4),
+                duration: const Duration(seconds: 4),
               ),
             );
           }
@@ -1229,7 +1258,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           category: 'Video Part $partNumber',
           sizeInBytes: picked.size,
           localPath: filePath,
-          bytes: picked.bytes,
+          bytes: null,
           originalFile: picked,
           localBlobUrl: blobUrl,
           uploadState: VideoUploadState.selected,
@@ -1270,7 +1299,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                "Replaced with '${picked.name}' - uploading to Cloudinary...",
+                "Replaced with '${picked.name}' - uploading video...",
               ),
               backgroundColor: AppColors.primary,
               behavior: SnackBarBehavior.floating,

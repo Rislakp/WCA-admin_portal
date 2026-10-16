@@ -153,9 +153,19 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           ScaffoldMessenger.of(context).hideCurrentSnackBar();
         }
       }
-      debugPrint("Uploaded ${file.name}.");
     } catch (e) {
       debugPrint("Error uploading ${file.name}: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              "Failed to upload '${file.name}': ${e.toString().replaceAll('Exception: ', '')}",
+            ),
+            backgroundColor: Colors.redAccent,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
     } finally {
       if (mounted) {
         setState(() {
