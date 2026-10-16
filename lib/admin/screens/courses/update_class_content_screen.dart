@@ -185,6 +185,8 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
 
   String? _existingVideoPath;
   String? _existingNotesPath;
+  String? _selectedVideoFormat;
+  bool _isPickingVideo = false;
 
   bool _isSaving = false;
 
@@ -302,7 +304,8 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
       } else if (mediaUrl.endsWith('.mp4') ||
           mediaUrl.endsWith('.mov') ||
           mediaUrl.endsWith('.avi') ||
-          mediaUrl.endsWith('.mkv')) {
+          mediaUrl.endsWith('.mkv') ||
+          mediaUrl.endsWith('.webm')) {
         _existingVideoPath = mediaUrl;
       } else if (mediaUrl.startsWith('http') && initialMeeting.isEmpty) {
         _meetingUrlController.text = mediaUrl;
@@ -326,6 +329,57 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           'In this session, we will cover the core fundamental principles of Organon of Medicine, including aphorisms 1-28, case taking protocols, and potency selection.',
     );
 
+    // Detect videoFormat from widget.lesson or existing video parts
+    if (widget.lesson != null) {
+      if (widget.lesson is Map) {
+        final map = widget.lesson as Map<String, dynamic>;
+        final initialFormat = (map['videoFormat'] ?? map['format'])
+            ?.toString()
+            .toLowerCase()
+            .replaceAll('.', '')
+            .trim();
+        if (initialFormat == 'mp4' || initialFormat == 'webm') {
+          _selectedVideoFormat = initialFormat;
+        }
+      } else {
+        try {
+          final dynamic vf = (widget.lesson as dynamic).videoFormat;
+          if (vf != null) {
+            final f = vf.toString().toLowerCase().replaceAll('.', '').trim();
+            if (f == 'mp4' || f == 'webm') {
+              _selectedVideoFormat = f;
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
+    if (_selectedVideoFormat == null) {
+      for (final vp in _existingVideoParts) {
+        final title = (vp['title'] ?? vp['fileName'] ?? vp['name'] ?? '')
+            .toString()
+            .toLowerCase();
+        final url = (vp['secure_url'] ?? vp['secureUrl'] ?? vp['url'] ?? '')
+            .toString()
+            .toLowerCase();
+        if (title.endsWith('.webm') || url.endsWith('.webm') || url.contains('.webm?')) {
+          _selectedVideoFormat = 'webm';
+          break;
+        } else if (title.endsWith('.mp4') || url.endsWith('.mp4') || url.contains('.mp4?')) {
+          _selectedVideoFormat = 'mp4';
+          break;
+        }
+      }
+    }
+
+    if (_selectedVideoFormat == null && _existingVideoPath != null) {
+      final p = _existingVideoPath!.toLowerCase();
+      if (p.endsWith('.webm') || p.contains('.webm?')) {
+        _selectedVideoFormat = 'webm';
+      } else if (p.endsWith('.mp4') || p.contains('.mp4?')) {
+        _selectedVideoFormat = 'mp4';
+      }
+    }
   }
 
   @override
@@ -402,31 +456,96 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
   }
 
   Future<void> _pickVideoFiles() async {
+    if (_isPickingVideo) return;
+    if (_selectedVideoFormat == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Please select a video format (MP4 or WebM) before adding a video file.',
+            ),
+            backgroundColor: Colors.redAccent,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+      return;
+    }
+
+    _isPickingVideo = true;
     try {
+      final expectedExt = _selectedVideoFormat!
+          .toLowerCase()
+          .replaceAll('.', '')
+          .trim();
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['mp4', 'avi', 'mov', 'mkv', 'flv', 'wmv'],
+        allowedExtensions: [expectedExt],
         allowMultiple: true,
         withData: false,
         withReadStream: true,
       );
 
       if (result != null && result.files.isNotEmpty) {
-        setState(() {
-          final existingNames = _videoFiles
-              .map((f) => f.name.toLowerCase())
-              .toSet();
-          for (var file in result.files) {
-            if (!existingNames.contains(file.name.toLowerCase())) {
-              _videoFiles.add(file);
-              _uploadPickedFile(file, 'homeopathy/lessons/videos', 'video');
-            }
+        final existingNames = _videoFiles
+            .map((f) => f.name.toLowerCase())
+            .toSet();
+        int addedCount = 0;
+
+        for (var file in result.files) {
+          String fileExt = (file.extension ?? '').trim().toLowerCase();
+          if (fileExt.isEmpty && file.name.contains('.')) {
+            fileExt = file.name.split('.').last.trim().toLowerCase();
           }
-        });
-        _showSuccessSnackBar("Added ${result.files.length} video file(s).");
+
+          if (fileExt != expectedExt) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Invalid file format: "${file.name}". Selected format is ${_selectedVideoFormat!.toUpperCase()} (.$expectedExt). Please choose a .$expectedExt file.',
+                  ),
+                  backgroundColor: Colors.redAccent,
+                  duration: const Duration(seconds: 4),
+                ),
+              );
+            }
+            continue;
+          }
+
+          if (file.size <= 0) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Selected video "${file.name}" is empty (0 bytes).',
+                  ),
+                  backgroundColor: Colors.redAccent,
+                  duration: const Duration(seconds: 4),
+                ),
+              );
+            }
+            continue;
+          }
+
+          if (!existingNames.contains(file.name.toLowerCase())) {
+            existingNames.add(file.name.toLowerCase());
+            setState(() {
+              _videoFiles.add(file);
+            });
+            _uploadPickedFile(file, 'homeopathy/lessons/videos', 'video');
+            addedCount++;
+          }
+        }
+
+        if (addedCount > 0 && mounted) {
+          _showSuccessSnackBar("Added $addedCount video file(s).");
+        }
       }
     } catch (e) {
       debugPrint("Error picking video files: $e");
+    } finally {
+      _isPickingVideo = false;
     }
   }
 
@@ -562,10 +681,16 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
             if (vp['s3Key'] != null) 's3Key': vp['s3Key'],
             if (vp['fileName'] != null) 'fileName': vp['fileName'],
             if (vp['contentType'] != null) 'contentType': vp['contentType'],
+            if (vp['videoFormat'] != null) 'videoFormat': vp['videoFormat'],
           };
         }),
         ..._videoFiles.map((f) {
           final asset = _uploadedAssets[f.name];
+          String? partFormat = _selectedVideoFormat;
+          final ext = (f.extension ?? '').toLowerCase();
+          if (ext == 'mp4' || ext == 'webm') {
+            partFormat = ext;
+          }
           return <String, dynamic>{
             'url': asset?['secureUrl'] ?? f.name,
             'title': f.name,
@@ -573,6 +698,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
             if (asset?['s3Key'] != null) 's3Key': asset!['s3Key'],
             if (asset != null) ...asset,
             'resource_type': asset?['resourceType'] ?? 'video',
+            if (partFormat != null) 'videoFormat': partFormat,
           };
         }),
       ];
@@ -719,6 +845,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
         "hasPdfNotes": hasPdfNotes,
         "hasAssignment": hasAssignment,
         "videoParts": videoParts,
+        if (_selectedVideoFormat != null) "videoFormat": _selectedVideoFormat,
         "pdfNotes": pdfNotesList,
         "pdfFiles": pdfNotesList,
         "assignmentFiles": assignmentList,
@@ -773,6 +900,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
             visibility: body['visibility'],
             mediaUrlOrPath: body['mediaUrlOrPath'],
             videoParts: videoParts,
+            videoFormat: _selectedVideoFormat,
             meetingUrl: meetingUrl,
             hasVideo: hasVideo,
             hasPdfNotes: hasPdfNotes,
@@ -1485,52 +1613,191 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.play_circle_fill_rounded,
-                    size: 20,
-                    color: AppColors.primary,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isCompact = constraints.maxWidth < 540;
+              final dropdownWidget = Container(
+                height: 32,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: _selectedVideoFormat == null
+                        ? const Color(0xFFCBD5E1)
+                        : AppColors.primary,
+                    width: 1,
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Recorded Video Files (Optional)',
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    key: const ValueKey('video_format_dropdown'),
+                    value: _selectedVideoFormat,
+                    hint: Text(
+                      'Select Format',
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: _NeutralColors.slate500,
+                      ),
+                    ),
+                    icon: const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                    dropdownColor: Colors.white,
                     style: GoogleFonts.inter(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                       color: _NeutralColors.charcoal,
                     ),
+                    isDense: true,
+                    items: const [
+                      DropdownMenuItem<String>(
+                        key: ValueKey('video_format_option_mp4'),
+                        value: 'mp4',
+                        child: Text('MP4 (.mp4)'),
+                      ),
+                      DropdownMenuItem<String>(
+                        key: ValueKey('video_format_option_webm'),
+                        value: 'webm',
+                        child: Text('WebM (.webm)'),
+                      ),
+                    ],
+                    onChanged: (val) {
+                      setState(() {
+                        _selectedVideoFormat = val;
+                      });
+                    },
+                  ),
+                ),
+              );
+
+              final addVideoButton = GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _selectedVideoFormat == null
+                    ? () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Please select a video format (MP4 or WebM) before adding a video file.',
+                            ),
+                            backgroundColor: Colors.redAccent,
+                            duration: Duration(seconds: 3),
+                          ),
+                        );
+                      }
+                    : null,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('add_video_button'),
+                  onPressed:
+                      _selectedVideoFormat == null ? null : _pickVideoFiles,
+                  icon: Icon(
+                    Icons.video_call_rounded,
+                    size: 16,
+                    color: _selectedVideoFormat == null
+                        ? Colors.black38
+                        : AppColors.primary,
+                  ),
+                  label: Text(
+                    'Add Video File',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: _selectedVideoFormat == null
+                          ? Colors.black38
+                          : AppColors.primary,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    side: BorderSide(
+                      color: _selectedVideoFormat == null
+                          ? const Color(0xFFCBD5E1)
+                          : AppColors.primary,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    minimumSize: const Size(0, 32),
+                  ),
+                ),
+              );
+
+              if (isCompact) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.play_circle_fill_rounded,
+                          size: 20,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Recorded Video Files (Optional)',
+                            style: GoogleFonts.inter(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                              color: _NeutralColors.charcoal,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        dropdownWidget,
+                        addVideoButton,
+                      ],
+                    ),
+                  ],
+                );
+              }
+
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.play_circle_fill_rounded,
+                        size: 20,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Recorded Video Files (Optional)',
+                        style: GoogleFonts.inter(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.bold,
+                          color: _NeutralColors.charcoal,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      dropdownWidget,
+                      const SizedBox(width: 8),
+                      addVideoButton,
+                    ],
                   ),
                 ],
-              ),
-              OutlinedButton.icon(
-                onPressed: _pickVideoFiles,
-                icon: const Icon(
-                  Icons.video_call_rounded,
-                  size: 16,
-                  color: AppColors.primary,
-                ),
-                label: Text(
-                  'Add Video File',
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primary,
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  side: const BorderSide(color: AppColors.primary),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                ),
-              ),
-            ],
+              );
+            },
           ),
           const SizedBox(height: 12),
           // Existing server-side video parts (prefilled)
