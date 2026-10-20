@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -33,6 +34,7 @@ class LiveRecordInlinePlayer extends StatefulWidget {
 class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
   VideoPlayerController? _controller;
   WebMediaEventTracker? _webTracker;
+  Timer? _initTimeoutTimer;
 
   bool _isInitialized = false;
   bool _hasError = false;
@@ -40,6 +42,8 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
   bool _isPlaying = false;
   bool _isMuted = false;
   bool _isSeeking = false;
+  bool _isBuffering = false;
+  bool _isCompleted = false;
 
   // Duration & Position state
   Duration? _duration;
@@ -48,6 +52,7 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
   // Drag-to-seek state
   bool _isDragging = false;
   double _dragPositionMs = 0.0;
+  bool _wasPlayingBeforeDrag = false;
 
   @override
   void initState() {
@@ -69,6 +74,8 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
       _hasError = false;
       _errorMessage = '';
       _isDragging = false;
+      _isCompleted = false;
+      _isBuffering = false;
       _position = Duration.zero;
       if (widget.initialDurationSeconds != null &&
           widget.initialDurationSeconds! > 0) {
@@ -81,10 +88,15 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
   }
 
   void _disposeCurrentPlayback() {
+    _initTimeoutTimer?.cancel();
+    _initTimeoutTimer = null;
     _webTracker?.dispose();
     _webTracker = null;
-    _controller?.dispose();
-    _controller = null;
+    if (_controller != null) {
+      _controller!.removeListener(_handleControllerListener);
+      _controller!.dispose();
+      _controller = null;
+    }
   }
 
   String? _s3KeyForPlayback() {
@@ -118,6 +130,19 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
       return;
     }
 
+    // Start a timeout to prevent the loading indicator from being stuck forever.
+    // If initialization doesn't complete within 15 seconds, show an error with Retry.
+    _initTimeoutTimer?.cancel();
+    _initTimeoutTimer = Timer(const Duration(seconds: 15), () {
+      if (mounted && !_isInitialized && !_hasError) {
+        setState(() {
+          _hasError = true;
+          _errorMessage =
+              'Video loading timed out. The server may be slow or the format may not be supported.';
+        });
+      }
+    });
+
     try {
       final uri = Uri.parse(resolved);
 
@@ -144,14 +169,29 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
             _isSeeking = seeking;
           });
         },
+        onBufferingChanged: (buffering) {
+          if (!mounted) return;
+          setState(() {
+            _isBuffering = buffering;
+          });
+        },
         onCanPlay: () {
           if (!mounted) return;
+          _initTimeoutTimer?.cancel();
           setState(() {
             _isInitialized = true;
           });
         },
+        onEnded: () {
+          if (!mounted) return;
+          setState(() {
+            _isCompleted = true;
+            _isPlaying = false;
+          });
+        },
         onMediaError: (err) {
           if (!mounted) return;
+          _initTimeoutTimer?.cancel();
           setState(() {
             _hasError = true;
             _errorMessage = err;
@@ -168,6 +208,7 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
       _controller!.addListener(_handleControllerListener);
 
       if (mounted) {
+        _initTimeoutTimer?.cancel();
         final ctrlDur = _controller!.value.duration;
         setState(() {
           _isInitialized = true;
@@ -178,6 +219,7 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
       }
     } catch (e) {
       debugPrint('[LiveRecordInlinePlayer] Init error: $e');
+      _initTimeoutTimer?.cancel();
       if (mounted) {
         setState(() {
           _hasError = true;
@@ -200,6 +242,7 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
     }
 
     final isPlaying = value.isPlaying;
+    final isBuffering = value.isBuffering;
     final pos = value.position;
     final dur = value.duration;
 
@@ -207,6 +250,15 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
 
     if (isPlaying != _isPlaying) {
       _isPlaying = isPlaying;
+      needsUpdate = true;
+      // Clear completion state when playback resumes
+      if (isPlaying && _isCompleted) {
+        _isCompleted = false;
+      }
+    }
+
+    if (isBuffering != _isBuffering) {
+      _isBuffering = isBuffering;
       needsUpdate = true;
     }
 
@@ -219,6 +271,15 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
     // Update duration if finite and valid
     if (MediaDurationFormatter.isValidDuration(dur) && dur != _duration) {
       _duration = dur;
+      needsUpdate = true;
+    }
+
+    // Detect natural playback completion
+    if (!isPlaying &&
+        !_isCompleted &&
+        MediaDurationFormatter.isValidDuration(_duration) &&
+        pos >= _duration! - const Duration(milliseconds: 300)) {
+      _isCompleted = true;
       needsUpdate = true;
     }
 
@@ -235,6 +296,18 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
 
   void _togglePlayPause() {
     if (_controller == null || !_isInitialized) return;
+
+    if (_isCompleted) {
+      // Replay: seek to beginning and play
+      _isCompleted = false;
+      _handleSeek(0.0).then((_) {
+        if (mounted && _controller != null) {
+          _controller!.play();
+        }
+      });
+      return;
+    }
+
     if (_controller!.value.isPlaying) {
       _controller!.pause();
     } else {
@@ -247,6 +320,31 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
     final nextMute = !_isMuted;
     _controller!.setVolume(nextMute ? 0.0 : 1.0);
     setState(() => _isMuted = nextMute);
+  }
+
+  void _onSeekStart(double val) {
+    if (_controller == null) return;
+    _wasPlayingBeforeDrag = _controller!.value.isPlaying;
+    if (_wasPlayingBeforeDrag) {
+      _controller!.pause();
+    }
+    setState(() {
+      _isDragging = true;
+      _dragPositionMs = val;
+    });
+  }
+
+  void _onSeekChanged(double val) {
+    setState(() {
+      _dragPositionMs = val;
+    });
+  }
+
+  void _onSeekEnd(double val) async {
+    await _handleSeek(val);
+    if (_wasPlayingBeforeDrag && mounted && _controller != null) {
+      _controller!.play();
+    }
   }
 
   Future<void> _handleSeek(double targetMs) async {
@@ -271,6 +369,10 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
       _position = targetDuration;
       _isDragging = false;
       _isSeeking = true;
+      // Clear completed state if seeking away from end
+      if (_isCompleted && clampedMs < maxDurMs - 300) {
+        _isCompleted = false;
+      }
     });
 
     try {
@@ -283,6 +385,26 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
         setState(() => _isSeeking = false);
       }
     }
+  }
+
+  void _retryInit() {
+    _disposeCurrentPlayback();
+    setState(() {
+      _hasError = false;
+      _errorMessage = '';
+      _isInitialized = false;
+      _isCompleted = false;
+      _isBuffering = false;
+      _isDragging = false;
+      _position = Duration.zero;
+      if (widget.initialDurationSeconds != null &&
+          widget.initialDurationSeconds! > 0) {
+        _duration = Duration(seconds: widget.initialDurationSeconds!);
+      } else {
+        _duration = null;
+      }
+    });
+    _initController();
   }
 
   String _resolvedBadgeDuration() {
@@ -303,94 +425,131 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (_hasError) {
-      return Container(
-        height: 180,
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
-        ),
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(
-              Icons.videocam_off_rounded,
-              color: Colors.redAccent,
-              size: 36,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Recorded Video Ready (Preview Unavailable)',
-              style: GoogleFonts.inter(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _errorMessage.isNotEmpty ? _errorMessage : widget.videoUrl,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(fontSize: 11, color: Colors.grey),
-            ),
-            const SizedBox(height: 10),
-            ElevatedButton.icon(
-              onPressed: () {
-                VideoPlayerModal.show(
-                  context,
-                  videoUrl: widget.videoUrl,
-                  s3Key: widget.s3Key ?? _s3KeyForPlayback(),
-                  title: widget.title,
-                );
-              },
-              icon: const Icon(Icons.open_in_new_rounded, size: 16),
-              label: const Text('Open Player Modal'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
+      return _buildErrorState(isDark);
     }
 
     if (!_isInitialized) {
-      return Container(
-        height: 180,
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF0F172A) : const Color(0xFF1E293B),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+      return _buildLoadingState(isDark);
+    }
+
+    return _buildPlayer(isDark);
+  }
+
+  Widget _buildErrorState(bool isDark) {
+    return Container(
+      height: 180,
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(
+            Icons.videocam_off_rounded,
+            color: Colors.redAccent,
+            size: 36,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Recorded Video Ready (Preview Unavailable)',
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _errorMessage.isNotEmpty ? _errorMessage : widget.videoUrl,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(fontSize: 11, color: Colors.grey),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const SizedBox(
-                width: 28,
-                height: 28,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  color: AppColors.primary,
+              ElevatedButton.icon(
+                onPressed: _retryInit,
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: const Text('Retry'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                 ),
               ),
-              const SizedBox(height: 12),
-              Text(
-                'Loading recorded video...',
-                style: GoogleFonts.inter(fontSize: 12, color: Colors.white70),
+              const SizedBox(width: 10),
+              OutlinedButton.icon(
+                onPressed: () {
+                  VideoPlayerModal.show(
+                    context,
+                    videoUrl: widget.videoUrl,
+                    s3Key: widget.s3Key ?? _s3KeyForPlayback(),
+                    title: widget.title,
+                  );
+                },
+                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                label: const Text('Open Player'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor:
+                      isDark ? Colors.white70 : AppColors.primary,
+                  side: BorderSide(
+                    color: isDark
+                        ? Colors.white24
+                        : AppColors.primary.withValues(alpha: 0.4),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                ),
               ),
             ],
           ),
-        ),
-      );
-    }
+        ],
+      ),
+    );
+  }
 
+  Widget _buildLoadingState(bool isDark) {
+    return Container(
+      height: 180,
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : const Color(0xFF1E293B),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Loading recorded video...',
+              style: GoogleFonts.inter(fontSize: 12, color: Colors.white70),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPlayer(bool isDark) {
     final hasValidDuration =
         MediaDurationFormatter.isValidDuration(_duration);
     final maxDurMs =
@@ -441,7 +600,7 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                     behavior: HitTestBehavior.opaque,
                     onTap: _togglePlayPause,
                     child: AnimatedOpacity(
-                      opacity: _isPlaying ? 0.0 : 1.0,
+                      opacity: (_isPlaying && !_isCompleted) ? 0.0 : 1.0,
                       duration: const Duration(milliseconds: 200),
                       child: Container(
                         color: Colors.black38,
@@ -449,11 +608,14 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                           child: Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.9),
+                              color:
+                                  AppColors.primary.withValues(alpha: 0.9),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
-                              Icons.play_arrow_rounded,
+                            child: Icon(
+                              _isCompleted
+                                  ? Icons.replay_rounded
+                                  : Icons.play_arrow_rounded,
                               size: 36,
                               color: Colors.white,
                             ),
@@ -463,6 +625,24 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                     ),
                   ),
                 ),
+
+                // Buffering / Seeking Spinner overlay
+                if ((_isBuffering || _isSeeking) && !_isCompleted)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.4),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const SizedBox(
+                      width: 32,
+                      height: 32,
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                        strokeWidth: 3,
+                      ),
+                    ),
+                  ),
 
                 // Top Badge: Recorded Session Tag
                 Positioned(
@@ -624,40 +804,29 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                     value: currentPosMs,
                     max: maxDurMs,
                     // Disable seeking if duration is unknown or zero
-                    onChanged: hasValidDuration
-                        ? (val) {
-                            setState(() {
-                              _dragPositionMs = val;
-                            });
-                          }
-                        : null,
-                    onChangeStart: hasValidDuration
-                        ? (val) {
-                            setState(() {
-                              _isDragging = true;
-                              _dragPositionMs = val;
-                            });
-                          }
-                        : null,
-                    onChangeEnd: hasValidDuration
-                        ? (val) {
-                            _handleSeek(val);
-                          }
-                        : null,
+                    onChanged: hasValidDuration ? _onSeekChanged : null,
+                    onChangeStart: hasValidDuration ? _onSeekStart : null,
+                    onChangeEnd: hasValidDuration ? _onSeekEnd : null,
                   ),
                 ),
 
                 // Control Buttons Row
                 Row(
                   children: [
+                    // Play / Pause / Replay Button
                     IconButton(
                       icon: Icon(
-                        _isPlaying
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
+                        _isCompleted
+                            ? Icons.replay_rounded
+                            : (_isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded),
                         color: Colors.white,
                         size: 22,
                       ),
+                      tooltip: _isCompleted
+                          ? 'Replay'
+                          : (_isPlaying ? 'Pause' : 'Play'),
                       onPressed: _togglePlayPause,
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),

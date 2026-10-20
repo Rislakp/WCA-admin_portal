@@ -164,6 +164,23 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
             _errorMessage = err;
           });
         },
+        onBufferingChanged: (buffering) {
+          if (!mounted) return;
+          setState(() {
+            _isBuffering = buffering;
+          });
+        },
+        onEnded: () {
+          if (!mounted) return;
+          // Ensure the controller-level isAtEnd calculation is consistent
+          // when the browser fires 'ended' before the controller listener updates.
+          setState(() {
+            _isPlaying = false;
+            if (MediaDurationFormatter.isValidDuration(_duration)) {
+              _position = _duration!;
+            }
+          });
+        },
       )..initialize();
 
       final uri = Uri.parse(_resolvedUrl);
@@ -275,12 +292,18 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
     if (_controller!.value.isPlaying) {
       _controller!.pause();
     } else {
-      // If at or near end of video, restart from beginning
-      if (_duration != null &&
-          _position >= _duration! - const Duration(milliseconds: 300)) {
-        _handleSeek(0.0);
+      // If at or near end of video, restart from beginning then play
+      final isAtEnd = _duration != null &&
+          _position >= _duration! - const Duration(milliseconds: 300);
+      if (isAtEnd) {
+        _handleSeek(0.0).then((_) {
+          if (mounted && _controller != null && !_controller!.value.isPlaying) {
+            _controller!.play();
+          }
+        });
+      } else {
+        _controller!.play();
       }
-      _controller!.play();
     }
   }
 

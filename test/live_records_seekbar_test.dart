@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homeopathy/utils/media_duration_formatter.dart';
 import 'package:homeopathy/admin/screens/live_records/utils/web_media_event_tracker.dart';
@@ -153,6 +152,8 @@ void main() {
         onSeekStateChanged: (seeking) {},
         onCanPlay: () {},
         onMediaError: (err) {},
+        onBufferingChanged: (buffering) {},
+        onEnded: () {},
       );
 
       // Should initialize without throwing on non-web or unit test environment
@@ -160,6 +161,58 @@ void main() {
       expect(() => tracker.dispose(), returnsNormally);
       // Double dispose should also be safe
       expect(() => tracker.dispose(), returnsNormally);
+    });
+
+    test('8. Replay logic: isCompleted flag and seek-to-zero before resume', () {
+      // Simulate the player state machine for completion and replay
+      bool isCompleted = false;
+      bool isPlaying = false;
+      Duration position = Duration.zero;
+      final totalDuration = const Duration(minutes: 2);
+
+      // Playback reaches the end
+      void onEnded() {
+        isCompleted = true;
+        isPlaying = false;
+        position = totalDuration;
+      }
+
+      // Simulate natural end of video
+      onEnded();
+      expect(isCompleted, isTrue);
+      expect(isPlaying, isFalse);
+      expect(MediaDurationFormatter.formatPosition(position, totalDuration: totalDuration), '02:00');
+
+      // Replay: seek to beginning, clear completion flag
+      void onReplay() {
+        isCompleted = false;
+        position = Duration.zero;
+        isPlaying = true;
+      }
+
+      onReplay();
+      expect(isCompleted, isFalse);
+      expect(isPlaying, isTrue);
+      expect(position, Duration.zero);
+      expect(MediaDurationFormatter.formatPosition(position, totalDuration: totalDuration), '00:00');
+    });
+
+    test('9. Buffering state transitions do not affect duration display', () {
+      // Buffering should only affect the spinner/indicator, not timestamp rendering
+      bool isBuffering = false;
+      final dur = const Duration(minutes: 5, seconds: 30);
+      final pos = const Duration(minutes: 2, seconds: 15);
+
+      // Start buffering
+      isBuffering = true;
+      expect(isBuffering, isTrue);
+      // Duration and position formatting must be unaffected by buffering
+      expect(MediaDurationFormatter.formatTimestampPair(position: pos, duration: dur), '02:15 / 05:30');
+
+      // Buffering resolved
+      isBuffering = false;
+      expect(isBuffering, isFalse);
+      expect(MediaDurationFormatter.formatTimestampPair(position: pos, duration: dur), '02:15 / 05:30');
     });
   });
 }

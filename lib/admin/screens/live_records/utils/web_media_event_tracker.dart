@@ -8,6 +8,8 @@ typedef OnPositionUpdate = void Function(Duration position);
 typedef OnSeekStateChanged = void Function(bool isSeeking);
 typedef OnMediaError = void Function(String errorMessage);
 typedef OnCanPlay = void Function();
+typedef OnBufferingChanged = void Function(bool isBuffering);
+typedef OnEnded = void Function();
 
 /// Connects directly to the underlying browser HTML5 VideoElement for
 /// reliable metadata discovery, seeking ranges, and media lifecycle events.
@@ -18,6 +20,8 @@ class WebMediaEventTracker {
   final OnSeekStateChanged? onSeekStateChanged;
   final OnCanPlay? onCanPlay;
   final OnMediaError? onMediaError;
+  final OnBufferingChanged? onBufferingChanged;
+  final OnEnded? onEnded;
 
   html.VideoElement? _attachedElement;
   final List<StreamSubscription> _subscriptions = [];
@@ -32,6 +36,8 @@ class WebMediaEventTracker {
     this.onSeekStateChanged,
     this.onCanPlay,
     this.onMediaError,
+    this.onBufferingChanged,
+    this.onEnded,
   });
 
   /// Starts listening to DOM video element events on Flutter Web.
@@ -160,6 +166,30 @@ class WebMediaEventTracker {
             ? 'Media error code ${err.code}: ${err.message ?? "Playback failed"}'
             : 'Unknown media playback error';
         onMediaError?.call(msg);
+      }),
+    );
+
+    // 8. waiting (buffering started)
+    _subscriptions.add(
+      video.on['waiting'].listen((_) {
+        if (_isDisposed) return;
+        onBufferingChanged?.call(true);
+      }),
+    );
+
+    // 9. playing (buffering ended, playback resumed)
+    _subscriptions.add(
+      video.onPlaying.listen((_) {
+        if (_isDisposed) return;
+        onBufferingChanged?.call(false);
+      }),
+    );
+
+    // 10. ended (playback reached end of media)
+    _subscriptions.add(
+      video.onEnded.listen((_) {
+        if (_isDisposed) return;
+        onEnded?.call();
       }),
     );
 
