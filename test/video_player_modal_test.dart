@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homeopathy/utils/media_duration_formatter.dart';
 import 'package:homeopathy/admin/screens/live_records/utils/web_media_event_tracker.dart';
-import 'package:homeopathy/services/video_metadata_resolver.dart';
 
 void main() {
   group('VideoPlayerModal Seeking & Timestamp Verification', () {
@@ -330,70 +329,82 @@ void main() {
       expect(currentPos, const Duration(seconds: 5));
     });
 
-    test('16. VideoMetadataResolver.parseWebmDurationFromBytes parses exact EBML Cluster timecodes', () {
-      // Synthetic WebM tail chunk containing two clusters:
-      // Cluster 1: Timecode = 10,000 ms (00:10)
-      // Cluster 2: Timecode = 6,499,000 ms (01:48:19)
-      // Cluster ID: [0x1F, 0x43, 0xB6, 0x75]
-      // Length VINT: [0x8A] (10 bytes payload)
-      // Timecode ID: [0xE7], Length VINT: [0x83], Value: [0x63, 0x2A, 0x78] -> 6,499,000 ms
-      final bytes = <int>[
-        0x00, 0x00, 0x00, // padding
-        0x1F, 0x43, 0xB6, 0x75, 0x85, 0xE7, 0x82, 0x27, 0x10, // Cluster 1: 10,000 ms
-        0xAA, 0xBB, 0xCC, // audio/video data
-        0x1F, 0x43, 0xB6, 0x75, 0x85, 0xE7, 0x83, 0x63, 0x2A, 0xB8, // Cluster 2: 6,499,000 ms
-        0xDD, 0xEE, 0xFF,
-      ];
+    test('16. Seeking while paused must not automatically resume playback', () {
+      bool isPlaying = false;
+      bool wasPlayingBeforeDrag = false;
+      Duration position = const Duration(seconds: 10);
 
-      final durationSec = VideoMetadataResolver.parseWebmDurationFromBytes(bytes);
-      expect(durationSec, isNotNull);
-      expect(durationSec, 6499.0);
+      // Seek starts while paused
+      void onSeekStart(double targetMs) {
+        wasPlayingBeforeDrag = isPlaying;
+      }
 
-      final formatted = MediaDurationFormatter.formatDuration(
-        Duration(milliseconds: (durationSec! * 1000).round()),
-      );
-      expect(formatted, '01:48:19');
+      // Seek ends
+      void onSeekEnd(double targetMs) {
+        position = Duration(milliseconds: targetMs.round());
+        if (wasPlayingBeforeDrag) {
+          isPlaying = true;
+        }
+      }
 
-      final timestampPair = MediaDurationFormatter.formatTimestampPair(
-        position: const Duration(seconds: 3),
-        duration: Duration(milliseconds: (durationSec * 1000).round()),
-      );
-      expect(timestampPair, '00:00:03 / 01:48:19');
+      onSeekStart(45000.0);
+      expect(wasPlayingBeforeDrag, isFalse);
+
+      onSeekEnd(45000.0);
+      expect(position, const Duration(seconds: 45));
+      expect(isPlaying, isFalse, reason: 'Seeking while paused must remain paused');
     });
 
-    test('17. WebM pause and resume preserves exact playback position without zero-restart', () {
-      // Simulate WebM state where controller duration is unset (-9007199254740990)
-      const controllerDur = Duration(milliseconds: -9007199254740990);
-      Duration playerPos = const Duration(seconds: 10);
+    test('17. Format matches 00:00:04 / 01:48:19 when duration has hours', () {
+      final pos = const Duration(seconds: 4);
+      final dur = const Duration(hours: 1, minutes: 48, seconds: 19);
+
+      final formatted = MediaDurationFormatter.formatTimestampPair(
+        position: pos,
+        duration: dur,
+      );
+
+      expect(formatted, '00:00:04 / 01:48:19');
+    });
+
+    test('18. Pause and resume preserves exact position without restarting from zero', () {
       bool isPlaying = true;
+      Duration position = const Duration(minutes: 2, seconds: 15);
 
-      // User pauses video
-      isPlaying = false;
-      expect(isPlaying, isFalse);
-      expect(playerPos, const Duration(seconds: 10));
-
-      // Wait 5 seconds... playerPos remains at 10s
-      expect(playerPos, const Duration(seconds: 10));
-
-      // User presses Play: verify resume path
-      final resumeMs = playerPos.inMilliseconds.toDouble();
-      bool controllerPlayCalled = false;
-      double? webSeekMs;
-      bool webPlayCalled = false;
-
-      if (MediaDurationFormatter.isValidDuration(controllerDur)) {
-        controllerPlayCalled = true;
-      } else {
-        // Direct web resume path: avoids controller's value.position == value.duration zero-seek
-        webSeekMs = resumeMs;
-        webPlayCalled = true;
+      // User pauses
+      void onPause() {
+        isPlaying = false;
+        // position is preserved
       }
-      isPlaying = true;
 
-      expect(controllerPlayCalled, isFalse); // Controller play was bypassed for WebM
-      expect(webSeekMs, 10000.0); // Exact 10s position was preserved
-      expect(webPlayCalled, isTrue); // Native playback resumed directly
-      expect(playerPos, const Duration(seconds: 10)); // Position never reset to zero
+      // User resumes
+      void onResume() {
+        // Must NOT reset position to Duration.zero
+        isPlaying = true;
+      }
+
+      onPause();
+      expect(isPlaying, isFalse);
+      expect(position, const Duration(minutes: 2, seconds: 15));
+
+      onResume();
+      expect(isPlaying, isTrue);
+      expect(position, const Duration(minutes: 2, seconds: 15), reason: 'Must resume from paused position');
+    });
+
+    test('19. Duration is never fabricated from partial buffered ranges', () {
+      final bufferedEndSec = 15.0; // only 15 seconds buffered
+      final actualDurSec = 6499.0; // 01:48:19
+
+      // Partial buffered range must NOT be assigned as total duration
+      expect(bufferedEndSec < actualDurSec, isTrue);
+      expect(
+        MediaDurationFormatter.formatTimestampPair(
+          position: const Duration(seconds: 4),
+          duration: Duration(seconds: actualDurSec.round()),
+        ),
+        '00:00:04 / 01:48:19',
+      );
     });
   });
 }

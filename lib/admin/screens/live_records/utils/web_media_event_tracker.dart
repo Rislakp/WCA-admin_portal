@@ -58,17 +58,6 @@ class WebMediaEventTracker {
       final d = Duration(milliseconds: (cachedSec * 1000).round());
       _knownDuration = d;
       onDurationDiscovered?.call(d);
-    } else {
-      // Proactively resolve duration via fast EBML Range request or probe
-      VideoMetadataResolver.instance.resolveDuration(videoUrl).then((sec) {
-        if (!_isDisposed && sec != null && sec > 0) {
-          final d = Duration(milliseconds: (sec * 1000).round());
-          if (_knownDuration != d) {
-            _knownDuration = d;
-            onDurationDiscovered?.call(d);
-          }
-        }
-      });
     }
     _findAndAttachVideoElement();
   }

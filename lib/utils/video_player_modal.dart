@@ -238,7 +238,8 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
             );
           }
         });
-        _playDirect();
+        _controller!.play();
+        _webTracker?.play();
       }
     } catch (e) {
       debugPrint('VideoPlayerModal init error: $e');
@@ -352,28 +353,17 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
       if (isAtEnd) {
         _handleSeek(0.0).then((_) {
           if (mounted && _controller != null) {
-            _playDirect();
+            _controller!.play();
+            _webTracker?.play();
+            setState(() => _isPlaying = true);
           }
         });
       } else {
-        _playDirect();
+        _controller!.play();
+        _webTracker?.play();
+        setState(() => _isPlaying = true);
       }
     }
-  }
-
-  void _playDirect() {
-    final resumeMs = _position.inMilliseconds.toDouble();
-    if (MediaDurationFormatter.isValidDuration(_controller?.value.duration)) {
-      _controller!.play();
-      _webTracker?.play();
-    } else {
-      // WebM: value.duration is unset/negative (-9007199254740990), which causes
-      // controller.play() to evaluate value.position == value.duration as TRUE and seekTo(Duration.zero).
-      // Resume directly via the underlying HTML5 video element at the paused position.
-      _webTracker?.seekToMilliseconds(resumeMs);
-      _webTracker?.play();
-    }
-    setState(() => _isPlaying = true);
   }
 
   void _onSeekStart(double val) {
@@ -399,7 +389,9 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
   void _onSeekEnd(double val) async {
     await _handleSeek(val);
     if (_wasPlayingBeforeDrag && mounted && _controller != null) {
-      _playDirect();
+      _controller!.play();
+      _webTracker?.play();
+      setState(() => _isPlaying = true);
     }
   }
 
