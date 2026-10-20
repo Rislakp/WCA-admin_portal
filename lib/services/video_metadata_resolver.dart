@@ -1,11 +1,13 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:universal_html/html.dart' as html;
 
 /// Browser-safe metadata fallback resolver for uploaded video URLs.
-/// Reads video duration via the HTML Video element's loadedmetadata event without
-/// downloading the entire video file into memory (using preload='metadata' / HTTP 206 range requests).
-/// Handles both standard MP4 container headers and Chromium WebM Infinity duration resolution.
+/// Reads video duration via HTTP Range requests (parsing EBML Cluster timecodes)
+/// and falls back to HTML Video element metadata probes.
+/// Handles standard MP4 container headers and Chromium WebM Infinity duration resolution.
 class VideoMetadataResolver {
   VideoMetadataResolver._();
   static final VideoMetadataResolver instance = VideoMetadataResolver._();
@@ -34,9 +36,91 @@ class VideoMetadataResolver {
     _pendingUrls.clear();
   }
 
-  /// Asynchronously resolves duration in seconds from a video URL on browser platforms.
-  /// Uses preload='metadata' to only fetch container headers.
-  /// Respects timeouts and falls back cleanly without blocking the UI.
+  /// Parses exact WebM duration from byte chunks (Segment Info duration or Cluster timecodes).
+  /// Returns duration in seconds if found, otherwise null.
+  static double? parseWebmDurationFromBytes(List<int> bytes) {
+    double maxTimecodeSec = 0.0;
+    final len = bytes.length;
+
+    // 1. Scan for Segment Info Duration element: [0x44, 0x89]
+    for (int i = 0; i < len - 6; i++) {
+      if (bytes[i] == 0x44 && bytes[i + 1] == 0x89) {
+        final floatLen = bytes[i + 2] & 0x7F;
+        final ptr = i + 3;
+        if (floatLen == 4 && ptr + 4 <= len) {
+          final bdata = ByteData.sublistView(Uint8List.fromList(bytes.sublist(ptr, ptr + 4)));
+          final val = bdata.getFloat32(0, Endian.big);
+          if (val.isFinite && !val.isNaN && val > maxTimecodeSec) {
+            maxTimecodeSec = val / 1000.0;
+          }
+        } else if (floatLen == 8 && ptr + 8 <= len) {
+          final bdata = ByteData.sublistView(Uint8List.fromList(bytes.sublist(ptr, ptr + 8)));
+          final val = bdata.getFloat64(0, Endian.big);
+          if (val.isFinite && !val.isNaN && val > maxTimecodeSec) {
+            maxTimecodeSec = val / 1000.0;
+          }
+        }
+      }
+    }
+
+    if (maxTimecodeSec > 0) return maxTimecodeSec;
+
+    // 2. Scan for Matroska / WebM Cluster IDs: [0x1F, 0x43, 0xB6, 0x75]
+    for (int i = 0; i < len - 8; i++) {
+      if (bytes[i] == 0x1F &&
+          bytes[i + 1] == 0x43 &&
+          bytes[i + 2] == 0xB6 &&
+          bytes[i + 3] == 0x75) {
+        int ptr = i + 4;
+        if (ptr >= len) continue;
+        // Skip Cluster length VINT
+        final vintByte = bytes[ptr];
+        int vintLen = 1;
+        int mask = 0x80;
+        while (mask > 0 && (vintByte & mask) == 0) {
+          vintLen++;
+          mask >>= 1;
+        }
+        ptr += vintLen;
+
+        // Inside Cluster, look for Timecode element 0xE7
+        final scanLimit = (ptr + 64).clamp(0, len - 3);
+        while (ptr < scanLimit) {
+          if (bytes[ptr] == 0xE7) {
+            ptr++;
+            if (ptr >= len) break;
+            final tcLenByte = bytes[ptr];
+            int tcLen = 0;
+            if ((tcLenByte & 0x80) != 0) {
+              tcLen = tcLenByte & 0x7F;
+              ptr++;
+            } else if ((tcLenByte & 0x40) != 0) {
+              tcLen = ((tcLenByte & 0x3F) << 8) | bytes[ptr + 1];
+              ptr += 2;
+            }
+            if (tcLen > 0 && tcLen <= 8 && ptr + tcLen <= len) {
+              int tcVal = 0;
+              for (int k = 0; k < tcLen; k++) {
+                tcVal = (tcVal << 8) | bytes[ptr + k];
+              }
+              final sec = tcVal / 1000.0;
+              if (sec > maxTimecodeSec) {
+                maxTimecodeSec = sec;
+              }
+            }
+            break;
+          }
+          ptr++;
+        }
+      }
+    }
+
+    return maxTimecodeSec > 0 ? maxTimecodeSec : null;
+  }
+
+  /// Asynchronously resolves duration in seconds from a video URL.
+  /// First attempts fast HTTP Range queries to read container headers/tail clusters;
+  /// falls back to offscreen browser VideoElement metadata probing.
   Future<double?> resolveDuration(String url) async {
     final cleanUrl = url.trim();
     if (cleanUrl.isEmpty) return null;
@@ -49,17 +133,58 @@ class VideoMetadataResolver {
       return null;
     }
 
-    // Only browser environments support the HTML VideoElement loadedmetadata probe
-    if (!kIsWeb) {
-      return null;
-    }
-
-    // Must be an HTTP(S) URL that can be requested by the browser
+    // Must be an HTTP(S) URL
     if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
       return null;
     }
 
     _pendingUrls.add(cleanUrl);
+
+    // Step 1: Fast HTTP Range request to read header + tail cluster
+    try {
+      final headResp = await http.get(
+        Uri.parse(cleanUrl),
+        headers: {'Range': 'bytes=0-4096'},
+      ).timeout(const Duration(seconds: 4));
+
+      if (headResp.statusCode == 200 || headResp.statusCode == 206) {
+        final headerDur = parseWebmDurationFromBytes(headResp.bodyBytes);
+        if (headerDur != null && headerDur > 0) {
+          _durationCache[cleanUrl] = headerDur;
+          _pendingUrls.remove(cleanUrl);
+          return headerDur;
+        }
+
+        final cr = headResp.headers['content-range'] ?? '';
+        final slashIdx = cr.lastIndexOf('/');
+        if (slashIdx != -1) {
+          final totalBytes = int.tryParse(cr.substring(slashIdx + 1).trim());
+          if (totalBytes != null && totalBytes > 4096) {
+            final tailStart = math.max(0, totalBytes - 65536);
+            final tailResp = await http.get(
+              Uri.parse(cleanUrl),
+              headers: {'Range': 'bytes=$tailStart-${totalBytes - 1}'},
+            ).timeout(const Duration(seconds: 4));
+
+            if (tailResp.statusCode == 200 || tailResp.statusCode == 206) {
+              final tailDur = parseWebmDurationFromBytes(tailResp.bodyBytes);
+              if (tailDur != null && tailDur > 0) {
+                _durationCache[cleanUrl] = tailDur;
+                _pendingUrls.remove(cleanUrl);
+                return tailDur;
+              }
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    // Step 2: Fall back to HTML VideoElement probe on browser platforms
+    if (!kIsWeb) {
+      _pendingUrls.remove(cleanUrl);
+      return null;
+    }
+
     html.VideoElement? video;
     try {
       video = html.VideoElement()
@@ -131,7 +256,6 @@ class VideoMetadataResolver {
             return;
           }
 
-          // Chromium WebM Infinity duration: seek to trigger duration computation
           if (dur.isInfinite || dur.isNaN) {
             subTimeUpdate ??= v.onTimeUpdate.listen((_) => evaluateVideoState(v));
             subSeeked ??= v.onSeeked.listen((_) => evaluateVideoState(v));
@@ -160,8 +284,7 @@ class VideoMetadataResolver {
         cleanup();
       });
 
-      // 5-second timeout to avoid lingering requests
-      timer = Timer(const Duration(seconds: 5), () {
+      timer = Timer(const Duration(seconds: 6), () {
         if (!completer.isCompleted) completer.complete(null);
         cleanup();
       });
