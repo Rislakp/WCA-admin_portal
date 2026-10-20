@@ -223,8 +223,10 @@ class WebMediaEventTracker {
   void _resolveWebmInfinityDuration(html.VideoElement video) {
     try {
       final initialCurrentTime = video.currentTime;
-      // Seek to very large timestamp to trigger duration calculation in browser
-      video.currentTime = 1e101;
+      // Seek to a very large (but realistic) timestamp to trigger duration calculation.
+      // 1e6 seconds (~277 hours) is sufficient for browsers to compute the real length
+      // without causing overflow or ignored assignments that happen with 1e101.
+      video.currentTime = 1e6;
       StreamSubscription? tempSub;
       tempSub = video.onTimeUpdate.listen((_) {
         tempSub?.cancel();
