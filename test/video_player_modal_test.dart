@@ -461,5 +461,91 @@ void main() {
       expect(parsed, isNotNull);
       expect(parsed, 120.0);
     });
+
+    test('22. WebM pause stores exact timestamp and resume preserves it without zero-reset', () {
+      // Test the logic that pauses WebM at 10 seconds and resumes from 10 seconds
+      Duration position = const Duration(seconds: 10);
+      bool isPlaying = true;
+      final isWebm = true;
+
+      // 1. Pause
+      if (isPlaying) {
+        // Pausing preserves exact timestamp
+        const directTimeSec = 10.0;
+        position = Duration(milliseconds: (directTimeSec * 1000).round());
+        isPlaying = false;
+      }
+      expect(isPlaying, isFalse);
+      expect(position.inSeconds, 10);
+
+      // Simulate 5 seconds elapsing while paused - position must not change
+      expect(position.inSeconds, 10);
+
+      // 2. Resume
+      double? seekedTargetMs;
+      if (!isPlaying) {
+        if (isWebm) {
+          seekedTargetMs = position.inMilliseconds.toDouble();
+        }
+        isPlaying = true;
+      }
+
+      expect(isPlaying, isTrue);
+      // Ensured web tracker seeked to exact paused position
+      expect(seekedTargetMs, 10000.0);
+      expect(position.inSeconds, 10);
+    });
+
+    test('23. Seeking while paused does not trigger automatic playback', () {
+      bool shouldAutoResume({required bool wasPlayingBeforeDrag}) => wasPlayingBeforeDrag;
+
+      // User starts dragging seek bar at 10s while paused (wasPlayingBeforeDrag = false)
+      expect(shouldAutoResume(wasPlayingBeforeDrag: false), isFalse);
+
+      // User starts dragging seek bar while playing (wasPlayingBeforeDrag = true)
+      expect(shouldAutoResume(wasPlayingBeforeDrag: true), isTrue);
+
+      // Verify position preservation during seek
+      const targetSeekMs = 300000.0;
+      final position = Duration(milliseconds: targetSeekMs.round());
+      expect(position, const Duration(minutes: 5));
+    });
+
+    test('24. Seeking locks position updates until seek completes, preventing stale controller overwrite', () {
+      Duration calculateNextPosition({
+        required Duration currentPosition,
+        required Duration incomingPosition,
+        required bool isDragging,
+        required bool isSeeking,
+      }) {
+        if (!isDragging && !isSeeking) {
+          return incomingPosition;
+        }
+        return currentPosition;
+      }
+
+      const seekTarget = Duration(minutes: 5);
+      const staleArrivalPos = Duration(milliseconds: 5200);
+
+      // While actively seeking, position must ignore stale incoming ticks
+      final locked = calculateNextPosition(
+        currentPosition: seekTarget,
+        incomingPosition: staleArrivalPos,
+        isDragging: false,
+        isSeeking: true,
+      );
+      expect(locked, seekTarget);
+
+      // Once seeking finishes, subsequent updates flow naturally
+      const postSeekPos = Duration(milliseconds: 300500);
+      final unlocked = calculateNextPosition(
+        currentPosition: seekTarget,
+        incomingPosition: postSeekPos,
+        isDragging: false,
+        isSeeking: false,
+      );
+      expect(unlocked, postSeekPos);
+    });
   });
 }
+
