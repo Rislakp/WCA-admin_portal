@@ -764,9 +764,14 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
 
   Widget _buildControls(VideoPlayerController controller) {
     final hasValidDur = MediaDurationFormatter.isValidDuration(_duration);
-    final maxDurMs = hasValidDur
-        ? _duration!.inMilliseconds.toDouble()
-        : (_controller?.value.duration.inMilliseconds.toDouble() ?? 1.0);
+    // Use controller's reported duration only if it is positive; otherwise fall back to a minimal non-zero max
+    double maxDurMs;
+    if (hasValidDur) {
+      maxDurMs = _duration!.inMilliseconds.toDouble();
+    } else {
+      final ctrlDurMs = _controller?.value.duration.inMilliseconds.toDouble() ?? 0.0;
+      maxDurMs = ctrlDurMs > 0 ? ctrlDurMs : 1.0; // avoid zero to keep slider functional
+    }
     final double safeMax = maxDurMs > 0 ? maxDurMs : 1.0;
 
     final displayPosMs = _isDragging
