@@ -63,13 +63,17 @@ class VideoMetadataResolver {
     html.VideoElement? video;
     try {
       video = html.VideoElement()
-        ..preload = 'metadata'
+        ..preload = 'auto'
         ..src = cleanUrl;
 
-      video.style.display = 'none';
+      video.setAttribute('data-probe', 'true');
       video.style.position = 'fixed';
-      video.style.width = '0px';
-      video.style.height = '0px';
+      video.style.left = '-9999px';
+      video.style.top = '-9999px';
+      video.style.width = '1px';
+      video.style.height = '1px';
+      video.style.opacity = '0.01';
+      video.style.pointerEvents = 'none';
       video.muted = true;
       try {
         html.document.body?.append(video);
@@ -106,27 +110,12 @@ class VideoMetadataResolver {
         cleanup();
       }
 
-      bool tryExtractSeekable(html.VideoElement v) {
-        try {
-          final dynamic seekable = v.seekable;
-          if (seekable != null && seekable.length > 0) {
-            final endSec = seekable.end(seekable.length - 1);
-            if (endSec.isFinite && !endSec.isNaN && endSec > 0) {
-              completeWithDuration(endSec.toDouble());
-              return true;
-            }
-          }
-        } catch (_) {}
-        return false;
-      }
-
       void evaluateVideoState(html.VideoElement v) {
         final dur = v.duration.toDouble();
         if (dur.isFinite && !dur.isNaN && dur > 0) {
           completeWithDuration(dur);
           return;
         }
-        if (tryExtractSeekable(v)) return;
         final cur = v.currentTime.toDouble();
         if (cur.isFinite && !cur.isNaN && cur > 0 && cur < 1e100) {
           completeWithDuration(cur);

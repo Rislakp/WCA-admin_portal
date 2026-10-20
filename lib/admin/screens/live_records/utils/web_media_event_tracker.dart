@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:universal_html/html.dart' as html;
+import 'package:universal_html/js.dart' as js;
 import 'package:homeopathy/services/video_metadata_resolver.dart';
 
 /// Callback signatures for WebMediaEventTracker
@@ -28,7 +29,9 @@ class WebMediaEventTracker {
   final OnEnded? onEnded;
 
   html.VideoElement? _attachedElement;
+  dynamic _attachedJsElement;
   final List<StreamSubscription> _subscriptions = [];
+  final List<void Function()> _jsCleanups = [];
   Timer? _searchTimer;
   Timer? _pollTimer;
   bool _isDisposed = false;
@@ -72,7 +75,7 @@ class WebMediaEventTracker {
     // If video element is not yet attached to DOM by video_player_web, retry periodically
     int attempts = 0;
     _searchTimer?.cancel();
-    _searchTimer = Timer.periodic(const Duration(milliseconds: 200), (timer) {
+    _searchTimer = Timer.periodic(const Duration(milliseconds: 150), (timer) {
       if (_isDisposed) {
         timer.cancel();
         return;
@@ -82,11 +85,29 @@ class WebMediaEventTracker {
       if (found != null) {
         timer.cancel();
         _attach(found);
-      } else if (attempts > 50) {
-        // Keep searching for ~10 seconds to allow async platform view insertion
+      } else if (attempts > 60) {
+        // Keep searching for ~9 seconds to allow async platform view insertion
         timer.cancel();
       }
     });
+  }
+
+  bool _isProbeElement(dynamic el) {
+    if (el == null) return false;
+    try {
+      if (el is html.Element) {
+        if (el.getAttribute('data-probe') == 'true') return true;
+        if (el.style.display == 'none' ||
+            el.style.width == '0px' ||
+            el.style.left == '-9999px') {
+          return true;
+        }
+      } else {
+        final dynamic dyn = el;
+        if (dyn.callMethod('getAttribute', ['data-probe']) == 'true') return true;
+      }
+    } catch (_) {}
+    return false;
   }
 
   /// Traverses both light DOM and all open Shadow DOM roots (e.g. `<flutter-view>`)
@@ -100,7 +121,9 @@ class WebMediaEventTracker {
       visited.add(node);
 
       if (node is html.VideoElement) {
-        result.add(node);
+        if (!_isProbeElement(node)) {
+          result.add(node);
+        }
       }
 
       // Check shadow root if present (used by Flutter Web / CanvasKit)
@@ -133,7 +156,7 @@ class WebMediaEventTracker {
       final elements = html.document.getElementsByTagName('video');
       for (int i = 0; i < elements.length; i++) {
         final el = elements[i];
-        if (el is html.VideoElement && !result.contains(el)) {
+        if (el is html.VideoElement && !result.contains(el) && !_isProbeElement(el)) {
           result.add(el);
         }
       }
@@ -159,158 +182,347 @@ class WebMediaEventTracker {
     return cleanSrc.contains(cleanTarget) || cleanTarget.contains(cleanSrc);
   }
 
-  html.VideoElement? _locateMatchingVideo() {
+  dynamic _locateMatchingVideo() {
+    if (!kIsWeb) return null;
+
+    // 1. Primary: query DOM using JavaScript piercing CanvasKit / Flutter Web Shadow DOM
+    try {
+      final jsFinder = js.context.callMethod('eval', [
+        '''
+        (function(playerId, targetUrl) {
+          var expectedId = (playerId !== null && playerId !== undefined && playerId >= 0)
+            ? ('videoElement-' + playerId)
+            : null;
+
+          function isProbe(v) {
+            if (!v) return true;
+            try {
+              if (v.getAttribute && v.getAttribute('data-probe') === 'true') return true;
+              if (v.style) {
+                if (v.style.display === 'none' || v.style.width === '0px' || v.style.left === '-9999px') return true;
+              }
+            } catch(e) {}
+            return false;
+          }
+
+          function matchesUrl(src, target) {
+            if (!src || !target) return false;
+            var s = ('' + src).trim().split('?')[0];
+            var t = ('' + target).trim().split('?')[0];
+            if (s === t) return true;
+            if (s.endsWith(t) || t.endsWith(s)) return true;
+            var sf = s.split('/').pop();
+            var tf = t.split('/').pop();
+            if (sf && tf && sf === tf) return true;
+            return false;
+          }
+
+          function search(root) {
+            if (!root) return null;
+            if (root.querySelector) {
+              if (expectedId) {
+                try {
+                  var el = root.querySelector('#' + expectedId);
+                  if (el && !isProbe(el)) return el;
+                } catch(e) {}
+              }
+              try {
+                var vids = root.querySelectorAll('video');
+                for (var i = 0; i < vids.length; i++) {
+                  var v = vids[i];
+                  if (isProbe(v)) continue;
+                  if (expectedId && (v.id === expectedId || (v.id && v.id.indexOf('-' + playerId) !== -1))) {
+                    return v;
+                  }
+                  if (targetUrl && (matchesUrl(v.src, targetUrl) || matchesUrl(v.currentSrc, targetUrl))) {
+                    return v;
+                  }
+                  if (!expectedId && !targetUrl) {
+                    return v;
+                  }
+                }
+              } catch(e) {}
+            }
+
+            var kids = root.children || root.childNodes || [];
+            for (var j = 0; j < kids.length; j++) {
+              var k = kids[j];
+              if (k && k.shadowRoot) {
+                var sf = search(k.shadowRoot);
+                if (sf) return sf;
+              }
+              if (k && (k.children || k.childNodes)) {
+                var df = search(k);
+                if (df) return df;
+              }
+            }
+            return null;
+          }
+
+          try {
+            var flutterViews = document.querySelectorAll('flutter-view');
+            for (var f = 0; f < flutterViews.length; f++) {
+              var fv = flutterViews[f];
+              if (fv && fv.shadowRoot) {
+                var found = search(fv.shadowRoot);
+                if (found) return found;
+              }
+            }
+          } catch(e) {}
+
+          return search(document.body || document.documentElement);
+        })
+        '''
+      ]);
+
+      if (jsFinder != null) {
+        final found = jsFinder.apply([playerId, videoUrl]);
+        if (found != null) {
+          return found;
+        }
+      }
+    } catch (e) {
+      debugPrint('[WebMediaEventTracker] JS locator error: $e');
+    }
+
+    // 2. Secondary fallback: universal_html traversal
     try {
       final videos = _collectAllVideoElements();
-      if (videos.isEmpty) return null;
+      if (videos.isNotEmpty) {
+        if (playerId != null) {
+          final expectedId = 'videoElement-$playerId';
+          for (final el in videos) {
+            if (_isProbeElement(el)) continue;
+            if (el.id == expectedId || el.id.contains('-$playerId')) {
+              return el;
+            }
+          }
+        }
 
-      // 1. If playerId is known, match by videoElement-$playerId
-      if (playerId != null) {
-        final expectedId = 'videoElement-$playerId';
         for (final el in videos) {
-          if (el.id == expectedId || el.id.contains('-$playerId')) {
+          if (_isProbeElement(el)) continue;
+          final src = el.src.trim();
+          final currentSrc = el.currentSrc.trim();
+          if (_matchesUrl(src, videoUrl) || _matchesUrl(currentSrc, videoUrl)) {
             return el;
           }
         }
-      }
 
-      // 2. Match by videoUrl
-      for (final el in videos) {
-        final src = el.src.trim();
-        final currentSrc = el.currentSrc.trim();
-        if (_matchesUrl(src, videoUrl) || _matchesUrl(currentSrc, videoUrl)) {
-          return el;
+        for (final el in videos) {
+          if (!_isProbeElement(el)) return el;
         }
       }
-
-      // 3. If single video on page, return it
-      if (videos.length == 1) {
-        return videos.first;
-      }
-
-      // 4. Return the latest mounted video (modal dialogs mount last)
-      return videos.last;
     } catch (e) {
-      debugPrint('[WebMediaEventTracker] Error locating video element: $e');
-      return null;
+      debugPrint('[WebMediaEventTracker] Fallback locator error: $e');
     }
+
+    return null;
   }
 
-  void _attach(html.VideoElement video) {
-    if (_isDisposed || _attachedElement != null) return;
-    _attachedElement = video;
+  void _attach(dynamic video) {
+    if (_isDisposed || _attachedElement != null || _attachedJsElement != null) return;
 
-    // 1. loadedmetadata
-    _subscriptions.add(
-      video.onLoadedMetadata.listen((_) {
-        _handleMetadataLoaded(video);
-      }),
-    );
+    if (video is html.VideoElement) {
+      _attachedElement = video;
+    }
+    _attachedJsElement = video;
 
-    // 2. durationchange
-    _subscriptions.add(
-      video.onDurationChange.listen((_) {
-        _handleDurationChanged(video);
-      }),
-    );
-
-    // 3. timeupdate
-    _subscriptions.add(
-      video.onTimeUpdate.listen((_) {
+    // Attach native DOM event listeners via window dispatcher
+    final callbackKey = '__wca_media_evt_${playerId ?? "default"}';
+    try {
+      js.context[callbackKey] = (dynamic evtName) {
         if (_isDisposed) return;
-        _emitPosition(video);
-      }),
-    );
+        final name = evtName?.toString() ?? '';
+        switch (name) {
+          case 'timeupdate':
+            _emitPosition();
+            break;
+          case 'loadedmetadata':
+            _handleMetadataLoaded();
+            break;
+          case 'durationchange':
+            _handleDurationChanged();
+            break;
+          case 'canplay':
+            onCanPlay?.call();
+            break;
+          case 'seeking':
+            onSeekStateChanged?.call(true);
+            break;
+          case 'seeked':
+            onSeekStateChanged?.call(false);
+            _handleDurationChanged();
+            break;
+          case 'waiting':
+            onBufferingChanged?.call(true);
+            break;
+          case 'playing':
+            onBufferingChanged?.call(false);
+            break;
+          case 'ended':
+            onEnded?.call();
+            break;
+          case 'error':
+            onMediaError?.call('Media playback error');
+            break;
+        }
+      };
 
-    // 4. canplay
-    _subscriptions.add(
-      video.onCanPlay.listen((_) {
-        if (_isDisposed) return;
-        onCanPlay?.call();
-      }),
-    );
+      final jsHook = js.context.callMethod('eval', [
+        '''
+        (function(video, key) {
+          if (!video || !video.addEventListener) return;
+          var events = ['loadedmetadata', 'durationchange', 'timeupdate', 'canplay', 'seeking', 'seeked', 'waiting', 'playing', 'ended', 'error'];
+          for (var i = 0; i < events.length; i++) {
+            (function(evt) {
+              video.addEventListener(evt, function(e) {
+                var handler = window[key];
+                if (handler) handler(evt);
+              });
+            })(events[i]);
+          }
+        })
+        '''
+      ]);
+      if (jsHook != null) {
+        jsHook.apply([_attachedJsElement, callbackKey]);
+      }
+    } catch (e) {
+      debugPrint('[WebMediaEventTracker] Hook listeners error: $e');
+    }
 
-    // 5. seeking
-    _subscriptions.add(
-      video.onSeeking.listen((_) {
-        if (_isDisposed) return;
-        onSeekStateChanged?.call(true);
-      }),
-    );
-
-    // 6. seeked
-    _subscriptions.add(
-      video.onSeeked.listen((_) {
-        if (_isDisposed) return;
-        onSeekStateChanged?.call(false);
-        _handleDurationChanged(video);
-      }),
-    );
-
-    // 7. error
-    _subscriptions.add(
-      video.onError.listen((_) {
-        if (_isDisposed) return;
-        final err = video.error;
-        final msg = err != null
-            ? 'Media error code ${err.code}: ${err.message ?? "Playback failed"}'
-            : 'Unknown media playback error';
-        onMediaError?.call(msg);
-      }),
-    );
-
-    // 8. waiting (buffering started)
-    _subscriptions.add(
-      video.on['waiting'].listen((_) {
-        if (_isDisposed) return;
-        onBufferingChanged?.call(true);
-      }),
-    );
-
-    // 9. playing (buffering ended, playback resumed)
-    _subscriptions.add(
-      video.onPlaying.listen((_) {
-        if (_isDisposed) return;
-        onBufferingChanged?.call(false);
-      }),
-    );
-
-    // 10. ended (playback reached end of media)
-    _subscriptions.add(
-      video.onEnded.listen((_) {
-        if (_isDisposed) return;
-        onEnded?.call();
-      }),
-    );
+    // Also attach universal_html subscriptions if attachedElement is available
+    if (_attachedElement != null) {
+      _subscriptions.add(_attachedElement!.onLoadedMetadata.listen((_) => _handleMetadataLoaded()));
+      _subscriptions.add(_attachedElement!.onDurationChange.listen((_) => _handleDurationChanged()));
+      _subscriptions.add(_attachedElement!.onTimeUpdate.listen((_) {
+        if (!_isDisposed) _emitPosition();
+      }));
+      _subscriptions.add(_attachedElement!.onCanPlay.listen((_) {
+        if (!_isDisposed) onCanPlay?.call();
+      }));
+      _subscriptions.add(_attachedElement!.onSeeking.listen((_) {
+        if (!_isDisposed) onSeekStateChanged?.call(true);
+      }));
+      _subscriptions.add(_attachedElement!.onSeeked.listen((_) {
+        if (!_isDisposed) {
+          onSeekStateChanged?.call(false);
+          _handleDurationChanged();
+        }
+      }));
+      _subscriptions.add(_attachedElement!.onError.listen((_) {
+        if (!_isDisposed) {
+          final err = _attachedElement!.error;
+          final msg = err != null
+              ? 'Media error code ${err.code}: ${err.message ?? "Playback failed"}'
+              : 'Unknown media playback error';
+          onMediaError?.call(msg);
+        }
+      }));
+      _subscriptions.add(_attachedElement!.on['waiting'].listen((_) {
+        if (!_isDisposed) onBufferingChanged?.call(true);
+      }));
+      _subscriptions.add(_attachedElement!.onPlaying.listen((_) {
+        if (!_isDisposed) onBufferingChanged?.call(false);
+      }));
+      _subscriptions.add(_attachedElement!.onEnded.listen((_) {
+        if (!_isDisposed) onEnded?.call();
+      }));
+    }
 
     // Fallback periodic poll: ensures position & duration update continuously
     // even if browser event stream is delayed or video_player controller hangs
     _pollTimer?.cancel();
     _pollTimer = Timer.periodic(const Duration(milliseconds: 250), (timer) {
-      if (_isDisposed || _attachedElement == null) {
+      if (_isDisposed || (_attachedElement == null && _attachedJsElement == null)) {
         timer.cancel();
         return;
       }
-      _emitPosition(_attachedElement!);
-      _checkAndUpdateDuration(_attachedElement!);
+      _emitPosition();
+      _checkAndUpdateDuration();
+      _checkPlayingState();
     });
 
     // Initial inspection if metadata already ready
-    if (video.readyState >= 1) {
-      _handleMetadataLoaded(video);
+    if (_getReadyState() >= 1) {
+      _handleMetadataLoaded();
     }
   }
 
-  void _emitPosition(html.VideoElement video) {
-    final curSec = video.currentTime;
+  double _getCurrentTimeSec() {
+    try {
+      if (_attachedJsElement != null) {
+        final dynamic cur = _attachedJsElement['currentTime'];
+        if (cur is num) return cur.toDouble();
+      }
+    } catch (_) {}
+    try {
+      if (_attachedElement != null) {
+        return _attachedElement!.currentTime.toDouble();
+      }
+    } catch (_) {}
+    return 0.0;
+  }
+
+  double _getDurationSec() {
+    try {
+      if (_attachedJsElement != null) {
+        final dynamic dur = _attachedJsElement['duration'];
+        if (dur is num) return dur.toDouble();
+      }
+    } catch (_) {}
+    try {
+      if (_attachedElement != null) {
+        return _attachedElement!.duration.toDouble();
+      }
+    } catch (_) {}
+    return double.nan;
+  }
+
+  int _getReadyState() {
+    try {
+      if (_attachedJsElement != null) {
+        final dynamic rs = _attachedJsElement['readyState'];
+        if (rs is num) return rs.toInt();
+      }
+    } catch (_) {}
+    try {
+      if (_attachedElement != null) {
+        return _attachedElement!.readyState;
+      }
+    } catch (_) {}
+    return 0;
+  }
+
+  void _checkPlayingState() {
+    try {
+      bool isPaused = true;
+      bool isEnded = false;
+      if (_attachedJsElement != null) {
+        final dynamic p = _attachedJsElement['paused'];
+        if (p is bool) isPaused = p;
+        final dynamic e = _attachedJsElement['ended'];
+        if (e is bool) isEnded = e;
+      } else if (_attachedElement != null) {
+        isPaused = _attachedElement!.paused;
+        isEnded = _attachedElement!.ended;
+      }
+      if (!isPaused && !isEnded) {
+        onBufferingChanged?.call(false);
+      }
+    } catch (_) {}
+  }
+
+  void _emitPosition() {
+    final curSec = _getCurrentTimeSec();
     if (curSec.isFinite && !curSec.isNaN && curSec >= 0) {
       final pos = Duration(milliseconds: (curSec * 1000).round());
       onPositionUpdate?.call(pos);
     }
   }
 
-  void _checkAndUpdateDuration(html.VideoElement video) {
-    final durSec = video.duration;
+  void _checkAndUpdateDuration() {
+    final durSec = _getDurationSec();
     if (durSec.isFinite && !durSec.isNaN && durSec > 0) {
       final d = Duration(milliseconds: (durSec * 1000).round());
       if (_knownDuration != d) {
@@ -320,9 +532,9 @@ class WebMediaEventTracker {
     }
   }
 
-  void _handleMetadataLoaded(html.VideoElement video) {
+  void _handleMetadataLoaded() {
     if (_isDisposed) return;
-    final durSec = video.duration;
+    final durSec = _getDurationSec();
 
     if (durSec.isFinite && !durSec.isNaN && durSec > 0) {
       final d = Duration(milliseconds: (durSec * 1000).round());
@@ -337,9 +549,9 @@ class WebMediaEventTracker {
     }
   }
 
-  void _handleDurationChanged(html.VideoElement video) {
+  void _handleDurationChanged() {
     if (_isDisposed) return;
-    final durSec = video.duration;
+    final durSec = _getDurationSec();
     if (durSec.isFinite && !durSec.isNaN && durSec > 0) {
       final d = Duration(milliseconds: (durSec * 1000).round());
       if (_knownDuration != d) {
@@ -357,13 +569,17 @@ class WebMediaEventTracker {
 
     try {
       final probe = html.VideoElement()
-        ..preload = 'metadata'
+        ..preload = 'auto'
         ..src = videoUrl;
 
-      probe.style.display = 'none';
+      probe.setAttribute('data-probe', 'true');
       probe.style.position = 'fixed';
-      probe.style.width = '0px';
-      probe.style.height = '0px';
+      probe.style.left = '-9999px';
+      probe.style.top = '-9999px';
+      probe.style.width = '1px';
+      probe.style.height = '1px';
+      probe.style.opacity = '0.01';
+      probe.style.pointerEvents = 'none';
       probe.muted = true;
       try {
         html.document.body?.append(probe);
@@ -411,16 +627,6 @@ class WebMediaEventTracker {
           onFound(dur);
           return;
         }
-        try {
-          final dynamic seekable = probe.seekable;
-          if (seekable != null && seekable.length > 0) {
-            final end = seekable.end(seekable.length - 1).toDouble();
-            if (end.isFinite && !end.isNaN && end > 0) {
-              onFound(end);
-              return;
-            }
-          }
-        } catch (_) {}
         final cur = probe.currentTime.toDouble();
         if (cur.isFinite && !cur.isNaN && cur > 0 && cur < 1e100) {
           onFound(cur);
@@ -451,7 +657,7 @@ class WebMediaEventTracker {
         checkProbe();
       }
 
-      probeTimer = Timer(const Duration(seconds: 10), () {
+      probeTimer = Timer(const Duration(seconds: 8), () {
         cleanupProbe();
       });
     } catch (_) {
@@ -461,14 +667,21 @@ class WebMediaEventTracker {
 
   /// Returns seekable range in milliseconds [startMs, endMs], or null if unavailable.
   List<double>? getSeekableRangeMs() {
-    if (_attachedElement == null) return null;
     try {
-      final dynamic seekable = _attachedElement!.seekable;
-      if (seekable != null && seekable.length > 0) {
-        final start = seekable.start(0) * 1000.0;
-        final end = seekable.end(seekable.length - 1) * 1000.0;
-        if (start.isFinite && end.isFinite && end > start) {
-          return [start, end];
+      dynamic seekable;
+      if (_attachedJsElement != null) {
+        seekable = _attachedJsElement['seekable'];
+      } else if (_attachedElement != null) {
+        seekable = _attachedElement!.seekable;
+      }
+      if (seekable != null) {
+        final int length = (seekable['length'] as num).toInt();
+        if (length > 0) {
+          final start = (seekable.callMethod('start', [0]) as num).toDouble();
+          final end = (seekable.callMethod('end', [length - 1]) as num).toDouble();
+          if (start.isFinite && end.isFinite && end > start) {
+            return [start * 1000.0, end * 1000.0];
+          }
         }
       }
     } catch (_) {}
@@ -477,7 +690,7 @@ class WebMediaEventTracker {
 
   /// Seeks the HTML video element to [targetMs].
   bool seekToMilliseconds(double targetMs) {
-    if (_attachedElement == null) {
+    if (_attachedElement == null && _attachedJsElement == null) {
       final found = _locateMatchingVideo();
       if (found != null) {
         _attach(found);
@@ -492,7 +705,13 @@ class WebMediaEventTracker {
       } else if (clamped < 0.0) {
         clamped = 0.0;
       }
-      _attachedElement!.currentTime = clamped / 1000.0;
+      final targetSec = clamped / 1000.0;
+      if (_attachedJsElement != null) {
+        _attachedJsElement['currentTime'] = targetSec;
+      }
+      if (_attachedElement != null) {
+        _attachedElement!.currentTime = targetSec;
+      }
       return true;
     } catch (e) {
       debugPrint('[WebMediaEventTracker] seekToMilliseconds error: $e');
@@ -503,14 +722,22 @@ class WebMediaEventTracker {
   /// Direct HTML5 play control
   void play() {
     try {
-      _attachedElement?.play();
+      if (_attachedJsElement != null) {
+        _attachedJsElement.callMethod('play');
+      } else {
+        _attachedElement?.play();
+      }
     } catch (_) {}
   }
 
   /// Direct HTML5 pause control
   void pause() {
     try {
-      _attachedElement?.pause();
+      if (_attachedJsElement != null) {
+        _attachedJsElement.callMethod('pause');
+      } else {
+        _attachedElement?.pause();
+      }
     } catch (_) {}
   }
 
@@ -518,10 +745,20 @@ class WebMediaEventTracker {
     _isDisposed = true;
     _searchTimer?.cancel();
     _pollTimer?.cancel();
+    try {
+      js.context.deleteProperty('__wca_media_evt_${playerId ?? "default"}');
+    } catch (_) {}
     for (final sub in _subscriptions) {
       sub.cancel();
     }
     _subscriptions.clear();
+    for (final cb in _jsCleanups) {
+      try {
+        cb();
+      } catch (_) {}
+    }
+    _jsCleanups.clear();
     _attachedElement = null;
+    _attachedJsElement = null;
   }
 }

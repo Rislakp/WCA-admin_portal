@@ -310,6 +310,19 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
         _isBuffering = false;
       }
       needsUpdate = true;
+    } else if (!_isDragging && isPlaying && pos.inMilliseconds < 0) {
+      // For WebM with Infinity duration, value.position is clamped to jsCompatibleTimeUnset (-9007199254740990).
+      // Query the platform interface position directly without controller clamping.
+      _controller?.position.then((actualPos) {
+        if (mounted && actualPos != null && actualPos.inMilliseconds >= 0 && !_isDragging) {
+          if (actualPos != _position) {
+            setState(() {
+              _position = actualPos;
+              _isBuffering = false;
+            });
+          }
+        }
+      });
     }
 
     // Update duration if finite and valid
