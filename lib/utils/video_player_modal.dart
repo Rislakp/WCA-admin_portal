@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -55,6 +56,7 @@ class VideoPlayerModal extends StatefulWidget {
 class _VideoPlayerModalState extends State<VideoPlayerModal> {
   VideoPlayerController? _controller;
   WebMediaEventTracker? _webTracker;
+  Timer? _initTimeoutTimer;
 
   bool _isInitialized = false;
   bool _hasError = false;
@@ -124,9 +126,34 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
         });
       }
 
-      // Initialize WebMediaEventTracker to capture browser HTML5 media events
+      // Start safety timeout to prevent infinite loading spinner
+      _initTimeoutTimer?.cancel();
+      _initTimeoutTimer = Timer(const Duration(seconds: 15), () {
+        if (mounted && !_isInitialized && !_hasError) {
+          setState(() {
+            _hasError = true;
+            _errorMessage =
+                'Video loading timed out. The server may be slow or the format may not be supported.';
+          });
+        }
+      });
+
+      final uri = Uri.parse(_resolvedUrl);
+      _controller = VideoPlayerController.networkUrl(
+        uri,
+        httpHeaders: const {
+          // Helps avoid CORS pre-flight issues on web.
+          'Accept': 'video/mp4,video/webm,video/*,*/*',
+        },
+      );
+      await _controller!.initialize().timeout(const Duration(seconds: 12));
+      _controller!.addListener(_handleControllerListener);
+
+      // Initialize WebMediaEventTracker with resolved URL and playerId to capture browser HTML5 media events
       _webTracker = WebMediaEventTracker(
         videoUrl: _resolvedUrl,
+        // ignore: invalid_use_of_visible_for_testing_member
+        playerId: _controller?.playerId,
         onDurationDiscovered: (discovered) {
           if (!mounted) return;
           if (MediaDurationFormatter.isValidDuration(discovered)) {
@@ -141,9 +168,11 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
         },
         onPositionUpdate: (pos) {
           if (!mounted || _isDragging) return;
-          setState(() {
-            _position = pos;
-          });
+          if (pos.inMilliseconds >= 0 && pos != _position) {
+            setState(() {
+              _position = pos;
+            });
+          }
         },
         onSeekStateChanged: (seeking) {
           if (!mounted) return;
@@ -153,12 +182,14 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
         },
         onCanPlay: () {
           if (!mounted) return;
+          _initTimeoutTimer?.cancel();
           setState(() {
             _isInitialized = true;
           });
         },
         onMediaError: (err) {
           if (!mounted) return;
+          _initTimeoutTimer?.cancel();
           setState(() {
             _hasError = true;
             _errorMessage = err;
@@ -183,18 +214,8 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
         },
       )..initialize();
 
-      final uri = Uri.parse(_resolvedUrl);
-      _controller = VideoPlayerController.networkUrl(
-        uri,
-        httpHeaders: const {
-          // Helps avoid CORS pre-flight issues on web.
-          'Accept': 'video/mp4,video/webm,video/*,*/*',
-        },
-      );
-      await _controller!.initialize();
-      _controller!.addListener(_handleControllerListener);
-
       if (mounted) {
+        _initTimeoutTimer?.cancel();
         final ctrlDur = _controller!.value.duration;
         setState(() {
           _isInitialized = true;
@@ -210,9 +231,11 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
           }
         });
         _controller!.play();
+        _webTracker?.play();
       }
     } catch (e) {
       debugPrint('VideoPlayerModal init error: $e');
+      _initTimeoutTimer?.cancel();
       if (mounted) {
         setState(() {
           _hasError = true;
@@ -267,8 +290,11 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
     }
 
     // Only update position if user is not currently dragging the seekbar
-    if (!_isDragging && pos != _position && pos.inMilliseconds >= 0) {
+    if (!_isDragging && pos.inMilliseconds >= 0 && pos != _position) {
       _position = pos;
+      if (_isBuffering) {
+        _isBuffering = false;
+      }
       needsUpdate = true;
     }
 
@@ -289,29 +315,37 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
 
   void _togglePlayPause() {
     if (_controller == null || !_isInitialized) return;
-    if (_controller!.value.isPlaying) {
+    if (_isPlaying || _controller!.value.isPlaying) {
       _controller!.pause();
+      _webTracker?.pause();
+      setState(() => _isPlaying = false);
     } else {
       // If at or near end of video, restart from beginning then play
       final isAtEnd = _duration != null &&
           _position >= _duration! - const Duration(milliseconds: 300);
       if (isAtEnd) {
         _handleSeek(0.0).then((_) {
-          if (mounted && _controller != null && !_controller!.value.isPlaying) {
+          if (mounted && _controller != null) {
             _controller!.play();
+            _webTracker?.play();
+            setState(() => _isPlaying = true);
           }
         });
       } else {
         _controller!.play();
+        _webTracker?.play();
+        setState(() => _isPlaying = true);
       }
     }
   }
 
   void _onSeekStart(double val) {
     if (_controller == null) return;
-    _wasPlayingBeforeDrag = _controller!.value.isPlaying;
+    _wasPlayingBeforeDrag = _isPlaying || _controller!.value.isPlaying;
     if (_wasPlayingBeforeDrag) {
       _controller!.pause();
+      _webTracker?.pause();
+      setState(() => _isPlaying = false);
     }
     setState(() {
       _isDragging = true;
@@ -329,6 +363,8 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
     await _handleSeek(val);
     if (_wasPlayingBeforeDrag && mounted && _controller != null) {
       _controller!.play();
+      _webTracker?.play();
+      setState(() => _isPlaying = true);
     }
   }
 
@@ -340,7 +376,9 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
 
     final maxDurMs = MediaDurationFormatter.isValidDuration(_duration)
         ? _duration!.inMilliseconds.toDouble()
-        : _controller!.value.duration.inMilliseconds.toDouble();
+        : (_controller!.value.duration.inMilliseconds > 0
+            ? _controller!.value.duration.inMilliseconds.toDouble()
+            : 0.0);
 
     if (maxDurMs <= 0) {
       setState(() => _isDragging = false);
@@ -364,8 +402,12 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
     });
 
     try {
-      await _controller!.seekTo(targetDuration);
+      // Seek the HTML video element directly (always works on browser)
       _webTracker?.seekToMilliseconds(clampedMs);
+      // Only seek controller if controller has positive reported duration
+      if (MediaDurationFormatter.isValidDuration(_controller!.value.duration)) {
+        await _controller!.seekTo(targetDuration);
+      }
     } catch (e) {
       debugPrint('[VideoPlayerModal] seek error: $e');
     } finally {
@@ -475,6 +517,8 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
   }
 
   void _disposeCurrentPlayback() {
+    _initTimeoutTimer?.cancel();
+    _initTimeoutTimer = null;
     _webTracker?.dispose();
     _webTracker = null;
     if (_controller != null) {

@@ -146,9 +146,19 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
     try {
       final uri = Uri.parse(resolved);
 
+      _controller = VideoPlayerController.networkUrl(
+        uri,
+        httpHeaders: const {'Accept': 'video/mp4,video/webm,video/*,*/*'},
+      );
+      await _controller!.initialize();
+
+      _controller!.addListener(_handleControllerListener);
+
       // Initialize WebMediaEventTracker to capture browser HTML5 media events
       _webTracker = WebMediaEventTracker(
         videoUrl: resolved,
+        // ignore: invalid_use_of_visible_for_testing_member
+        playerId: _controller?.playerId,
         onDurationDiscovered: (discovered) {
           if (!mounted) return;
           if (MediaDurationFormatter.isValidDuration(discovered)) {
@@ -159,9 +169,11 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
         },
         onPositionUpdate: (pos) {
           if (!mounted || _isDragging) return;
-          setState(() {
-            _position = pos;
-          });
+          if (pos.inMilliseconds >= 0 && pos != _position) {
+            setState(() {
+              _position = pos;
+            });
+          }
         },
         onSeekStateChanged: (seeking) {
           if (!mounted) return;
@@ -198,14 +210,6 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
           });
         },
       )..initialize();
-
-      _controller = VideoPlayerController.networkUrl(
-        uri,
-        httpHeaders: const {'Accept': 'video/mp4,video/webm,video/*,*/*'},
-      );
-      await _controller!.initialize();
-
-      _controller!.addListener(_handleControllerListener);
 
       if (mounted) {
         _initTimeoutTimer?.cancel();
@@ -265,6 +269,9 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
     // Only update position if user is not currently dragging the seekbar
     if (!_isDragging && pos != _position && pos.inMilliseconds >= 0) {
       _position = pos;
+      if (_isBuffering) {
+        _isBuffering = false;
+      }
       needsUpdate = true;
     }
 
@@ -303,15 +310,21 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
       _handleSeek(0.0).then((_) {
         if (mounted && _controller != null) {
           _controller!.play();
+          _webTracker?.play();
+          setState(() => _isPlaying = true);
         }
       });
       return;
     }
 
-    if (_controller!.value.isPlaying) {
+    if (_isPlaying || _controller!.value.isPlaying) {
       _controller!.pause();
+      _webTracker?.pause();
+      setState(() => _isPlaying = false);
     } else {
       _controller!.play();
+      _webTracker?.play();
+      setState(() => _isPlaying = true);
     }
   }
 
@@ -324,9 +337,11 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
 
   void _onSeekStart(double val) {
     if (_controller == null) return;
-    _wasPlayingBeforeDrag = _controller!.value.isPlaying;
+    _wasPlayingBeforeDrag = _isPlaying || _controller!.value.isPlaying;
     if (_wasPlayingBeforeDrag) {
       _controller!.pause();
+      _webTracker?.pause();
+      setState(() => _isPlaying = false);
     }
     setState(() {
       _isDragging = true;
@@ -344,22 +359,33 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
     await _handleSeek(val);
     if (_wasPlayingBeforeDrag && mounted && _controller != null) {
       _controller!.play();
+      _webTracker?.play();
+      setState(() => _isPlaying = true);
     }
   }
 
   Future<void> _handleSeek(double targetMs) async {
-    if (_controller == null ||
-        !MediaDurationFormatter.isValidDuration(_duration)) {
+    if (_controller == null) {
       setState(() => _isDragging = false);
       return;
     }
 
-    final maxDurMs = _duration!.inMilliseconds.toDouble();
+    final maxDurMs = MediaDurationFormatter.isValidDuration(_duration)
+        ? _duration!.inMilliseconds.toDouble()
+        : (_controller!.value.duration.inMilliseconds > 0
+            ? _controller!.value.duration.inMilliseconds.toDouble()
+            : 0.0);
+
+    if (maxDurMs <= 0) {
+      setState(() => _isDragging = false);
+      return;
+    }
+
     double clampedMs = targetMs.clamp(0.0, maxDurMs);
 
     // If web tracker has seekable range, clamp within it
     final range = _webTracker?.getSeekableRangeMs();
-    if (range != null) {
+    if (range != null && range.length >= 2) {
       clampedMs = clampedMs.clamp(range[0], range[1]);
     }
 
@@ -376,8 +402,11 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
     });
 
     try {
-      await _controller!.seekTo(targetDuration);
+      // Seek the HTML video element directly (always works on browser)
       _webTracker?.seekToMilliseconds(clampedMs);
+      if (MediaDurationFormatter.isValidDuration(_controller!.value.duration)) {
+        await _controller!.seekTo(targetDuration);
+      }
     } catch (e) {
       debugPrint('[LiveRecordInlinePlayer] seek error: $e');
     } finally {

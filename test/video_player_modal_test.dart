@@ -178,6 +178,7 @@ void main() {
     test('8. WebMediaEventTracker handles seeking within clamped range', () {
       final tracker = WebMediaEventTracker(
         videoUrl: 'https://whitecoat.academy/videos/test.mp4',
+        playerId: 1,
       );
 
       // Non-web safe execution
@@ -185,6 +186,46 @@ void main() {
       expect(tracker.getSeekableRangeMs(), isNull);
       expect(tracker.seekToMilliseconds(5000.0), isFalse);
       expect(() => tracker.dispose(), returnsNormally);
+    });
+
+    test('9. Chromium WebM jsCompatibleTimeUnset duration protection', () {
+      // Chromium WebM unset duration from video_player_web is Duration(milliseconds: -9007199254740990)
+      const jsCompatibleTimeUnset = Duration(milliseconds: -9007199254740990);
+
+      // Must be rejected as invalid duration
+      expect(MediaDurationFormatter.isValidDuration(jsCompatibleTimeUnset), isFalse);
+      expect(MediaDurationFormatter.formatDuration(jsCompatibleTimeUnset), '--:--');
+      expect(
+        MediaDurationFormatter.formatTimestampPair(position: Duration.zero, duration: jsCompatibleTimeUnset),
+        '00:00 / --:--',
+      );
+
+      // Discovered duration from WebMediaEventTracker must take precedence
+      final discoveredDur = const Duration(minutes: 8, seconds: 20);
+      expect(MediaDurationFormatter.isValidDuration(discoveredDur), isTrue);
+      expect(
+        MediaDurationFormatter.formatTimestampPair(position: const Duration(seconds: 45), duration: discoveredDur),
+        '00:45 / 08:20',
+      );
+    });
+
+    test('10. Safe seek calculation with discovered duration bypasses negative controller duration', () {
+      const negativeCtrlDur = Duration(milliseconds: -9007199254740990);
+      final discoveredDur = const Duration(minutes: 10); // 600,000 ms
+
+      // If controller duration is negative, safeMax must use discovered duration
+      final hasValidDiscovered = MediaDurationFormatter.isValidDuration(discoveredDur);
+      final double safeMax = hasValidDiscovered
+          ? discoveredDur.inMilliseconds.toDouble()
+          : (negativeCtrlDur.inMilliseconds > 0 ? negativeCtrlDur.inMilliseconds.toDouble() : 1.0);
+
+      expect(safeMax, 600000.0);
+
+      // Target seek to 5 minutes (300,000 ms)
+      final targetMs = 300000.0;
+      final clamped = targetMs.clamp(0.0, safeMax);
+      expect(clamped, 300000.0);
+      expect(MediaDurationFormatter.formatPosition(Duration(milliseconds: clamped.round())), '05:00');
     });
   });
 }

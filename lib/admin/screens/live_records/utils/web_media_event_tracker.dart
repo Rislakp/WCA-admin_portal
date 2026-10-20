@@ -13,8 +13,11 @@ typedef OnEnded = void Function();
 
 /// Connects directly to the underlying browser HTML5 VideoElement for
 /// reliable metadata discovery, seeking ranges, and media lifecycle events.
+/// Pierces Shadow DOM (CanvasKit / Flutter Web platform views) and resolves
+/// Chromium WebM Infinity duration bugs.
 class WebMediaEventTracker {
   final String videoUrl;
+  final int? playerId;
   final OnDurationDiscovered? onDurationDiscovered;
   final OnPositionUpdate? onPositionUpdate;
   final OnSeekStateChanged? onSeekStateChanged;
@@ -26,11 +29,14 @@ class WebMediaEventTracker {
   html.VideoElement? _attachedElement;
   final List<StreamSubscription> _subscriptions = [];
   Timer? _searchTimer;
+  Timer? _pollTimer;
   bool _isDisposed = false;
   Duration? _knownDuration;
+  bool _isResolvingInfinity = false;
 
   WebMediaEventTracker({
     required this.videoUrl,
+    this.playerId,
     this.onDurationDiscovered,
     this.onPositionUpdate,
     this.onSeekStateChanged,
@@ -49,15 +55,16 @@ class WebMediaEventTracker {
   void _findAndAttachVideoElement() {
     if (_isDisposed) return;
 
-    // Search for existing video element matching our URL or active video elements
+    // Search for existing video element matching our URL, playerId, or active video elements
     final video = _locateMatchingVideo();
     if (video != null) {
       _attach(video);
       return;
     }
 
-    // If video element is not yet attached to DOM by video_player_web, retry briefly
+    // If video element is not yet attached to DOM by video_player_web, retry periodically
     int attempts = 0;
+    _searchTimer?.cancel();
     _searchTimer = Timer.periodic(const Duration(milliseconds: 200), (timer) {
       if (_isDisposed) {
         timer.cancel();
@@ -68,39 +75,106 @@ class WebMediaEventTracker {
       if (found != null) {
         timer.cancel();
         _attach(found);
-      } else if (attempts > 20) {
-        // Stop polling after ~4 seconds
+      } else if (attempts > 50) {
+        // Keep searching for ~10 seconds to allow async platform view insertion
         timer.cancel();
       }
     });
   }
 
+  /// Traverses both light DOM and all open Shadow DOM roots (e.g. `<flutter-view>`)
+  /// to collect all HTMLVideoElements on the web page.
+  List<html.VideoElement> _collectAllVideoElements() {
+    final List<html.VideoElement> result = [];
+    final Set<dynamic> visited = {};
+
+    void traverse(dynamic node) {
+      if (node == null || visited.contains(node)) return;
+      visited.add(node);
+
+      if (node is html.VideoElement) {
+        result.add(node);
+      }
+
+      // Check shadow root if present (used by Flutter Web / CanvasKit)
+      try {
+        if (node is html.Element && node.shadowRoot != null) {
+          traverse(node.shadowRoot);
+        }
+      } catch (_) {}
+
+      // Traverse child nodes
+      try {
+        if (node is html.Node) {
+          final children = node.childNodes;
+          for (int i = 0; i < children.length; i++) {
+            traverse(children[i]);
+          }
+        }
+      } catch (_) {}
+    }
+
+    try {
+      if (html.document.body != null) {
+        traverse(html.document.body);
+      }
+    } catch (_) {}
+
+    return result;
+  }
+
+  bool _matchesUrl(String src, String target) {
+    if (src.isEmpty || target.isEmpty) return false;
+    final cleanSrc = src.trim();
+    final cleanTarget = target.trim();
+    if (cleanSrc == cleanTarget) return true;
+
+    final srcPath = cleanSrc.split('?').first;
+    final targetPath = cleanTarget.split('?').first;
+    if (srcPath.isNotEmpty && targetPath.isNotEmpty) {
+      if (srcPath.endsWith(targetPath) || targetPath.endsWith(srcPath)) return true;
+      final srcFile = srcPath.split('/').last;
+      final targetFile = targetPath.split('/').last;
+      if (srcFile.isNotEmpty && srcFile == targetFile) return true;
+    }
+    return cleanSrc.contains(cleanTarget) || cleanTarget.contains(cleanSrc);
+  }
+
   html.VideoElement? _locateMatchingVideo() {
     try {
-      final videos = html.document.querySelectorAll('video');
-      for (final el in videos) {
-        if (el is html.VideoElement) {
-          final src = el.src.trim();
-          final currentSrc = el.currentSrc.trim();
-          if (src.contains(videoUrl) ||
-              currentSrc.contains(videoUrl) ||
-              videoUrl.contains(src) && src.isNotEmpty) {
+      final videos = _collectAllVideoElements();
+      if (videos.isEmpty) return null;
+
+      // 1. If playerId is known, match by videoElement-$playerId
+      if (playerId != null) {
+        final expectedId = 'videoElement-$playerId';
+        for (final el in videos) {
+          if (el.id == expectedId || el.id.contains('-$playerId')) {
             return el;
           }
         }
       }
-      // If only one video element exists in the DOM, bind to it
-      if (videos.length == 1 && videos.first is html.VideoElement) {
-        return videos.first as html.VideoElement;
+
+      // 2. Match by videoUrl
+      for (final el in videos) {
+        final src = el.src.trim();
+        final currentSrc = el.currentSrc.trim();
+        if (_matchesUrl(src, videoUrl) || _matchesUrl(currentSrc, videoUrl)) {
+          return el;
+        }
       }
-      // If modal or dialog is open, the topmost video element is videos.last
-      if (videos.isNotEmpty && videos.last is html.VideoElement) {
-        return videos.last as html.VideoElement;
+
+      // 3. If single video on page, return it
+      if (videos.length == 1) {
+        return videos.first;
       }
+
+      // 4. Return the latest mounted video (modal dialogs mount last)
+      return videos.last;
     } catch (e) {
       debugPrint('[WebMediaEventTracker] Error locating video element: $e');
+      return null;
     }
-    return null;
   }
 
   void _attach(html.VideoElement video) {
@@ -125,11 +199,7 @@ class WebMediaEventTracker {
     _subscriptions.add(
       video.onTimeUpdate.listen((_) {
         if (_isDisposed) return;
-        final curSec = video.currentTime;
-        if (curSec.isFinite && !curSec.isNaN && curSec >= 0) {
-          final pos = Duration(milliseconds: (curSec * 1000).round());
-          onPositionUpdate?.call(pos);
-        }
+        _emitPosition(video);
       }),
     );
 
@@ -154,6 +224,7 @@ class WebMediaEventTracker {
       video.onSeeked.listen((_) {
         if (_isDisposed) return;
         onSeekStateChanged?.call(false);
+        _handleDurationChanged(video);
       }),
     );
 
@@ -193,9 +264,43 @@ class WebMediaEventTracker {
       }),
     );
 
+    // Fallback periodic poll: ensures position & duration update continuously
+    // even if browser event stream is delayed or video_player controller hangs
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(const Duration(milliseconds: 250), (timer) {
+      if (_isDisposed || _attachedElement == null) {
+        timer.cancel();
+        return;
+      }
+      _emitPosition(_attachedElement!);
+      _checkAndUpdateDuration(_attachedElement!);
+    });
+
     // Initial inspection if metadata already ready
     if (video.readyState >= 1) {
       _handleMetadataLoaded(video);
+    }
+  }
+
+  void _emitPosition(html.VideoElement video) {
+    if (_isResolvingInfinity) return;
+    final curSec = video.currentTime;
+    if (curSec.isFinite && !curSec.isNaN && curSec >= 0) {
+      final pos = Duration(milliseconds: (curSec * 1000).round());
+      onPositionUpdate?.call(pos);
+    }
+  }
+
+  void _checkAndUpdateDuration(html.VideoElement video) {
+    final durSec = video.duration;
+    if (durSec.isFinite && !durSec.isNaN && durSec > 0) {
+      final d = Duration(milliseconds: (durSec * 1000).round());
+      if (_knownDuration != d) {
+        _knownDuration = d;
+        onDurationDiscovered?.call(d);
+      }
+    } else {
+      _checkSeekableRange(video);
     }
   }
 
@@ -214,7 +319,7 @@ class WebMediaEventTracker {
     if (_checkSeekableRange(video)) return;
 
     // Chromium MediaRecorder WebM bug: duration is Infinity
-    if (durSec.isInfinite) {
+    if (durSec.isInfinite || durSec.isNaN) {
       _resolveWebmInfinityDuration(video);
     }
   }
@@ -250,26 +355,59 @@ class WebMediaEventTracker {
   }
 
   /// Fix for WebM recordings generated via MediaRecorder where duration reports as Infinity.
+  /// Seeks to a large offset to trigger Chromium's internal duration calculation,
+  /// then restores original currentTime once the real duration is discovered.
   void _resolveWebmInfinityDuration(html.VideoElement video) {
+    if (_isResolvingInfinity) return;
+    _isResolvingInfinity = true;
+
     try {
       final initialCurrentTime = video.currentTime;
-      // Seek to a very large (but realistic) timestamp to trigger duration calculation.
-      // 1e6 seconds (~277 hours) is sufficient for browsers to compute the real length
-      // without causing overflow or ignored assignments that happen with 1e101.
-      video.currentTime = 1e6;
-      StreamSubscription? tempSub;
-      tempSub = video.onTimeUpdate.listen((_) {
-        tempSub?.cancel();
-        if (_isDisposed) return;
-        final realDur = video.duration;
-        video.currentTime = initialCurrentTime;
-        if (realDur.isFinite && !realDur.isNaN && realDur > 0) {
-          final d = Duration(milliseconds: (realDur * 1000).round());
+      StreamSubscription? seekedSub;
+      StreamSubscription? durSub;
+      Timer? safetyTimer;
+
+      void cleanup() {
+        safetyTimer?.cancel();
+        seekedSub?.cancel();
+        durSub?.cancel();
+        _isResolvingInfinity = false;
+      }
+
+      void checkDiscovered() {
+        final dur = video.duration;
+        if (dur.isFinite && !dur.isNaN && dur > 0) {
+          cleanup();
+          try {
+            video.currentTime = initialCurrentTime;
+          } catch (_) {}
+          final d = Duration(milliseconds: (dur * 1000).round());
           _knownDuration = d;
           onDurationDiscovered?.call(d);
+        } else if (_checkSeekableRange(video)) {
+          cleanup();
+          try {
+            video.currentTime = initialCurrentTime;
+          } catch (_) {}
         }
+      }
+
+      seekedSub = video.onSeeked.listen((_) => checkDiscovered());
+      durSub = video.onDurationChange.listen((_) => checkDiscovered());
+
+      // Fallback timeout in case seek fails or is ignored
+      safetyTimer = Timer(const Duration(seconds: 3), () {
+        cleanup();
+        try {
+          video.currentTime = initialCurrentTime;
+        } catch (_) {}
       });
-    } catch (_) {}
+
+      // 1e6 seconds triggers Chromium duration calculation without exceeding range limits
+      video.currentTime = 1e6;
+    } catch (_) {
+      _isResolvingInfinity = false;
+    }
   }
 
   /// Returns seekable range in milliseconds [startMs, endMs], or null if unavailable.
@@ -305,9 +443,24 @@ class WebMediaEventTracker {
     }
   }
 
+  /// Direct HTML5 play control
+  void play() {
+    try {
+      _attachedElement?.play();
+    } catch (_) {}
+  }
+
+  /// Direct HTML5 pause control
+  void pause() {
+    try {
+      _attachedElement?.pause();
+    } catch (_) {}
+  }
+
   void dispose() {
     _isDisposed = true;
     _searchTimer?.cancel();
+    _pollTimer?.cancel();
     for (final sub in _subscriptions) {
       sub.cancel();
     }

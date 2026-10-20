@@ -5,6 +5,7 @@ import 'package:universal_html/html.dart' as html;
 /// Browser-safe metadata fallback resolver for uploaded video URLs.
 /// Reads video duration via the HTML Video element's loadedmetadata event without
 /// downloading the entire video file into memory (using preload='metadata' / HTTP 206 range requests).
+/// Handles both standard MP4 container headers and Chromium WebM Infinity duration resolution.
 class VideoMetadataResolver {
   VideoMetadataResolver._();
   static final VideoMetadataResolver instance = VideoMetadataResolver._();
@@ -35,7 +36,7 @@ class VideoMetadataResolver {
 
   /// Asynchronously resolves duration in seconds from a video URL on browser platforms.
   /// Uses preload='metadata' to only fetch container headers.
-  /// Respects timeouts and falls back cleanly if CORS or range requests are restricted.
+  /// Respects timeouts and falls back cleanly without blocking the UI.
   Future<double?> resolveDuration(String url) async {
     final cleanUrl = url.trim();
     if (cleanUrl.isEmpty) return null;
@@ -63,18 +64,21 @@ class VideoMetadataResolver {
     try {
       video = html.VideoElement()
         ..preload = 'metadata'
-        ..crossOrigin = 'anonymous'
         ..src = cleanUrl;
 
       final completer = Completer<double?>();
       StreamSubscription? subMeta;
       StreamSubscription? subErr;
+      StreamSubscription? subSeeked;
+      StreamSubscription? subDurChange;
       Timer? timer;
 
       void cleanup() {
         timer?.cancel();
         subMeta?.cancel();
         subErr?.cancel();
+        subSeeked?.cancel();
+        subDurChange?.cancel();
         try {
           video?.removeAttribute('src');
           video?.load();
@@ -82,19 +86,69 @@ class VideoMetadataResolver {
         _pendingUrls.remove(cleanUrl);
       }
 
-      subMeta = video.onLoadedMetadata.listen((_) {
+      void completeWithDuration(double dur) {
+        if (!completer.isCompleted) {
+          _durationCache[cleanUrl] = dur;
+          completer.complete(dur);
+        }
+        cleanup();
+      }
+
+      bool tryExtractSeekable(html.VideoElement v) {
         try {
-          final dur = video?.duration.toDouble();
-          if (dur != null && !dur.isNaN && !dur.isInfinite && dur > 0) {
-            _durationCache[cleanUrl] = dur;
-            if (!completer.isCompleted) completer.complete(dur);
-          } else {
-            if (!completer.isCompleted) completer.complete(null);
+          final dynamic seekable = v.seekable;
+          if (seekable != null && seekable.length > 0) {
+            final endSec = seekable.end(seekable.length - 1);
+            if (endSec.isFinite && !endSec.isNaN && endSec > 0) {
+              completeWithDuration(endSec.toDouble());
+              return true;
+            }
+          }
+        } catch (_) {}
+        return false;
+      }
+
+      void checkDuration(html.VideoElement v) {
+        try {
+          final dur = v.duration.toDouble();
+          if (dur.isFinite && !dur.isNaN && dur > 0) {
+            completeWithDuration(dur);
+            return;
+          }
+
+          if (tryExtractSeekable(v)) return;
+
+          // Chromium WebM Infinity duration: seek to trigger duration computation
+          if (dur.isInfinite || dur.isNaN) {
+            subSeeked ??= v.onSeeked.listen((_) {
+              final newDur = v.duration.toDouble();
+              if (newDur.isFinite && !newDur.isNaN && newDur > 0) {
+                completeWithDuration(newDur);
+              } else {
+                tryExtractSeekable(v);
+              }
+            });
+
+            subDurChange ??= v.onDurationChange.listen((_) {
+              final newDur = v.duration.toDouble();
+              if (newDur.isFinite && !newDur.isNaN && newDur > 0) {
+                completeWithDuration(newDur);
+              }
+            });
+
+            try {
+              v.currentTime = 1e6;
+            } catch (_) {}
           }
         } catch (_) {
           if (!completer.isCompleted) completer.complete(null);
-        } finally {
           cleanup();
+        }
+      }
+
+      subMeta = video.onLoadedMetadata.listen((_) {
+        if (video != null) {
+          checkDuration(video);
         }
       });
 
@@ -103,8 +157,8 @@ class VideoMetadataResolver {
         cleanup();
       });
 
-      // 4-second timeout to avoid lingering requests if server blocks range requests or CORS
-      timer = Timer(const Duration(seconds: 4), () {
+      // 5-second timeout to avoid lingering requests
+      timer = Timer(const Duration(seconds: 5), () {
         if (!completer.isCompleted) completer.complete(null);
         cleanup();
       });
