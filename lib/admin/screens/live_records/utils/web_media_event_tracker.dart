@@ -330,6 +330,20 @@ class WebMediaEventTracker {
     }
     _attachedJsElement = video;
 
+    // Ensure preload='auto' so browser starts downloading data immediately
+    try {
+      if (_attachedElement != null) {
+        if (_attachedElement!.preload != 'auto') {
+          _attachedElement!.preload = 'auto';
+        }
+      } else if (_attachedJsElement != null) {
+        final dynamic dyn = _attachedJsElement;
+        if (dyn.preload != 'auto') {
+          dyn.preload = 'auto';
+        }
+      }
+    } catch (_) {}
+
     // Attach native DOM event listeners via window dispatcher
     final callbackKey = '__wca_media_evt_${playerId ?? "default"}';
     try {

@@ -153,9 +153,9 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
         });
       }
 
-      // Start safety timeout to prevent infinite loading spinner
+      // Start safety timeout to prevent infinite loading spinner (allows slow S3 container metadata buffering)
       _initTimeoutTimer?.cancel();
-      _initTimeoutTimer = Timer(const Duration(seconds: 15), () {
+      _initTimeoutTimer = Timer(const Duration(seconds: 45), () {
         if (mounted && !_isInitialized && !_hasError) {
           setState(() {
             _hasError = true;
@@ -173,10 +173,9 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
           'Accept': 'video/mp4,video/webm,video/*,*/*',
         },
       );
-      await _controller!.initialize().timeout(const Duration(seconds: 12));
       _controller!.addListener(_handleControllerListener);
 
-      // Initialize WebMediaEventTracker with resolved URL and playerId to capture browser HTML5 media events
+      // Initialize WebMediaEventTracker immediately with resolved URL and playerId to capture browser HTML5 media events
       _webTracker = WebMediaEventTracker(
         videoUrl: _resolvedUrl,
         // ignore: invalid_use_of_visible_for_testing_member
@@ -257,6 +256,12 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
           });
         },
       )..initialize();
+
+      // Trigger rebuild so VideoPlayer is mounted in widget tree immediately,
+      // ensuring HtmlElementView attaches the HTML5 VideoElement into the active browser DOM.
+      if (mounted) setState(() {});
+
+      await _controller!.initialize();
 
       if (mounted) {
         _initTimeoutTimer?.cancel();
@@ -688,32 +693,36 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
 
   Widget _buildBody() {
     if (_hasError) return _buildErrorState();
-    if (_isInitialized && _controller != null) return _buildPlayer();
+    if (_controller != null) return _buildPlayer();
     return _buildLoadingState();
   }
 
   Widget _buildLoadingState() {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const CircularProgressIndicator(color: Colors.blueAccent),
-        const SizedBox(height: 14),
-        Text(
-          'Loading video stream...',
-          style: GoogleFonts.inter(color: Colors.white70, fontSize: 13),
-        ),
-        const SizedBox(height: 6),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Text(
-            _resolvedUrl,
-            style: GoogleFonts.inter(color: Colors.white30, fontSize: 10),
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+    return Container(
+      color: Colors.black.withValues(alpha: 0.75),
+      alignment: Alignment.center,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const CircularProgressIndicator(color: Colors.blueAccent),
+          const SizedBox(height: 14),
+          Text(
+            'Loading video stream...',
+            style: GoogleFonts.inter(color: Colors.white70, fontSize: 13),
           ),
-        ),
-      ],
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              _resolvedUrl,
+              style: GoogleFonts.inter(color: Colors.white30, fontSize: 10),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -849,6 +858,10 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
         _duration != null &&
         _position >= _duration! - const Duration(milliseconds: 300);
 
+    final double aspectRatio = controller.value.isInitialized && controller.value.aspectRatio > 0
+        ? controller.value.aspectRatio
+        : 16 / 9;
+
     return Column(
       children: [
         // Video Viewport
@@ -857,18 +870,18 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
             color: Colors.black,
             child: Center(
               child: AspectRatio(
-                aspectRatio: controller.value.aspectRatio > 0
-                    ? controller.value.aspectRatio
-                    : 16 / 9,
+                aspectRatio: aspectRatio,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: _togglePlayPause,
+                  onTap: _isInitialized ? _togglePlayPause : null,
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
                       VideoPlayer(controller),
+                      if (!_isInitialized)
+                        _buildLoadingState(),
                       // Big Center Play / Replay button when paused
-                      if (!_isPlaying && !_isSeeking)
+                      if (_isInitialized && !_isPlaying && !_isSeeking)
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
@@ -884,7 +897,7 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
                           ),
                         ),
                       // Seeking / Buffering Spinner
-                      if (_isSeeking || _isBuffering)
+                      if (_isInitialized && (_isSeeking || _isBuffering))
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
@@ -909,7 +922,7 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
         ),
 
         // Dedicated Bottom Controls Bar
-        _buildControls(controller),
+        if (_isInitialized) _buildControls(controller),
       ],
     );
   }
