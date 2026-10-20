@@ -320,7 +320,7 @@ class WebMediaEventTracker {
 
     // Chromium MediaRecorder WebM bug: duration is Infinity
     if (durSec.isInfinite || durSec.isNaN) {
-      _resolveWebmInfinityDuration(video);
+      _probeWebmDurationSeparately();
     }
   }
 
@@ -354,57 +354,88 @@ class WebMediaEventTracker {
     return false;
   }
 
-  /// Fix for WebM recordings generated via MediaRecorder where duration reports as Infinity.
-  /// Seeks to a large offset to trigger Chromium's internal duration calculation,
-  /// then restores original currentTime once the real duration is discovered.
-  void _resolveWebmInfinityDuration(html.VideoElement video) {
-    if (_isResolvingInfinity) return;
+  /// Resolves WebM duration using an isolated background probe element so that
+  /// setting currentTime to 1e101 does NOT interrupt or cause buffering on the active video.
+  void _probeWebmDurationSeparately() {
+    if (_isResolvingInfinity || _knownDuration != null) return;
     _isResolvingInfinity = true;
 
     try {
-      final initialCurrentTime = video.currentTime;
-      StreamSubscription? seekedSub;
-      StreamSubscription? durSub;
-      Timer? safetyTimer;
+      final probe = html.VideoElement()
+        ..preload = 'metadata'
+        ..src = videoUrl;
 
-      void cleanup() {
-        safetyTimer?.cancel();
-        seekedSub?.cancel();
-        durSub?.cancel();
+      StreamSubscription? subMeta;
+      StreamSubscription? subTime;
+      StreamSubscription? subSeeked;
+      StreamSubscription? subDur;
+      Timer? probeTimer;
+
+      void cleanupProbe() {
+        probeTimer?.cancel();
+        subMeta?.cancel();
+        subTime?.cancel();
+        subSeeked?.cancel();
+        subDur?.cancel();
         _isResolvingInfinity = false;
+        try {
+          probe.removeAttribute('src');
+          probe.load();
+        } catch (_) {}
       }
 
-      void checkDiscovered() {
-        final dur = video.duration;
+      void onFound(double seconds) {
+        if (seconds.isFinite && !seconds.isNaN && seconds > 0) {
+          final d = Duration(milliseconds: (seconds * 1000).round());
+          cleanupProbe();
+          if (_knownDuration != d) {
+            _knownDuration = d;
+            onDurationDiscovered?.call(d);
+          }
+        }
+      }
+
+      void evaluateProbeState() {
+        final dur = probe.duration.toDouble();
         if (dur.isFinite && !dur.isNaN && dur > 0) {
-          cleanup();
+          onFound(dur);
+          return;
+        }
+        try {
+          final dynamic seekable = probe.seekable;
+          if (seekable != null && seekable.length > 0) {
+            final end = seekable.end(seekable.length - 1).toDouble();
+            if (end.isFinite && !end.isNaN && end > 0) {
+              onFound(end);
+              return;
+            }
+          }
+        } catch (_) {}
+        final cur = probe.currentTime.toDouble();
+        if (cur.isFinite && !cur.isNaN && cur > 0 && cur < 1e100) {
+          onFound(cur);
+          return;
+        }
+      }
+
+      void checkProbe() {
+        evaluateProbeState();
+        final d = probe.duration.toDouble();
+        if (d.isInfinite || d.isNaN) {
+          subTime ??= probe.onTimeUpdate.listen((_) => evaluateProbeState());
+          subSeeked ??= probe.onSeeked.listen((_) => evaluateProbeState());
+          subDur ??= probe.onDurationChange.listen((_) => evaluateProbeState());
           try {
-            video.currentTime = initialCurrentTime;
-          } catch (_) {}
-          final d = Duration(milliseconds: (dur * 1000).round());
-          _knownDuration = d;
-          onDurationDiscovered?.call(d);
-        } else if (_checkSeekableRange(video)) {
-          cleanup();
-          try {
-            video.currentTime = initialCurrentTime;
+            probe.currentTime = 1e101;
           } catch (_) {}
         }
       }
 
-      seekedSub = video.onSeeked.listen((_) => checkDiscovered());
-      durSub = video.onDurationChange.listen((_) => checkDiscovered());
+      subMeta = probe.onLoadedMetadata.listen((_) => checkProbe());
 
-      // Fallback timeout in case seek fails or is ignored
-      safetyTimer = Timer(const Duration(seconds: 3), () {
-        cleanup();
-        try {
-          video.currentTime = initialCurrentTime;
-        } catch (_) {}
+      probeTimer = Timer(const Duration(seconds: 8), () {
+        cleanupProbe();
       });
-
-      // 1e6 seconds triggers Chromium duration calculation without exceeding range limits
-      video.currentTime = 1e6;
     } catch (_) {
       _isResolvingInfinity = false;
     }

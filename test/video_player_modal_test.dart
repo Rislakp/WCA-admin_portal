@@ -227,5 +227,46 @@ void main() {
       expect(clamped, 300000.0);
       expect(MediaDurationFormatter.formatPosition(Duration(milliseconds: clamped.round())), '05:00');
     });
+
+    test('11. Seeking allows scrubbing when seekable range is available even if duration is unresolved', () {
+      final Duration? unresolvedDuration = null;
+      final seekableRange = [0.0, 480000.0]; // 8 minutes seekable buffer
+
+      final hasValidDur = MediaDurationFormatter.isValidDuration(unresolvedDuration);
+      final hasSeekableRange = seekableRange.length >= 2 && seekableRange[1] > 0;
+      final canSeek = hasValidDur || hasSeekableRange;
+
+      expect(canSeek, isTrue);
+
+      final double effectiveMax = hasValidDur
+          ? unresolvedDuration!.inMilliseconds.toDouble()
+          : (hasSeekableRange ? seekableRange[1] : 0.0);
+
+      expect(effectiveMax, 480000.0);
+
+      // Seek forward to 3 minutes (180,000 ms)
+      final targetMs = 180000.0;
+      final clamped = targetMs.clamp(0.0, effectiveMax);
+      expect(clamped, 180000.0);
+    });
+
+    test('12. 10s Rewind and 10s Forward skip calculations clamp within bounds', () {
+      final safeMax = 600000.0; // 10 minutes (600,000 ms)
+
+      // Current position: 00:05 (5,000 ms) -> Rewind 10s clamps to 0
+      final curMs1 = 5000.0;
+      final rewind1 = (curMs1 - 10000.0).clamp(0.0, safeMax);
+      expect(rewind1, 0.0);
+
+      // Current position: 03:00 (180,000 ms) -> Rewind 10s goes to 02:50 (170,000 ms)
+      final curMs2 = 180000.0;
+      final rewind2 = (curMs2 - 10000.0).clamp(0.0, safeMax);
+      expect(rewind2, 170000.0);
+
+      // Current position: 09:55 (595,000 ms) -> Forward 10s clamps to safeMax (600,000 ms)
+      final curMs3 = 595000.0;
+      final forward = (curMs3 + 10000.0).clamp(0.0, safeMax);
+      expect(forward, 600000.0);
+    });
   });
 }

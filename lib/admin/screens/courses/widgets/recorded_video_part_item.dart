@@ -153,12 +153,21 @@ class RecordedVideoPartItem extends StatelessWidget {
       return;
     }
 
+    final rawDur = videoPart['durationInSeconds'] ??
+        videoPart['duration'] ??
+        videoPart['durationSeconds'];
+    int? initialDur;
+    if (rawDur is num && rawDur > 0) {
+      initialDur = rawDur.round();
+    }
+
     VideoPlayerModal.show(
       context,
       videoUrl: rawTarget,
       s3Key: s3Key,
       courseId: courseId,
       title: titleStr,
+      initialDurationSeconds: initialDur,
     );
   }
 

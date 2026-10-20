@@ -2419,6 +2419,13 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                   return;
                 }
               }
+              final rawDur = vp['durationInSeconds'] ??
+                  vp['duration'] ??
+                  vp['durationSeconds'];
+              int? initialDur;
+              if (rawDur is num && rawDur > 0) {
+                initialDur = rawDur.round();
+              }
               if (context.mounted) {
                 VideoPlayerModal.show(
                   context,
@@ -2426,6 +2433,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                   s3Key: resolvedKey,
                   courseId: widget.courseId,
                   title: vpTitle,
+                  initialDurationSeconds: initialDur,
                 );
               }
             },

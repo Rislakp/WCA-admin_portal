@@ -261,7 +261,13 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
       }
     }
 
-    if (isBuffering != _isBuffering) {
+    // Only show buffering spinner if video is NOT actively playing
+    if (isBuffering && isPlaying) {
+      if (_isBuffering) {
+        _isBuffering = false;
+        needsUpdate = true;
+      }
+    } else if (isBuffering != _isBuffering) {
       _isBuffering = isBuffering;
       needsUpdate = true;
     }
@@ -376,15 +382,19 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
             ? _controller!.value.duration.inMilliseconds.toDouble()
             : 0.0);
 
-    if (maxDurMs <= 0) {
+    final range = _webTracker?.getSeekableRangeMs();
+    final effectiveMax = maxDurMs > 0
+        ? maxDurMs
+        : ((range != null && range.length >= 2 && range[1] > 0) ? range[1] : 0.0);
+
+    if (effectiveMax <= 0) {
       setState(() => _isDragging = false);
       return;
     }
 
-    double clampedMs = targetMs.clamp(0.0, maxDurMs);
+    double clampedMs = targetMs.clamp(0.0, effectiveMax);
 
     // If web tracker has seekable range, clamp within it
-    final range = _webTracker?.getSeekableRangeMs();
     if (range != null && range.length >= 2) {
       clampedMs = clampedMs.clamp(range[0], range[1]);
     }
@@ -396,7 +406,7 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
       _isDragging = false;
       _isSeeking = true;
       // Clear completed state if seeking away from end
-      if (_isCompleted && clampedMs < maxDurMs - 300) {
+      if (_isCompleted && clampedMs < effectiveMax - 300) {
         _isCompleted = false;
       }
     });
@@ -581,11 +591,26 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
   Widget _buildPlayer(bool isDark) {
     final hasValidDuration =
         MediaDurationFormatter.isValidDuration(_duration);
-    final maxDurMs =
-        hasValidDuration ? _duration!.inMilliseconds.toDouble() : 1.0;
-    final currentPosMs = _isDragging
-        ? _dragPositionMs.clamp(0.0, maxDurMs)
-        : _position.inMilliseconds.toDouble().clamp(0.0, maxDurMs);
+    final seekableRange = _webTracker?.getSeekableRangeMs();
+    final bool hasSeekableRange =
+        seekableRange != null && seekableRange.length >= 2 && seekableRange[1] > 0;
+    final bool canSeek = hasValidDuration || hasSeekableRange;
+
+    double maxDurMs;
+    if (hasValidDuration) {
+      maxDurMs = _duration!.inMilliseconds.toDouble();
+    } else if (hasSeekableRange) {
+      maxDurMs = seekableRange[1];
+    } else {
+      final ctrlDurMs = _controller?.value.duration.inMilliseconds.toDouble() ?? 0.0;
+      maxDurMs = ctrlDurMs > 0 ? ctrlDurMs : 1.0;
+    }
+    final double safeMax = maxDurMs > 0 ? maxDurMs : 1.0;
+
+    final displayPosMs = _isDragging
+        ? _dragPositionMs
+        : _position.inMilliseconds.toDouble();
+    final double currentSliderVal = displayPosMs.clamp(0.0, safeMax);
 
     final displayPosition = _isDragging
         ? Duration(milliseconds: _dragPositionMs.round())
@@ -830,18 +855,35 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                     disabledThumbColor: Colors.white24,
                   ),
                   child: Slider(
-                    value: currentPosMs,
-                    max: maxDurMs,
-                    // Disable seeking if duration is unknown or zero
-                    onChanged: hasValidDuration ? _onSeekChanged : null,
-                    onChangeStart: hasValidDuration ? _onSeekStart : null,
-                    onChangeEnd: hasValidDuration ? _onSeekEnd : null,
+                    value: currentSliderVal,
+                    max: safeMax,
+                    // Allow seeking if duration or seekable range is available
+                    onChanged: canSeek ? _onSeekChanged : null,
+                    onChangeStart: canSeek ? _onSeekStart : null,
+                    onChangeEnd: canSeek ? _onSeekEnd : null,
                   ),
                 ),
 
                 // Control Buttons Row
                 Row(
                   children: [
+                    // Rewind 10s
+                    IconButton(
+                      icon: const Icon(
+                        Icons.replay_10_rounded,
+                        color: Colors.white70,
+                        size: 20,
+                      ),
+                      tooltip: 'Rewind 10s',
+                      onPressed: () {
+                        final curMs = _position.inMilliseconds.toDouble();
+                        _handleSeek((curMs - 10000.0).clamp(0.0, safeMax));
+                      },
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                    ),
+                    const SizedBox(width: 4),
+
                     // Play / Pause / Replay Button
                     IconButton(
                       icon: Icon(
@@ -858,9 +900,26 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                           : (_isPlaying ? 'Pause' : 'Play'),
                       onPressed: _togglePlayPause,
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
+                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 4),
+
+                    // Forward 10s
+                    IconButton(
+                      icon: const Icon(
+                        Icons.forward_10_rounded,
+                        color: Colors.white70,
+                        size: 20,
+                      ),
+                      tooltip: 'Forward 10s',
+                      onPressed: () {
+                        final curMs = _position.inMilliseconds.toDouble();
+                        _handleSeek((curMs + 10000.0).clamp(0.0, safeMax));
+                      },
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                    ),
+                    const SizedBox(width: 8),
 
                     // Timestamp: mm:ss / mm:ss or mm:ss / --:--
                     Text(

@@ -274,7 +274,13 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
       needsUpdate = true;
     }
 
-    if (isBuffering != _isBuffering) {
+    // Only show buffering spinner if video is NOT actively playing
+    if (isBuffering && isPlaying) {
+      if (_isBuffering) {
+        _isBuffering = false;
+        needsUpdate = true;
+      }
+    } else if (isBuffering != _isBuffering) {
       _isBuffering = isBuffering;
       needsUpdate = true;
     }
@@ -380,15 +386,19 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
             ? _controller!.value.duration.inMilliseconds.toDouble()
             : 0.0);
 
-    if (maxDurMs <= 0) {
+    final range = _webTracker?.getSeekableRangeMs();
+    final effectiveMax = maxDurMs > 0
+        ? maxDurMs
+        : ((range != null && range.length >= 2 && range[1] > 0) ? range[1] : 0.0);
+
+    if (effectiveMax <= 0) {
       setState(() => _isDragging = false);
       return;
     }
 
-    double clampedMs = targetMs.clamp(0.0, maxDurMs);
+    double clampedMs = targetMs.clamp(0.0, effectiveMax);
 
     // If web tracker has seekable range, clamp within it
-    final range = _webTracker?.getSeekableRangeMs();
     if (range != null && range.length >= 2) {
       clampedMs = clampedMs.clamp(range[0], range[1]);
     }
@@ -831,13 +841,20 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
 
   Widget _buildControls(VideoPlayerController controller) {
     final hasValidDur = MediaDurationFormatter.isValidDuration(_duration);
-    // Use controller's reported duration only if it is positive; otherwise fall back to a minimal non-zero max
+    final seekableRange = _webTracker?.getSeekableRangeMs();
+    final bool hasSeekableRange =
+        seekableRange != null && seekableRange.length >= 2 && seekableRange[1] > 0;
+    final bool canSeek = hasValidDur || hasSeekableRange;
+
+    // Use reported duration or seekable range as max bound
     double maxDurMs;
     if (hasValidDur) {
       maxDurMs = _duration!.inMilliseconds.toDouble();
+    } else if (hasSeekableRange) {
+      maxDurMs = seekableRange[1];
     } else {
       final ctrlDurMs = _controller?.value.duration.inMilliseconds.toDouble() ?? 0.0;
-      maxDurMs = ctrlDurMs > 0 ? ctrlDurMs : 1.0; // avoid zero to keep slider functional
+      maxDurMs = ctrlDurMs > 0 ? ctrlDurMs : 1.0;
     }
     final double safeMax = maxDurMs > 0 ? maxDurMs : 1.0;
 
@@ -906,15 +923,31 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
               value: currentSliderVal,
               max: safeMax,
               secondaryTrackValue: secondaryProgressMs,
-              onChanged: hasValidDur ? _onSeekChanged : null,
-              onChangeStart: hasValidDur ? _onSeekStart : null,
-              onChangeEnd: hasValidDur ? _onSeekEnd : null,
+              onChanged: canSeek ? _onSeekChanged : null,
+              onChangeStart: canSeek ? _onSeekStart : null,
+              onChangeEnd: canSeek ? _onSeekEnd : null,
             ),
           ),
 
           // 2. Control Buttons & Status Row
           Row(
             children: [
+              // Rewind 10s
+              IconButton(
+                icon: const Icon(
+                  Icons.replay_10_rounded,
+                  color: Colors.white70,
+                  size: 20,
+                ),
+                tooltip: 'Rewind 10s',
+                onPressed: () {
+                  final curMs = _position.inMilliseconds.toDouble();
+                  _handleSeek((curMs - 10000.0).clamp(0.0, safeMax));
+                },
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
+              ),
+
               // Play / Pause / Replay Button
               IconButton(
                 icon: Icon(
@@ -932,6 +965,22 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
                 onPressed: _togglePlayPause,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              ),
+
+              // Forward 10s
+              IconButton(
+                icon: const Icon(
+                  Icons.forward_10_rounded,
+                  color: Colors.white70,
+                  size: 20,
+                ),
+                tooltip: 'Forward 10s',
+                onPressed: () {
+                  final curMs = _position.inMilliseconds.toDouble();
+                  _handleSeek((curMs + 10000.0).clamp(0.0, safeMax));
+                },
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
               ),
               const SizedBox(width: 8),
 

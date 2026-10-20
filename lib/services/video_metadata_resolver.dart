@@ -71,6 +71,7 @@ class VideoMetadataResolver {
       StreamSubscription? subErr;
       StreamSubscription? subSeeked;
       StreamSubscription? subDurChange;
+      StreamSubscription? subTimeUpdate;
       Timer? timer;
 
       void cleanup() {
@@ -79,6 +80,7 @@ class VideoMetadataResolver {
         subErr?.cancel();
         subSeeked?.cancel();
         subDurChange?.cancel();
+        subTimeUpdate?.cancel();
         try {
           video?.removeAttribute('src');
           video?.load();
@@ -108,36 +110,34 @@ class VideoMetadataResolver {
         return false;
       }
 
+      void evaluateVideoState(html.VideoElement v) {
+        final dur = v.duration.toDouble();
+        if (dur.isFinite && !dur.isNaN && dur > 0) {
+          completeWithDuration(dur);
+          return;
+        }
+        if (tryExtractSeekable(v)) return;
+        final cur = v.currentTime.toDouble();
+        if (cur.isFinite && !cur.isNaN && cur > 0 && cur < 1e100) {
+          completeWithDuration(cur);
+          return;
+        }
+      }
+
       void checkDuration(html.VideoElement v) {
         try {
+          evaluateVideoState(v);
+          if (completer.isCompleted) return;
+
           final dur = v.duration.toDouble();
-          if (dur.isFinite && !dur.isNaN && dur > 0) {
-            completeWithDuration(dur);
-            return;
-          }
-
-          if (tryExtractSeekable(v)) return;
-
           // Chromium WebM Infinity duration: seek to trigger duration computation
           if (dur.isInfinite || dur.isNaN) {
-            subSeeked ??= v.onSeeked.listen((_) {
-              final newDur = v.duration.toDouble();
-              if (newDur.isFinite && !newDur.isNaN && newDur > 0) {
-                completeWithDuration(newDur);
-              } else {
-                tryExtractSeekable(v);
-              }
-            });
-
-            subDurChange ??= v.onDurationChange.listen((_) {
-              final newDur = v.duration.toDouble();
-              if (newDur.isFinite && !newDur.isNaN && newDur > 0) {
-                completeWithDuration(newDur);
-              }
-            });
+            subTimeUpdate ??= v.onTimeUpdate.listen((_) => evaluateVideoState(v));
+            subSeeked ??= v.onSeeked.listen((_) => evaluateVideoState(v));
+            subDurChange ??= v.onDurationChange.listen((_) => evaluateVideoState(v));
 
             try {
-              v.currentTime = 1e6;
+              v.currentTime = 1e101;
             } catch (_) {}
           }
         } catch (_) {
