@@ -32,6 +32,67 @@ class MediaDurationFormatter {
     }
   }
 
+  /// Parses a duration from dynamic input (num seconds, Duration, or string).
+  ///
+  /// Supports:
+  /// - `Duration`: returns as-is if valid
+  /// - `num` (seconds): e.g. `120` or `120.5`
+  /// - `"hh:mm:ss"`: e.g. `"01:48:19"` -> Duration(hours: 1, minutes: 48, seconds: 19)
+  /// - `"mm:ss"`: e.g. `"12:45"` -> Duration(minutes: 12, seconds: 45)
+  /// - `"45 mins"`, `"45 min"`, `"45m"`, `"1 hr 30 min"`
+  /// - numeric strings: e.g. `"3600"` -> Duration(seconds: 3600)
+  /// Returns `null` if invalid, non-finite, negative, or unparseable.
+  static Duration? parseDuration(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is Duration) return isValidDuration(raw) ? raw : null;
+    if (raw is num) return secondsToDuration(raw);
+
+    final str = raw.toString().trim();
+    if (str.isEmpty ||
+        str == defaultPlaceholder ||
+        str.toLowerCase() == 'n/a' ||
+        str == '0') {
+      return null;
+    }
+
+    // Try parsing pure numeric string (e.g. "3600" or "125.5")
+    final numVal = num.tryParse(str);
+    if (numVal != null) {
+      return secondsToDuration(numVal);
+    }
+
+    // Try parsing colon-separated timestamps: "01:48:19" or "12:45"
+    if (str.contains(':')) {
+      final parts = str.split(':').map((p) => int.tryParse(p.trim())).toList();
+      if (!parts.any((p) => p == null || p < 0)) {
+        if (parts.length == 2) {
+          final sec = parts[0]! * 60 + parts[1]!;
+          return sec > 0 ? Duration(seconds: sec) : null;
+        } else if (parts.length == 3) {
+          final sec = parts[0]! * 3600 + parts[1]! * 60 + parts[2]!;
+          return sec > 0 ? Duration(seconds: sec) : null;
+        }
+      }
+    }
+
+    // Try parsing text strings like "45 mins", "1 hr 30 min", "2 hours"
+    final lower = str.toLowerCase();
+    final hourMatch = RegExp(r'(\d+)\s*(?:hour|hr|h)s?').firstMatch(lower);
+    final minMatch =
+        RegExp(r'(\d+)\s*(?:minute|min|m)(?:ute)?s?').firstMatch(lower);
+    final secMatch = RegExp(r'(\d+)\s*(?:second|sec|s)s?').firstMatch(lower);
+
+    if (hourMatch != null || minMatch != null || secMatch != null) {
+      int totalSec = 0;
+      if (hourMatch != null) totalSec += int.parse(hourMatch.group(1)!) * 3600;
+      if (minMatch != null) totalSec += int.parse(minMatch.group(1)!) * 60;
+      if (secMatch != null) totalSec += int.parse(secMatch.group(1)!);
+      return totalSec > 0 ? Duration(seconds: totalSec) : null;
+    }
+
+    return null;
+  }
+
   /// Formats total media duration as `mm:ss` or `hh:mm:ss`.
   ///
   /// Returns [placeholder] (default `'--:--'`) if duration is null, zero, negative, NaN, or infinite.

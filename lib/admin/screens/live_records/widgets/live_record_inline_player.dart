@@ -7,6 +7,7 @@ import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
 import 'package:homeopathy/utils/media_duration_formatter.dart';
+import 'package:homeopathy/services/video_metadata_resolver.dart';
 import '../utils/web_media_event_tracker.dart';
 
 class LiveRecordInlinePlayer extends StatefulWidget {
@@ -60,6 +61,17 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
     if (widget.initialDurationSeconds != null &&
         widget.initialDurationSeconds! > 0) {
       _duration = Duration(seconds: widget.initialDurationSeconds!);
+    } else {
+      final parsed = MediaDurationFormatter.parseDuration(widget.durationText);
+      if (parsed != null) {
+        _duration = parsed;
+      } else {
+        final cachedSec =
+            VideoMetadataResolver.instance.getCachedDuration(widget.videoUrl);
+        if (cachedSec != null && cachedSec > 0) {
+          _duration = Duration(milliseconds: (cachedSec * 1000).round());
+        }
+      }
     }
     _initController();
   }
@@ -172,6 +184,7 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
           if (pos.inMilliseconds >= 0 && pos != _position) {
             setState(() {
               _position = pos;
+              _isBuffering = false;
             });
           }
         },
@@ -192,6 +205,7 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
           _initTimeoutTimer?.cancel();
           setState(() {
             _isInitialized = true;
+            _isBuffering = false;
           });
         },
         onEnded: () {
@@ -382,23 +396,9 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
             ? _controller!.value.duration.inMilliseconds.toDouble()
             : 0.0);
 
-    final range = _webTracker?.getSeekableRangeMs();
-    final effectiveMax = maxDurMs > 0
-        ? maxDurMs
-        : ((range != null && range.length >= 2 && range[1] > 0) ? range[1] : 0.0);
-
-    if (effectiveMax <= 0) {
-      setState(() => _isDragging = false);
-      return;
-    }
+    final effectiveMax = maxDurMs > 0 ? maxDurMs : double.infinity;
 
     double clampedMs = targetMs.clamp(0.0, effectiveMax);
-
-    // If web tracker has seekable range, clamp within it
-    if (range != null && range.length >= 2) {
-      clampedMs = clampedMs.clamp(range[0], range[1]);
-    }
-
     final targetDuration = Duration(milliseconds: clampedMs.round());
 
     setState(() {
@@ -533,6 +533,10 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                     videoUrl: widget.videoUrl,
                     s3Key: widget.s3Key ?? _s3KeyForPlayback(),
                     title: widget.title,
+                    initialDurationSeconds: _duration?.inSeconds ??
+                        widget.initialDurationSeconds ??
+                        MediaDurationFormatter.parseDuration(widget.durationText)
+                            ?.inSeconds,
                   );
                 },
                 icon: const Icon(Icons.open_in_new_rounded, size: 16),
@@ -822,6 +826,11 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
                         videoUrl: widget.videoUrl,
                         s3Key: widget.s3Key ?? _s3KeyForPlayback(),
                         title: widget.title,
+                        initialDurationSeconds: _duration?.inSeconds ??
+                            widget.initialDurationSeconds ??
+                            MediaDurationFormatter.parseDuration(
+                              widget.durationText,
+                            )?.inSeconds,
                       );
                     },
                   ),

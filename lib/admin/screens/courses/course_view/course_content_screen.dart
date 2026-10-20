@@ -5,6 +5,7 @@ import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
+import 'package:homeopathy/utils/media_duration_formatter.dart';
 import 'package:homeopathy/models/video_part_model.dart';
 import '../widgets/pdf_preview_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -2421,11 +2422,11 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               }
               final rawDur = vp['durationInSeconds'] ??
                   vp['duration'] ??
-                  vp['durationSeconds'];
-              int? initialDur;
-              if (rawDur is num && rawDur > 0) {
-                initialDur = rawDur.round();
-              }
+                  vp['durationSeconds'] ??
+                  vp['durationOrPages'] ??
+                  lesson.durationOrPages;
+              final initialDur =
+                  MediaDurationFormatter.parseDuration(rawDur)?.inSeconds;
               if (context.mounted) {
                 VideoPlayerModal.show(
                   context,

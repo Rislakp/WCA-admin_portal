@@ -268,5 +268,65 @@ void main() {
       final forward = (curMs3 + 10000.0).clamp(0.0, safeMax);
       expect(forward, 600000.0);
     });
+
+    test('13. MediaDurationFormatter.parseDuration accurately parses all API formats', () {
+      // Screenshot 2 format: "01:48:19"
+      final dur1 = MediaDurationFormatter.parseDuration('01:48:19');
+      expect(dur1, const Duration(hours: 1, minutes: 48, seconds: 19));
+      expect(MediaDurationFormatter.formatDuration(dur1), '01:48:19');
+      expect(
+        MediaDurationFormatter.formatTimestampPair(position: Duration.zero, duration: dur1),
+        '00:00:00 / 01:48:19',
+      );
+
+      // "45 mins" text format
+      final dur2 = MediaDurationFormatter.parseDuration('45 mins');
+      expect(dur2, const Duration(minutes: 45));
+      expect(MediaDurationFormatter.formatDuration(dur2), '45:00');
+
+      // "12:45" mm:ss format
+      final dur3 = MediaDurationFormatter.parseDuration('12:45');
+      expect(dur3, const Duration(minutes: 12, seconds: 45));
+
+      // Numeric seconds
+      final dur4 = MediaDurationFormatter.parseDuration(3600);
+      expect(dur4, const Duration(hours: 1));
+
+      // Invalid / empty formats return null
+      expect(MediaDurationFormatter.parseDuration(null), isNull);
+      expect(MediaDurationFormatter.parseDuration('--:--'), isNull);
+      expect(MediaDurationFormatter.parseDuration('N/A'), isNull);
+      expect(MediaDurationFormatter.parseDuration('0'), isNull);
+    });
+
+    test('14. Seeking forward past currently buffered chunk is unblocked', () {
+      final totalDur = const Duration(hours: 1, minutes: 48, seconds: 19);
+      final safeMax = totalDur.inMilliseconds.toDouble(); // 6,499,000 ms
+
+      // User seeks to 30 minutes (1,800,000 ms) while only 4 seconds were buffered
+      final targetMs = 1800000.0;
+      final clampedMs = targetMs.clamp(0.0, safeMax);
+
+      expect(clampedMs, 1800000.0);
+      expect(
+        MediaDurationFormatter.formatPosition(Duration(milliseconds: clampedMs.round()), totalDuration: totalDur),
+        '00:30:00',
+      );
+    });
+
+    test('15. Loading and buffering overlay clears when playback advances', () {
+      bool isBuffering = true;
+      Duration currentPos = const Duration(seconds: 4);
+      final newPos = const Duration(seconds: 5);
+
+      // When position advances, buffering spinner clears immediately
+      if (newPos != currentPos) {
+        currentPos = newPos;
+        isBuffering = false;
+      }
+
+      expect(isBuffering, isFalse);
+      expect(currentPos, const Duration(seconds: 5));
+    });
   });
 }

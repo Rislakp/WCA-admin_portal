@@ -4,6 +4,7 @@ import 'package:homeopathy/models/video_part_model.dart';
 import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
+import 'package:homeopathy/utils/media_duration_formatter.dart';
 
 /// Reusable download button for video attachments adhering to the application theme.
 class VideoAttachmentDownloadButton extends StatelessWidget {
@@ -155,11 +156,10 @@ class RecordedVideoPartItem extends StatelessWidget {
 
     final rawDur = videoPart['durationInSeconds'] ??
         videoPart['duration'] ??
-        videoPart['durationSeconds'];
-    int? initialDur;
-    if (rawDur is num && rawDur > 0) {
-      initialDur = rawDur.round();
-    }
+        videoPart['durationSeconds'] ??
+        videoPart['durationOrPages'];
+    final initialDur =
+        MediaDurationFormatter.parseDuration(rawDur)?.inSeconds;
 
     VideoPlayerModal.show(
       context,

@@ -13,6 +13,7 @@ import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'widgets/pdf_preview_screen.dart';
 import 'widgets/recorded_video_part_item.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
+import 'package:homeopathy/utils/media_duration_formatter.dart';
 import 'package:homeopathy/widgets/add_demo_video_dialog.dart';
 import 'package:homeopathy/widgets/edit_demo_video_dialog.dart';
 import 'package:provider/provider.dart';
@@ -3316,10 +3317,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           GestureDetector(
             onTap: () {
               if (demo.videoUrl.isNotEmpty) {
+                final initialDur =
+                    MediaDurationFormatter.parseDuration(demo.duration)?.inSeconds;
                 VideoPlayerModal.show(
                   context,
                   videoUrl: demo.resolvedVideoUrl,
                   title: demo.title,
+                  initialDurationSeconds: initialDur,
                 );
               }
             },
@@ -3441,10 +3445,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                   child: OutlinedButton.icon(
                     onPressed: () {
                       if (demo.videoUrl.isNotEmpty) {
+                        final initialDur =
+                            MediaDurationFormatter.parseDuration(demo.duration)?.inSeconds;
                         VideoPlayerModal.show(
                           context,
                           videoUrl: demo.resolvedVideoUrl,
                           title: demo.title,
+                          initialDurationSeconds: initialDur,
                         );
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -3769,12 +3776,19 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               .contains('video');
 
       if (isVideo) {
+        final rawDur = lesson['durationInSeconds'] ??
+            lesson['duration'] ??
+            lesson['durationSeconds'] ??
+            lesson['durationOrPages'];
+        final initialDur =
+            MediaDurationFormatter.parseDuration(rawDur)?.inSeconds;
         VideoPlayerModal.show(
           context,
           videoUrl: primaryUrl,
           s3Key: (lesson['videoS3Key'] ?? lesson['s3Key'])?.toString(),
           courseId: widget.course.id,
           title: lessonTitle,
+          initialDurationSeconds: initialDur,
         );
         return;
       }
@@ -3803,12 +3817,28 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         final title =
             (firstVp is Map ? firstVp['title'] : null)?.toString() ??
             '$lessonTitle - Video';
+        final rawDur = firstVp is Map
+            ? (firstVp['durationInSeconds'] ??
+                firstVp['duration'] ??
+                firstVp['durationSeconds'] ??
+                firstVp['durationOrPages'] ??
+                lesson['durationInSeconds'] ??
+                lesson['duration'] ??
+                lesson['durationSeconds'] ??
+                lesson['durationOrPages'])
+            : (lesson['durationInSeconds'] ??
+                lesson['duration'] ??
+                lesson['durationSeconds'] ??
+                lesson['durationOrPages']);
+        final initialDur =
+            MediaDurationFormatter.parseDuration(rawDur)?.inSeconds;
         VideoPlayerModal.show(
           context,
           videoUrl: vpUrl.isNotEmpty ? vpUrl : (s3Key ?? ''),
           s3Key: s3Key,
           courseId: widget.course.id,
           title: title,
+          initialDurationSeconds: initialDur,
         );
         return;
       }

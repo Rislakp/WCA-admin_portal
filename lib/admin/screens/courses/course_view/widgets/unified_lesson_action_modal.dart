@@ -5,6 +5,7 @@ import 'package:homeopathy/admin/screens/courses/course_view/add_lessons/add_les
 import 'package:homeopathy/admin/screens/courses/widgets/pdf_preview_screen.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
+import 'package:homeopathy/utils/media_duration_formatter.dart';
 import 'package:homeopathy/models/video_part_model.dart';
 import 'package:homeopathy/services/course_api_service.dart';
 
@@ -463,6 +464,13 @@ class UnifiedLessonActionModal {
                                               s3Key: s3Key,
                                               courseId: courseId,
                                               title: video['title'] ?? title,
+                                              initialDurationSeconds:
+                                                  MediaDurationFormatter.parseDuration(
+                                                video['durationInSeconds'] ??
+                                                    video['duration'] ??
+                                                    video['durationSeconds'] ??
+                                                    video['durationOrPages'],
+                                              )?.inSeconds,
                                             );
                                           } else {
                                             ScaffoldMessenger.of(

@@ -66,6 +66,15 @@ class VideoMetadataResolver {
         ..preload = 'metadata'
         ..src = cleanUrl;
 
+      video.style.display = 'none';
+      video.style.position = 'fixed';
+      video.style.width = '0px';
+      video.style.height = '0px';
+      video.muted = true;
+      try {
+        html.document.body?.append(video);
+      } catch (_) {}
+
       final completer = Completer<double?>();
       StreamSubscription? subMeta;
       StreamSubscription? subErr;
@@ -82,6 +91,7 @@ class VideoMetadataResolver {
         subDurChange?.cancel();
         subTimeUpdate?.cancel();
         try {
+          video?.remove();
           video?.removeAttribute('src');
           video?.load();
         } catch (_) {}
@@ -126,10 +136,12 @@ class VideoMetadataResolver {
 
       void checkDuration(html.VideoElement v) {
         try {
-          evaluateVideoState(v);
-          if (completer.isCompleted) return;
-
           final dur = v.duration.toDouble();
+          if (dur.isFinite && !dur.isNaN && dur > 0) {
+            completeWithDuration(dur);
+            return;
+          }
+
           // Chromium WebM Infinity duration: seek to trigger duration computation
           if (dur.isInfinite || dur.isNaN) {
             subTimeUpdate ??= v.onTimeUpdate.listen((_) => evaluateVideoState(v));
@@ -137,7 +149,9 @@ class VideoMetadataResolver {
             subDurChange ??= v.onDurationChange.listen((_) => evaluateVideoState(v));
 
             try {
-              v.currentTime = 1e101;
+              if (v.readyState >= 1) {
+                v.currentTime = 1e101;
+              }
             } catch (_) {}
           }
         } catch (_) {

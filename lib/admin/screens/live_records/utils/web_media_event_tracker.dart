@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:universal_html/html.dart' as html;
+import 'package:homeopathy/services/video_metadata_resolver.dart';
 
 /// Callback signatures for WebMediaEventTracker
 typedef OnDurationDiscovered = void Function(Duration duration);
@@ -49,6 +50,12 @@ class WebMediaEventTracker {
   /// Starts listening to DOM video element events on Flutter Web.
   void initialize() {
     if (!kIsWeb) return;
+    final cachedSec = VideoMetadataResolver.instance.getCachedDuration(videoUrl);
+    if (cachedSec != null && cachedSec > 0) {
+      final d = Duration(milliseconds: (cachedSec * 1000).round());
+      _knownDuration = d;
+      onDurationDiscovered?.call(d);
+    }
     _findAndAttachVideoElement();
   }
 
@@ -115,8 +122,20 @@ class WebMediaEventTracker {
     }
 
     try {
-      if (html.document.body != null) {
+      if (html.document.documentElement != null) {
+        traverse(html.document.documentElement);
+      } else if (html.document.body != null) {
         traverse(html.document.body);
+      }
+    } catch (_) {}
+
+    try {
+      final elements = html.document.getElementsByTagName('video');
+      for (int i = 0; i < elements.length; i++) {
+        final el = elements[i];
+        if (el is html.VideoElement && !result.contains(el)) {
+          result.add(el);
+        }
       }
     } catch (_) {}
 
@@ -283,7 +302,6 @@ class WebMediaEventTracker {
   }
 
   void _emitPosition(html.VideoElement video) {
-    if (_isResolvingInfinity) return;
     final curSec = video.currentTime;
     if (curSec.isFinite && !curSec.isNaN && curSec >= 0) {
       final pos = Duration(milliseconds: (curSec * 1000).round());
@@ -299,8 +317,6 @@ class WebMediaEventTracker {
         _knownDuration = d;
         onDurationDiscovered?.call(d);
       }
-    } else {
-      _checkSeekableRange(video);
     }
   }
 
@@ -314,9 +330,6 @@ class WebMediaEventTracker {
       onDurationDiscovered?.call(d);
       return;
     }
-
-    // Inspect seekable ranges
-    if (_checkSeekableRange(video)) return;
 
     // Chromium MediaRecorder WebM bug: duration is Infinity
     if (durSec.isInfinite || durSec.isNaN) {
@@ -333,25 +346,7 @@ class WebMediaEventTracker {
         _knownDuration = d;
         onDurationDiscovered?.call(d);
       }
-    } else {
-      _checkSeekableRange(video);
     }
-  }
-
-  bool _checkSeekableRange(html.VideoElement video) {
-    try {
-      final dynamic seekable = video.seekable;
-      if (seekable != null && seekable.length > 0) {
-        final endSec = seekable.end(seekable.length - 1);
-        if (endSec.isFinite && !endSec.isNaN && endSec > 0) {
-          final d = Duration(milliseconds: (endSec * 1000).round());
-          _knownDuration = d;
-          onDurationDiscovered?.call(d);
-          return true;
-        }
-      }
-    } catch (_) {}
-    return false;
   }
 
   /// Resolves WebM duration using an isolated background probe element so that
@@ -365,7 +360,18 @@ class WebMediaEventTracker {
         ..preload = 'metadata'
         ..src = videoUrl;
 
+      probe.style.display = 'none';
+      probe.style.position = 'fixed';
+      probe.style.width = '0px';
+      probe.style.height = '0px';
+      probe.muted = true;
+      try {
+        html.document.body?.append(probe);
+      } catch (_) {}
+
       StreamSubscription? subMeta;
+      StreamSubscription? subCanPlay;
+      StreamSubscription? subLoadedData;
       StreamSubscription? subTime;
       StreamSubscription? subSeeked;
       StreamSubscription? subDur;
@@ -374,11 +380,14 @@ class WebMediaEventTracker {
       void cleanupProbe() {
         probeTimer?.cancel();
         subMeta?.cancel();
+        subCanPlay?.cancel();
+        subLoadedData?.cancel();
         subTime?.cancel();
         subSeeked?.cancel();
         subDur?.cancel();
         _isResolvingInfinity = false;
         try {
+          probe.remove();
           probe.removeAttribute('src');
           probe.load();
         } catch (_) {}
@@ -391,6 +400,7 @@ class WebMediaEventTracker {
           if (_knownDuration != d) {
             _knownDuration = d;
             onDurationDiscovered?.call(d);
+            VideoMetadataResolver.instance.cacheDuration(videoUrl, seconds);
           }
         }
       }
@@ -426,14 +436,22 @@ class WebMediaEventTracker {
           subSeeked ??= probe.onSeeked.listen((_) => evaluateProbeState());
           subDur ??= probe.onDurationChange.listen((_) => evaluateProbeState());
           try {
-            probe.currentTime = 1e101;
+            if (probe.readyState >= 1) {
+              probe.currentTime = 1e101;
+            }
           } catch (_) {}
         }
       }
 
       subMeta = probe.onLoadedMetadata.listen((_) => checkProbe());
+      subCanPlay = probe.onCanPlay.listen((_) => checkProbe());
+      subLoadedData = probe.on['loadeddata'].listen((_) => checkProbe());
 
-      probeTimer = Timer(const Duration(seconds: 8), () {
+      if (probe.readyState >= 1) {
+        checkProbe();
+      }
+
+      probeTimer = Timer(const Duration(seconds: 10), () {
         cleanupProbe();
       });
     } catch (_) {
@@ -457,14 +475,22 @@ class WebMediaEventTracker {
     return null;
   }
 
-  /// Seeks the HTML video element to [targetMs] clamped within seekable range.
+  /// Seeks the HTML video element to [targetMs].
   bool seekToMilliseconds(double targetMs) {
-    if (_attachedElement == null) return false;
+    if (_attachedElement == null) {
+      final found = _locateMatchingVideo();
+      if (found != null) {
+        _attach(found);
+      } else {
+        return false;
+      }
+    }
     try {
       double clamped = targetMs;
-      final range = getSeekableRangeMs();
-      if (range != null) {
-        clamped = clamped.clamp(range[0], range[1]);
+      if (_knownDuration != null) {
+        clamped = clamped.clamp(0.0, _knownDuration!.inMilliseconds.toDouble());
+      } else if (clamped < 0.0) {
+        clamped = 0.0;
       }
       _attachedElement!.currentTime = clamped / 1000.0;
       return true;

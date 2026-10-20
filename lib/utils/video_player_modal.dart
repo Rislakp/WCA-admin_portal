@@ -85,6 +85,12 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
     if (widget.initialDurationSeconds != null &&
         widget.initialDurationSeconds! > 0) {
       _duration = Duration(seconds: widget.initialDurationSeconds!);
+    } else {
+      final cachedSec =
+          VideoMetadataResolver.instance.getCachedDuration(widget.videoUrl);
+      if (cachedSec != null && cachedSec > 0) {
+        _duration = Duration(milliseconds: (cachedSec * 1000).round());
+      }
     }
     _initPlayer();
   }
@@ -171,6 +177,7 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
           if (pos.inMilliseconds >= 0 && pos != _position) {
             setState(() {
               _position = pos;
+              _isBuffering = false;
             });
           }
         },
@@ -185,6 +192,7 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
           _initTimeoutTimer?.cancel();
           setState(() {
             _isInitialized = true;
+            _isBuffering = false;
           });
         },
         onMediaError: (err) {
@@ -386,23 +394,9 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
             ? _controller!.value.duration.inMilliseconds.toDouble()
             : 0.0);
 
-    final range = _webTracker?.getSeekableRangeMs();
-    final effectiveMax = maxDurMs > 0
-        ? maxDurMs
-        : ((range != null && range.length >= 2 && range[1] > 0) ? range[1] : 0.0);
-
-    if (effectiveMax <= 0) {
-      setState(() => _isDragging = false);
-      return;
-    }
+    final effectiveMax = maxDurMs > 0 ? maxDurMs : double.infinity;
 
     double clampedMs = targetMs.clamp(0.0, effectiveMax);
-
-    // If web tracker has seekable range, clamp within it
-    if (range != null && range.length >= 2) {
-      clampedMs = clampedMs.clamp(range[0], range[1]);
-    }
-
     final targetDuration = Duration(milliseconds: clampedMs.round());
 
     setState(() {
