@@ -567,6 +567,18 @@ class WebMediaEventTracker {
     if (_isResolvingInfinity || _knownDuration != null) return;
     _isResolvingInfinity = true;
 
+    // 1. Try fast HTTP Range request EBML parsing first
+    VideoMetadataResolver.instance.resolveDuration(videoUrl).then((sec) {
+      if (!_isDisposed && sec != null && sec > 0) {
+        final d = Duration(milliseconds: (sec * 1000).round());
+        if (_knownDuration != d) {
+          _knownDuration = d;
+          onDurationDiscovered?.call(d);
+        }
+        _isResolvingInfinity = false;
+      }
+    });
+
     try {
       final probe = html.VideoElement()
         ..preload = 'auto'
@@ -628,7 +640,7 @@ class WebMediaEventTracker {
           return;
         }
         final cur = probe.currentTime.toDouble();
-        if (cur.isFinite && !cur.isNaN && cur > 0 && cur < 1e100) {
+        if (cur.isFinite && !cur.isNaN && cur > 0 && cur < 1e9) {
           onFound(cur);
           return;
         }
@@ -643,7 +655,7 @@ class WebMediaEventTracker {
           subDur ??= probe.onDurationChange.listen((_) => evaluateProbeState());
           try {
             if (probe.readyState >= 1) {
-              probe.currentTime = 1e101;
+              probe.currentTime = 1e9;
             }
           } catch (_) {}
         }

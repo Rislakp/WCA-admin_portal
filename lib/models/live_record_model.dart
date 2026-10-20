@@ -1,3 +1,5 @@
+import 'package:homeopathy/utils/media_duration_formatter.dart';
+
 class LiveRecordModel {
   final String id;
   final String courseId;
@@ -150,8 +152,18 @@ class LiveRecordModel {
 
     // 5. Duration Resolution
     int durationVal = 0;
-    if (json['duration'] != null) {
-      durationVal = num.tryParse(json['duration'].toString())?.toInt() ?? 0;
+    final rawDur = json['duration'] ??
+        json['videoDuration'] ??
+        json['durationInSeconds'] ??
+        json['duration_in_seconds'] ??
+        json['durationSeconds'] ??
+        json['durationText'] ??
+        json['durationOrPages'];
+    if (rawDur != null) {
+      final parsed = MediaDurationFormatter.parseDuration(rawDur);
+      if (parsed != null && parsed.inSeconds > 0) {
+        durationVal = parsed.inSeconds;
+      }
     }
 
     // 5b. File Size Resolution (in MB)

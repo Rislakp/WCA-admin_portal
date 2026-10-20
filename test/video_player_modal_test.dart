@@ -1,6 +1,8 @@
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homeopathy/utils/media_duration_formatter.dart';
 import 'package:homeopathy/admin/screens/live_records/utils/web_media_event_tracker.dart';
+import 'package:homeopathy/services/video_metadata_resolver.dart';
 
 void main() {
   group('VideoPlayerModal Seeking & Timestamp Verification', () {
@@ -405,6 +407,59 @@ void main() {
         ),
         '00:00:04 / 01:48:19',
       );
+    });
+
+    test('20. Seek bar value stays at 0.0 when canSeek is false (prevents thumb sticking at 100% endpoint)', () {
+      final Duration? unknownDuration = null;
+      final bool hasValidDuration = MediaDurationFormatter.isValidDuration(unknownDuration);
+      final List<double>? seekableRange = null;
+      final bool hasSeekableRange =
+          seekableRange != null && seekableRange.length >= 2 && seekableRange[1] > 0;
+      final bool canSeek = hasValidDuration || hasSeekableRange;
+
+      final double maxDurMs = 1.0;
+      final double safeMax = maxDurMs > 0 ? maxDurMs : 1.0;
+
+      // Elapsed time has reached 2000 ms (00:02) as in production
+      final double displayPosMs = 2000.0;
+      final double currentSliderVal =
+          canSeek ? displayPosMs.clamp(0.0, safeMax) : 0.0;
+
+      // When canSeek is false, thumb must NOT clamp against 1.0 (which was 100% endpoint); must be 0.0
+      expect(canSeek, isFalse);
+      expect(currentSliderVal, 0.0);
+    });
+
+    test('21. EbmlDurationParser skips false-positive cluster signatures and parses actual cluster timestamp', () {
+      // Create artificial WebM bytes with a false positive cluster ID inside payload,
+      // followed by a real cluster with Timecode (0xE7 = 120000 ms = 120 s).
+      final headerBytes = Uint8List.fromList([
+        0x1A, 0x45, 0xDF, 0xA3, // EBML Header
+        0x9F,                   // Header length
+        0x15, 0x49, 0xA9, 0x66, // Info element ID
+        0x8A,                   // Info length: 10 bytes
+        0x2A, 0xD7, 0xB1,       // TimecodeScale ID
+        0x83,                   // Size 3
+        0x0F, 0x42, 0x40,       // 1,000,000 ns (1 ms)
+      ]);
+
+      final tailBytes = Uint8List.fromList([
+        // False positive cluster pattern inside random frame data (no 0xE7 timecode):
+        0x1F, 0x43, 0xB6, 0x75,
+        0x85,                   // Size 5
+        0x12, 0x34, 0x56, 0x78, 0x90,
+
+        // Real cluster:
+        0x1F, 0x43, 0xB6, 0x75, // Cluster ID
+        0x88,                   // Cluster Size: 8 bytes
+        0xE7,                   // Timecode ID
+        0x84,                   // Timecode Size: 4 bytes
+        0x00, 0x01, 0xD4, 0xC0, // 120,000 ms = 120 seconds
+      ]);
+
+      final parsed = EbmlDurationParser.parseTailClusterDuration(headerBytes, tailBytes);
+      expect(parsed, isNotNull);
+      expect(parsed, 120.0);
     });
   });
 }

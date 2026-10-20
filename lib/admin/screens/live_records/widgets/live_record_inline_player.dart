@@ -142,6 +142,23 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
       return;
     }
 
+    // Check cached duration if available
+    final cachedSec =
+        VideoMetadataResolver.instance.getCachedDuration(resolved) ??
+            VideoMetadataResolver.instance.getCachedDuration(widget.videoUrl);
+    if (cachedSec != null && cachedSec > 0 && !MediaDurationFormatter.isValidDuration(_duration)) {
+      _duration = Duration(milliseconds: (cachedSec * 1000).round());
+    } else if (!MediaDurationFormatter.isValidDuration(_duration)) {
+      // Proactively probe metadata in background without blocking player initialization
+      VideoMetadataResolver.instance.resolveDuration(resolved).then((sec) {
+        if (mounted && sec != null && sec > 0 && !MediaDurationFormatter.isValidDuration(_duration)) {
+          setState(() {
+            _duration = Duration(milliseconds: (sec * 1000).round());
+          });
+        }
+      });
+    }
+
     // Start a timeout to prevent the loading indicator from being stuck forever.
     // If initialization doesn't complete within 15 seconds, show an error with Retry.
     _initTimeoutTimer?.cancel();
@@ -177,6 +194,10 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
             setState(() {
               _duration = discovered;
             });
+            VideoMetadataResolver.instance.cacheDuration(
+              resolved,
+              discovered.inMilliseconds / 1000.0,
+            );
           }
         },
         onPositionUpdate: (pos) {
@@ -311,6 +332,10 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
     // Update duration if finite and valid
     if (MediaDurationFormatter.isValidDuration(dur) && dur != _duration) {
       _duration = dur;
+      VideoMetadataResolver.instance.cacheDuration(
+        widget.videoUrl,
+        dur.inMilliseconds / 1000.0,
+      );
       needsUpdate = true;
     }
 
@@ -627,7 +652,8 @@ class _LiveRecordInlinePlayerState extends State<LiveRecordInlinePlayer> {
     final displayPosMs = _isDragging
         ? _dragPositionMs
         : _position.inMilliseconds.toDouble();
-    final double currentSliderVal = displayPosMs.clamp(0.0, safeMax);
+    final double currentSliderVal =
+        canSeek ? displayPosMs.clamp(0.0, safeMax) : 0.0;
 
     final displayPosition = _isDragging
         ? Duration(milliseconds: _dragPositionMs.round())

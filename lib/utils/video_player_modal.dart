@@ -119,12 +119,12 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
       final cachedSec =
           VideoMetadataResolver.instance.getCachedDuration(_resolvedUrl) ??
               VideoMetadataResolver.instance.getCachedDuration(widget.videoUrl);
-      if (cachedSec != null && cachedSec > 0 && _duration == null) {
+      if (cachedSec != null && cachedSec > 0 && !MediaDurationFormatter.isValidDuration(_duration)) {
         _duration = Duration(milliseconds: (cachedSec * 1000).round());
-      } else if (_duration == null) {
+      } else if (!MediaDurationFormatter.isValidDuration(_duration)) {
         // Proactively probe metadata in background without blocking player initialization
         VideoMetadataResolver.instance.resolveDuration(_resolvedUrl).then((sec) {
-          if (mounted && sec != null && sec > 0 && _duration == null) {
+          if (mounted && sec != null && sec > 0 && !MediaDurationFormatter.isValidDuration(_duration)) {
             setState(() {
               _duration = Duration(milliseconds: (sec * 1000).round());
             });
@@ -868,7 +868,8 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
     final displayPosMs = _isDragging
         ? _dragPositionMs
         : _position.inMilliseconds.toDouble();
-    final double currentSliderVal = displayPosMs.clamp(0.0, safeMax);
+    final double currentSliderVal =
+        canSeek ? displayPosMs.clamp(0.0, safeMax) : 0.0;
 
     final displayPos = _isDragging
         ? Duration(milliseconds: _dragPositionMs.round())
