@@ -437,6 +437,13 @@ void main() {
   }
 
   group('WebM Video Upload Pipeline & Integration Suite', () {
+    setUpAll(() {
+      AddLessonDialog.enableWebmFormat = true;
+    });
+    tearDownAll(() {
+      AddLessonDialog.enableWebmFormat = false;
+    });
+
     test('1. S3MediaUploadService detects video/webm for WebM files and video/mp4 for MP4 files', () async {
       final webmFile = PlatformFile(
         name: 'clinical_case.webm',

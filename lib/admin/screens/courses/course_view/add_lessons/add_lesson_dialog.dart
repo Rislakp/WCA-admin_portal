@@ -25,6 +25,12 @@ enum VideoUploadState {
 }
 
 class AddLessonDialog extends StatefulWidget {
+  /// Temporary UI restriction: Controls whether WebM (.webm) format is visible in the video format dropdown.
+  /// Set to false to temporarily hide WebM from the Add Lesson modal dropdown while preserving all
+  /// backend, upload, validation, metadata resolution, and playback implementations intact.
+  /// Set to true to re-enable WebM selection in the future.
+  static bool enableWebmFormat = false;
+
   final bool isEdit;
   final String? courseId;
   final String? courseTitle;
@@ -558,6 +564,11 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           break;
         }
       }
+    }
+    // Temporary UI restriction: if WebM format is disabled and the selected format
+    // is WebM when the modal opens, fall back safely to MP4 without breaking form state or validation.
+    if (!AddLessonDialog.enableWebmFormat && _selectedVideoFormat == 'webm') {
+      _selectedVideoFormat = 'mp4';
     }
   }
 
@@ -3015,7 +3026,10 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         key: const ValueKey(
                                           'video_format_dropdown',
                                         ),
-                                        value: _selectedVideoFormat,
+                                        value: (!AddLessonDialog.enableWebmFormat &&
+                                                _selectedVideoFormat == 'webm')
+                                            ? 'mp4'
+                                            : _selectedVideoFormat,
                                         hint: Text(
                                           'Select Format',
                                           style: GoogleFonts.inter(
@@ -3038,21 +3052,22 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                           color: textColor,
                                         ),
                                         isDense: true,
-                                        items: const [
-                                          DropdownMenuItem<String>(
+                                        items: [
+                                          const DropdownMenuItem<String>(
                                             key: ValueKey(
                                               'video_format_option_mp4',
                                             ),
                                             value: 'mp4',
                                             child: Text('MP4 (.mp4)'),
                                           ),
-                                          DropdownMenuItem<String>(
-                                            key: ValueKey(
-                                              'video_format_option_webm',
+                                          if (AddLessonDialog.enableWebmFormat)
+                                            const DropdownMenuItem<String>(
+                                              key: ValueKey(
+                                                'video_format_option_webm',
+                                              ),
+                                              value: 'webm',
+                                              child: Text('WebM (.webm)'),
                                             ),
-                                            value: 'webm',
-                                            child: Text('WebM (.webm)'),
-                                          ),
                                         ],
                                         onChanged: (val) {
                                           setState(() {
@@ -3070,13 +3085,15 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                             ScaffoldMessenger.of(
                                               context,
                                             ).showSnackBar(
-                                              const SnackBar(
+                                              SnackBar(
                                                 content: Text(
-                                                  'Please select a video format (MP4 or WebM) before choosing a video file.',
+                                                  AddLessonDialog.enableWebmFormat
+                                                      ? 'Please select a video format (MP4 or WebM) before choosing a video file.'
+                                                      : 'Please select a video format (MP4) before choosing a video file.',
                                                 ),
                                                 backgroundColor:
                                                     Colors.redAccent,
-                                                duration: Duration(seconds: 3),
+                                                duration: const Duration(seconds: 3),
                                               ),
                                             );
                                           }

@@ -380,7 +380,7 @@ void main() {
       expect(find.text('anatomy_lecture.mp4'), findsOneWidget);
     });
 
-    testWidgets('3. Selecting WebM allows picking only .webm files', (tester) async {
+    testWidgets('3. Format dropdown displays MP4 only and temporarily hides WebM (.webm)', (tester) async {
       tester.view.physicalSize = const Size(1920, 1080);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -394,25 +394,32 @@ void main() {
       final dropdownFinder = find.byKey(const ValueKey('video_format_dropdown'));
       await tester.ensureVisible(dropdownFinder);
 
-      // Open dropdown and select WebM
+      // Open dropdown
       await tester.tap(dropdownFinder);
       await tester.pumpAndSettle();
 
-      final webmOptionFinder = find.byKey(const ValueKey('video_format_option_webm')).last;
-      expect(webmOptionFinder, findsOneWidget);
-      await tester.tap(webmOptionFinder);
+      // MP4 option MUST be present
+      final mp4OptionFinder = find.byKey(const ValueKey('video_format_option_mp4')).last;
+      expect(mp4OptionFinder, findsOneWidget);
+
+      // WebM option MUST be temporarily hidden from format dropdown
+      final webmOptionFinder = find.byKey(const ValueKey('video_format_option_webm'));
+      expect(webmOptionFinder, findsNothing, reason: 'WebM must be hidden from format dropdown');
+
+      // Select MP4
+      await tester.tap(mp4OptionFinder);
       await tester.pumpAndSettle();
 
-      // Choose Videos button should be enabled
+      // Choose Videos button should be enabled for MP4
       final chooseBtnFinder = find.widgetWithText(OutlinedButton, 'Choose Videos');
       await tester.ensureVisible(chooseBtnFinder);
       final btnWidget = tester.widget<OutlinedButton>(chooseBtnFinder);
       expect(btnWidget.onPressed, isNotNull);
 
-      // Set fake file picker to return a webm file
+      // Set fake file picker to return an mp4 file
       fakePicker.filesToReturn = [
         PlatformFile(
-          name: 'pathology_demo.webm',
+          name: 'pathology_demo.mp4',
           size: 1024 * 1024 * 4,
           bytes: Uint8List.fromList([4, 5, 6]),
         ),
@@ -422,8 +429,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(fakePicker.lastAllowedExtensions, ['webm'], reason: 'Picker allowedExtensions must be only webm');
-      expect(find.text('pathology_demo.webm'), findsOneWidget);
+      expect(fakePicker.lastAllowedExtensions, ['mp4'], reason: 'Picker allowedExtensions must be only mp4');
+      expect(find.text('pathology_demo.mp4'), findsOneWidget);
     });
 
     testWidgets('4. Mismatched file extension shows clear error and does not upload', (tester) async {
@@ -480,10 +487,10 @@ void main() {
       final dropdownFinder = find.byKey(const ValueKey('video_format_dropdown'));
       await tester.ensureVisible(dropdownFinder);
 
-      // Select WebM
+      // Select MP4
       await tester.tap(dropdownFinder);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('video_format_option_webm')).last);
+      await tester.tap(find.byKey(const ValueKey('video_format_option_mp4')).last);
       await tester.pumpAndSettle();
 
       // User cancels picker (returns null)
@@ -654,34 +661,16 @@ void main() {
       ));
       await tester.pump();
 
-      // Dropdown should be initially detected as webm
+      // Dropdown should safely fall back to mp4 when modal opens (Requirement 7)
       final dropdownFinder = find.byKey(const ValueKey('video_format_dropdown'));
       await tester.ensureVisible(dropdownFinder);
-      expect(tester.widget<DropdownButton<String>>(dropdownFinder).value, 'webm');
+      expect(tester.widget<DropdownButton<String>>(dropdownFinder).value, 'mp4',
+          reason: 'When WebM is disabled, selector must fall back safely to mp4 without breaking form state');
 
-      // Actual format badge must display WEBM
+      // Actual format badge must truthfully display WEBM
       final badgeFinder = find.byKey(const ValueKey('video_actual_format_badge'));
       expect(badgeFinder, findsOneWidget);
       expect(find.descendant(of: badgeFinder, matching: find.text('WEBM')), findsOneWidget);
-
-      // Status initially shows matching output format
-      expect(find.text('Output format: WEBM'), findsOneWidget);
-
-      // Admin changes output format to MP4
-      await tester.tap(dropdownFinder);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
-      final mp4OptionFinder = find.byKey(const ValueKey('video_format_option_mp4')).last;
-      await tester.tap(mp4OptionFinder);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
-
-      // Dropdown value is now mp4
-      expect(tester.widget<DropdownButton<String>>(dropdownFinder).value, 'mp4');
-
-      // Actual format badge still truthfully displays WEBM (no fake conversion!)
-      expect(find.descendant(of: badgeFinder, matching: find.text('WEBM')), findsOneWidget);
-      expect(find.descendant(of: badgeFinder, matching: find.text('MP4')), findsNothing);
 
       // Status section explains that transcoding is required server-side
       expect(find.text('Uploaded: WEBM • Selected Output: MP4 (Transcoding required server-side)'), findsOneWidget);
@@ -697,10 +686,12 @@ void main() {
       expect(updatedLesson!['videoParts'][0]['videoFormat'], 'mp4');
     });
 
-    testWidgets('10. MP4 video with WEBM selected displays actual MP4 format truthfully and passes WEBM to API', (tester) async {
+    testWidgets('10. WebM format can be restored easily when enableWebmFormat is toggled to true', (tester) async {
       tester.view.physicalSize = const Size(1920, 1080);
       tester.view.devicePixelRatio = 1.0;
+      AddLessonDialog.enableWebmFormat = true;
       addTearDown(() {
+        AddLessonDialog.enableWebmFormat = false;
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
       });
@@ -747,11 +738,12 @@ void main() {
       // Status initially shows matching output format
       expect(find.text('Output format: MP4'), findsOneWidget);
 
-      // Admin changes output format to WebM
+      // With enableWebmFormat = true, Admin can select WebM option
       await tester.tap(dropdownFinder);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       final webmOptionFinder = find.byKey(const ValueKey('video_format_option_webm')).last;
+      expect(webmOptionFinder, findsOneWidget);
       await tester.tap(webmOptionFinder);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
