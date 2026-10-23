@@ -269,12 +269,13 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     if (name.endsWith('.mov')) return 'mov';
     if (name.endsWith('.avi')) return 'avi';
 
-    final origName = (item.originalFile?.name ??
-            item.s3Metadata?['fileName'] ??
-            item.s3Metadata?['originalFileName'] ??
-            '')
-        .toString()
-        .toLowerCase();
+    final origName =
+        (item.originalFile?.name ??
+                item.s3Metadata?['fileName'] ??
+                item.s3Metadata?['originalFileName'] ??
+                '')
+            .toString()
+            .toLowerCase();
     if (origName.endsWith('.mp4')) return 'mp4';
     if (origName.endsWith('.webm')) return 'webm';
 
@@ -722,9 +723,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
             if (e is DioException) {
               final respData = e.response?.data;
               if (respData is Map) {
-                final msg = respData['message'] ??
-                    respData['error'] ??
-                    respData['msg'];
+                final msg =
+                    respData['message'] ?? respData['error'] ?? respData['msg'];
                 if (msg != null && msg.toString().trim().isNotEmpty) {
                   rawError = msg.toString().trim();
                 }
@@ -3026,7 +3026,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         key: const ValueKey(
                                           'video_format_dropdown',
                                         ),
-                                        value: (!AddLessonDialog.enableWebmFormat &&
+                                        value:
+                                            (!AddLessonDialog
+                                                    .enableWebmFormat &&
                                                 _selectedVideoFormat == 'webm')
                                             ? 'mp4'
                                             : _selectedVideoFormat,
@@ -3060,14 +3062,14 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                             value: 'mp4',
                                             child: Text('MP4 (.mp4)'),
                                           ),
-                                          if (AddLessonDialog.enableWebmFormat)
+                                          /* if (AddLessonDialog.enableWebmFormat)
                                             const DropdownMenuItem<String>(
                                               key: ValueKey(
                                                 'video_format_option_webm',
                                               ),
                                               value: 'webm',
                                               child: Text('WebM (.webm)'),
-                                            ),
+                                            ),*/
                                         ],
                                         onChanged: (val) {
                                           setState(() {
@@ -3087,13 +3089,16 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                             ).showSnackBar(
                                               SnackBar(
                                                 content: Text(
-                                                  AddLessonDialog.enableWebmFormat
+                                                  AddLessonDialog
+                                                          .enableWebmFormat
                                                       ? 'Please select a video format (MP4 or WebM) before choosing a video file.'
                                                       : 'Please select a video format (MP4) before choosing a video file.',
                                                 ),
                                                 backgroundColor:
                                                     Colors.redAccent,
-                                                duration: const Duration(seconds: 3),
+                                                duration: const Duration(
+                                                  seconds: 3,
+                                                ),
                                               ),
                                             );
                                           }
@@ -3953,7 +3958,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                                   .isNotEmpty)
                                             'videoFormat':
                                                 a.videoMetadata!.videoFormat
-                                          else if (_resolveActualVideoFormat(a).isNotEmpty)
+                                          else if (_resolveActualVideoFormat(
+                                            a,
+                                          ).isNotEmpty)
                                             'videoFormat':
                                                 _resolveActualVideoFormat(a),
                                           if (a.videoMetadata != null &&

@@ -94,7 +94,16 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
       Map<String, dynamic> asset;
       final extension = (file.extension ?? '').toLowerCase();
       final isDocExt = [
-        'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt', 'csv', 'zip', 'rar'
+        'doc',
+        'docx',
+        'ppt',
+        'pptx',
+        'xls',
+        'xlsx',
+        'txt',
+        'csv',
+        'zip',
+        'rar',
       ].contains(extension);
       if (resourceType == 'video') {
         asset = await S3MediaUploadService.instance.uploadVideo(file: file);
@@ -362,10 +371,14 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
         final url = (vp['secure_url'] ?? vp['secureUrl'] ?? vp['url'] ?? '')
             .toString()
             .toLowerCase();
-        if (title.endsWith('.webm') || url.endsWith('.webm') || url.contains('.webm?')) {
+        if (title.endsWith('.webm') ||
+            url.endsWith('.webm') ||
+            url.contains('.webm?')) {
           _selectedVideoFormat = 'webm';
           break;
-        } else if (title.endsWith('.mp4') || url.endsWith('.mp4') || url.contains('.mp4?')) {
+        } else if (title.endsWith('.mp4') ||
+            url.endsWith('.mp4') ||
+            url.contains('.mp4?')) {
           _selectedVideoFormat = 'mp4';
           break;
         }
@@ -395,12 +408,13 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
   Map<String, dynamic> _existingFileRecord(dynamic value, String fallback) {
     if (value is Map) {
       final record = Map<String, dynamic>.from(value);
-      record['title'] = (value['title'] ??
-              value['name'] ??
-              value['fileName'] ??
-              value['filename'] ??
-              fallback)
-          .toString();
+      record['title'] =
+          (value['title'] ??
+                  value['name'] ??
+                  value['fileName'] ??
+                  value['filename'] ??
+                  fallback)
+              .toString();
       return record;
     }
     final reference = value?.toString() ?? '';
@@ -414,10 +428,8 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
     Map<dynamic, dynamic> reference,
   ) => DocumentViewerUtils.resolveStoredDocument(
     reference: reference,
-    signS3Key: (key) => CourseApiService().getS3MediaAccessUrl(
-      key,
-      courseId: widget.courseId,
-    ),
+    signS3Key: (key) =>
+        CourseApiService().getS3MediaAccessUrl(key, courseId: widget.courseId),
   );
 
   Future<void> _previewExistingFile(Map<String, dynamic> reference) async {
@@ -431,9 +443,9 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Document unavailable: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Document unavailable: $error')));
     }
   }
 
@@ -449,9 +461,9 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Document unavailable: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Document unavailable: $error')));
     }
   }
 
@@ -1357,8 +1369,9 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                                     vertical: 14,
                                   ),
                                   elevation: 2,
-                                  shadowColor: AppColors.primary
-                                      .withValues(alpha: 0.25),
+                                  shadowColor: AppColors.primary.withValues(
+                                    alpha: 0.25,
+                                  ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(10),
                                   ),
@@ -1659,11 +1672,11 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                         value: 'mp4',
                         child: Text('MP4 (.mp4)'),
                       ),
-                      DropdownMenuItem<String>(
+                      /* DropdownMenuItem<String>(
                         key: ValueKey('video_format_option_webm'),
                         value: 'webm',
                         child: Text('WebM (.webm)'),
-                      ),
+                      ),*/
                     ],
                     onChanged: (val) {
                       setState(() {
@@ -1691,8 +1704,9 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                     : null,
                 child: OutlinedButton.icon(
                   key: const ValueKey('add_video_button'),
-                  onPressed:
-                      _selectedVideoFormat == null ? null : _pickVideoFiles,
+                  onPressed: _selectedVideoFormat == null
+                      ? null
+                      : _pickVideoFiles,
                   icon: Icon(
                     Icons.video_call_rounded,
                     size: 16,
@@ -1755,10 +1769,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                       spacing: 8,
                       runSpacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        dropdownWidget,
-                        addVideoButton,
-                      ],
+                      children: [dropdownWidget, addVideoButton],
                     ),
                   ],
                 );
