@@ -180,8 +180,7 @@ class ExamScore {
       title: json['title']?.toString() ?? 'Exam',
       score: rawScore,
       totalMarks: rawTotalMarks,
-      totalAttempted:
-          (json['total_attempted'] ?? json['totalAttempted'] ?? 0) is num
+      totalAttempted: (json['total_attempted'] ?? json['totalAttempted']) is num
           ? ((json['total_attempted'] ?? json['totalAttempted']) as num).toInt()
           : (int.tryParse(
                   (json['total_attempted'] ?? json['totalAttempted'])
@@ -189,14 +188,14 @@ class ExamScore {
                       '0',
                 ) ??
                 0),
-      totalCorrect: (json['total_correct'] ?? json['totalCorrect'] ?? 0) is num
+      totalCorrect: (json['total_correct'] ?? json['totalCorrect']) is num
           ? ((json['total_correct'] ?? json['totalCorrect']) as num).toInt()
           : (int.tryParse(
                   (json['total_correct'] ?? json['totalCorrect'])?.toString() ??
                       '0',
                 ) ??
                 0),
-      totalWrong: (json['total_wrong'] ?? json['totalWrong'] ?? 0) is num
+      totalWrong: (json['total_wrong'] ?? json['totalWrong']) is num
           ? ((json['total_wrong'] ?? json['totalWrong']) as num).toInt()
           : (int.tryParse(
                   (json['total_wrong'] ?? json['totalWrong'])?.toString() ??
@@ -316,6 +315,7 @@ class StudentModel {
   final String phone;
   final String? dateOfBirth;
   final String? qualification;
+  final String? collegeName;
   final String? profileImage;
   final bool isApproved;
   final String accountStatus;
@@ -342,6 +342,7 @@ class StudentModel {
     required this.phone,
     this.dateOfBirth,
     this.qualification,
+    this.collegeName,
     this.profileImage,
     this.isApproved = false,
     this.accountStatus = 'Pending',
@@ -423,6 +424,9 @@ class StudentModel {
     return accountStatus.isNotEmpty ? accountStatus : 'Active';
   }
 
+  /// Get college name (safe fallback)
+  String get college => collegeName ?? '';
+
   /// Get joined date (backward-compatible)
   DateTime get joinedDate =>
       subscriptionDetails.joinedDate ?? createdAt ?? DateTime.now();
@@ -472,14 +476,21 @@ class StudentModel {
         '';
     final studentId = json['student_id']?.toString() ?? id;
 
-    // Contact handling
+    // Contact handling (supports aliases: phone / contact_number / contactNumber / phoneNumber)
     final phone =
         json['phone']?.toString() ??
         json['contact_number']?.toString() ??
         json['contactNumber']?.toString() ??
+        json['phoneNumber']?.toString() ??
         '';
 
-    // Profile Image / Avatar
+    // College handling (supports aliases: collegeName / college_name / college)
+    final collegeName =
+        json['collegeName']?.toString() ??
+        json['college_name']?.toString() ??
+        json['college']?.toString();
+
+    // Profile Image / Avatar (supports aliases: profile_image / profileImage / avatar)
     final profileImage =
         json['profile_image']?.toString() ??
         json['profileImage']?.toString() ??
@@ -696,6 +707,7 @@ class StudentModel {
           json['qualifications']?.toString() ??
           json['degree']?.toString() ??
           json['education']?.toString(),
+      collegeName: collegeName,
       profileImage: profileImage,
       isApproved: parsedIsApproved,
       accountStatus: parsedAccountStatus,
@@ -721,12 +733,17 @@ class StudentModel {
       'email': email,
       'phone': phone,
       'contact_number': phone,
+      'phoneNumber': phone,
       'is_approved': isApproved,
       'account_status': accountStatus,
       'status': status,
       if (dateOfBirth != null) 'date_of_birth': dateOfBirth,
       if (qualification != null) 'qualification': qualification,
+      if (collegeName != null) 'collegeName': collegeName,
+      if (collegeName != null) 'college_name': collegeName,
+      if (collegeName != null) 'college': collegeName,
       if (profileImage != null) 'profile_image': profileImage,
+      if (profileImage != null) 'avatar': profileImage,
       'enrolled_course': enrolledCourse.toJson(),
       'enrolled_courses': enrolledCourses.map((e) => e.toJson()).toList(),
       'courseIds': courseIds,
@@ -747,6 +764,7 @@ class StudentModel {
     String? phone,
     String? dateOfBirth,
     String? qualification,
+    String? collegeName,
     String? profileImage,
     bool? isApproved,
     String? accountStatus,
@@ -777,6 +795,7 @@ class StudentModel {
       phone: phone ?? this.phone,
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       qualification: qualification ?? this.qualification,
+      collegeName: collegeName ?? this.collegeName,
       profileImage: profileImage ?? this.profileImage,
       isApproved: effectiveIsApproved,
       accountStatus: effectiveAccountStatus,

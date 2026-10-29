@@ -1,3 +1,6 @@
+import 'package:homeopathy/models/pagination_meta.dart';
+import 'package:intl/intl.dart';
+
 class AcademicExamResultModel {
   final Map<String, dynamic> data;
 
@@ -15,6 +18,8 @@ class AcademicExamResultModel {
   String? get resultId => _stringValue(['_id', 'id', 'resultId']);
   String? get examId =>
       _stringValue(['examId', 'exam_id', 'exam.id', 'exam._id']);
+  String? get studentId =>
+      _stringValue(['studentId', 'student_id', 'student._id', 'student.id', 'userId']);
   String? get studentName =>
       _stringValue(['student.name', 'user.name', 'studentName', 'name']) ??
       _stringValue(['student']) ??
@@ -34,9 +39,23 @@ class AcademicExamResultModel {
       _firstValue(['wrong', 'totalWrong', 'incorrect', 'wrongAnswers']);
   Object? get unanswered =>
       _firstValue(['unanswered', 'totalUnanswered', 'unansweredQuestions']);
+  Object? get attemptNumber =>
+      _firstValue(['attemptNumber', 'attempt_number', 'attempt', 'attemptsNumber', 'attemptCount', 'totalAttempts', 'attempts']);
   String? get attemptStatus => _stringValue(['attemptStatus', 'status']);
   String? get submittedAt =>
       _stringValue(['submittedAt', 'submitted_at', 'submittedDate', 'createdAt']);
+
+  String? get formattedSubmittedDate {
+    final raw = submittedAt;
+    if (raw == null || raw.trim().isEmpty) return null;
+    try {
+      final parsed = DateTime.tryParse(raw.trim());
+      if (parsed != null) {
+        return DateFormat('dd MMM yyyy, hh:mm a').format(parsed.toLocal());
+      }
+    } catch (_) {}
+    return raw;
+  }
 
   List<({String label, Object value})> get availableDetails => [
     if (resultId != null) (label: 'Result ID', value: resultId!),
@@ -50,8 +69,12 @@ class AcademicExamResultModel {
     if (correct != null) (label: 'Correct', value: correct!),
     if (wrong != null) (label: 'Wrong', value: wrong!),
     if (unanswered != null) (label: 'Unanswered', value: unanswered!),
+    if (attemptNumber != null) (label: 'Attempt Number', value: attemptNumber!),
     if (attemptStatus != null) (label: 'Attempt Status', value: attemptStatus!),
-    if (submittedAt != null) (label: 'Submitted Date', value: submittedAt!),
+    if (formattedSubmittedDate != null)
+      (label: 'Submitted Date', value: formattedSubmittedDate!)
+    else if (submittedAt != null)
+      (label: 'Submitted Date', value: submittedAt!),
   ];
 
   Object? _firstValue(List<String> paths) {
@@ -79,4 +102,33 @@ class AcademicExamResultModel {
     }
     return value.toString();
   }
+}
+
+/// Rich container for exam results API responses, maintaining full
+/// backward compatibility with [PaginatedResponse<AcademicExamResultModel>].
+class AdminExamResultsResponse
+    extends PaginatedResponse<AcademicExamResultModel> {
+  final int? total;
+  final int? studentsAttended;
+  final int? totalAttempts;
+  final int? totalQuestions;
+  final int? durationMinutes;
+  final String? examTitle;
+  final String? examTestType;
+  final String? examStatus;
+  final Map<String, dynamic>? rawResponse;
+
+  const AdminExamResultsResponse({
+    required super.data,
+    required super.pagination,
+    this.total,
+    this.studentsAttended,
+    this.totalAttempts,
+    this.totalQuestions,
+    this.durationMinutes,
+    this.examTitle,
+    this.examTestType,
+    this.examStatus,
+    this.rawResponse,
+  });
 }

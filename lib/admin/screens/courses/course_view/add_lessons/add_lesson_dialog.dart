@@ -820,7 +820,10 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       });
     }
     try {
-      final ext = file.extension?.toLowerCase() ?? '';
+      final fileName = file.name;
+      final ext = (file.extension != null && file.extension!.isNotEmpty)
+          ? file.extension!.toLowerCase()
+          : (fileName.contains('.') ? fileName.split('.').last.toLowerCase() : '');
       final isVideo =
           item.category.toLowerCase().contains('video') ||
           ['mp4', 'webm', 'avi', 'mov', 'mkv', 'flv', 'wmv'].contains(ext);
@@ -831,59 +834,31 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         'png',
         'gif',
         'webp',
-        'svg',
       ].contains(ext);
-      final isDocument = [
-        'doc',
-        'docx',
-        'ppt',
-        'pptx',
-        'xls',
-        'xlsx',
-        'txt',
-        'csv',
-        'zip',
-        'rar',
-      ].contains(ext);
-      final Map<String, dynamic> metadata;
-      if (!isVideo && !isPdf && !isImage && !isDocument) {
-        final legacy = await CloudinaryUploadService.uploadFile(
-          file: file,
-          folder: folder,
-          resourceTypeOverride: 'raw',
-        );
-        metadata = {
-          'url': legacy.url,
-          'secureUrl': legacy.secureUrl,
-          'title': file.name,
-          'fileName': file.name,
-          'resourceType': legacy.resourceType,
-          'resource_type': legacy.resourceType,
-          'public_id': legacy.publicId,
-          'storageProvider': 'cloudinary',
-        };
-      } else {
-        metadata = isVideo
-            ? await S3MediaUploadService.instance.uploadVideo(
-                file: file,
-                cancelToken: cancelToken,
-                onProgress: (progress) {
-                  if (mounted) {
-                    setState(() => item.uploadPercent = progress * 100);
-                  }
-                },
-              )
-            : await S3MediaUploadService.instance.uploadObject(
-                file: file,
-                resourceType: isPdf ? 'pdf' : (isImage ? 'image' : 'document'),
-                cancelToken: cancelToken,
-                onProgress: (progress) {
-                  if (mounted) {
-                    setState(() => item.uploadPercent = progress * 100);
-                  }
-                },
-              );
-      }
+      final String s3ResourceType = isVideo
+          ? 'video'
+          : (isPdf ? 'pdf' : (isImage ? 'image' : 'document'));
+
+      final metadata = isVideo
+          ? await S3MediaUploadService.instance.uploadVideo(
+              file: file,
+              cancelToken: cancelToken,
+              onProgress: (progress) {
+                if (mounted) {
+                  setState(() => item.uploadPercent = progress * 100);
+                }
+              },
+            )
+          : await S3MediaUploadService.instance.uploadObject(
+              file: file,
+              resourceType: s3ResourceType,
+              cancelToken: cancelToken,
+              onProgress: (progress) {
+                if (mounted) {
+                  setState(() => item.uploadPercent = progress * 100);
+                }
+              },
+            );
       if (mounted) {
         setState(() {
           if (metadata['storageProvider'] == 's3') {
@@ -1224,6 +1199,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
             sizeInBytes: file.size,
             localPath: filePath,
             bytes: file.bytes,
+            originalFile: file,
             isUploading: true,
           );
           newItems.add(item);
@@ -1528,7 +1504,8 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         type: FileType.custom,
         allowedExtensions: const ['pdf', 'doc', 'docx', 'zip', 'rar', 'txt'],
         allowMultiple: false,
-        withData: true,
+        withData: kIsWeb,
+        withReadStream: true,
       );
       if (result != null && result.files.isNotEmpty) {
         final picked = result.files.first;
@@ -1547,6 +1524,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           sizeInBytes: picked.size,
           localPath: filePath,
           bytes: picked.bytes,
+          originalFile: picked,
           isUploading: true,
         );
 
@@ -1582,7 +1560,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                "Replaced Assignment with '${picked.name}' - uploading to Cloudinary...",
+                "Replaced Assignment with '${picked.name}' - uploading to S3...",
               ),
               backgroundColor: AppColors.primary,
               behavior: SnackBarBehavior.floating,
@@ -4116,7 +4094,10 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                                 a.secureUrl!.isNotEmpty)
                                               'secure_url': a.secureUrl!,
                                             'resource_type':
-                                                a.resourceType ?? 'raw',
+                                                a.resourceType ??
+                                                (a.name.toLowerCase().endsWith('.pdf')
+                                                    ? 'pdf'
+                                                    : 'document'),
                                             if (a.s3Metadata != null)
                                               ...a.s3Metadata!,
                                             if (a.localPath != null)

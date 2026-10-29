@@ -58,10 +58,12 @@ class StudentApiService {
     int limit = 20,
     String? search,
     String? course,
+    String? courseId,
     String? status,
     bool forceRefresh = false,
   }) async {
-    final cacheKey = '$page|$limit|${search ?? ''}|${course ?? ''}|${status ?? ''}';
+    final effectiveCourseKey = courseId ?? course ?? '';
+    final cacheKey = '$page|$limit|${search ?? ''}|$effectiveCourseKey|${status ?? ''}';
 
     if (!forceRefresh && _cache.containsKey(cacheKey)) {
       final cacheTimestamp = _cacheTime[cacheKey];
@@ -81,6 +83,7 @@ class StudentApiService {
       limit: limit,
       search: search,
       course: course,
+      courseId: courseId,
       status: status,
     );
 
@@ -100,6 +103,7 @@ class StudentApiService {
     int limit = 20,
     String? search,
     String? course,
+    String? courseId,
     String? status,
   }) async {
     final Map<String, String> queryParams = {
@@ -110,10 +114,26 @@ class StudentApiService {
     if (search != null && search.trim().isNotEmpty) {
       queryParams['search'] = search.trim();
     }
-    if (course != null && course.trim().isNotEmpty && course != 'All Courses') {
-      queryParams['course'] = course.trim();
+    final effectiveCourse = (courseId != null &&
+            courseId.trim().isNotEmpty &&
+            courseId != 'All Courses' &&
+            courseId != 'All')
+        ? courseId.trim()
+        : (course != null &&
+                course.trim().isNotEmpty &&
+                course != 'All Courses' &&
+                course != 'All'
+            ? course.trim()
+            : null);
+    if (effectiveCourse != null) {
+      queryParams['courseId'] = effectiveCourse;
+      queryParams['course_id'] = effectiveCourse;
+      queryParams['course'] = effectiveCourse;
     }
-    if (status != null && status.trim().isNotEmpty && status != 'All Status') {
+    if (status != null &&
+        status.trim().isNotEmpty &&
+        status != 'All Status' &&
+        status != 'All') {
       queryParams['status'] = status.trim();
     }
 
@@ -207,7 +227,7 @@ class StudentApiService {
     final url = Uri.parse(ApiConstants.adminStudentById(cleanId));
     try {
       final headers = await _getHeaders();
-      final response = await http.get(url, headers: headers);
+      final response = await http.get(url, headers: headers).timeout(const Duration(seconds: 15));
       if (response.statusCode == 200) {
         final Map<String, dynamic> responseData = json.decode(response.body);
         final dynamic studentJson =
@@ -217,59 +237,121 @@ class StudentApiService {
         }
       } else if (response.statusCode == 401) {
         await _handleUnauthorized(response);
+        throw const UnauthorizedException();
+      } else if (response.statusCode == 403) {
+        throw Exception('Access denied. Admin privileges required.');
+      } else if (response.statusCode == 404) {
+        debugPrint('[StudentApiService] Student $cleanId not found.');
+        return null;
+      } else {
+        var message = 'Failed to fetch student details (${response.statusCode}).';
+        try {
+          final decoded = json.decode(response.body);
+          if (decoded is Map) {
+            message = (decoded['message'] ?? decoded['error'] ?? message).toString();
+          }
+        } catch (_) {}
+        throw Exception(message);
       }
     } catch (e) {
       debugPrint('[StudentApiService] getStudentById error: $e');
+      if (e is UnauthorizedException) rethrow;
     }
     return null;
   }
 
-  /// Creates a student account via admin endpoint POST /api/admin/students,
-  /// falling back to POST /api/auth/register if needed.
+  /// Creates a student account via admin endpoint POST /api/admin/students.
+  /// Maps to documented fields:
+  /// name, email, phoneNumber, password, collegeName, qualification, courseId, course, subscription, status.
   Future<StudentModel> createStudent({
     required String name,
     required String email,
     required String password,
-    required String dateOfBirth,
-    required String contactNumber,
-    required String qualification,
-    required String course,
+    String? phoneNumber,
+    String? contactNumber,
+    String? collegeName,
+    String? qualification,
+    String? courseId,
+    String? course,
+    String? subscription,
+    String? status,
+    String? dateOfBirth,
     List<String>? courseIds,
   }) async {
-    final adminUrl = Uri.parse(_adminStudentsUrl);
-    final headers = await _getHeaders();
-    final selectedCourseIds = (courseIds ?? [if (course.trim().isNotEmpty) course.trim()])
+    final cleanName = name.trim();
+    final cleanEmail = email.trim().toLowerCase();
+    final effectivePhone = (phoneNumber ?? contactNumber ?? '').trim();
+    final effectiveCollege = collegeName?.trim() ?? '';
+    final effectiveQualification = qualification?.trim() ?? '';
+    final effectiveSubscription =
+        (subscription != null && subscription.trim().isNotEmpty)
+            ? subscription.trim()
+            : 'Monthly';
+    final effectiveStatus =
+        (status != null && status.trim().isNotEmpty) ? status.trim() : 'Active';
+
+    if (cleanName.isEmpty) {
+      throw Exception('Name is a required field.');
+    }
+    if (cleanEmail.isEmpty) {
+      throw Exception('Email is a required field.');
+    }
+    if (password.trim().isEmpty) {
+      throw Exception('Password is a required field.');
+    }
+
+    final selectedCourseIds = (courseIds ?? [
+      if (courseId != null && courseId.trim().isNotEmpty) courseId.trim(),
+      if (course != null && course.trim().isNotEmpty) course.trim(),
+    ])
         .map((id) => id.trim())
         .where((id) => id.isNotEmpty)
         .toSet()
         .toList();
+
+    final primaryCourseId = courseId?.trim() ??
+        (selectedCourseIds.isNotEmpty ? selectedCourseIds.first : '');
+    final primaryCourseTitle = course?.trim() ?? '';
+
+    final adminUrl = Uri.parse(_adminStudentsUrl);
+    final headers = await _getHeaders();
+
     final body = json.encode({
-      'name': name.trim(),
-      'email': email.trim(),
+      'name': cleanName,
+      'email': cleanEmail,
       'password': password,
-      'phone': contactNumber.trim(),
-      'contactNumber': contactNumber.trim(),
-      'course': course.trim(),
-      'courseIds': selectedCourseIds,
-      'registeredCourseIds': selectedCourseIds,
-      'courses': selectedCourseIds,
+      'phoneNumber': effectivePhone,
+      'phone': effectivePhone,
+      if (effectivePhone.isNotEmpty) 'contactNumber': effectivePhone,
+      'collegeName': effectiveCollege,
+      'college': effectiveCollege,
+      'qualification': effectiveQualification,
+      'courseId': primaryCourseId,
+      'course': primaryCourseTitle,
+      'subscription': effectiveSubscription,
+      'status': effectiveStatus,
+      if (selectedCourseIds.isNotEmpty) 'courseIds': selectedCourseIds,
       if (selectedCourseIds.isNotEmpty)
-        'registeredCourseId': selectedCourseIds.first,
-      if (selectedCourseIds.isNotEmpty)
-        'courseId': selectedCourseIds.first,
-      'qualification': qualification.trim(),
-      'dateOfBirth': dateOfBirth.trim(),
+        'registeredCourseIds': selectedCourseIds,
+      if (selectedCourseIds.isNotEmpty) 'courses': selectedCourseIds,
+      if (dateOfBirth != null && dateOfBirth.trim().isNotEmpty)
+        'dateOfBirth': dateOfBirth.trim(),
     });
 
     try {
-      final response = await http.post(adminUrl, headers: headers, body: body);
+      final response = await http
+          .post(adminUrl, headers: headers, body: body)
+          .timeout(const Duration(seconds: 20));
+
       if (response.statusCode == 200 || response.statusCode == 201) {
         invalidateCache();
         final Map<String, dynamic> responseData = json.decode(response.body);
-        final dynamic rawStudent = responseData['data'] ?? responseData['student'];
-        final dynamic studentJson = rawStudent is Map && rawStudent['student'] is Map
-            ? rawStudent['student']
-            : rawStudent;
+        final dynamic rawStudent =
+            responseData['data'] ?? responseData['student'];
+        final dynamic studentJson =
+            rawStudent is Map && rawStudent['student'] is Map
+                ? rawStudent['student']
+                : rawStudent;
         StudentModel createdStudent;
         if (studentJson is Map<String, dynamic>) {
           createdStudent = StudentModel.fromJson(studentJson);
@@ -278,18 +360,21 @@ class StudentApiService {
             id: responseData['studentId']?.toString() ??
                 responseData['id']?.toString() ??
                 DateTime.now().millisecondsSinceEpoch.toString(),
-            name: name.trim(),
-            email: email.trim(),
-            phone: contactNumber.trim(),
-            dateOfBirth: dateOfBirth.trim(),
-            qualification: qualification.trim(),
-            course: course.trim(),
+            name: cleanName,
+            email: cleanEmail,
+            phone: effectivePhone,
+            collegeName: effectiveCollege,
+            dateOfBirth: dateOfBirth?.trim(),
+            qualification: effectiveQualification,
+            course: primaryCourseTitle,
             courseIds: selectedCourseIds,
+            subscription: effectiveSubscription,
+            status: effectiveStatus,
           );
         }
 
-        // Ensure all selected courses are persisted on the backend record
-        if (selectedCourseIds.isNotEmpty && createdStudent.id.isNotEmpty) {
+        // If multiple courses were assigned, ensure they are persisted
+        if (selectedCourseIds.length > 1 && createdStudent.id.isNotEmpty) {
           try {
             final syncedStudent = await updateStudent(
               createdStudent.copyWith(courseIds: selectedCourseIds),
@@ -303,36 +388,24 @@ class StudentApiService {
         return createdStudent;
       } else if (response.statusCode == 401) {
         await _handleUnauthorized(response);
-      } else if (selectedCourseIds.length > 1) {
+        throw const UnauthorizedException();
+      } else if (response.statusCode == 403) {
+        throw Exception('Access denied. Admin privileges required.');
+      } else {
         var message = 'Failed to create student (${response.statusCode}).';
         try {
           final decoded = json.decode(response.body);
           if (decoded is Map) {
-            message = (decoded['message'] ?? decoded['error'] ?? message).toString();
+            message =
+                (decoded['message'] ?? decoded['error'] ?? message).toString();
           }
         } catch (_) {}
         throw Exception(message);
       }
     } catch (e) {
-      if (selectedCourseIds.length > 1) rethrow;
-      debugPrint(
-        '[StudentApiService] POST /api/admin/students error: $e, falling back to registerStudent',
-      );
+      debugPrint('[StudentApiService] POST /api/admin/students error: $e');
+      rethrow;
     }
-
-    if (selectedCourseIds.length > 1) {
-      throw Exception('Admin student creation did not preserve the selected courses.');
-    }
-
-    return registerStudent(
-      name: name,
-      email: email,
-      password: password,
-      dateOfBirth: dateOfBirth,
-      contactNumber: contactNumber,
-      qualification: qualification,
-      course: course,
-    );
   }
 
   /// Registers a new student account via POST /api/auth/register.
@@ -503,39 +576,51 @@ class StudentApiService {
     }
   }
 
-  /// Updates student details including status/approval via API.
+  /// Updates student details via PUT /api/admin/students/:id
+  /// Maps supported fields only: name, phone, qualification, collegeName, courseId, status, subscription.
   Future<StudentModel> updateStudent(StudentModel student) async {
-    if (student.id.trim().isEmpty) return student;
+    final cleanId = student.id.trim();
+    if (cleanId.isEmpty) return student;
 
-    final url = Uri.parse(ApiConstants.adminStudentById(student.id.trim()));
+    final url = Uri.parse(ApiConstants.adminStudentById(cleanId));
     debugPrint('API URL (PUT Student): $url');
 
     try {
       final headers = await _getHeaders();
-      final selectedCourseIds = student.courseIds.isNotEmpty
-          ? student.courseIds
-          : [if (student.course.trim().isNotEmpty) student.course.trim()];
-      final body = json.encode({
-        'name': student.name,
-        'email': student.email,
-        'phone': student.phone,
-        'contactNumber': student.phone,
-        'course': student.course,
-        'courseIds': selectedCourseIds,
-        'registeredCourseIds': selectedCourseIds,
-        'courses': selectedCourseIds,
-        if (selectedCourseIds.isNotEmpty)
-          'registeredCourseId': selectedCourseIds.first,
-        if (selectedCourseIds.isNotEmpty)
-          'courseId': selectedCourseIds.first,
-        'subscription': student.subscription,
-        'status': student.status,
-        if (student.qualification != null)
-          'qualification': student.qualification,
-        if (student.dateOfBirth != null) 'dateOfBirth': student.dateOfBirth,
-      });
 
-      final response = await http.put(url, headers: headers, body: body);
+      // Normalise status to backend enum: ['Active', 'Inactive', 'Trial', 'Expired', 'Pending']
+      String normalizedStatus = student.status.trim();
+      if (normalizedStatus.toLowerCase() == 'approved') {
+        normalizedStatus = 'Active';
+      } else if (normalizedStatus.toLowerCase() == 'rejected' ||
+          normalizedStatus.toLowerCase() == 'suspended') {
+        normalizedStatus = 'Inactive';
+      }
+
+      final String primaryCourseId = student.courseIds.isNotEmpty
+          ? student.courseIds.first.trim()
+          : (student.enrolledCourse.id.trim().isNotEmpty
+              ? student.enrolledCourse.id.trim()
+              : student.course.trim());
+
+      final Map<String, dynamic> bodyMap = {
+        'name': student.name.trim(),
+        'phone': student.phone.trim(),
+        if (student.qualification != null && student.qualification!.trim().isNotEmpty)
+          'qualification': student.qualification!.trim(),
+        if (student.collegeName != null && student.collegeName!.trim().isNotEmpty)
+          'collegeName': student.collegeName!.trim(),
+        if (primaryCourseId.isNotEmpty)
+          'courseId': primaryCourseId,
+        'status': normalizedStatus,
+        'subscription': student.subscription.trim(),
+      };
+
+      final body = json.encode(bodyMap);
+
+      final response = await http
+          .put(url, headers: headers, body: body)
+          .timeout(const Duration(seconds: 20));
       debugPrint('STATUS (PUT Student): ${response.statusCode}');
 
       if (response.statusCode == 200 || response.statusCode == 201) {
@@ -551,7 +636,13 @@ class StudentApiService {
         }
         return student;
       }
-      if (response.statusCode == 401) await _handleUnauthorized(response);
+      if (response.statusCode == 401) {
+        await _handleUnauthorized(response);
+        throw const UnauthorizedException();
+      }
+      if (response.statusCode == 403) {
+        throw Exception('Access denied. Admin privileges required.');
+      }
       var message = 'Failed to update student (${response.statusCode}).';
       try {
         final decoded = json.decode(response.body);
@@ -791,21 +882,34 @@ class StudentApiService {
     return [];
   }
 
-  /// Exports student records as file bytes from GET /api/admin/students/export
-  Future<List<int>> exportStudentsBytes({
+  /// Exports student records as a CSV file via GET /api/admin/students/export?format=csv
+  Future<List<int>> exportStudentsCsv({
     String? search,
     String? course,
+    String? courseId,
     String? status,
   }) async {
-    final Map<String, String> queryParams = {};
+    final Map<String, String> queryParams = {
+      'format': 'csv',
+    };
     if (search != null && search.trim().isNotEmpty) {
       queryParams['search'] = search.trim();
     }
-    if (course != null &&
-        course.trim().isNotEmpty &&
-        course != 'All' &&
-        course != 'All Courses') {
-      queryParams['course'] = course.trim();
+    final effectiveCourse = (courseId != null &&
+            courseId.trim().isNotEmpty &&
+            courseId != 'All' &&
+            courseId != 'All Courses')
+        ? courseId.trim()
+        : (course != null &&
+                course.trim().isNotEmpty &&
+                course != 'All' &&
+                course != 'All Courses')
+            ? course.trim()
+            : null;
+    if (effectiveCourse != null) {
+      queryParams['courseId'] = effectiveCourse;
+      queryParams['course_id'] = effectiveCourse;
+      queryParams['course'] = effectiveCourse;
     }
     if (status != null &&
         status.trim().isNotEmpty &&
@@ -820,22 +924,59 @@ class StudentApiService {
       host: baseUri.host,
       port: baseUri.hasPort ? baseUri.port : null,
       path: baseUri.path,
-      queryParameters: queryParams.isNotEmpty ? queryParams : null,
+      queryParameters: queryParams,
     );
 
-    debugPrint('API URL (GET Export Students): $url');
+    debugPrint('API URL (GET Export Students CSV): $url');
 
     try {
       final headers = await _getHeaders();
-      final response = await http.get(url, headers: headers);
-      debugPrint('STATUS (GET Export Students): ${response.statusCode}');
+      headers['Accept'] = 'text/csv, application/json';
+      final response = await http
+          .get(url, headers: headers)
+          .timeout(const Duration(seconds: 25));
+      debugPrint('STATUS (GET Export Students CSV): ${response.statusCode}');
 
       if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
         return response.bodyBytes;
+      } else if (response.statusCode == 401) {
+        await _handleUnauthorized(response);
+        throw const UnauthorizedException();
+      } else if (response.statusCode == 403) {
+        throw Exception('Access denied. Admin privileges required.');
+      } else {
+        var message =
+            'Failed to export students (${response.statusCode}).';
+        try {
+          final decoded = json.decode(response.body);
+          if (decoded is Map) {
+            message =
+                (decoded['message'] ?? decoded['error'] ?? message).toString();
+          }
+        } catch (_) {}
+        throw Exception(message);
       }
     } catch (e) {
-      debugPrint('StudentApiService.exportStudentsBytes error: $e');
+      debugPrint('StudentApiService.exportStudentsCsv error: $e');
+      rethrow;
     }
-    return [];
+  }
+
+  /// Exports student records as file bytes from GET /api/admin/students/export
+  Future<List<int>> exportStudentsBytes({
+    String? search,
+    String? course,
+    String? status,
+  }) async {
+    try {
+      return await exportStudentsCsv(
+        search: search,
+        course: course,
+        status: status,
+      );
+    } catch (e) {
+      debugPrint('StudentApiService.exportStudentsBytes error: $e');
+      return [];
+    }
   }
 }

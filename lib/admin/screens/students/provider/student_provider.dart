@@ -280,6 +280,7 @@ class StudentProvider extends ChangeNotifier {
         limit: _pageSize,
         search: searchParam,
         course: courseParam,
+        courseId: courseParam,
         status: statusParam,
         forceRefresh: force,
       );
@@ -327,10 +328,15 @@ class StudentProvider extends ChangeNotifier {
     required String name,
     required String email,
     required String password,
-    required String dateOfBirth,
-    required String contactNumber,
-    required String qualification,
-    required String course,
+    String? phoneNumber,
+    String? contactNumber,
+    String? collegeName,
+    String? qualification,
+    String? courseId,
+    String? course,
+    String? subscription,
+    String? status,
+    String? dateOfBirth,
     List<String>? courseIds,
   }) async {
     try {
@@ -338,15 +344,20 @@ class StudentProvider extends ChangeNotifier {
       _errorMessage = null;
       notifyListeners();
 
-      // Calls admin create endpoint (POST /api/admin/students with fallback to /api/auth/register)
+      // Calls admin create endpoint (POST /api/admin/students)
       final newStudent = await _apiService.createStudent(
         name: name,
         email: email,
         password: password,
-        dateOfBirth: dateOfBirth,
-        contactNumber: contactNumber,
+        phoneNumber: phoneNumber ?? contactNumber,
+        contactNumber: contactNumber ?? phoneNumber,
+        collegeName: collegeName,
         qualification: qualification,
+        courseId: courseId,
         course: course,
+        subscription: subscription,
+        status: status,
+        dateOfBirth: dateOfBirth,
         courseIds: courseIds,
       );
 
@@ -584,19 +595,33 @@ class StudentProvider extends ChangeNotifier {
       // 0. Ensure course options are loaded so IDs can be resolved to course names
       await loadCourseOptions();
 
-      // 1. Fetch complete filtered data from backend export endpoint
-      final exportedStudents = await _apiService.fetchExportStudents(
-        search: _searchQuery,
-        course: _selectedCourse,
-        status: _selectedStatus,
-      );
+      // 1. Fetch CSV bytes directly from the documented backend export endpoint:
+      //    GET /api/admin/students/export?format=csv
+      List<int> bytes = [];
+      try {
+        bytes = await _apiService.exportStudentsCsv(
+          search: _searchQuery,
+          course: _selectedCourse != 'All Courses' ? _selectedCourse : null,
+          courseId: _selectedCourse != 'All Courses' ? _selectedCourse : null,
+          status: _selectedStatus != 'All Status' ? _selectedStatus : null,
+        );
+      } catch (apiErr) {
+        debugPrint('[StudentProvider] exportStudentsCsv notice: $apiErr');
+      }
 
-      // 2. Fall back to current list if export returned empty
-      final listToExport = exportedStudents.isNotEmpty
-          ? exportedStudents
-          : _students;
-      final csvContent = generateCsvContent(listToExport);
-      final bytes = utf8.encode(csvContent);
+      // 2. Fall back to local CSV generation if backend returned empty or failed
+      if (bytes.isEmpty) {
+        final exportedStudents = await _apiService.fetchExportStudents(
+          search: _searchQuery,
+          course: _selectedCourse,
+          status: _selectedStatus,
+        );
+        final listToExport = exportedStudents.isNotEmpty
+            ? exportedStudents
+            : _students;
+        final csvContent = generateCsvContent(listToExport);
+        bytes = utf8.encode(csvContent);
+      }
 
       final now = DateTime.now();
       final dateStr =

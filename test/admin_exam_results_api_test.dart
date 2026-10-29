@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:homeopathy/admin/models/academic_exam_result_model.dart';
 import 'package:homeopathy/admin/screens/test_history/academic_exam_results_screen.dart';
 import 'package:homeopathy/core/constants/api_constants.dart';
 import 'package:homeopathy/models/exam_summary_model.dart';
@@ -363,6 +364,87 @@ void main() {
         throwsA(isA<ArgumentError>()),
       );
     });
+
+    test('parses studentsAttended, totalAttempts, totalQuestions, durationMinutes, and dynamic examTitle', () async {
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          json.encode({
+            'success': true,
+            'studentsAttended': 15,
+            'totalAttempts': 28,
+            'totalQuestions': 50,
+            'durationMinutes': 90,
+            'total': 28,
+            'exam': {
+              'id': mockExamId,
+              'title': 'Anatomy Mock Final',
+              'testType': 'grand_mock',
+              'status': 'Published',
+            },
+            'data': [
+              {
+                'id': 'res-101',
+                'resultId': 'res-101',
+                'studentId': 'std-001',
+                'studentName': 'Bob Marley',
+                'studentEmail': 'bob@example.com',
+                'score': 45,
+                'totalMarks': 50,
+                'percentage': 90,
+                'correct': 45,
+                'wrong': 5,
+                'unanswered': 0,
+                'attemptNumber': 2,
+                'submittedAt': '2026-10-15T08:30:00.000Z',
+              }
+            ],
+            'pagination': {
+              'page': 1,
+              'limit': 20,
+              'total': 28,
+              'totalPages': 2,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final service = ExamService(client: mockClient, authToken: fakeAuthToken);
+      final response = await service.getAdminExamResults(mockExamId);
+
+      expect(response, isA<AdminExamResultsResponse>());
+      expect(response.studentsAttended, 15);
+      expect(response.totalAttempts, 28);
+      expect(response.totalQuestions, 50);
+      expect(response.durationMinutes, 90);
+      expect(response.total, 28);
+      expect(response.examTitle, 'Anatomy Mock Final');
+      expect(response.examTestType, 'grand_mock');
+      expect(response.examStatus, 'Published');
+
+      final row = response.data.first;
+      expect(row.attemptNumber, 2);
+      expect(row.studentId, 'std-001');
+      expect(row.formattedSubmittedDate, isNotNull);
+      expect(row.availableDetails.any((d) => d.label == 'Attempt Number'), isTrue);
+    });
+
+    test('AcademicExamResultModel safe date formatting and fallback handling', () {
+      final validModel = AcademicExamResultModel(data: {
+        'submittedAt': '2026-10-15T08:30:00.000Z',
+      });
+      expect(validModel.formattedSubmittedDate, isNotNull);
+      expect(validModel.formattedSubmittedDate, contains('2026'));
+
+      final invalidDateModel = AcademicExamResultModel(data: {
+        'submittedAt': 'not-a-valid-date',
+      });
+      expect(invalidDateModel.formattedSubmittedDate, 'not-a-valid-date');
+
+      final nullDateModel = AcademicExamResultModel(data: {});
+      expect(nullDateModel.formattedSubmittedDate, isNull);
+    });
   });
 
   group('AcademicExamResultsDialog Widget Tests', () {
@@ -525,6 +607,202 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Recovered Student'), findsOneWidget);
+    });
+
+    testWidgets('summary cards display API-provided studentsAttended, totalQuestions, and durationMinutes', (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          json.encode({
+            'success': true,
+            'studentsAttended': 42,
+            'totalAttempts': 80,
+            'totalQuestions': 100,
+            'durationMinutes': 120,
+            'exam': {
+              'id': testExam.id,
+              'title': 'API Dynamic Exam Title',
+            },
+            'data': [
+              {
+                'id': 'res-summary-1',
+                'resultId': 'res-summary-1',
+                'studentId': 'std-1',
+                'studentName': 'Card Tester',
+                'studentEmail': 'tester@example.com',
+                'score': 88,
+                'totalMarks': 100,
+                'percentage': 88,
+                'correct': 88,
+                'wrong': 12,
+                'unanswered': 0,
+                'attemptNumber': 1,
+                'status': 'Completed',
+              }
+            ],
+            'pagination': {'page': 1, 'limit': 20, 'total': 80, 'totalPages': 4},
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final examService = ExamService(client: mockClient, authToken: 'test-token');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AcademicExamResultsDialog(
+              exam: testExam,
+              examService: examService,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Header uses API dynamic exam title
+      expect(find.text('API Dynamic Exam Title'), findsOneWidget);
+
+      // Summary cards show API-provided distinct students, total questions, and duration
+      expect(find.text('42'), findsOneWidget);
+      expect(find.text('100'), findsOneWidget);
+      expect(find.text('120 mins'), findsOneWidget);
+    });
+
+    testWidgets('summary cards distinguish distinct students from total attempts when multiple attempts exist', (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      // Two attempts submitted by the same student: std-001
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          json.encode({
+            'success': true,
+            'data': [
+              {
+                'id': 'res-att-1',
+                'resultId': 'res-att-1',
+                'studentId': 'std-001',
+                'studentName': 'Repeat Student',
+                'studentEmail': 'repeat@example.com',
+                'score': 60,
+                'totalMarks': 100,
+                'attemptNumber': 1,
+              },
+              {
+                'id': 'res-att-2',
+                'resultId': 'res-att-2',
+                'studentId': 'std-001',
+                'studentName': 'Repeat Student',
+                'studentEmail': 'repeat@example.com',
+                'score': 85,
+                'totalMarks': 100,
+                'attemptNumber': 2,
+              },
+            ],
+            'total': 2,
+            'pagination': {'page': 1, 'limit': 20, 'total': 2, 'totalPages': 1},
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final examService = ExamService(client: mockClient, authToken: 'test-token');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AcademicExamResultsDialog(
+              exam: testExam,
+              examService: examService,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Distinct students should be 1 (even though total attempts = 2)
+      expect(find.text('1'), findsWidgets);
+    });
+
+    testWidgets('tapping Details button opens details dialog with accurate student result data', (tester) async {
+      tester.view.physicalSize = const Size(2000, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          json.encode({
+            'success': true,
+            'data': [
+              {
+                'id': 'res-detail-1',
+                'resultId': 'res-detail-1',
+                'studentId': 'std-det-1',
+                'studentName': 'Detailed Student',
+                'studentEmail': 'detailed@example.com',
+                'score': 92,
+                'totalMarks': 100,
+                'percentage': 92,
+                'correct': 23,
+                'wrong': 2,
+                'unanswered': 0,
+                'attemptNumber': 3,
+                'submittedAt': '2026-10-20T14:00:00.000Z',
+                'status': 'Completed',
+              }
+            ],
+            'pagination': {'page': 1, 'limit': 20, 'total': 1, 'totalPages': 1},
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final examService = ExamService(client: mockClient, authToken: 'test-token');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AcademicExamResultsDialog(
+              exam: testExam,
+              examService: examService,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Find the Details button in the table and tap it
+      final detailsBtn = find.widgetWithText(TextButton, 'Details');
+      expect(detailsBtn, findsOneWidget);
+      await tester.tap(detailsBtn);
+      await tester.pumpAndSettle();
+
+      // Details dialog should be open with student information
+      expect(find.text('Attempt History'), findsOneWidget);
+      expect(find.text('Attempt 3'), findsOneWidget);
+      expect(find.text('detailed@example.com'), findsWidgets);
+      expect(find.text('92 / 100'), findsWidgets);
+      expect(find.text('Record Details'), findsOneWidget);
+      expect(find.text('Close'), findsOneWidget);
+
+      // Close details dialog
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('Attempt History'), findsNothing);
     });
   });
 }
