@@ -316,7 +316,6 @@ class StudentModel {
   final String? dateOfBirth;
   final String? qualification;
   final String? collegeName;
-  final String? collegeName;
   final String? profileImage;
   final bool isApproved;
   final String accountStatus;
@@ -343,7 +342,6 @@ class StudentModel {
     required this.phone,
     this.dateOfBirth,
     this.qualification,
-    this.collegeName,
     this.collegeName,
     this.profileImage,
     this.isApproved = false,
@@ -486,11 +484,24 @@ class StudentModel {
         json['phoneNumber']?.toString() ??
         '';
 
-    // College handling (supports aliases: collegeName / college_name / college)
-    final collegeName =
-        json['collegeName']?.toString() ??
-        json['college_name']?.toString() ??
-        json['college']?.toString();
+    // College handling (supports aliases: collegeName / college_name / college / institution)
+    String? collegeName;
+    for (final key in [
+      'collegeName',
+      'college_name',
+      'college',
+      'collegeAddress',
+      'college_address',
+      'institution',
+      'institutionName',
+      'institution_name',
+    ]) {
+      final val = json[key]?.toString().trim();
+      if (val != null && val.isNotEmpty && val.toLowerCase() != 'null') {
+        collegeName = val;
+        break;
+      }
+    }
 
     // Profile Image / Avatar (supports aliases: profile_image / profileImage / avatar)
     final profileImage =
@@ -710,10 +721,6 @@ class StudentModel {
           json['degree']?.toString() ??
           json['education']?.toString(),
       collegeName: collegeName,
-      collegeName:
-          json['college_name']?.toString() ??
-          json['collegeName']?.toString() ??
-          json['college']?.toString(),
       profileImage: profileImage,
       isApproved: parsedIsApproved,
       accountStatus: parsedAccountStatus,
@@ -748,8 +755,6 @@ class StudentModel {
       if (collegeName != null) 'collegeName': collegeName,
       if (collegeName != null) 'college_name': collegeName,
       if (collegeName != null) 'college': collegeName,
-      if (collegeName != null) 'college_name': collegeName,
-      if (collegeName != null) 'collegeName': collegeName,
       if (profileImage != null) 'profile_image': profileImage,
       if (profileImage != null) 'avatar': profileImage,
       'enrolled_course': enrolledCourse.toJson(),
@@ -772,7 +777,6 @@ class StudentModel {
     String? phone,
     String? dateOfBirth,
     String? qualification,
-    String? collegeName,
     String? collegeName,
     String? profileImage,
     bool? isApproved,
@@ -804,7 +808,6 @@ class StudentModel {
       phone: phone ?? this.phone,
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       qualification: qualification ?? this.qualification,
-      collegeName: collegeName ?? this.collegeName,
       collegeName: collegeName ?? this.collegeName,
       profileImage: profileImage ?? this.profileImage,
       isApproved: effectiveIsApproved,

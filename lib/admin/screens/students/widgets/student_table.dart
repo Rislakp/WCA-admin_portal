@@ -135,7 +135,7 @@ class _StudentTableState extends State<StudentTable> {
                         scrollDirection: Axis.horizontal,
                         physics: const AlwaysScrollableScrollPhysics(),
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(minWidth: 1550),
+                          constraints: const BoxConstraints(minWidth: 1750),
                           child: DataTable(
                             headingRowColor: WidgetStateProperty.all(headerBg),
                             dataRowMinHeight: 60,
@@ -194,6 +194,17 @@ class _StudentTableState extends State<StudentTable> {
                                   ),
                                   child: Text(
                                     'Qualification',
+                                    style: headerStyle,
+                                  ),
+                                ),
+                              ),
+                              DataColumn(
+                                label: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 180,
+                                  ),
+                                  child: Text(
+                                    'College Name',
                                     style: headerStyle,
                                   ),
                                 ),

@@ -96,29 +96,13 @@ class StudentRow {
         ),
         // Name
         DataCell(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SelectableText(
-                student.name,
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: primaryTextColor,
-                  fontSize: 16,
-                ),
-              ),
-              if (student.collegeName != null && student.collegeName!.trim().isNotEmpty)
-                Text(
-                  student.collegeName!.trim(),
-                  style: TextStyle(
-                    color: secondaryTextColor,
-                    fontSize: 12,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-            ],
+          SelectableText(
+            student.name,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: primaryTextColor,
+              fontSize: 16,
+            ),
           ),
         ),
         // Email
@@ -192,8 +176,23 @@ class StudentRow {
             (student.qualification != null &&
                     student.qualification!.trim().isNotEmpty)
                 ? student.qualification!.trim()
-                : '-',
+                : '—',
             style: TextStyle(color: secondaryTextColor, fontSize: 16),
+          ),
+        ),
+        // College Name
+        DataCell(
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 220),
+            child: Text(
+              (student.collegeName != null &&
+                      student.collegeName!.trim().isNotEmpty)
+                  ? student.collegeName!.trim()
+                  : '—',
+              style: TextStyle(color: secondaryTextColor, fontSize: 16),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ),
         // Course

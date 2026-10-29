@@ -338,7 +338,6 @@ class StudentProvider extends ChangeNotifier {
     String? status,
     String? dateOfBirth,
     List<String>? courseIds,
-    String? collegeName,
   }) async {
     try {
       _isLoading = true;
@@ -360,7 +359,6 @@ class StudentProvider extends ChangeNotifier {
         status: status,
         dateOfBirth: dateOfBirth,
         courseIds: courseIds,
-        collegeName: collegeName,
       );
 
       // Refresh the student list so the new record immediately shows up in the admin table

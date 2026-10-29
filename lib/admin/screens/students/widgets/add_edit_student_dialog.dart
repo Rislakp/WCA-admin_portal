@@ -24,7 +24,6 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
   late TextEditingController _phoneController;
   late TextEditingController _dobController;
   late TextEditingController _qualificationController;
-  late TextEditingController _collegeController;
   late TextEditingController _passwordController;
   late TextEditingController _collegeController;
 
@@ -76,10 +75,6 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     _qualificationController = TextEditingController(
       text: student?.qualification ?? '',
     );
-    _collegeController = TextEditingController(
-      text: student?.collegeName ?? '',
-    );
-
     // For "Add" mode, pre-fill a secure temporary password the admin can change.
     _passwordController = TextEditingController(
       text: student == null ? _generateTempPassword() : '',
@@ -112,7 +107,6 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     _phoneController.dispose();
     _dobController.dispose();
     _qualificationController.dispose();
-    _collegeController.dispose();
     _passwordController.dispose();
     _collegeController.dispose();
     super.dispose();
@@ -248,7 +242,6 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
         status: _selectedStatus,
         avatarText: avatar,
         qualification: _qualificationController.text.trim(),
-        collegeName: _collegeController.text.trim(),
         dateOfBirth: _dobController.text.trim().isEmpty
             ? null
             : _dobController.text.trim(),
@@ -287,7 +280,6 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
         collegeName: _collegeController.text.trim(),
         qualification: _qualificationController.text.trim(),
         courseId: primaryCourseId,
-        collegeName: _collegeController.text.trim(),
         course: legacyCourseName,
         subscription: _selectedSubscription,
         status: _selectedStatus,
@@ -497,11 +489,6 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
                 ),
                 const SizedBox(height: 16),
 
-                // ── College Name ──────────────────────────────────────────
-                _fieldLabel('College Name'),
-                const SizedBox(height: 6),
-                _buildCollegeField(),
-                const SizedBox(height: 16),
 
                 // ── Temporary Password (Add mode only) ─────────────────────
                 if (!isEdit) ...[
@@ -567,6 +554,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
                   ),
                   const SizedBox(height: 16),
                 ],
+
 
                 // ── College Name ──────────────────────────────────────────
                 _buildCollegeField(),
@@ -853,17 +841,6 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildCollegeField() {
-    return TextFormField(
-      controller: _collegeController,
-      enabled: !_isLoading,
-      decoration: _inputDecoration(
-        'Enter college name (e.g., Government Medical College)',
-        Icons.account_balance_outlined,
-      ),
     );
   }
 
