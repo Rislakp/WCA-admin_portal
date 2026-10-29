@@ -169,7 +169,11 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
 
             const SizedBox(height: 16),
             const Divider(height: 1, color: Color(0xFFE5E7EB)),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+
+            // Profile, College, Course, Subscription, Status details card
+            _buildProfileInfoCard(student, courseNames, isSmallScreen),
+            const SizedBox(height: 12),
 
             // Performance Summary Bar (if exams exist or stats available)
             if (exams.isNotEmpty || student.stats.totalExamsAttended > 0)
@@ -235,6 +239,100 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Profile details card showing profile, college, course, subscription, and status
+  Widget _buildProfileInfoCard(
+    StudentModel student,
+    String courseNames,
+    bool isSmallScreen,
+  ) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: isSmallScreen ? 12 : 16,
+        vertical: 10,
+      ),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF9FAFB),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+      ),
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (student.email.isNotEmpty)
+            _buildInfoItem(Icons.email_outlined, 'Email', student.email),
+          if (student.phone.isNotEmpty)
+            _buildInfoItem(Icons.phone_outlined, 'Phone', student.phone),
+          if (student.college.isNotEmpty)
+            _buildInfoItem(
+              Icons.account_balance_outlined,
+              'College',
+              student.college,
+            ),
+          if (student.qualification != null &&
+              student.qualification!.trim().isNotEmpty)
+            _buildInfoItem(
+              Icons.school_outlined,
+              'Qualification',
+              student.qualification!.trim(),
+            ),
+          _buildInfoItem(
+            Icons.menu_book_outlined,
+            'Course',
+            courseNames,
+          ),
+          _buildInfoItem(
+            Icons.card_membership_outlined,
+            'Subscription',
+            student.subscription,
+          ),
+          _buildInfoItem(
+            Icons.verified_user_outlined,
+            'Status',
+            student.status,
+            statusColor: student.status.toLowerCase() == 'active' ||
+                    student.status.toLowerCase() == 'approved'
+                ? const Color(0xFF10B981)
+                : const Color(0xFFEF4444),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoItem(
+    IconData icon,
+    String label,
+    String value, {
+    Color? statusColor,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Icon(icon, size: 14, color: const Color(0xFF6B7280)),
+        const SizedBox(width: 4),
+        Text(
+          '$label: ',
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF4B5563),
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: statusColor ?? const Color(0xFF111827),
+          ),
+        ),
+      ],
     );
   }
 

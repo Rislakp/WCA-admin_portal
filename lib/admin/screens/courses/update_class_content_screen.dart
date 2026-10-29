@@ -82,81 +82,56 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
   final Map<String, Map<String, dynamic>> _uploadedAssets = {};
   final Set<String> _uploadingFileNames = {};
 
+  String _assetKey(String category, String fileName) => '${category}_$fileName';
+
+  Map<String, dynamic>? _getAsset(String category, String fileName) {
+    return _uploadedAssets[_assetKey(category, fileName)];
+  }
+
+  bool _hasAsset(String category, String fileName) {
+    return _uploadedAssets.containsKey(_assetKey(category, fileName));
+  }
+
+  bool _isUploading(String category, String fileName) {
+    return _uploadingFileNames.contains(_assetKey(category, fileName));
+  }
+
   Future<void> _uploadPickedFile(
     PlatformFile file,
     String folder,
-    String resourceType,
-  ) async {
+    String resourceType, {
+    String category = 'attachment',
+  }) async {
+    final key = _assetKey(category, file.name);
     setState(() {
-      _uploadingFileNames.add(file.name);
+      _uploadingFileNames.add(key);
+      _uploadedAssets.remove(key);
     });
     try {
-      Map<String, dynamic> asset;
-      final extension = (file.extension ?? '').toLowerCase();
-      final isDocExt = [
-        'doc',
-        'docx',
-        'ppt',
-        'pptx',
-        'xls',
-        'xlsx',
-        'txt',
-        'csv',
-        'zip',
-        'rar',
-      ].contains(extension);
-      if (resourceType == 'video') {
+      final name = file.name;
+      final extension = (file.extension != null && file.extension!.isNotEmpty)
+          ? file.extension!.toLowerCase()
+          : (name.contains('.') ? name.split('.').last.toLowerCase() : '');
+
+      final isVideo = resourceType == 'video' ||
+          ['mp4', 'webm', 'avi', 'mov', 'mkv', 'flv', 'wmv'].contains(extension);
+      final isPdf = extension == 'pdf' || resourceType == 'pdf';
+      final isImage = ['jpg', 'jpeg', 'png', 'webp', 'gif'].contains(extension);
+
+      final Map<String, dynamic> asset;
+      if (isVideo) {
         asset = await S3MediaUploadService.instance.uploadVideo(file: file);
-      } else if (isDocExt || (resourceType == 'raw' && isDocExt)) {
-        try {
-          asset = await S3MediaUploadService.instance.uploadObject(
-            file: file,
-            resourceType: 'document',
-          );
-        } catch (_) {
-          final legacy = await CloudinaryUploadService.uploadFile(
-            file: file,
-            folder: folder,
-            resourceTypeOverride: 'raw',
-          );
-          asset = {
-            'url': legacy.url,
-            'secureUrl': legacy.secureUrl,
-            'title': file.name,
-            'fileName': file.name,
-            'resourceType': legacy.resourceType,
-            'resource_type': legacy.resourceType,
-            'public_id': legacy.publicId,
-            'storageProvider': 'cloudinary',
-          };
-        }
-      } else if (resourceType == 'raw' ||
-          (resourceType == 'pdf' && extension != 'pdf')) {
-        final legacy = await CloudinaryUploadService.uploadFile(
-          file: file,
-          folder: folder,
-          resourceTypeOverride: 'raw',
-        );
-        asset = {
-          'url': legacy.url,
-          'secureUrl': legacy.secureUrl,
-          'title': file.name,
-          'fileName': file.name,
-          'resourceType': legacy.resourceType,
-          'resource_type': legacy.resourceType,
-          'public_id': legacy.publicId,
-          'storageProvider': 'cloudinary',
-        };
       } else {
+        final s3Type = isPdf ? 'pdf' : (isImage ? 'image' : 'document');
         asset = await S3MediaUploadService.instance.uploadObject(
           file: file,
-          resourceType: resourceType,
+          resourceType: s3Type,
         );
       }
       if (mounted) {
         setState(() {
-          _uploadedAssets[file.name] = asset;
-          _uploadingFileNames.remove(file.name);
+          _uploadedAssets[key] = asset;
+          _uploadingFileNames.remove(key);
         });
         if (_uploadingFileNames.isEmpty) {
           ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -165,6 +140,9 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
     } catch (e) {
       debugPrint("Error uploading ${file.name}: $e");
       if (mounted) {
+        setState(() {
+          _uploadedAssets.remove(key);
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -178,7 +156,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
     } finally {
       if (mounted) {
         setState(() {
-          _uploadingFileNames.remove(file.name);
+          _uploadingFileNames.remove(key);
         });
         if (_uploadingFileNames.isEmpty) {
           ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -545,7 +523,12 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
             setState(() {
               _videoFiles.add(file);
             });
-            _uploadPickedFile(file, 'homeopathy/lessons/videos', 'video');
+            _uploadPickedFile(
+              file,
+              'homeopathy/lessons/videos',
+              'video',
+              category: 'video',
+            );
             addedCount++;
           }
         }
@@ -579,7 +562,12 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           for (var file in result.files) {
             if (!existingNames.contains(file.name.toLowerCase())) {
               _pdfFiles.add(file);
-              _uploadPickedFile(file, 'homeopathy/lessons/notes', 'pdf');
+              _uploadPickedFile(
+                file,
+                'homeopathy/lessons/notes',
+                'pdf',
+                category: 'notes',
+              );
             }
           }
         });
@@ -608,7 +596,18 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           for (var file in result.files) {
             if (!existingNames.contains(file.name.toLowerCase())) {
               _assignmentFiles.add(file);
-              _uploadPickedFile(file, 'homeopathy/lessons/assignments', 'raw');
+              final ext = (file.extension != null && file.extension!.isNotEmpty)
+                  ? file.extension!.toLowerCase()
+                  : (file.name.contains('.')
+                        ? file.name.split('.').last.toLowerCase()
+                        : '');
+              final resType = ext == 'pdf' ? 'pdf' : 'document';
+              _uploadPickedFile(
+                file,
+                'homeopathy/lessons/assignments',
+                resType,
+                category: 'assignment',
+              );
             }
           }
         });
@@ -643,6 +642,25 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
             "Files are still uploading to S3, please wait a moment...",
           ),
           backgroundColor: Colors.orange,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final failedVideos = _videoFiles.where((f) => !_hasAsset('video', f.name)).toList();
+    final failedNotes = _pdfFiles.where((f) => !_hasAsset('notes', f.name)).toList();
+    final failedAssignments = _assignmentFiles.where((f) => !_hasAsset('assignment', f.name)).toList();
+    if (failedVideos.isNotEmpty || failedNotes.isNotEmpty || failedAssignments.isNotEmpty) {
+      final failedName = failedVideos.isNotEmpty
+          ? failedVideos.first.name
+          : (failedNotes.isNotEmpty ? failedNotes.first.name : failedAssignments.first.name);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            "Upload incomplete for '$failedName'. Please wait or re-select the file before saving.",
+          ),
+          backgroundColor: Colors.redAccent,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -697,7 +715,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           };
         }),
         ..._videoFiles.map((f) {
-          final asset = _uploadedAssets[f.name];
+          final asset = _getAsset('video', f.name);
           String? partFormat = _selectedVideoFormat;
           final ext = (f.extension ?? '').toLowerCase();
           if (ext == 'mp4' || ext == 'webm') {
@@ -754,14 +772,14 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           };
         }),
         ..._pdfFiles.map((f) {
-          final asset = _uploadedAssets[f.name];
+          final asset = _getAsset('notes', f.name);
           return <String, dynamic>{
             'url': asset?['secureUrl'] ?? f.name,
             'title': f.name,
             if (asset?['storageProvider'] == 's3') 'storageProvider': 's3',
             if (asset?['s3Key'] != null) 's3Key': asset!['s3Key'],
             if (asset != null) ...asset,
-            'resource_type': asset?['resourceType'] ?? 'raw',
+            'resource_type': asset?['resourceType'] ?? 'pdf',
           };
         }),
       ];
@@ -805,14 +823,16 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           };
         }),
         ..._assignmentFiles.map((f) {
-          final asset = _uploadedAssets[f.name];
+          final asset = _getAsset('assignment', f.name);
           return <String, dynamic>{
             'url': asset?['secureUrl'] ?? f.name,
             'title': f.name,
             if (asset?['storageProvider'] == 's3') 'storageProvider': 's3',
             if (asset?['s3Key'] != null) 's3Key': asset!['s3Key'],
             if (asset != null) ...asset,
-            'resource_type': asset?['resourceType'] ?? 'raw',
+            'resource_type':
+                asset?['resourceType'] ??
+                (f.name.toLowerCase().endsWith('.pdf') ? 'pdf' : 'document'),
           };
         }),
       ];
@@ -1984,7 +2004,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                           ],
                         ),
                       ),
-                      if (_uploadingFileNames.contains(file.name))
+                      if (_isUploading('video', file.name))
                         const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 6),
                           child: SizedBox(
@@ -1993,10 +2013,10 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
                         )
-                      else if (_uploadedAssets.containsKey(file.name))
+                      else if (_hasAsset('video', file.name))
                         Tooltip(
                           message:
-                              "Synced to S3 (${_uploadedAssets[file.name]!['s3Key']})",
+                              "Synced to S3 (${_getAsset('video', file.name)!['s3Key']})",
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             child: Icon(
@@ -2007,8 +2027,10 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                           ),
                         ),
                       IconButton(
-                        onPressed: () =>
-                            setState(() => _videoFiles.removeAt(index)),
+                        onPressed: () => setState(() {
+                          final removed = _videoFiles.removeAt(index);
+                          _uploadedAssets.remove(_assetKey('video', removed.name));
+                        }),
                         icon: const Icon(
                           Icons.close_rounded,
                           size: 18,
@@ -2268,28 +2290,26 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                             Row(
                               children: [
                                 Text(
-                                  _uploadingFileNames.contains(file.name)
+                                  _isUploading('notes', file.name)
                                       ? 'Uploading to S3...'
-                                      : (_uploadedAssets.containsKey(file.name)
+                                      : (_hasAsset('notes', file.name)
                                             ? 'Uploaded'
                                             : 'New file'),
                                   style: TextStyle(
                                     fontSize: 10,
                                     color:
-                                        _uploadingFileNames.contains(file.name)
+                                        _isUploading('notes', file.name)
                                         ? Colors.orange
-                                        : (_uploadedAssets.containsKey(
-                                                file.name,
-                                              )
+                                        : (_hasAsset('notes', file.name)
                                               ? Colors.green
                                               : AppColors.primary),
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
-                                if (_uploadedAssets.containsKey(file.name)) ...[
+                                if (_hasAsset('notes', file.name)) ...[
                                   const SizedBox(width: 4),
                                   Text(
-                                    '(${_uploadedAssets[file.name]!['s3Key']})',
+                                    '(${_getAsset('notes', file.name)!['s3Key']})',
                                     style: TextStyle(
                                       fontSize: 10,
                                       color: Colors.green.shade700,
@@ -2302,7 +2322,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                           ],
                         ),
                       ),
-                      if (_uploadingFileNames.contains(file.name))
+                      if (_isUploading('notes', file.name))
                         const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 6),
                           child: SizedBox(
@@ -2311,10 +2331,10 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
                         )
-                      else if (_uploadedAssets.containsKey(file.name))
+                      else if (_hasAsset('notes', file.name))
                         Tooltip(
                           message:
-                              "Synced to S3 (${_uploadedAssets[file.name]!['s3Key']})",
+                              "Synced to S3 (${_getAsset('notes', file.name)!['s3Key']})",
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             child: Icon(
@@ -2325,8 +2345,10 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                           ),
                         ),
                       IconButton(
-                        onPressed: () =>
-                            setState(() => _pdfFiles.removeAt(index)),
+                        onPressed: () => setState(() {
+                          final removed = _pdfFiles.removeAt(index);
+                          _uploadedAssets.remove(_assetKey('notes', removed.name));
+                        }),
                         icon: const Icon(
                           Icons.close_rounded,
                           size: 18,
@@ -2587,28 +2609,26 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                             Row(
                               children: [
                                 Text(
-                                  _uploadingFileNames.contains(file.name)
+                                  _isUploading('assignment', file.name)
                                       ? 'Uploading to S3...'
-                                      : (_uploadedAssets.containsKey(file.name)
+                                      : (_hasAsset('assignment', file.name)
                                             ? 'Uploaded'
                                             : 'New file'),
                                   style: TextStyle(
                                     fontSize: 10,
                                     color:
-                                        _uploadingFileNames.contains(file.name)
+                                        _isUploading('assignment', file.name)
                                         ? Colors.orange
-                                        : (_uploadedAssets.containsKey(
-                                                file.name,
-                                              )
+                                        : (_hasAsset('assignment', file.name)
                                               ? Colors.green
                                               : AppColors.primary),
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
-                                if (_uploadedAssets.containsKey(file.name)) ...[
+                                if (_hasAsset('assignment', file.name)) ...[
                                   const SizedBox(width: 4),
                                   Text(
-                                    '(${_uploadedAssets[file.name]!['s3Key']})',
+                                    '(${_getAsset('assignment', file.name)!['s3Key']})',
                                     style: TextStyle(
                                       fontSize: 10,
                                       color: Colors.green.shade700,
@@ -2621,7 +2641,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                           ],
                         ),
                       ),
-                      if (_uploadingFileNames.contains(file.name))
+                      if (_isUploading('assignment', file.name))
                         const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 6),
                           child: SizedBox(
@@ -2630,10 +2650,10 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
                         )
-                      else if (_uploadedAssets.containsKey(file.name))
+                      else if (_hasAsset('assignment', file.name))
                         Tooltip(
                           message:
-                              "Synced to S3 (${_uploadedAssets[file.name]!['s3Key']})",
+                              "Synced to S3 (${_getAsset('assignment', file.name)!['s3Key']})",
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             child: Icon(
@@ -2644,8 +2664,10 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                           ),
                         ),
                       IconButton(
-                        onPressed: () =>
-                            setState(() => _assignmentFiles.removeAt(index)),
+                        onPressed: () => setState(() {
+                          final removed = _assignmentFiles.removeAt(index);
+                          _uploadedAssets.remove(_assetKey('assignment', removed.name));
+                        }),
                         icon: const Icon(
                           Icons.close_rounded,
                           size: 18,

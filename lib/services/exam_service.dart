@@ -237,7 +237,7 @@ class ExamService {
   }
 
   /// Fetches result rows scoped to a single academic exam for Admin Test History.
-  Future<PaginatedResponse<AcademicExamResultModel>> getAdminExamResults(
+  Future<AdminExamResultsResponse> getAdminExamResults(
     String examId, {
     int page = 1,
     int limit = 20,
@@ -293,9 +293,58 @@ class ExamService {
         if (response.statusCode == 200) {
           List<dynamic>? rows;
           dynamic paginationData;
+          int? total;
+          int? studentsAttended;
+          int? totalAttempts;
+          int? totalQuestions;
+          int? durationMinutes;
+          String? examTitle;
+          String? examTestType;
+          String? examStatus;
+
           if (decoded is List) {
             rows = decoded;
           } else if (decoded is Map) {
+            total = _parseSafeInt(decoded['total'] ?? decoded['count']);
+            studentsAttended = _parseSafeInt(
+              decoded['studentsAttended'] ??
+                  decoded['students_attended'] ??
+                  decoded['attended'],
+            );
+            totalAttempts = _parseSafeInt(
+              decoded['totalAttempts'] ??
+                  decoded['total_attempts'] ??
+                  decoded['attempts'] ??
+                  decoded['total'],
+            );
+            totalQuestions = _parseSafeInt(
+              decoded['totalQuestions'] ?? decoded['total_questions'],
+            );
+            durationMinutes = _parseSafeInt(
+              decoded['durationMinutes'] ??
+                  decoded['duration_minutes'] ??
+                  decoded['duration'],
+            );
+
+            final examObj = decoded['exam'];
+            if (examObj is Map) {
+              examTitle = examObj['title']?.toString();
+              examTestType =
+                  examObj['testType']?.toString() ?? examObj['type']?.toString();
+              examStatus = examObj['status']?.toString();
+              totalQuestions ??= _parseSafeInt(
+                examObj['totalQuestions'] ?? examObj['total_questions'],
+              );
+              durationMinutes ??= _parseSafeInt(
+                examObj['durationMinutes'] ??
+                    examObj['duration_minutes'] ??
+                    examObj['duration'],
+              );
+              studentsAttended ??= _parseSafeInt(
+                examObj['studentsAttended'] ?? examObj['students_attended'],
+              );
+            }
+
             final data = decoded['data'];
             paginationData = decoded['pagination'] ?? decoded['meta'];
             if (data is List) {
@@ -333,13 +382,24 @@ class ExamService {
                 ),
               )
               .toList();
-          return PaginatedResponse<AcademicExamResultModel>(
+          return AdminExamResultsResponse(
             data: results,
             pagination: PaginationMeta.fromJson(
               paginationData,
               defaultLimit: limit,
-              fallbackTotal: results.length,
+              fallbackTotal: total ?? results.length,
             ),
+            total: total,
+            studentsAttended: studentsAttended,
+            totalAttempts: totalAttempts,
+            totalQuestions: totalQuestions,
+            durationMinutes: durationMinutes,
+            examTitle: examTitle,
+            examTestType: examTestType,
+            examStatus: examStatus,
+            rawResponse: decoded is Map
+                ? Map<String, dynamic>.from(decoded)
+                : null,
           );
         } else if (response.statusCode == 404 && i + 1 < candidateUrls.length) {
           // Fall back to alternative candidate route if primary is 404
@@ -610,5 +670,12 @@ class ExamService {
         responseData['error'] as String? ??
         'Failed to delete test (Status: ${response.statusCode}).';
     throw Exception(errorMessage);
+  }
+
+  static int? _parseSafeInt(dynamic val) {
+    if (val == null) return null;
+    if (val is int) return val;
+    if (val is num) return val.toInt();
+    return int.tryParse(val.toString().trim());
   }
 }

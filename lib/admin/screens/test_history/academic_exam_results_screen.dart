@@ -41,6 +41,11 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
   int _loadRequestId = 0;
   bool _isExporting = false;
 
+  int? _studentsAttended;
+  int? _totalQuestions;
+  int? _durationMinutes;
+  String? _examTitle;
+
   @override
   void initState() {
     super.initState();
@@ -56,10 +61,29 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
 
   void _onSearchChanged(String value) {
     _searchDebounce?.cancel();
+    final trimmed = value.trim();
+    if (trimmed == _search) return;
     _searchDebounce = Timer(const Duration(milliseconds: 350), () {
-      _search = value.trim();
+      _search = trimmed;
       _loadResults(page: 1);
     });
+  }
+
+  int get _computedStudentsAttended {
+    if (_studentsAttended != null) return _studentsAttended!;
+    if (_results.isNotEmpty) {
+      final distinctStudents = <String>{};
+      for (final r in _results) {
+        final key = r.studentId ?? r.studentEmail ?? r.studentName;
+        if (key != null && key.trim().isNotEmpty) {
+          distinctStudents.add(key.trim());
+        }
+      }
+      if (distinctStudents.isNotEmpty) {
+        return distinctStudents.length;
+      }
+    }
+    return widget.exam.studentsAttended;
   }
 
   Future<void> _loadResults({int? page, int? limit}) async {
@@ -93,6 +117,13 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
         _pageSize = response.pagination.limit;
         _totalResults = response.pagination.total;
         _totalPages = response.pagination.totalPages;
+        _studentsAttended = response.studentsAttended;
+        _totalQuestions = response.totalQuestions;
+        _durationMinutes = response.durationMinutes;
+        if (response.examTitle != null &&
+            response.examTitle!.trim().isNotEmpty) {
+          _examTitle = response.examTitle!.trim();
+        }
         _isLoading = false;
       });
     } catch (error) {
@@ -151,7 +182,7 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
 
       for (final result in allResults) {
         sheet.appendRow([
-          xlsx.TextCellValue(widget.exam.title),
+          xlsx.TextCellValue(_examTitle ?? widget.exam.title),
           xlsx.TextCellValue(_examTypeText),
           xlsx.TextCellValue(result.studentName ?? '—'),
           xlsx.TextCellValue(result.studentEmail ?? '—'),
@@ -206,7 +237,10 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
       widget.exam.isCourseTest ? 'Course Test' : 'Grand Mock Test';
 
   String _exportFileName() {
-    final examName = widget.exam.title
+    final title = (_examTitle != null && _examTitle!.isNotEmpty)
+        ? _examTitle!
+        : widget.exam.title;
+    final examName = title
         .trim()
         .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1F]'), '')
         .replaceAll(RegExp(r'\s+'), '_');
@@ -227,21 +261,38 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final screenSize = MediaQuery.sizeOf(context);
-    final isNarrow = screenSize.width < 700;
+    final screenWidth = screenSize.width;
+    final screenHeight = screenSize.height;
+
+    final isDesktopOrLaptop = screenWidth >= 1024;
+    final isMobile = screenWidth < 600;
+
+    final dialogWidth = isDesktopOrLaptop
+        ? screenWidth
+        : (isMobile ? screenWidth - 16 : screenWidth - 40);
+
+    final dialogHeight = isDesktopOrLaptop
+        ? screenHeight
+        : math.max(320.0, isMobile ? screenHeight - 16 : screenHeight - 40);
+
+    final insetPadding = isDesktopOrLaptop
+        ? EdgeInsets.zero
+        : EdgeInsets.symmetric(
+            horizontal: isMobile ? 8 : 20,
+            vertical: isMobile ? 8 : 20,
+          );
+
+    final borderRadius = isDesktopOrLaptop
+        ? BorderRadius.zero
+        : BorderRadius.circular(16);
 
     return Dialog(
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: isNarrow ? 12 : 32,
-        vertical: isNarrow ? 12 : 24,
-      ),
+      insetPadding: insetPadding,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: borderRadius),
       child: SizedBox(
-        width: math.min(1120.0, screenSize.width - (isNarrow ? 24 : 64)),
-        height: math.min(
-          820.0,
-          screenSize.height - (screenSize.height < 600 ? 24 : 64),
-        ),
+        width: dialogWidth,
+        height: dialogHeight,
         child: Column(
           children: [
             _buildDialogHeader(theme, colorScheme),
@@ -321,9 +372,11 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    widget.exam.title.isEmpty
-                        ? 'Untitled Exam'
-                        : widget.exam.title,
+                    (_examTitle != null && _examTitle!.isNotEmpty)
+                        ? _examTitle!
+                        : (widget.exam.title.isEmpty
+                            ? 'Untitled Exam'
+                            : widget.exam.title),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -345,7 +398,10 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
   Widget _buildExamSummary(ThemeData theme, ColorScheme colorScheme) {
     final attended = _isLoading || _errorMessage != null
         ? '—'
-        : _totalResults.toString();
+        : '$_computedStudentsAttended';
+    final questions = _totalQuestions ?? widget.exam.totalQuestions;
+    final duration = _durationMinutes ?? widget.exam.durationMinutes;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final cards = [
@@ -354,13 +410,13 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
             theme,
             colorScheme,
             'Total Questions',
-            widget.exam.totalQuestions.toString(),
+            questions.toString(),
           ),
           _summaryCard(
             theme,
             colorScheme,
             'Duration',
-            '${widget.exam.durationMinutes} mins',
+            '$duration mins',
           ),
         ];
         if (constraints.maxWidth >= 760) {
@@ -567,13 +623,65 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
     ),
   );
 
+  ({int count, bool isPreview}) _getAttemptInfo(AcademicExamResultModel result) {
+    final data = result.data;
+    final potentialKeys = [
+      'attemptNumber',
+      'attempt_number',
+      'attempt',
+      'attemptsNumber',
+      'attemptCount',
+      'attempts',
+      'totalAttempts',
+      'attemptsCount',
+      'attempt_count',
+      'total_attempts',
+    ];
+    for (final key in potentialKeys) {
+      final val = data[key];
+      if (val is int && val > 0) {
+        return (count: val, isPreview: false);
+      }
+      if (val is num && val > 0) {
+        return (count: val.toInt(), isPreview: false);
+      }
+      if (val is String) {
+        final parsed = int.tryParse(val.trim());
+        if (parsed != null && parsed > 0) {
+          return (count: parsed, isPreview: false);
+        }
+      }
+    }
+    final attemptsList =
+        data['attempts'] ?? data['attemptHistory'] ?? data['history'];
+    if (attemptsList is List && attemptsList.isNotEmpty) {
+      return (count: attemptsList.length, isPreview: false);
+    }
+
+    if (result.resultId != null && result.resultId!.isNotEmpty) {
+      return (count: 1, isPreview: false);
+    }
+
+    return (count: 1, isPreview: true);
+  }
+
+  String _formatAttempts(AcademicExamResultModel result) {
+    final info = _getAttemptInfo(result);
+    return info.isPreview ? '${info.count} (Preview)' : '${info.count}';
+  }
+
   Widget _buildResultTable(ColorScheme colorScheme) {
     final columns = _availableColumns();
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: DataTable(
+          horizontalMargin: 16,
+          columnSpacing: 22,
+          headingRowHeight: 48,
+          dataRowMinHeight: 52,
+          dataRowMaxHeight: 56,
           columns: columns
               .map((column) => DataColumn(label: Text(column.label)))
               .toList(),
@@ -581,7 +689,7 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
               .map(
                 (result) => DataRow(
                   cells: columns
-                      .map((column) => _resultCell(result, column))
+                      .map((column) => _resultCell(result, column, colorScheme))
                       .toList(),
                 ),
               )
@@ -609,16 +717,22 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
         _ResultColumn('Wrong', (result) => result.wrong),
       if (any((result) => result.unanswered != null))
         _ResultColumn('Unanswered', (result) => result.unanswered),
-      if (any((result) => result.attemptStatus != null))
-        _ResultColumn('Status', (result) => result.attemptStatus),
+      _ResultColumn('Attempts', (result) => _formatAttempts(result)),
       if (any((result) => result.submittedAt != null))
-        _ResultColumn('Submitted Date', (result) => result.submittedAt),
+        _ResultColumn(
+          'Submitted Date',
+          (result) => result.formattedSubmittedDate ?? result.submittedAt,
+        ),
       if (any((result) => result.resultId != null))
         const _ResultColumn('Action', null, isAction: true),
     ];
   }
 
-  DataCell _resultCell(AcademicExamResultModel result, _ResultColumn column) {
+  DataCell _resultCell(
+    AcademicExamResultModel result,
+    _ResultColumn column,
+    ColorScheme colorScheme,
+  ) {
     if (column.isAction) {
       return DataCell(
         TextButton(
@@ -626,6 +740,29 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
           child: const Text('Details'),
         ),
       );
+    }
+    if (column.label == 'Attempts') {
+      final info = _getAttemptInfo(result);
+      if (info.isPreview) {
+        return DataCell(
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: colorScheme.outlineVariant),
+            ),
+            child: Text(
+              '${info.count} (Preview)',
+              style: TextStyle(
+                fontSize: 13,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        );
+      }
+      return DataCell(Text('${info.count}'));
     }
     final value = column.valueOf?.call(result);
     if (column.label == 'Score' && value != null && result.totalMarks != null) {
@@ -684,10 +821,12 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                 _resultDetailLine('Wrong', '${result.wrong}'),
               if (result.unanswered != null)
                 _resultDetailLine('Unanswered', '${result.unanswered}'),
-              if (result.attemptStatus != null)
-                _resultDetailLine('Status', result.attemptStatus!),
+              _resultDetailLine('Attempts', _formatAttempts(result)),
               if (result.submittedAt != null)
-                _resultDetailLine('Submitted Date', result.submittedAt!),
+                _resultDetailLine(
+                  'Submitted Date',
+                  result.formattedSubmittedDate ?? result.submittedAt!,
+                ),
               if (result.resultId != null) ...[
                 const SizedBox(height: 8),
                 Align(
@@ -718,38 +857,256 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
   );
 
   void _showResultDetails(AcademicExamResultModel result) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final attemptInfo = _getAttemptInfo(result);
+
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(result.studentName ?? 'Student Result'),
+        title: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(
+                Icons.history_edu_outlined,
+                size: 20,
+                color: colorScheme.primary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    result.studentName ?? 'Student Result',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (result.studentEmail != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      result.studentEmail!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.close_rounded, size: 20),
+              tooltip: 'Close',
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
         content: SizedBox(
-          width: 420,
+          width: 500,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              children: result.availableDetails
-                  .map(
-                    (detail) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'Attempt History',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (attemptInfo.isPreview) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: colorScheme.outlineVariant,
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Text(
+                          'UI Preview',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colorScheme.outlineVariant),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Expanded(
-                            flex: 2,
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
                             child: Text(
-                              detail.label,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
+                              'Attempt ${attemptInfo.count}',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                                color: colorScheme.onPrimaryContainer,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(child: Text(detail.value.toString())),
+                          if (result.submittedAt != null)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.access_time_rounded,
+                                  size: 14,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  result.formattedSubmittedDate ??
+                                      result.submittedAt!,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
                         ],
                       ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _detailMetricBox(
+                              theme,
+                              colorScheme,
+                              'Score',
+                              _scoreText(result),
+                              subtitle: _percentageText(result),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _detailMetricBox(
+                              theme,
+                              colorScheme,
+                              'Percentage',
+                              _percentageText(result),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _detailMetricBox(
+                              theme,
+                              colorScheme,
+                              'Correct',
+                              '${result.correct ?? '—'}',
+                              accentColor: Colors.green.shade700,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _detailMetricBox(
+                              theme,
+                              colorScheme,
+                              'Wrong',
+                              '${result.wrong ?? '—'}',
+                              accentColor: Colors.red.shade700,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _detailMetricBox(
+                              theme,
+                              colorScheme,
+                              'Unanswered',
+                              '${result.unanswered ?? '—'}',
+                              accentColor: Colors.orange.shade800,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (result.submittedAt != null) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          'Submission: ${result.formattedSubmittedDate ?? result.submittedAt!}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Divider(),
+                const SizedBox(height: 8),
+                Text(
+                  'Record Details',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ...result.availableDetails.map(
+                  (detail) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: Text(
+                            detail.label,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 3,
+                          child: Text(detail.value.toString()),
+                        ),
+                      ],
                     ),
-                  )
-                  .toList(),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -762,6 +1119,57 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
       ),
     );
   }
+
+  Widget _detailMetricBox(
+    ThemeData theme,
+    ColorScheme colorScheme,
+    String label,
+    String value, {
+    String? subtitle,
+    Color? accentColor,
+  }) =>
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: colorScheme.surface,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              children: [
+                Text(
+                  value,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: accentColor,
+                  ),
+                ),
+                if (subtitle != null)
+                  Text(
+                    subtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
 }
 
 class _ResultColumn {

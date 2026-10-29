@@ -26,6 +26,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
   late TextEditingController _qualificationController;
   late TextEditingController _collegeController;
   late TextEditingController _passwordController;
+  late TextEditingController _collegeController;
 
   List<String> _selectedCourseIds = [];
   String _selectedSubscription = 'Monthly';
@@ -43,9 +44,18 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     'Quarterly',
     'Half Yearly',
     'Yearly',
+    'VIP',
+    'Free',
+    'Basic',
   ];
 
-  final List<String> _statuses = ['Active', 'Expired', 'Inactive'];
+  final List<String> _statuses = [
+    'Active',
+    'Pending',
+    'Expired',
+    'Inactive',
+    'Trial',
+  ];
 
   List<String> get _uniqueSubscriptions => _subscriptions.toSet().toList();
   List<String> get _uniqueStatuses => _statuses.toSet().toList();
@@ -74,13 +84,22 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     _passwordController = TextEditingController(
       text: student == null ? _generateTempPassword() : '',
     );
+    _collegeController = TextEditingController(
+      text: student?.collegeName ?? student?.college ?? '',
+    );
     _loadCourses();
 
     if (student != null) {
-      if (_subscriptions.contains(student.subscription)) {
+      if (student.subscription.isNotEmpty) {
+        if (!_subscriptions.contains(student.subscription)) {
+          _subscriptions.add(student.subscription);
+        }
         _selectedSubscription = student.subscription;
       }
-      if (_statuses.contains(student.status)) {
+      if (student.status.isNotEmpty) {
+        if (!_statuses.contains(student.status)) {
+          _statuses.add(student.status);
+        }
         _selectedStatus = student.status;
       }
     }
@@ -95,6 +114,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     _qualificationController.dispose();
     _collegeController.dispose();
     _passwordController.dispose();
+    _collegeController.dispose();
     super.dispose();
   }
 
@@ -221,6 +241,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
         name: name,
         email: _emailController.text.trim(),
         phone: _phoneController.text.trim(),
+        collegeName: _collegeController.text.trim(),
         course: legacyCourseName,
         courseIds: _selectedCourseIds,
         subscription: _selectedSubscription,
@@ -243,12 +264,17 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     try {
       final provider =
           widget.studentProvider ?? context.read<StudentProvider>();
-      // Determine legacy course name
+      // Determine legacy course name and primary course ID
       String legacyCourseName = '';
-      if (_selectedCourseIds.isNotEmpty && _courseOptions.isNotEmpty) {
-        final matches = _courseOptions.where((c) => c.id == _selectedCourseIds.first);
-        if (matches.isNotEmpty) {
-          legacyCourseName = matches.first.title;
+      String primaryCourseId = '';
+      if (_selectedCourseIds.isNotEmpty) {
+        primaryCourseId = _selectedCourseIds.first;
+        if (_courseOptions.isNotEmpty) {
+          final matches =
+              _courseOptions.where((c) => c.id == primaryCourseId);
+          if (matches.isNotEmpty) {
+            legacyCourseName = matches.first.title;
+          }
         }
       }
 
@@ -256,11 +282,16 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
         name: _nameController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text,
-        dateOfBirth: _dobController.text.trim(),
+        phoneNumber: _phoneController.text.trim(),
         contactNumber: _phoneController.text.trim(),
+        collegeName: _collegeController.text.trim(),
         qualification: _qualificationController.text.trim(),
+        courseId: primaryCourseId,
         collegeName: _collegeController.text.trim(),
         course: legacyCourseName,
+        subscription: _selectedSubscription,
+        status: _selectedStatus,
+        dateOfBirth: _dobController.text.trim(),
         courseIds: _selectedCourseIds,
       );
 
@@ -315,12 +346,14 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      isEdit ? 'Edit Student Details' : 'Add New Student',
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF111827),
+                    Expanded(
+                      child: Text(
+                        isEdit ? 'Edit Student Details' : 'Add New Student',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF111827),
+                        ),
                       ),
                     ),
                     IconButton(
@@ -535,6 +568,10 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
                   const SizedBox(height: 16),
                 ],
 
+                // ── College Name ──────────────────────────────────────────
+                _buildCollegeField(),
+                const SizedBox(height: 16),
+
                 // ── Courses (Multi-Select) ──────────────────────────────────
                 _fieldLabel('Courses'),
                 const SizedBox(height: 6),
@@ -609,8 +646,11 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
                 const SizedBox(height: 28),
 
                 // ── Action Buttons ────────────────────────────────────────
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 8,
                   children: [
                     OutlinedButton(
                       onPressed: _isLoading
@@ -799,6 +839,24 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
   }
 
   Widget _buildCollegeField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _fieldLabel('College Name'),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: _collegeController,
+          enabled: !_isLoading,
+          decoration: _inputDecoration(
+            'Enter college name',
+            Icons.account_balance_outlined,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCollegeField() {
     return TextFormField(
       controller: _collegeController,
       enabled: !_isLoading,
@@ -817,6 +875,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
           initialValue: _selectedSubscription,
+          isExpanded: true,
           decoration: _inputDecoration(
             'Select type',
             Icons.card_membership_outlined,
@@ -844,6 +903,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
           initialValue: _selectedStatus,
+          isExpanded: true,
           decoration: _inputDecoration(
             'Select status',
             Icons.toggle_on_outlined,
