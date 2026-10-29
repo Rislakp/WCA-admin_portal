@@ -96,13 +96,29 @@ class StudentRow {
         ),
         // Name
         DataCell(
-          SelectableText(
-            student.name,
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: primaryTextColor,
-              fontSize: 16,
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SelectableText(
+                student.name,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: primaryTextColor,
+                  fontSize: 16,
+                ),
+              ),
+              if (student.collegeName != null && student.collegeName!.trim().isNotEmpty)
+                Text(
+                  student.collegeName!.trim(),
+                  style: TextStyle(
+                    color: secondaryTextColor,
+                    fontSize: 12,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+            ],
           ),
         ),
         // Email

@@ -34,6 +34,8 @@ class AcademicExamResultModel {
       _firstValue(['wrong', 'totalWrong', 'incorrect', 'wrongAnswers']);
   Object? get unanswered =>
       _firstValue(['unanswered', 'totalUnanswered', 'unansweredQuestions']);
+  Object? get attempts =>
+      _firstValue(['attempts', 'attemptNumber', 'attempt_number', 'totalAttempts']);
   String? get attemptStatus => _stringValue(['attemptStatus', 'status']);
   String? get submittedAt =>
       _stringValue(['submittedAt', 'submitted_at', 'submittedDate', 'createdAt']);
@@ -50,6 +52,7 @@ class AcademicExamResultModel {
     if (correct != null) (label: 'Correct', value: correct!),
     if (wrong != null) (label: 'Wrong', value: wrong!),
     if (unanswered != null) (label: 'Unanswered', value: unanswered!),
+    if (attempts != null) (label: 'Attempts', value: attempts!),
     if (attemptStatus != null) (label: 'Attempt Status', value: attemptStatus!),
     if (submittedAt != null) (label: 'Submitted Date', value: submittedAt!),
   ];

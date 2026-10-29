@@ -316,6 +316,7 @@ class StudentModel {
   final String phone;
   final String? dateOfBirth;
   final String? qualification;
+  final String? collegeName;
   final String? profileImage;
   final bool isApproved;
   final String accountStatus;
@@ -342,6 +343,7 @@ class StudentModel {
     required this.phone,
     this.dateOfBirth,
     this.qualification,
+    this.collegeName,
     this.profileImage,
     this.isApproved = false,
     this.accountStatus = 'Pending',
@@ -696,6 +698,10 @@ class StudentModel {
           json['qualifications']?.toString() ??
           json['degree']?.toString() ??
           json['education']?.toString(),
+      collegeName:
+          json['college_name']?.toString() ??
+          json['collegeName']?.toString() ??
+          json['college']?.toString(),
       profileImage: profileImage,
       isApproved: parsedIsApproved,
       accountStatus: parsedAccountStatus,
@@ -726,6 +732,8 @@ class StudentModel {
       'status': status,
       if (dateOfBirth != null) 'date_of_birth': dateOfBirth,
       if (qualification != null) 'qualification': qualification,
+      if (collegeName != null) 'college_name': collegeName,
+      if (collegeName != null) 'collegeName': collegeName,
       if (profileImage != null) 'profile_image': profileImage,
       'enrolled_course': enrolledCourse.toJson(),
       'enrolled_courses': enrolledCourses.map((e) => e.toJson()).toList(),
@@ -747,6 +755,7 @@ class StudentModel {
     String? phone,
     String? dateOfBirth,
     String? qualification,
+    String? collegeName,
     String? profileImage,
     bool? isApproved,
     String? accountStatus,
@@ -777,6 +786,7 @@ class StudentModel {
       phone: phone ?? this.phone,
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       qualification: qualification ?? this.qualification,
+      collegeName: collegeName ?? this.collegeName,
       profileImage: profileImage ?? this.profileImage,
       isApproved: effectiveIsApproved,
       accountStatus: effectiveAccountStatus,

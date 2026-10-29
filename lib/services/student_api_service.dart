@@ -235,6 +235,7 @@ class StudentApiService {
     required String qualification,
     required String course,
     List<String>? courseIds,
+    String? collegeName,
   }) async {
     final adminUrl = Uri.parse(_adminStudentsUrl);
     final headers = await _getHeaders();
@@ -259,6 +260,11 @@ class StudentApiService {
         'courseId': selectedCourseIds.first,
       'qualification': qualification.trim(),
       'dateOfBirth': dateOfBirth.trim(),
+      if (collegeName != null && collegeName.trim().isNotEmpty) ...{
+        'collegeName': collegeName.trim(),
+        'college_name': collegeName.trim(),
+        'college': collegeName.trim(),
+      },
     });
 
     try {
@@ -345,6 +351,7 @@ class StudentApiService {
     required String qualification,
     required String course,
     List<String>? courseIds,
+    String? collegeName,
   }) async {
     final url = Uri.parse(ApiConstants.register);
     final selectedCourseIds = (courseIds ?? [if (course.trim().isNotEmpty) course.trim()])
@@ -360,6 +367,11 @@ class StudentApiService {
       'dateOfBirth': dateOfBirth.trim(),
       'contactNumber': contactNumber.trim(),
       'qualification': qualification.trim(),
+      if (collegeName != null && collegeName.trim().isNotEmpty) ...{
+        'collegeName': collegeName.trim(),
+        'college_name': collegeName.trim(),
+        'college': collegeName.trim(),
+      },
       'course': course.trim(),
       'courseIds': selectedCourseIds,
       'registeredCourseIds': selectedCourseIds,
@@ -532,6 +544,8 @@ class StudentApiService {
         'status': student.status,
         if (student.qualification != null)
           'qualification': student.qualification,
+        if (student.collegeName != null) 'collegeName': student.collegeName,
+        if (student.collegeName != null) 'college_name': student.collegeName,
         if (student.dateOfBirth != null) 'dateOfBirth': student.dateOfBirth,
       });
 

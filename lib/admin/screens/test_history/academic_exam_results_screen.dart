@@ -139,7 +139,7 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
       final sheet = workbook['Sheet1'];
       const headers = [
         'Exam Name', 'Exam Type', 'Student Name', 'Email', 'Score', 'Percentage',
-        'Correct', 'Wrong', 'Unanswered', 'Status',
+        'Correct', 'Wrong', 'Unanswered', 'Attempts', 'Status', 'Submitted Date',
       ];
       sheet.appendRow(headers.map(xlsx.TextCellValue.new).toList());
       for (var column = 0; column < headers.length; column++) {
@@ -160,7 +160,9 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
           xlsx.TextCellValue(result.correct?.toString() ?? '—'),
           xlsx.TextCellValue(result.wrong?.toString() ?? '—'),
           xlsx.TextCellValue(result.unanswered?.toString() ?? '—'),
+          xlsx.TextCellValue(result.attempts?.toString() ?? '1'),
           xlsx.TextCellValue(result.attemptStatus ?? '—'),
+          xlsx.TextCellValue(result.submittedAt ?? '—'),
         ]);
       }
 

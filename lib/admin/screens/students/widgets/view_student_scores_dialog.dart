@@ -139,6 +139,18 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      if (student.collegeName != null && student.collegeName!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'College: ${student.collegeName!.trim()}',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF6B7280),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ],
                   ),
                 ),
