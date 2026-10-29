@@ -43,6 +43,13 @@ class AcademicExamResultModel {
       _firstValue(['attemptNumber', 'attempt_number', 'attempt', 'attemptsNumber', 'attemptCount', 'totalAttempts', 'attempts']);
   Object? get attempts =>
       _firstValue(['attempts', 'attemptNumber', 'attempt_number', 'totalAttempts']);
+  int? get parsedAttemptNumber {
+    final att = attemptNumber ?? attempts;
+    if (att is int) return att;
+    if (att is num) return att.toInt();
+    if (att != null) return int.tryParse(att.toString().trim());
+    return null;
+  }
   String? get attemptStatus => _stringValue(['attemptStatus', 'status']);
   String? get submittedAt =>
       _stringValue(['submittedAt', 'submitted_at', 'submittedDate', 'createdAt']);
@@ -134,4 +141,163 @@ class AdminExamResultsResponse
     this.examStatus,
     this.rawResponse,
   });
+}
+
+
+/// Represents a unique student and all their exam attempts for an exam.
+class StudentExamGroup {
+  final String studentKey;
+  final String? studentId;
+  final String? studentName;
+  final String? studentEmail;
+  final List<AcademicExamResultModel> attempts;
+
+  const StudentExamGroup({
+    required this.studentKey,
+    this.studentId,
+    this.studentName,
+    this.studentEmail,
+    required this.attempts,
+  });
+
+  /// The most recent attempt submitted by the student (chronologically last)
+  AcademicExamResultModel get latestAttempt =>
+      attempts.isNotEmpty ? attempts.last : const AcademicExamResultModel(data: {});
+
+  /// The initial attempt submitted by the student (chronologically first)
+  AcademicExamResultModel get firstAttempt =>
+      attempts.isNotEmpty ? attempts.first : const AcademicExamResultModel(data: {});
+
+  /// Total number of attempts recorded for this student
+  int get attemptCount => attempts.length;
+
+  /// Groups raw exam result records into distinct students with chronological attempts.
+  static List<StudentExamGroup> groupResults(List<AcademicExamResultModel> rawResults) {
+    if (rawResults.isEmpty) return const [];
+
+    // 1. Expand any pre-grouped or nested attempts from backend
+    final flatResults = <AcademicExamResultModel>[];
+    for (final result in rawResults) {
+      final attemptsData = result.data['attempts'] ??
+          result.data['attemptHistory'] ??
+          result.data['history'];
+      if (attemptsData is List && attemptsData.isNotEmpty) {
+        for (final item in attemptsData) {
+          if (item is Map) {
+            final merged = Map<String, dynamic>.from(item);
+            if (!merged.containsKey('student') && result.data.containsKey('student')) {
+              merged['student'] = result.data['student'];
+            }
+            if (!merged.containsKey('studentId') && result.studentId != null) {
+              merged['studentId'] = result.studentId;
+            }
+            if (!merged.containsKey('examId') && result.examId != null) {
+              merged['examId'] = result.examId;
+            }
+            flatResults.add(AcademicExamResultModel.fromJson(merged));
+          }
+        }
+      } else {
+        flatResults.add(result);
+      }
+    }
+
+    // 2. Resolve aliases and group by unique student
+    final aliasToCanonical = <String, String>{};
+    var fallbackIdCounter = 0;
+
+    String resolveCanonicalKey(AcademicExamResultModel r) {
+      final email = r.studentEmail?.trim().toLowerCase();
+      final id = r.studentId?.trim().toLowerCase();
+      final name = r.studentName?.trim().toLowerCase();
+
+      String? canonical;
+      if (email != null && email.isNotEmpty && aliasToCanonical.containsKey('email:$email')) {
+        canonical = aliasToCanonical['email:$email'];
+      } else if (id != null && id.isNotEmpty && aliasToCanonical.containsKey('id:$id')) {
+        canonical = aliasToCanonical['id:$id'];
+      } else if (name != null && name.isNotEmpty && aliasToCanonical.containsKey('name:$name') && (email == null || email.isEmpty)) {
+        canonical = aliasToCanonical['name:$name'];
+      }
+
+      canonical ??= (email != null && email.isNotEmpty
+          ? 'email:$email'
+          : (id != null && id.isNotEmpty
+              ? 'id:$id'
+              : (name != null && name.isNotEmpty
+                  ? 'name:$name'
+                  : 'res:${r.resultId ?? (++fallbackIdCounter)}')));
+
+      if (email != null && email.isNotEmpty) aliasToCanonical['email:$email'] = canonical;
+      if (id != null && id.isNotEmpty) aliasToCanonical['id:$id'] = canonical;
+      if (name != null && name.isNotEmpty) aliasToCanonical['name:$name'] = canonical;
+
+      return canonical;
+    }
+
+    final groupsMap = <String, List<AcademicExamResultModel>>{};
+    final keyOrder = <String>[];
+
+    for (final result in flatResults) {
+      final key = resolveCanonicalKey(result);
+      if (!groupsMap.containsKey(key)) {
+        groupsMap[key] = [];
+        keyOrder.add(key);
+      }
+
+      final existing = groupsMap[key]!;
+      final alreadyExists = result.resultId != null &&
+          result.resultId!.isNotEmpty &&
+          existing.any((e) => e.resultId == result.resultId);
+      if (!alreadyExists) {
+        existing.add(result);
+      }
+    }
+
+    // 3. Sort each student's attempts chronologically / by attempt number
+    final groups = <StudentExamGroup>[];
+    for (final key in keyOrder) {
+      final list = groupsMap[key]!;
+      list.sort((a, b) {
+        final aNum = _parseAttemptNum(a);
+        final bNum = _parseAttemptNum(b);
+        if (aNum != null && bNum != null && aNum != bNum) {
+          return aNum.compareTo(bNum);
+        }
+        final aDate = _parseDate(a.submittedAt);
+        final bDate = _parseDate(b.submittedAt);
+        if (aDate != null && bDate != null) {
+          return aDate.compareTo(bDate);
+        }
+        return 0;
+      });
+
+      String? name;
+      String? email;
+      String? studentId;
+      for (final att in list) {
+        if (name == null || name.isEmpty) name = att.studentName;
+        if (email == null || email.isEmpty) email = att.studentEmail;
+        if (studentId == null || studentId.isEmpty) studentId = att.studentId;
+      }
+
+      groups.add(StudentExamGroup(
+        studentKey: key,
+        studentId: studentId,
+        studentName: name,
+        studentEmail: email,
+        attempts: list,
+      ));
+    }
+
+    return groups;
+  }
+
+  static int? parseAttemptNum(AcademicExamResultModel r) => r.parsedAttemptNumber;
+  static int? _parseAttemptNum(AcademicExamResultModel r) => r.parsedAttemptNumber;
+
+  static DateTime? _parseDate(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    return DateTime.tryParse(raw.trim());
+  }
 }
