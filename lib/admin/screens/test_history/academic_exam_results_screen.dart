@@ -782,7 +782,6 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
   Widget _buildResultTable(ColorScheme colorScheme) {
     final groups = _filteredStudentGroups;
     final columns = _availableColumns();
-<<<<<<< HEAD
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableWidth = constraints.maxWidth - 32;
@@ -801,27 +800,6 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                   color: Colors.black.withValues(alpha: 0.02),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
-=======
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
-          horizontalMargin: 16,
-          columnSpacing: 22,
-          headingRowHeight: 48,
-          dataRowMinHeight: 52,
-          dataRowMaxHeight: 56,
-          columns: columns
-              .map((column) => DataColumn(label: Text(column.label)))
-              .toList(),
-          rows: groups
-              .map(
-                (group) => DataRow(
-                  cells: columns
-                      .map((column) => _groupCell(group, column, colorScheme))
-                      .toList(),
->>>>>>> aa895bd0e75c2f35ca446fbcea1c121552b9549a
                 ),
               ],
             ),
@@ -867,11 +845,11 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                             ),
                           )
                           .toList(),
-                      rows: _results
+                      rows: groups
                           .map(
-                            (result) => DataRow(
+                            (group) => DataRow(
                               cells: columns
-                                  .map((column) => _resultCell(result, column, colorScheme))
+                                  .map((column) => _groupCell(group, column, colorScheme))
                                   .toList(),
                             ),
                           )
