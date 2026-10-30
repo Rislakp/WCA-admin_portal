@@ -334,6 +334,8 @@ class StudentApiService {
       if (selectedCourseIds.isNotEmpty)
         'registeredCourseIds': selectedCourseIds,
       if (selectedCourseIds.isNotEmpty) 'courses': selectedCourseIds,
+      if (selectedCourseIds.isNotEmpty)
+        'registeredCourseId': selectedCourseIds.first,
       if (dateOfBirth != null && dateOfBirth.trim().isNotEmpty)
         'dateOfBirth': dateOfBirth.trim(),
     });
@@ -418,6 +420,7 @@ class StudentApiService {
     required String qualification,
     required String course,
     List<String>? courseIds,
+    String? collegeName,
   }) async {
     final url = Uri.parse(ApiConstants.register);
     final selectedCourseIds = (courseIds ?? [if (course.trim().isNotEmpty) course.trim()])
@@ -433,6 +436,11 @@ class StudentApiService {
       'dateOfBirth': dateOfBirth.trim(),
       'contactNumber': contactNumber.trim(),
       'qualification': qualification.trim(),
+      if (collegeName != null && collegeName.trim().isNotEmpty) ...{
+        'collegeName': collegeName.trim(),
+        'college_name': collegeName.trim(),
+        'college': collegeName.trim(),
+      },
       'course': course.trim(),
       'courseIds': selectedCourseIds,
       'registeredCourseIds': selectedCourseIds,
@@ -603,15 +611,32 @@ class StudentApiService {
               ? student.enrolledCourse.id.trim()
               : student.course.trim());
 
+      final selectedCourseIds = student.courseIds.isNotEmpty
+          ? student.courseIds
+          : [if (student.course.trim().isNotEmpty) student.course.trim()];
+
       final Map<String, dynamic> bodyMap = {
         'name': student.name.trim(),
+        if (student.email.trim().isNotEmpty) 'email': student.email.trim(),
         'phone': student.phone.trim(),
+        'contactNumber': student.phone.trim(),
         if (student.qualification != null && student.qualification!.trim().isNotEmpty)
           'qualification': student.qualification!.trim(),
-        if (student.collegeName != null && student.collegeName!.trim().isNotEmpty)
+        if (student.collegeName != null && student.collegeName!.trim().isNotEmpty) ...{
           'collegeName': student.collegeName!.trim(),
-        if (primaryCourseId.isNotEmpty)
-          'courseId': primaryCourseId,
+          'college_name': student.collegeName!.trim(),
+          'college': student.collegeName!.trim(),
+        },
+        if (student.dateOfBirth != null && student.dateOfBirth!.trim().isNotEmpty)
+          'dateOfBirth': student.dateOfBirth!.trim(),
+        if (student.course.trim().isNotEmpty) 'course': student.course.trim(),
+        if (primaryCourseId.isNotEmpty) 'courseId': primaryCourseId,
+        if (selectedCourseIds.isNotEmpty) ...{
+          'courseIds': selectedCourseIds,
+          'registeredCourseIds': selectedCourseIds,
+          'courses': selectedCourseIds,
+          'registeredCourseId': selectedCourseIds.first,
+        },
         'status': normalizedStatus,
         'subscription': student.subscription.trim(),
       };

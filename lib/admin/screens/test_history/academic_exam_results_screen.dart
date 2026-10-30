@@ -33,6 +33,7 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
   bool _isLoading = true;
   String? _errorMessage;
   List<AcademicExamResultModel> _results = [];
+  List<StudentExamGroup> _studentGroups = [];
   int _currentPage = 1;
   int _pageSize = 20;
   int _totalResults = 0;
@@ -71,6 +72,9 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
 
   int get _computedStudentsAttended {
     if (_studentsAttended != null) return _studentsAttended!;
+    if (_studentGroups.isNotEmpty) {
+      return _studentGroups.length;
+    }
     if (_results.isNotEmpty) {
       final distinctStudents = <String>{};
       for (final r in _results) {
@@ -84,6 +88,19 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
       }
     }
     return widget.exam.studentsAttended;
+  }
+
+  List<StudentExamGroup> get _filteredStudentGroups {
+    if (_search.isEmpty) return _studentGroups;
+    final query = _search.toLowerCase();
+    return _studentGroups.where((group) {
+      final name = (group.studentName ?? group.latestAttempt.studentName ?? '')
+          .toLowerCase();
+      final email =
+          (group.studentEmail ?? group.latestAttempt.studentEmail ?? '')
+              .toLowerCase();
+      return name.contains(query) || email.contains(query);
+    }).toList();
   }
 
   Future<void> _loadResults({int? page, int? limit}) async {
@@ -113,6 +130,7 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                   result.examId!.trim() == widget.exam.id.trim(),
             )
             .toList();
+        _studentGroups = StudentExamGroup.groupResults(_results);
         _currentPage = response.pagination.page;
         _pageSize = response.pagination.limit;
         _totalResults = response.pagination.total;
@@ -136,7 +154,7 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
   }
 
   Future<void> _exportResults() async {
-    if (_isExporting || _totalResults == 0) return;
+    if (_isExporting || _studentGroups.isEmpty) return;
 
     final search = _searchController.text.trim();
     setState(() => _isExporting = true);
@@ -166,33 +184,100 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
         return;
       }
 
+      final allGroups = StudentExamGroup.groupResults(allResults);
+
       final workbook = xlsx.Excel.createExcel();
-      final sheet = workbook['Sheet1'];
-      const headers = [
-        'Exam Name', 'Exam Type', 'Student Name', 'Email', 'Score', 'Percentage',
-        'Correct', 'Wrong', 'Unanswered', 'Status',
+      workbook.rename('Sheet1', 'Student Summary');
+      final summarySheet = workbook['Student Summary'];
+
+      const summaryHeaders = [
+        'Exam Name',
+        'Exam Type',
+        'Student Name',
+        'Email',
+        'Score',
+        'Percentage',
+        'Correct',
+        'Wrong',
+        'Unanswered',
+        'Total Attempts',
+        'Status',
+        'Latest Submitted Date',
       ];
-      sheet.appendRow(headers.map(xlsx.TextCellValue.new).toList());
-      for (var column = 0; column < headers.length; column++) {
-        sheet.cell(xlsx.CellIndex.indexByColumnRow(
-          columnIndex: column,
-          rowIndex: 0,
-        )).cellStyle = xlsx.CellStyle(bold: true);
+      summarySheet.appendRow(summaryHeaders.map(xlsx.TextCellValue.new).toList());
+      for (var column = 0; column < summaryHeaders.length; column++) {
+        summarySheet
+            .cell(xlsx.CellIndex.indexByColumnRow(
+              columnIndex: column,
+              rowIndex: 0,
+            ))
+            .cellStyle = xlsx.CellStyle(bold: true);
       }
 
-      for (final result in allResults) {
-        sheet.appendRow([
+      for (final group in allGroups) {
+        final latest = group.latestAttempt;
+        summarySheet.appendRow([
           xlsx.TextCellValue(_examTitle ?? widget.exam.title),
           xlsx.TextCellValue(_examTypeText),
-          xlsx.TextCellValue(result.studentName ?? '—'),
-          xlsx.TextCellValue(result.studentEmail ?? '—'),
-          xlsx.TextCellValue(_scoreText(result)),
-          xlsx.TextCellValue(_percentageText(result)),
-          xlsx.TextCellValue(result.correct?.toString() ?? '—'),
-          xlsx.TextCellValue(result.wrong?.toString() ?? '—'),
-          xlsx.TextCellValue(result.unanswered?.toString() ?? '—'),
-          xlsx.TextCellValue(result.attemptStatus ?? '—'),
+          xlsx.TextCellValue(group.studentName ?? latest.studentName ?? '—'),
+          xlsx.TextCellValue(group.studentEmail ?? latest.studentEmail ?? '—'),
+          xlsx.TextCellValue(_scoreText(latest)),
+          xlsx.TextCellValue(_percentageText(latest)),
+          xlsx.TextCellValue(latest.correct?.toString() ?? '—'),
+          xlsx.TextCellValue(latest.wrong?.toString() ?? '—'),
+          xlsx.TextCellValue(latest.unanswered?.toString() ?? '—'),
+          xlsx.TextCellValue(group.attemptCount.toString()),
+          xlsx.TextCellValue(latest.attemptStatus ?? '—'),
+          xlsx.TextCellValue(
+            latest.formattedSubmittedDate ?? latest.submittedAt ?? '—',
+          ),
         ]);
+      }
+
+      final detailsSheet = workbook['Attempt Details'];
+      const detailsHeaders = [
+        'Exam Name',
+        'Student Name',
+        'Email',
+        'Attempt',
+        'Score',
+        'Percentage',
+        'Correct',
+        'Wrong',
+        'Unanswered',
+        'Status',
+        'Submitted Date',
+      ];
+      detailsSheet.appendRow(detailsHeaders.map(xlsx.TextCellValue.new).toList());
+      for (var column = 0; column < detailsHeaders.length; column++) {
+        detailsSheet
+            .cell(xlsx.CellIndex.indexByColumnRow(
+              columnIndex: column,
+              rowIndex: 0,
+            ))
+            .cellStyle = xlsx.CellStyle(bold: true);
+      }
+
+      for (final group in allGroups) {
+        for (var i = 0; i < group.attempts.length; i++) {
+          final attempt = group.attempts[i];
+          final attNum = _resolveAttemptNumber(attempt, i, group.attempts);
+          detailsSheet.appendRow([
+            xlsx.TextCellValue(_examTitle ?? widget.exam.title),
+            xlsx.TextCellValue(group.studentName ?? attempt.studentName ?? '—'),
+            xlsx.TextCellValue(group.studentEmail ?? attempt.studentEmail ?? '—'),
+            xlsx.TextCellValue('Attempt $attNum'),
+            xlsx.TextCellValue(_scoreText(attempt)),
+            xlsx.TextCellValue(_percentageText(attempt)),
+            xlsx.TextCellValue(attempt.correct?.toString() ?? '—'),
+            xlsx.TextCellValue(attempt.wrong?.toString() ?? '—'),
+            xlsx.TextCellValue(attempt.unanswered?.toString() ?? '—'),
+            xlsx.TextCellValue(attempt.attemptStatus ?? '—'),
+            xlsx.TextCellValue(
+              attempt.formattedSubmittedDate ?? attempt.submittedAt ?? '—',
+            ),
+          ]);
+        }
       }
 
       final bytes = workbook.save();
@@ -207,7 +292,11 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
         ..setAttribute('download', _exportFileName())
         ..click();
       html.Url.revokeObjectUrl(downloadUrl);
-      _showExportMessage('Exported ${allResults.length} student result(s).');
+      _showExportMessage(
+        allGroups.length == allResults.length
+            ? 'Exported ${allGroups.length} student result(s).'
+            : 'Exported ${allGroups.length} student(s) (${allResults.length} total attempt(s)).',
+      );
     } catch (error) {
       _showExportMessage(
         'Unable to export exam results: ${error.toString().replaceFirst('Exception: ', '')}',
@@ -305,7 +394,7 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                   ? const AdminCardListShimmer(itemCount: 4)
                   : _errorMessage != null
                   ? _buildErrorState(colorScheme)
-                  : _results.isEmpty
+                  : _filteredStudentGroups.isEmpty
                   ? _buildEmptyState(colorScheme)
                   : LayoutBuilder(
                       builder: (context, constraints) =>
@@ -314,13 +403,13 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                           : _buildResultTable(colorScheme),
                     ),
             ),
-            if (!_isLoading && _errorMessage == null && _totalResults > 0)
+            if (!_isLoading && _errorMessage == null && _studentGroups.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: AdminPagination(
                   currentPage: _currentPage,
                   totalPages: _totalPages,
-                  totalRows: _totalResults,
+                  totalRows: _totalPages <= 1 ? _studentGroups.length : _totalResults,
                   rowsPerPage: _pageSize,
                   onPageChanged: (page) => _loadResults(page: page),
                   onRowsPerPageChanged: (limit) =>
@@ -510,7 +599,7 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
               ),
             );
             final exportButton = FilledButton.icon(
-              onPressed: _isExporting || _isLoading || _totalResults == 0
+              onPressed: _isExporting || _isLoading || _studentGroups.isEmpty
                   ? null
                   : _exportResults,
               icon: _isExporting
@@ -663,13 +752,37 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
     return (count: 1, isPreview: true);
   }
 
-  String _formatAttempts(AcademicExamResultModel result) {
-    final info = _getAttemptInfo(result);
+  ({int count, bool isPreview}) _getGroupAttemptInfo(StudentExamGroup group) {
+    if (group.attemptCount > 1) {
+      return (count: group.attemptCount, isPreview: false);
+    }
+    return _getAttemptInfo(group.latestAttempt);
+  }
+
+  String _formatGroupAttempts(StudentExamGroup group) {
+    final info = _getGroupAttemptInfo(group);
     return info.isPreview ? '${info.count} (Preview)' : '${info.count}';
   }
 
+
+
+  int _resolveAttemptNumber(
+    AcademicExamResultModel attempt,
+    int index,
+    List<AcademicExamResultModel> allAttempts,
+  ) {
+    final parsed = attempt.parsedAttemptNumber;
+    if (allAttempts.length > 1 &&
+        allAttempts.every((a) => a.parsedAttemptNumber == parsed)) {
+      return index + 1;
+    }
+    return parsed ?? (index + 1);
+  }
+
   Widget _buildResultTable(ColorScheme colorScheme) {
+    final groups = _filteredStudentGroups;
     final columns = _availableColumns();
+<<<<<<< HEAD
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableWidth = constraints.maxWidth - 32;
@@ -688,6 +801,27 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                   color: Colors.black.withValues(alpha: 0.02),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
+=======
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          horizontalMargin: 16,
+          columnSpacing: 22,
+          headingRowHeight: 48,
+          dataRowMinHeight: 52,
+          dataRowMaxHeight: 56,
+          columns: columns
+              .map((column) => DataColumn(label: Text(column.label)))
+              .toList(),
+          rows: groups
+              .map(
+                (group) => DataRow(
+                  cells: columns
+                      .map((column) => _groupCell(group, column, colorScheme))
+                      .toList(),
+>>>>>>> aa895bd0e75c2f35ca446fbcea1c121552b9549a
                 ),
               ],
             ),
@@ -753,50 +887,49 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
     );
   }
 
-  List<_ResultColumn> _availableColumns() {
+  List<_GroupColumn> _availableColumns() {
     bool any(bool Function(AcademicExamResultModel) hasValue) =>
-        _results.any(hasValue);
+        _studentGroups.any((g) => hasValue(g.latestAttempt));
     return [
-      if (any((result) => result.studentName != null))
-        _ResultColumn('Student', (result) => result.studentName),
-      if (any((result) => result.studentEmail != null))
-        _ResultColumn('Email', (result) => result.studentEmail),
-      if (any((result) => result.score != null))
-        _ResultColumn('Score', (result) => result.score),
-      if (any((result) => result.percentage != null))
-        _ResultColumn('Percentage', (result) => result.percentage, suffix: '%'),
-      if (any((result) => result.correct != null))
-        _ResultColumn('Correct', (result) => result.correct),
-      if (any((result) => result.wrong != null))
-        _ResultColumn('Wrong', (result) => result.wrong),
-      if (any((result) => result.unanswered != null))
-        _ResultColumn('Unanswered', (result) => result.unanswered),
-      _ResultColumn('Attempts', (result) => _formatAttempts(result)),
-      if (any((result) => result.submittedAt != null))
-        _ResultColumn(
+      if (_studentGroups.any((g) => (g.studentName ?? g.latestAttempt.studentName) != null))
+        _GroupColumn('Student', (g) => g.studentName ?? g.latestAttempt.studentName),
+      if (_studentGroups.any((g) => (g.studentEmail ?? g.latestAttempt.studentEmail) != null))
+        _GroupColumn('Email', (g) => g.studentEmail ?? g.latestAttempt.studentEmail),
+      if (any((r) => r.score != null))
+        _GroupColumn('Score', (g) => g.latestAttempt.score),
+      if (any((r) => r.percentage != null))
+        _GroupColumn('Percentage', (g) => g.latestAttempt.percentage, suffix: '%'),
+      if (any((r) => r.correct != null))
+        _GroupColumn('Correct', (g) => g.latestAttempt.correct),
+      if (any((r) => r.wrong != null))
+        _GroupColumn('Wrong', (g) => g.latestAttempt.wrong),
+      if (any((r) => r.unanswered != null))
+        _GroupColumn('Unanswered', (g) => g.latestAttempt.unanswered),
+      _GroupColumn('Attempts', (g) => _formatGroupAttempts(g)),
+      if (any((r) => r.submittedAt != null))
+        _GroupColumn(
           'Submitted Date',
-          (result) => result.formattedSubmittedDate ?? result.submittedAt,
+          (g) => g.latestAttempt.formattedSubmittedDate ?? g.latestAttempt.submittedAt,
         ),
-      if (any((result) => result.resultId != null))
-        const _ResultColumn('Action', null, isAction: true),
+      const _GroupColumn('Action', null, isAction: true),
     ];
   }
 
-  DataCell _resultCell(
-    AcademicExamResultModel result,
-    _ResultColumn column,
+  DataCell _groupCell(
+    StudentExamGroup group,
+    _GroupColumn column,
     ColorScheme colorScheme,
   ) {
     if (column.isAction) {
       return DataCell(
         TextButton(
-          onPressed: () => _showResultDetails(result),
+          onPressed: () => _showStudentDetails(group),
           child: const Text('Details'),
         ),
       );
     }
     if (column.label == 'Attempts') {
-      final info = _getAttemptInfo(result);
+      final info = _getGroupAttemptInfo(group);
       if (info.isPreview) {
         return DataCell(
           Container(
@@ -818,9 +951,10 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
       }
       return DataCell(Text('${info.count}'));
     }
-    final value = column.valueOf?.call(result);
-    if (column.label == 'Score' && value != null && result.totalMarks != null) {
-      return DataCell(Text('$value / ${result.totalMarks}'));
+    final latest = group.latestAttempt;
+    final value = column.valueOf?.call(group);
+    if (column.label == 'Score' && value != null && latest.totalMarks != null) {
+      return DataCell(Text('$value / ${latest.totalMarks}'));
     }
     return DataCell(Text(_withSuffix(value, column.suffix)));
   }
@@ -831,73 +965,105 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
     return suffix.isNotEmpty && !text.endsWith(suffix) ? '$text$suffix' : text;
   }
 
-  Widget _buildResultCards(ColorScheme colorScheme) => ListView.separated(
-    padding: const EdgeInsets.all(16),
-    itemCount: _results.length,
-    separatorBuilder: (_, _) => const SizedBox(height: 12),
-    itemBuilder: (context, index) {
-      final result = _results[index];
-      final title =
-          result.studentName ?? result.studentEmail ?? 'Student Result';
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
-              if (result.studentEmail != null &&
-                  result.studentName != null) ...[
-                const SizedBox(height: 4),
-                Text(result.studentEmail!),
-              ],
-              const Divider(height: 24),
-              if (result.score != null)
-                _resultDetailLine(
-                  'Score',
-                  result.totalMarks == null
-                      ? result.score.toString()
-                      : '${result.score} / ${result.totalMarks}',
+  Widget _buildResultCards(ColorScheme colorScheme) {
+    final groups = _filteredStudentGroups;
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: groups.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final group = groups[index];
+        final latest = group.latestAttempt;
+        final title = group.studentName ??
+            group.studentEmail ??
+            latest.studentName ??
+            latest.studentEmail ??
+            'Student Result';
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, style: Theme.of(context).textTheme.titleMedium),
+                          if (group.studentEmail != null && group.studentName != null) ...[
+                            const SizedBox(height: 4),
+                            Text(group.studentEmail!),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (group.attemptCount > 1)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: colorScheme.secondaryContainer,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          '${group.attemptCount} Attempts',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: colorScheme.onSecondaryContainer,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-              if (result.percentage != null)
-                _resultDetailLine(
-                  'Percentage',
-                  _withSuffix(result.percentage, '%'),
-                ),
-              if (result.totalAttempted != null)
-                _resultDetailLine(
-                  'Total Attempted',
-                  '${result.totalAttempted}',
-                ),
-              if (result.correct != null)
-                _resultDetailLine('Correct', '${result.correct}'),
-              if (result.wrong != null)
-                _resultDetailLine('Wrong', '${result.wrong}'),
-              if (result.unanswered != null)
-                _resultDetailLine('Unanswered', '${result.unanswered}'),
-              _resultDetailLine('Attempts', _formatAttempts(result)),
-              if (result.submittedAt != null)
-                _resultDetailLine(
-                  'Submitted Date',
-                  result.formattedSubmittedDate ?? result.submittedAt!,
-                ),
-              if (result.resultId != null) ...[
+                const Divider(height: 24),
+                if (latest.score != null)
+                  _resultDetailLine(
+                    'Score',
+                    latest.totalMarks == null
+                        ? latest.score.toString()
+                        : '${latest.score} / ${latest.totalMarks}',
+                  ),
+                if (latest.percentage != null)
+                  _resultDetailLine(
+                    'Percentage',
+                    _withSuffix(latest.percentage, '%'),
+                  ),
+                if (latest.totalAttempted != null)
+                  _resultDetailLine(
+                    'Total Attempted',
+                    '${latest.totalAttempted}',
+                  ),
+                if (latest.correct != null)
+                  _resultDetailLine('Correct', '${latest.correct}'),
+                if (latest.wrong != null)
+                  _resultDetailLine('Wrong', '${latest.wrong}'),
+                if (latest.unanswered != null)
+                  _resultDetailLine('Unanswered', '${latest.unanswered}'),
+                _resultDetailLine('Attempts', _formatGroupAttempts(group)),
+                if (latest.submittedAt != null)
+                  _resultDetailLine(
+                    'Submitted Date',
+                    latest.formattedSubmittedDate ?? latest.submittedAt!,
+                  ),
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
-                    onPressed: () => _showResultDetails(result),
+                    onPressed: () => _showStudentDetails(group),
                     icon: const Icon(Icons.open_in_new_rounded, size: 16),
                     label: const Text('Details'),
                   ),
                 ),
               ],
-            ],
+            ),
           ),
-        ),
-      );
-    },
-  );
+        );
+      },
+    );
+  }
 
   Widget _resultDetailLine(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -910,10 +1076,17 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
     ),
   );
 
-  void _showResultDetails(AcademicExamResultModel result) {
+
+
+  void _showStudentDetails(StudentExamGroup group) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final attemptInfo = _getAttemptInfo(result);
+    final totalAttempts = group.attemptCount;
+    final studentName = group.studentName ??
+        group.latestAttempt.studentName ??
+        'Student Result';
+    final studentEmail = group.studentEmail ??
+        group.latestAttempt.studentEmail;
 
     showDialog<void>(
       context: context,
@@ -940,15 +1113,15 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    result.studentName ?? 'Student Result',
+                    studentName,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  if (result.studentEmail != null) ...[
+                  if (studentEmail != null) ...[
                     const SizedBox(height: 2),
                     Text(
-                      result.studentEmail!,
+                      studentEmail,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -979,156 +1152,49 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    if (attemptInfo.isPreview) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(
-                            color: colorScheme.outlineVariant,
-                            width: 0.8,
-                          ),
-                        ),
-                        child: Text(
-                          'UI Preview',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: colorScheme.outlineVariant,
+                          width: 0.8,
                         ),
                       ),
-                    ],
+                      child: Text(
+                        totalAttempts == 1 ? '1 Attempt' : '$totalAttempts Attempts',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: colorScheme.outlineVariant),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colorScheme.primaryContainer,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              'Attempt ${attemptInfo.count}',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
-                                color: colorScheme.onPrimaryContainer,
-                              ),
-                            ),
-                          ),
-                          if (result.submittedAt != null)
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.access_time_rounded,
-                                  size: 14,
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  result.formattedSubmittedDate ??
-                                      result.submittedAt!,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _detailMetricBox(
-                              theme,
-                              colorScheme,
-                              'Score',
-                              _scoreText(result),
-                              subtitle: _percentageText(result),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _detailMetricBox(
-                              theme,
-                              colorScheme,
-                              'Percentage',
-                              _percentageText(result),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _detailMetricBox(
-                              theme,
-                              colorScheme,
-                              'Correct',
-                              '${result.correct ?? '—'}',
-                              accentColor: Colors.green.shade700,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _detailMetricBox(
-                              theme,
-                              colorScheme,
-                              'Wrong',
-                              '${result.wrong ?? '—'}',
-                              accentColor: Colors.red.shade700,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _detailMetricBox(
-                              theme,
-                              colorScheme,
-                              'Unanswered',
-                              '${result.unanswered ?? '—'}',
-                              accentColor: Colors.orange.shade800,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (result.submittedAt != null) ...[
-                        const SizedBox(height: 10),
-                        Text(
-                          'Submission: ${result.formattedSubmittedDate ?? result.submittedAt!}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
+                ...group.attempts.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final attempt = entry.value;
+                  final isLatest = index == group.attempts.length - 1;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _buildAttemptCard(
+                      theme: theme,
+                      colorScheme: colorScheme,
+                      attempt: attempt,
+                      index: index,
+                      totalAttempts: totalAttempts,
+                      isLatest: isLatest,
+                      allAttempts: group.attempts,
+                    ),
+                  );
+                }),
                 const Divider(),
                 const SizedBox(height: 8),
                 Text(
@@ -1138,7 +1204,7 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                ...result.availableDetails.map(
+                ...group.latestAttempt.availableDetails.map(
                   (detail) => Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
@@ -1169,6 +1235,182 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('Close'),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAttemptCard({
+    required ThemeData theme,
+    required ColorScheme colorScheme,
+    required AcademicExamResultModel attempt,
+    required int index,
+    required int totalAttempts,
+    required bool isLatest,
+    required List<AcademicExamResultModel> allAttempts,
+  }) {
+    final attemptNumber = _resolveAttemptNumber(attempt, index, allAttempts);
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isLatest && totalAttempts > 1
+              ? colorScheme.primary.withValues(alpha: 0.5)
+              : colorScheme.outlineVariant,
+          width: isLatest && totalAttempts > 1 ? 1.4 : 1.0,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isLatest && totalAttempts > 1
+                            ? colorScheme.primary
+                            : colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'Attempt $attemptNumber',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                          color: isLatest && totalAttempts > 1
+                              ? colorScheme.onPrimary
+                              : colorScheme.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                    if (isLatest && totalAttempts > 1)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: colorScheme.outlineVariant,
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Text(
+                          'Latest',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (attempt.submittedAt != null) ...[
+                const SizedBox(width: 8),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.access_time_rounded,
+                      size: 14,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      attempt.formattedSubmittedDate ?? attempt.submittedAt!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _detailMetricBox(
+                  theme,
+                  colorScheme,
+                  'Score',
+                  _scoreText(attempt),
+                  subtitle: _percentageText(attempt),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _detailMetricBox(
+                  theme,
+                  colorScheme,
+                  'Percentage',
+                  _percentageText(attempt),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _detailMetricBox(
+                  theme,
+                  colorScheme,
+                  'Correct',
+                  '${attempt.correct ?? '—'}',
+                  accentColor: Colors.green.shade700,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _detailMetricBox(
+                  theme,
+                  colorScheme,
+                  'Wrong',
+                  '${attempt.wrong ?? '—'}',
+                  accentColor: Colors.red.shade700,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _detailMetricBox(
+                  theme,
+                  colorScheme,
+                  'Unanswered',
+                  '${attempt.unanswered ?? '—'}',
+                  accentColor: Colors.orange.shade800,
+                ),
+              ),
+            ],
+          ),
+          if (attempt.submittedAt != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Submission: ${attempt.formattedSubmittedDate ?? attempt.submittedAt!}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1226,16 +1468,18 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
       );
 }
 
-class _ResultColumn {
+class _GroupColumn {
   final String label;
-  final Object? Function(AcademicExamResultModel result)? valueOf;
+  final Object? Function(StudentExamGroup group)? valueOf;
   final String suffix;
   final bool isAction;
 
-  const _ResultColumn(
+  const _GroupColumn(
     this.label,
     this.valueOf, {
     this.suffix = '',
     this.isAction = false,
   });
 }
+
+

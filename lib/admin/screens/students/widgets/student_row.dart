@@ -176,8 +176,23 @@ class StudentRow {
             (student.qualification != null &&
                     student.qualification!.trim().isNotEmpty)
                 ? student.qualification!.trim()
-                : '-',
+                : '—',
             style: TextStyle(color: secondaryTextColor, fontSize: 16),
+          ),
+        ),
+        // College Name
+        DataCell(
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 220),
+            child: Text(
+              (student.collegeName != null &&
+                      student.collegeName!.trim().isNotEmpty)
+                  ? student.collegeName!.trim()
+                  : '—',
+              style: TextStyle(color: secondaryTextColor, fontSize: 16),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ),
         // Course

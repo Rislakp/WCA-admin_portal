@@ -75,7 +75,6 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     _qualificationController = TextEditingController(
       text: student?.qualification ?? '',
     );
-
     // For "Add" mode, pre-fill a secure temporary password the admin can change.
     _passwordController = TextEditingController(
       text: student == null ? _generateTempPassword() : '',
@@ -490,6 +489,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
                 ),
                 const SizedBox(height: 16),
 
+
                 // ── Temporary Password (Add mode only) ─────────────────────
                 if (!isEdit) ...[
                   _fieldLabel('Temporary Password'),
@@ -554,6 +554,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
                   ),
                   const SizedBox(height: 16),
                 ],
+
 
                 // ── College Name ──────────────────────────────────────────
                 _buildCollegeField(),

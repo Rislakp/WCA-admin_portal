@@ -804,5 +804,282 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Attempt History'), findsNothing);
     });
+
+    testWidgets('student with 3 attempts appears once in table with latest score and clicking Details shows all 3 attempts', (tester) async {
+      tester.view.physicalSize = const Size(2000, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          json.encode({
+            'success': true,
+            'data': [
+              {
+                'id': 'att-1',
+                'resultId': 'att-1',
+                'student': {'name': 'Test Student', 'email': 'test@gmail.com'},
+                'score': 1,
+                'totalMarks': 15,
+                'percentage': 6.7,
+                'correct': 1,
+                'wrong': 14,
+                'unanswered': 0,
+                'attemptNumber': 1,
+                'submittedAt': '2026-10-18T10:00:00.000Z',
+              },
+              {
+                'id': 'att-2',
+                'resultId': 'att-2',
+                'student': {'name': 'Test Student', 'email': 'test@gmail.com'},
+                'score': 1,
+                'totalMarks': 15,
+                'percentage': 6.7,
+                'correct': 1,
+                'wrong': 14,
+                'unanswered': 0,
+                'attemptNumber': 2,
+                'submittedAt': '2026-10-19T10:00:00.000Z',
+              },
+              {
+                'id': 'att-3',
+                'resultId': 'att-3',
+                'student': {'name': 'Test Student', 'email': 'test@gmail.com'},
+                'score': 7,
+                'totalMarks': 15,
+                'percentage': 46.7,
+                'correct': 7,
+                'wrong': 8,
+                'unanswered': 0,
+                'attemptNumber': 3,
+                'submittedAt': '2026-10-20T10:00:00.000Z',
+              },
+            ],
+            'pagination': {'page': 1, 'limit': 20, 'total': 3, 'totalPages': 1},
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final examService = ExamService(client: mockClient, authToken: 'test-token');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AcademicExamResultsDialog(
+              exam: testExam,
+              examService: examService,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Main table: Student must appear exactly once
+      expect(find.text('test@gmail.com'), findsOneWidget);
+      expect(find.text('Test Student'), findsOneWidget);
+      // Summary score should be latest attempt\'s score: 7 / 15
+      expect(find.text('7 / 15'), findsOneWidget);
+      // Attempts column should show 3
+      expect(find.text('3'), findsWidgets);
+      // Old scores 1 / 15 should NOT be in the main table
+      expect(find.text('1 / 15'), findsNothing);
+
+      // Tap Details button
+      final detailsBtn = find.widgetWithText(TextButton, 'Details');
+      expect(detailsBtn, findsOneWidget);
+      await tester.tap(detailsBtn);
+      await tester.pumpAndSettle();
+
+      // Details dialog: All 3 attempts should be shown in chronological order
+      expect(find.text('Attempt History'), findsOneWidget);
+      expect(find.text('3 Attempts'), findsOneWidget);
+      expect(find.text('Attempt 1'), findsOneWidget);
+      expect(find.text('Attempt 2'), findsOneWidget);
+      expect(find.text('Attempt 3'), findsOneWidget);
+      expect(find.text('Latest'), findsOneWidget);
+
+      // In details, both the earlier 1 / 15 and the latest 7 / 15 appear
+      expect(find.descendant(of: find.byType(AlertDialog), matching: find.text('1 / 15')), findsNWidgets(2));
+      expect(find.descendant(of: find.byType(AlertDialog), matching: find.text('7 / 15')), findsOneWidget);
+      expect(find.text('Record Details'), findsOneWidget);
+
+      // Close dialog
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('Attempt History'), findsNothing);
+    });
+
+    testWidgets('different students remain separate rows in main table', (tester) async {
+      tester.view.physicalSize = const Size(2000, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          json.encode({
+            'success': true,
+            'data': [
+              {
+                'id': 'res-alice-1',
+                'student': {'name': 'Alice User', 'email': 'alice@example.com'},
+                'score': 10,
+                'totalMarks': 15,
+                'attemptNumber': 1,
+              },
+              {
+                'id': 'res-alice-2',
+                'student': {'name': 'Alice User', 'email': 'alice@example.com'},
+                'score': 12,
+                'totalMarks': 15,
+                'attemptNumber': 2,
+              },
+              {
+                'id': 'res-bob-1',
+                'student': {'name': 'Bob User', 'email': 'bob@example.com'},
+                'score': 9,
+                'totalMarks': 15,
+                'attemptNumber': 1,
+              },
+            ],
+            'pagination': {'page': 1, 'limit': 20, 'total': 3, 'totalPages': 1},
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final examService = ExamService(client: mockClient, authToken: 'test-token');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AcademicExamResultsDialog(
+              exam: testExam,
+              examService: examService,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Alice should appear once with latest score 12 / 15
+      expect(find.text('alice@example.com'), findsOneWidget);
+      expect(find.text('Alice User'), findsOneWidget);
+      expect(find.text('12 / 15'), findsOneWidget);
+
+      // Bob should appear once with score 9 / 15
+      expect(find.text('bob@example.com'), findsOneWidget);
+      expect(find.text('Bob User'), findsOneWidget);
+      expect(find.text('9 / 15'), findsOneWidget);
+
+      // Total distinct student rows = 2
+      final detailsButtons = find.widgetWithText(TextButton, 'Details');
+      expect(detailsButtons, findsNWidgets(2));
+    });
+
+    testWidgets('mobile cards view renders 1 card per unique student', (tester) async {
+      tester.view.physicalSize = const Size(500, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          json.encode({
+            'success': true,
+            'data': [
+              {
+                'id': 'mob-1',
+                'student': {'name': 'Mobile Student', 'email': 'mob@example.com'},
+                'score': 5,
+                'totalMarks': 10,
+                'attemptNumber': 1,
+              },
+              {
+                'id': 'mob-2',
+                'student': {'name': 'Mobile Student', 'email': 'mob@example.com'},
+                'score': 8,
+                'totalMarks': 10,
+                'attemptNumber': 2,
+              },
+            ],
+            'pagination': {'page': 1, 'limit': 20, 'total': 2, 'totalPages': 1},
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final examService = ExamService(client: mockClient, authToken: 'test-token');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AcademicExamResultsDialog(
+              exam: testExam,
+              examService: examService,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Exactly 1 Card for mob@example.com
+      expect(find.byType(Card), findsOneWidget);
+      expect(find.text('Mobile Student'), findsOneWidget);
+      expect(find.text('mob@example.com'), findsOneWidget);
+      expect(find.text('8 / 10'), findsOneWidget);
+      expect(find.text('2 Attempts'), findsOneWidget);
+    });
+  });
+
+  group('StudentExamGroup unit tests', () {
+    test('StudentExamGroup.groupResults correctly groups multiple attempts and sorts chronologically', () {
+      final raw = [
+        AcademicExamResultModel(data: {
+          'resultId': 'res-1',
+          'student': {'name': 'Student X', 'email': 'studentx@example.com'},
+          'score': 1,
+          'totalMarks': 15,
+          'attemptNumber': 1,
+          'submittedAt': '2026-10-18T10:00:00.000Z',
+        }),
+        AcademicExamResultModel(data: {
+          'resultId': 'res-3',
+          'student': {'name': 'Student X', 'email': 'studentx@example.com'},
+          'score': 7,
+          'totalMarks': 15,
+          'attemptNumber': 3,
+          'submittedAt': '2026-10-20T10:00:00.000Z',
+        }),
+        AcademicExamResultModel(data: {
+          'resultId': 'res-2',
+          'student': {'name': 'Student X', 'email': 'studentx@example.com'},
+          'score': 1,
+          'totalMarks': 15,
+          'attemptNumber': 2,
+          'submittedAt': '2026-10-19T10:00:00.000Z',
+        }),
+      ];
+
+      final groups = StudentExamGroup.groupResults(raw);
+      expect(groups.length, 1);
+      final group = groups.first;
+      expect(group.studentName, 'Student X');
+      expect(group.studentEmail, 'studentx@example.com');
+      expect(group.attemptCount, 3);
+      expect(group.firstAttempt.score, 1);
+      expect(group.latestAttempt.score, 7);
+      expect(group.attempts[0].parsedAttemptNumber, 1);
+      expect(group.attempts[1].parsedAttemptNumber, 2);
+      expect(group.attempts[2].parsedAttemptNumber, 3);
+    });
   });
 }

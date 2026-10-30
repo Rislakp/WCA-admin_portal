@@ -484,11 +484,24 @@ class StudentModel {
         json['phoneNumber']?.toString() ??
         '';
 
-    // College handling (supports aliases: collegeName / college_name / college)
-    final collegeName =
-        json['collegeName']?.toString() ??
-        json['college_name']?.toString() ??
-        json['college']?.toString();
+    // College handling (supports aliases: collegeName / college_name / college / institution)
+    String? collegeName;
+    for (final key in [
+      'collegeName',
+      'college_name',
+      'college',
+      'collegeAddress',
+      'college_address',
+      'institution',
+      'institutionName',
+      'institution_name',
+    ]) {
+      final val = json[key]?.toString().trim();
+      if (val != null && val.isNotEmpty && val.toLowerCase() != 'null') {
+        collegeName = val;
+        break;
+      }
+    }
 
     // Profile Image / Avatar (supports aliases: profile_image / profileImage / avatar)
     final profileImage =

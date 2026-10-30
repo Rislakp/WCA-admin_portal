@@ -279,6 +279,7 @@ class StudentBody extends StatelessWidget {
           'Email',
           'Phone',
           'Qualification',
+          'College Name',
           'Course',
           'Subscription',
           'Status',
