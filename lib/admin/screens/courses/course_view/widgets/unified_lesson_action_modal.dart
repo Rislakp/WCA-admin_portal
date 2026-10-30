@@ -780,24 +780,7 @@ class UnifiedLessonActionModal {
                                           try {
                                             final file = await _resolveLessonFile(assign, courseId);
                                             if (!context.mounted) return;
-                                            final ext = (file.fileName.contains('.')
-                                                    ? file.fileName.split('.').last
-                                                    : assignTitle.contains('.')
-                                                        ? assignTitle.split('.').last
-                                                        : '')
-                                                .toLowerCase();
-                                            final isSupportedPreview = isPdfAssignment ||
-                                                ext == 'pdf' ||
-                                                ext == 'jpg' ||
-                                                ext == 'jpeg' ||
-                                                ext == 'png' ||
-                                                ext == 'webp' ||
-                                                ext == 'txt' ||
-                                                ext == 'csv' ||
-                                                assignMimeType.contains('image') ||
-                                                assignMimeType.contains('text');
-
-                                            if (isSupportedPreview) {
+                                            if (isPdfAssignment) {
                                               DocumentPreviewDialog.show(
                                                 context,
                                                 url: file.url,
@@ -808,56 +791,10 @@ class UnifiedLessonActionModal {
                                                 downloadUrl: getDownloadUrl(file.url),
                                               );
                                             } else {
-                                              // Inform user cleanly for binary document formats (Word, Excel, PowerPoint, Zip)
-                                              // rather than triggering an unexpected browser file download
-                                              showDialog(
-                                                context: context,
-                                                builder: (dialogCtx) => AlertDialog(
-                                                  title: Row(
-                                                    children: [
-                                                      const Icon(Icons.info_outline_rounded, color: Colors.blue),
-                                                      const SizedBox(width: 8),
-                                                      Text(
-                                                        'Document Preview',
-                                                        style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                  content: Column(
-                                                    mainAxisSize: MainAxisSize.min,
-                                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                                    children: [
-                                                      Text(
-                                                        'In-app preview is not supported for ${ext.isNotEmpty ? ".$ext" : "this"} file format in Flutter Web.',
-                                                        style: GoogleFonts.inter(fontSize: 13),
-                                                      ),
-                                                      const SizedBox(height: 8),
-                                                      Text(
-                                                        'Please use "Download Worksheet" to view the file in its native application.',
-                                                        style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                  actions: [
-                                                    TextButton(
-                                                      onPressed: () => Navigator.of(dialogCtx).pop(),
-                                                      child: const Text('Close'),
-                                                    ),
-                                                    ElevatedButton.icon(
-                                                      onPressed: () {
-                                                        Navigator.of(dialogCtx).pop();
-                                                        DocumentViewerUtils.downloadFile(
-                                                          context,
-                                                          getDownloadUrl(file.url),
-                                                          fileName: file.fileName,
-                                                          title: assignTitle,
-                                                        );
-                                                      },
-                                                      icon: const Icon(Icons.download_rounded, size: 16),
-                                                      label: const Text('Download'),
-                                                    ),
-                                                  ],
-                                                ),
+                                              DocumentViewerUtils.launchDocumentUrl(
+                                                context,
+                                                file.url,
+                                                title: assignTitle,
                                               );
                                             }
                                           } catch (error) {
