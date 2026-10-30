@@ -66,7 +66,17 @@ class PDFPreviewScreen extends StatefulWidget {
       return;
     }
 
-    DocumentViewerUtils.openInNewWindow(resolved, target: '_blank');
+    showDialog(
+      context: context,
+      builder: (_) => DocumentPreviewDialog(
+        url: resolved,
+        title: title,
+        mimeType: mimeType,
+        resourceType: resourceType,
+        publicId: publicId,
+        downloadUrl: downloadUrl,
+      ),
+    );
   }
 
   @override
@@ -546,7 +556,17 @@ class DocumentPreviewDialog extends StatefulWidget {
       return;
     }
 
-    DocumentViewerUtils.openInNewWindow(resolved, target: '_blank');
+    showDialog(
+      context: context,
+      builder: (_) => DocumentPreviewDialog(
+        url: resolved,
+        title: title,
+        mimeType: mimeType,
+        resourceType: resourceType,
+        publicId: publicId,
+        downloadUrl: downloadUrl,
+      ),
+    );
   }
 
   @override
@@ -742,13 +762,7 @@ class _DocumentPreviewDialogState extends State<DocumentPreviewDialog> {
                     )
                   : _loadFailed
                   ? _buildErrorBody()
-                  : SfPdfViewer.memory(
-                      _pdfBytes!,
-                      key: _pdfViewerKey,
-                      canShowScrollHead: false,
-                      canShowScrollStatus: false,
-                      onDocumentLoadFailed: _onLoadFailed,
-                    ),
+                  : _buildDocumentBody(),
             ),
             // Footer
             Container(
@@ -821,6 +835,73 @@ class _DocumentPreviewDialogState extends State<DocumentPreviewDialog> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildDocumentBody() {
+    final titleLower = widget.title.toLowerCase();
+    final urlLower = widget.url.toLowerCase();
+    final isImage = titleLower.endsWith('.jpg') ||
+        titleLower.endsWith('.jpeg') ||
+        titleLower.endsWith('.png') ||
+        titleLower.endsWith('.webp') ||
+        urlLower.endsWith('.jpg') ||
+        urlLower.endsWith('.jpeg') ||
+        urlLower.endsWith('.png') ||
+        urlLower.endsWith('.webp') ||
+        widget.mimeType.contains('image');
+
+    final isTextOrCsv = titleLower.endsWith('.txt') ||
+        titleLower.endsWith('.csv') ||
+        urlLower.endsWith('.txt') ||
+        urlLower.endsWith('.csv') ||
+        widget.mimeType.contains('text');
+
+    if (isImage) {
+      return Center(
+        child: InteractiveViewer(
+          clipBehavior: Clip.none,
+          maxScale: 4.0,
+          child: Image.memory(
+            _pdfBytes!,
+            fit: BoxFit.contain,
+            errorBuilder: (ctx, err, st) => _buildErrorBody(),
+          ),
+        ),
+      );
+    }
+
+    if (isTextOrCsv) {
+      String textContent = '';
+      try {
+        textContent = String.fromCharCodes(_pdfBytes!);
+      } catch (_) {
+        textContent = 'Unable to decode text document.';
+      }
+      return Container(
+        color: const Color(0xFFF8FAFC),
+        width: double.infinity,
+        height: double.infinity,
+        padding: const EdgeInsets.all(16),
+        child: SingleChildScrollView(
+          child: SelectableText(
+            textContent,
+            style: GoogleFonts.firaCode(
+              fontSize: 13,
+              color: const Color(0xFF334155),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Default: PDF viewer for PDF files
+    return SfPdfViewer.memory(
+      _pdfBytes!,
+      key: _pdfViewerKey,
+      canShowScrollHead: false,
+      canShowScrollStatus: false,
+      onDocumentLoadFailed: _onLoadFailed,
     );
   }
 

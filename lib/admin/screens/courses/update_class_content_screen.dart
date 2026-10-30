@@ -582,7 +582,18 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['pdf', 'doc', 'docx', 'zip', 'rar', 'txt'],
+        allowedExtensions: [
+          'pdf',
+          'doc',
+          'docx',
+          'ppt',
+          'pptx',
+          'xls',
+          'xlsx',
+          'zip',
+          'rar',
+          'txt',
+        ],
         allowMultiple: true,
         withData: kIsWeb,
         withReadStream: true,
@@ -1837,7 +1848,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: _existingVideoParts.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 6),
+              separatorBuilder: (_, i) => const SizedBox(height: 6),
               itemBuilder: (context, index) {
                 final vp = _existingVideoParts[index];
                 return Container(
@@ -2157,7 +2168,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: _existingPdfNotes.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 6),
+              separatorBuilder: (_, i) => const SizedBox(height: 6),
               itemBuilder: (context, index) {
                 final pdf = _existingPdfNotes[index];
                 return Container(
@@ -2475,7 +2486,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: _existingAttachments.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 6),
+              separatorBuilder: (_, i) => const SizedBox(height: 6),
               itemBuilder: (context, index) {
                 final att = _existingAttachments[index];
                 return Container(
