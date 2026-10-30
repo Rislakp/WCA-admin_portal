@@ -295,7 +295,7 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
           children: [
             _buildDialogHeader(theme, colorScheme),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: _buildExamSummary(theme, colorScheme),
             ),
             const Divider(height: 1),
@@ -328,7 +328,7 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               child: Align(
                 alignment: Alignment.centerRight,
                 child: FilledButton(
@@ -345,7 +345,7 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
 
   Widget _buildDialogHeader(ThemeData theme, ColorScheme colorScheme) =>
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 12, 14),
+        padding: const EdgeInsets.fromLTRB(16, 18, 12, 14),
         child: Row(
           children: [
             Container(
@@ -476,7 +476,7 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
 
   Widget _buildResultsToolbar(ThemeData theme, ColorScheme colorScheme) =>
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final searchField = SizedBox(
@@ -670,30 +670,86 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
 
   Widget _buildResultTable(ColorScheme colorScheme) {
     final columns = _availableColumns();
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
-          horizontalMargin: 16,
-          columnSpacing: 22,
-          headingRowHeight: 48,
-          dataRowMinHeight: 52,
-          dataRowMaxHeight: 56,
-          columns: columns
-              .map((column) => DataColumn(label: Text(column.label)))
-              .toList(),
-          rows: _results
-              .map(
-                (result) => DataRow(
-                  cells: columns
-                      .map((column) => _resultCell(result, column, colorScheme))
-                      .toList(),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.maxWidth - 32;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.02),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
                 ),
-              )
-              .toList(),
-        ),
-      ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.vertical,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: availableWidth > 0 ? availableWidth : 0,
+                  ),
+                  child: Theme(
+                    data: Theme.of(context).copyWith(
+                      dividerColor: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                    ),
+                    child: DataTable(
+                      headingRowColor: WidgetStateProperty.all(
+                        const Color(0xFFF8FAFC),
+                      ),
+                      horizontalMargin: 20,
+                      columnSpacing: 28,
+                      headingRowHeight: 48,
+                      dataRowMinHeight: 52,
+                      dataRowMaxHeight: 58,
+                      border: TableBorder(
+                        horizontalInside: BorderSide(
+                          color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+                          width: 1,
+                        ),
+                      ),
+                      columns: columns
+                          .map(
+                            (column) => DataColumn(
+                              label: Text(
+                                column.label,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                  color: Color(0xFF475569),
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      rows: _results
+                          .map(
+                            (result) => DataRow(
+                              cells: columns
+                                  .map((column) => _resultCell(result, column, colorScheme))
+                                  .toList(),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
