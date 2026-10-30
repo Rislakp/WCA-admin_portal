@@ -1168,6 +1168,10 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           'pdf',
           'doc',
           'docx',
+          'ppt',
+          'pptx',
+          'xls',
+          'xlsx',
           'zip',
           'rar',
           'txt',
@@ -1176,7 +1180,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           'png',
           'webp',
         ],
-        allowMultiple: false,
+        allowMultiple: true,
         withData: kIsWeb,
         withReadStream: true,
       );
@@ -1185,6 +1189,28 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
         final uploadTasks =
             <({LessonAttachmentItem item, PlatformFile file})>[];
         for (var file in result.files) {
+          // Defensive validation: on Flutter Web, the file picker must provide
+          // either bytes (withData: true) or a readStream. Without one of these
+          // the S3 upload service cannot read the file and throws
+          // "File bytes are missing." Show a friendly message and skip the file.
+          final bool hasReadable = (file.bytes != null) ||
+              (file.readStream != null) ||
+              (!kIsWeb && file.path != null && file.path!.isNotEmpty);
+          if (!hasReadable) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Unable to read the selected file. Please re-select it and try again.',
+                  ),
+                  backgroundColor: Colors.redAccent,
+                  duration: Duration(seconds: 4),
+                ),
+              );
+            }
+            continue; // skip unreadable files
+          }
+
           String? filePath;
           try {
             if (!kIsWeb) {
