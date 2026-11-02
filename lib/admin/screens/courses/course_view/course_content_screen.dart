@@ -8,6 +8,7 @@ import 'package:homeopathy/utils/video_player_modal.dart';
 import 'package:homeopathy/utils/media_duration_formatter.dart';
 import 'package:homeopathy/models/video_part_model.dart';
 import '../widgets/pdf_preview_screen.dart';
+import '../widgets/word_preview_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'add_lessons/add_lesson_dialog.dart';
 import 'widgets/unified_lesson_action_modal.dart';
@@ -27,7 +28,7 @@ Future<({String url, String fileName})> _resolveCourseContentFile(
 
 String _resolvedMediaUrl(Map<dynamic, dynamic> item) {
   final docUrl = getDocumentUrl(item);
-  if (docUrl != null && docUrl.isNotEmpty) return docUrl;
+  if (docUrl.isNotEmpty) return docUrl;
   return (item['fileUrl'] ??
           item['url'] ??
           item['documentUrl'] ??
@@ -2491,6 +2492,26 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               try {
                 final file = await _resolveCourseContentFile(pdf, widget.courseId);
                 if (!context.mounted) return;
+                final pdfKey = (pdf['s3Key'] ?? pdf['key'])?.toString();
+                if (DocumentViewerUtils.isWordDocument(file.fileName, mimeType: pdfMimeType) ||
+                    DocumentViewerUtils.isWordDocument(file.url, mimeType: pdfMimeType)) {
+                  WordPreviewDialog.show(
+                    context,
+                    url: file.url,
+                    title: pdfTitle,
+                    fileName: file.fileName,
+                    mimeType: pdfMimeType,
+                    downloadUrl: getDownloadUrl(file.url),
+                    isLegacyDoc: DocumentViewerUtils.isLegacyDoc(file.fileName, mimeType: pdfMimeType) ||
+                        DocumentViewerUtils.isLegacyDoc(file.url, mimeType: pdfMimeType),
+                    s3Key: pdfKey,
+                    courseId: widget.courseId,
+                    refreshUrl: pdfKey != null && pdfKey.isNotEmpty
+                        ? () => CourseApiService().getS3MediaAccessUrl(pdfKey, courseId: widget.courseId)
+                        : null,
+                  );
+                  return;
+                }
                 PDFPreviewScreen.show(
                   context,
                   pdfUrl: file.url,
@@ -2499,6 +2520,8 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                   resourceType: pdfResourceType,
                   publicId: pdfPublicId,
                   downloadUrl: getDownloadUrl(file.url),
+                  s3Key: pdfKey,
+                  courseId: widget.courseId,
                 );
               } catch (error) {
                 if (!context.mounted) return;
@@ -2603,7 +2626,41 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               try {
                 final file = await _resolveCourseContentFile(asgn, widget.courseId);
                 if (!context.mounted) return;
+                final isWord = DocumentViewerUtils.isWordDocument(
+                      asgn['fileName'] ?? asgn['originalFileName'] ?? asgnTitle,
+                      mimeType: asgnMimeType,
+                    ) ||
+                    DocumentViewerUtils.isWordDocument(file.fileName, mimeType: asgnMimeType) ||
+                    DocumentViewerUtils.isWordDocument(file.url, mimeType: asgnMimeType);
+
+                if (isWord) {
+                  final isLegacy = DocumentViewerUtils.isLegacyDoc(
+                        asgn['fileName'] ?? asgn['originalFileName'] ?? asgnTitle,
+                        mimeType: asgnMimeType,
+                      ) ||
+                      DocumentViewerUtils.isLegacyDoc(file.fileName, mimeType: asgnMimeType) ||
+                      DocumentViewerUtils.isLegacyDoc(file.url, mimeType: asgnMimeType);
+
+                  final asgnKey = (asgn['s3Key'] ?? asgn['key'])?.toString();
+                  WordPreviewDialog.show(
+                    context,
+                    url: file.url,
+                    title: asgnTitle,
+                    fileName: file.fileName.isNotEmpty ? file.fileName : asgnTitle,
+                    mimeType: asgnMimeType,
+                    downloadUrl: getDownloadUrl(file.url),
+                    isLegacyDoc: isLegacy,
+                    s3Key: asgnKey,
+                    courseId: widget.courseId,
+                    refreshUrl: asgnKey != null && asgnKey.isNotEmpty
+                        ? () => CourseApiService().getS3MediaAccessUrl(asgnKey, courseId: widget.courseId)
+                        : null,
+                  );
+                  return;
+                }
+
                 if (isPdfAsgn) {
+                  final asgnKey = (asgn['s3Key'] ?? asgn['key'])?.toString();
                   PDFPreviewScreen.show(
                     context,
                     pdfUrl: file.url,
@@ -2612,6 +2669,8 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                     resourceType: asgnResourceType,
                     publicId: asgnPublicId,
                     downloadUrl: getDownloadUrl(file.url),
+                    s3Key: asgnKey,
+                    courseId: widget.courseId,
                   );
                 } else {
                   DocumentViewerUtils.launchDocumentUrl(context, file.url, title: asgnTitle);
@@ -2719,7 +2778,41 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               try {
                 final file = await _resolveCourseContentFile(att, widget.courseId);
                 if (!context.mounted) return;
+                final isWord = DocumentViewerUtils.isWordDocument(
+                      att['fileName'] ?? att['originalFileName'] ?? attTitle,
+                      mimeType: attMimeType,
+                    ) ||
+                    DocumentViewerUtils.isWordDocument(file.fileName, mimeType: attMimeType) ||
+                    DocumentViewerUtils.isWordDocument(file.url, mimeType: attMimeType);
+
+                if (isWord) {
+                  final isLegacy = DocumentViewerUtils.isLegacyDoc(
+                        att['fileName'] ?? att['originalFileName'] ?? attTitle,
+                        mimeType: attMimeType,
+                      ) ||
+                      DocumentViewerUtils.isLegacyDoc(file.fileName, mimeType: attMimeType) ||
+                      DocumentViewerUtils.isLegacyDoc(file.url, mimeType: attMimeType);
+
+                  final attKey = (att['s3Key'] ?? att['key'])?.toString();
+                  WordPreviewDialog.show(
+                    context,
+                    url: file.url,
+                    title: attTitle,
+                    fileName: file.fileName.isNotEmpty ? file.fileName : attTitle,
+                    mimeType: attMimeType,
+                    downloadUrl: getDownloadUrl(file.url),
+                    isLegacyDoc: isLegacy,
+                    s3Key: attKey,
+                    courseId: widget.courseId,
+                    refreshUrl: attKey != null && attKey.isNotEmpty
+                        ? () => CourseApiService().getS3MediaAccessUrl(attKey, courseId: widget.courseId)
+                        : null,
+                  );
+                  return;
+                }
+
                 if (isPdfAtt) {
+                  final attKey = (att['s3Key'] ?? att['key'])?.toString();
                   PDFPreviewScreen.show(
                     context,
                     pdfUrl: file.url,
@@ -2728,6 +2821,8 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                     resourceType: attResourceType,
                     publicId: attPublicId,
                     downloadUrl: getDownloadUrl(file.url),
+                    s3Key: attKey,
+                    courseId: widget.courseId,
                   );
                 } else {
                   DocumentViewerUtils.launchDocumentUrl(context, file.url, title: attTitle);

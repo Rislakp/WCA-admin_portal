@@ -1,4 +1,4 @@
-﻿import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
@@ -6,7 +6,9 @@ import 'package:universal_html/html.dart' as html;
 import 'package:dio/dio.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../services/auth_service.dart';
+import '../../../../services/course_api_service.dart';
 import '../../../../utils/document_viewer_utils.dart';
+import 'word_preview_screen.dart';
 
 class PDFPreviewScreen extends StatefulWidget {
   final String pdfUrl;
@@ -36,6 +38,9 @@ class PDFPreviewScreen extends StatefulWidget {
     String resourceType = '',
     String publicId = '',
     String downloadUrl = '',
+    String? s3Key,
+    String? courseId,
+    Future<String> Function()? refreshUrl,
   }) {
     final resolved = DocumentViewerUtils.isPresignedS3Url(pdfUrl)
         ? pdfUrl.trim()
@@ -62,6 +67,28 @@ class PDFPreviewScreen extends StatefulWidget {
           backgroundColor: Colors.redAccent,
           behavior: SnackBarBehavior.floating,
         ),
+      );
+      return;
+    }
+
+    // Safety Guard: Route Word documents to dedicated Word previewer
+    if (DocumentViewerUtils.isWordDocument(title, mimeType: mimeType) ||
+        DocumentViewerUtils.isWordDocument(resolved, mimeType: mimeType)) {
+      WordPreviewDialog.show(
+        context,
+        url: resolved,
+        title: title,
+        fileName: title,
+        mimeType: mimeType,
+        downloadUrl: downloadUrl.isNotEmpty ? downloadUrl : resolved,
+        isLegacyDoc: DocumentViewerUtils.isLegacyDoc(title, mimeType: mimeType) ||
+            DocumentViewerUtils.isLegacyDoc(resolved, mimeType: mimeType),
+        s3Key: s3Key,
+        courseId: courseId,
+        refreshUrl: refreshUrl ??
+            ((s3Key != null && s3Key.isNotEmpty)
+                ? () => CourseApiService().getS3MediaAccessUrl(s3Key, courseId: courseId)
+                : null),
       );
       return;
     }
@@ -486,9 +513,9 @@ class _PDFPreviewScreenState extends State<PDFPreviewScreen> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
+// -----------------------------------------------------------------------------
 // DocumentPreviewDialog
-// ─────────────────────────────────────────────────────────────────────────────
+// -----------------------------------------------------------------------------
 
 class DocumentPreviewDialog extends StatefulWidget {
   final String url;
@@ -516,6 +543,9 @@ class DocumentPreviewDialog extends StatefulWidget {
     String resourceType = '',
     String publicId = '',
     String downloadUrl = '',
+    String? s3Key,
+    String? courseId,
+    Future<String> Function()? refreshUrl,
   }) {
     final resolved = DocumentViewerUtils.isPresignedS3Url(url)
         ? url.trim()
@@ -542,6 +572,28 @@ class DocumentPreviewDialog extends StatefulWidget {
           backgroundColor: Colors.redAccent,
           behavior: SnackBarBehavior.floating,
         ),
+      );
+      return;
+    }
+
+    // Safety Guard: Route Word documents to dedicated Word previewer
+    if (DocumentViewerUtils.isWordDocument(title, mimeType: mimeType) ||
+        DocumentViewerUtils.isWordDocument(resolved, mimeType: mimeType)) {
+      WordPreviewDialog.show(
+        context,
+        url: resolved,
+        title: title,
+        fileName: title,
+        mimeType: mimeType,
+        downloadUrl: downloadUrl.isNotEmpty ? downloadUrl : resolved,
+        isLegacyDoc: DocumentViewerUtils.isLegacyDoc(title, mimeType: mimeType) ||
+            DocumentViewerUtils.isLegacyDoc(resolved, mimeType: mimeType),
+        s3Key: s3Key,
+        courseId: courseId,
+        refreshUrl: refreshUrl ??
+            ((s3Key != null && s3Key.isNotEmpty)
+                ? () => CourseApiService().getS3MediaAccessUrl(s3Key, courseId: courseId)
+                : null),
       );
       return;
     }

@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/admin/screens/courses/course_view/add_lessons/add_lesson_dialog.dart';
 import 'package:homeopathy/admin/screens/courses/widgets/pdf_preview_screen.dart';
+import 'package:homeopathy/admin/screens/courses/widgets/word_preview_screen.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/utils/video_player_modal.dart';
 import 'package:homeopathy/utils/media_duration_formatter.dart';
@@ -693,23 +694,44 @@ class UnifiedLessonActionModal {
                             const SizedBox(height: 8),
                             Column(
                               children: assignmentList.map((assign) {
-                                final assignTitle =
-                                    (assign['title'] ?? 'Worksheet.pdf')
-                                        .toString();
-                                final assignMimeType =
-                                    (assign['mimetype'] ??
-                                            assign['mimeType'] ??
-                                            '')
-                                        .toString();
-                                final isPdfAssignment =
-                                    (assign['fileName'] ?? assign['originalFileName'] ?? assignTitle)
-                                            .toString()
-                                            .toLowerCase()
-                                            .endsWith('.pdf') ||
-                                    assignTitle.toLowerCase().contains(
-                                      '.pdf',
-                                    ) ||
-                                    assignMimeType.contains('pdf');
+                                final rawFileName = (assign['fileName'] ??
+                                        assign['originalFileName'] ??
+                                        assign['name'] ??
+                                        assign['title'] ??
+                                        '')
+                                    .toString()
+                                    .trim();
+                                final assignTitle = (assign['title'] ??
+                                        (rawFileName.isNotEmpty
+                                            ? rawFileName
+                                            : 'Worksheet'))
+                                    .toString();
+                                final assignMimeType = (assign['mimetype'] ??
+                                        assign['mimeType'] ??
+                                        assign['mime_type'] ??
+                                        '')
+                                    .toString();
+                                final isDocx = DocumentViewerUtils.isDocx(
+                                  rawFileName.isNotEmpty
+                                      ? rawFileName
+                                      : assignTitle,
+                                  mimeType: assignMimeType,
+                                );
+                                final isLegacyDoc = !isDocx &&
+                                    DocumentViewerUtils.isLegacyDoc(
+                                      rawFileName.isNotEmpty
+                                          ? rawFileName
+                                          : assignTitle,
+                                      mimeType: assignMimeType,
+                                    );
+                                final isWordAssignment = isDocx || isLegacyDoc;
+                                final isPdfAssignment = !isWordAssignment &&
+                                    DocumentViewerUtils.isPdf(
+                                      rawFileName.isNotEmpty
+                                          ? rawFileName
+                                          : assignTitle,
+                                      mimeType: assignMimeType,
+                                    );
                                 return Container(
                                   margin: const EdgeInsets.only(bottom: 8),
                                   padding: const EdgeInsets.all(10),
@@ -780,7 +802,41 @@ class UnifiedLessonActionModal {
                                           try {
                                             final file = await _resolveLessonFile(assign, courseId);
                                             if (!context.mounted) return;
-                                            if (isPdfAssignment) {
+
+                                            final resolvedWord = isWordAssignment ||
+                                                DocumentViewerUtils.isWordDocument(file.fileName, mimeType: assignMimeType) ||
+                                                DocumentViewerUtils.isWordDocument(file.url, mimeType: assignMimeType);
+
+                                            if (resolvedWord) {
+                                              final isLegacy = isLegacyDoc ||
+                                                  DocumentViewerUtils.isLegacyDoc(file.fileName, mimeType: assignMimeType) ||
+                                                  DocumentViewerUtils.isLegacyDoc(file.url, mimeType: assignMimeType);
+
+                                              final s3Key = (assign['s3Key'] ?? assign['key'])?.toString();
+                                              WordPreviewDialog.show(
+                                                context,
+                                                url: file.url,
+                                                title: assignTitle,
+                                                fileName: file.fileName.isNotEmpty ? file.fileName : rawFileName,
+                                                mimeType: assignMimeType,
+                                                downloadUrl: getDownloadUrl(file.url),
+                                                isLegacyDoc: isLegacy,
+                                                s3Key: s3Key,
+                                                courseId: courseId,
+                                                refreshUrl: s3Key != null && s3Key.isNotEmpty
+                                                    ? () => CourseApiService().getS3MediaAccessUrl(
+                                                          s3Key,
+                                                          courseId: courseId,
+                                                        )
+                                                    : null,
+                                              );
+                                              return;
+                                            }
+
+                                            final resolvedPdf = isPdfAssignment ||
+                                                DocumentViewerUtils.isPdf(file.fileName, mimeType: assignMimeType, url: file.url);
+
+                                            if (resolvedPdf) {
                                               DocumentPreviewDialog.show(
                                                 context,
                                                 url: file.url,

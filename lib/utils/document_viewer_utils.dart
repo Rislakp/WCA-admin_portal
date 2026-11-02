@@ -275,6 +275,47 @@ class DocumentViewerUtils {
     return 'https://docs.google.com/gview?embedded=true&url=${Uri.encodeComponent(sanitized)}';
   }
 
+  /// Checks if a file path, URL, or MIME type represents a modern Word document (.docx).
+  static bool isDocx(String? pathOrUrl, {String? mimeType}) {
+    final s = (pathOrUrl ?? '').toLowerCase().trim();
+    final m = (mimeType ?? '').toLowerCase().trim();
+    if (m == 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return true;
+    final pathWithoutQuery = s.split('?').first.split('#').first;
+    return pathWithoutQuery.endsWith('.docx');
+  }
+
+  /// Checks if a file path, URL, or MIME type represents a legacy binary Word document (.doc).
+  static bool isLegacyDoc(String? pathOrUrl, {String? mimeType}) {
+    if (isDocx(pathOrUrl, mimeType: mimeType)) return false;
+    final s = (pathOrUrl ?? '').toLowerCase().trim();
+    final m = (mimeType ?? '').toLowerCase().trim();
+    if (m == 'application/msword') return true;
+    final pathWithoutQuery = s.split('?').first.split('#').first;
+    return pathWithoutQuery.endsWith('.doc');
+  }
+
+  /// Checks if a file path, URL, or MIME type is any Microsoft Word document (.docx or .doc).
+  static bool isWordDocument(String? pathOrUrl, {String? mimeType}) {
+    return isDocx(pathOrUrl, mimeType: mimeType) || isLegacyDoc(pathOrUrl, mimeType: mimeType);
+  }
+
+  /// Checks if a document is a PDF, explicitly excluding Word documents.
+  static bool isPdf(String? pathOrUrl, {String? mimeType, String? url}) {
+    if (isWordDocument(pathOrUrl, mimeType: mimeType)) return false;
+    if (url != null && isWordDocument(url, mimeType: mimeType)) return false;
+    final s = (pathOrUrl ?? '').toLowerCase().trim();
+    final m = (mimeType ?? '').toLowerCase().trim();
+    final u = (url ?? '').toLowerCase().trim();
+    if (m.contains('pdf')) return true;
+    final pathWithoutQuery = s.split('?').first.split('#').first;
+    if (pathWithoutQuery.endsWith('.pdf')) return true;
+    if (u.isNotEmpty) {
+      final urlWithoutQuery = u.split('?').first.split('#').first;
+      if (urlWithoutQuery.endsWith('.pdf')) return true;
+    }
+    return false;
+  }
+
   /// Prepend backend base URL and uploads route for relative paths, safely encoded
   static String getFileUrl(String path) {
     return getSafeFileUrl(path);
