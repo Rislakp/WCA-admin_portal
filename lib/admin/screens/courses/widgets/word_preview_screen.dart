@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:universal_html/html.dart' as html;
 
 import '../../../../services/course_api_service.dart';
 import '../../../../utils/document_viewer_utils.dart';
@@ -22,6 +23,7 @@ class WordPreviewDialog extends StatefulWidget {
   final String? s3Key;
   final String? courseId;
   final Future<String> Function()? refreshUrl;
+  final bool isDialog;
 
   const WordPreviewDialog({
     super.key,
@@ -34,9 +36,14 @@ class WordPreviewDialog extends StatefulWidget {
     this.s3Key,
     this.courseId,
     this.refreshUrl,
+    this.isDialog = true,
   });
 
-  /// Displays the Word Preview dialog modally.
+  /// Displays the Word Preview.
+  /// On web: opens in a new dedicated browser tab to provide a full-screen viewer.
+  /// If [tabHandler] is provided (opened synchronously within the user's click gesture),
+  /// navigates that tab to avoid browser popup blockers.
+  /// On non-web or when [forceModal] is true: presents an in-app dialog overlay.
   static void show(
     BuildContext context, {
     required String url,
@@ -48,12 +55,15 @@ class WordPreviewDialog extends StatefulWidget {
     String? s3Key,
     String? courseId,
     Future<String> Function()? refreshUrl,
+    WebTabHandler? tabHandler,
+    bool forceModal = false,
   }) {
     final resolvedUrl = DocumentViewerUtils.isPresignedS3Url(url)
         ? url.trim()
         : DocumentViewerUtils.sanitizeDocumentUrl(url);
 
     if (resolvedUrl.isEmpty) {
+      tabHandler?.close();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Document URL is empty or not available.'),
@@ -67,6 +77,27 @@ class WordPreviewDialog extends StatefulWidget {
         DocumentViewerUtils.isLegacyDoc(fileName.isNotEmpty ? fileName : title, mimeType: mimeType) ||
         DocumentViewerUtils.isLegacyDoc(resolvedUrl, mimeType: mimeType);
 
+    final effectiveDownload = downloadUrl.isNotEmpty ? downloadUrl : resolvedUrl;
+
+    if (kIsWeb && !forceModal) {
+      final tabUrl = DocumentViewerUtils.buildWordPreviewTabUrl(
+        url: resolvedUrl,
+        title: title,
+        fileName: fileName,
+        mimeType: mimeType,
+        downloadUrl: effectiveDownload,
+        isLegacyDoc: isLegacy,
+        s3Key: s3Key,
+        courseId: courseId,
+      );
+      if (tabHandler != null) {
+        tabHandler.navigate(tabUrl);
+      } else {
+        DocumentViewerUtils.openInNewWindow(tabUrl, target: '_blank');
+      }
+      return;
+    }
+
     showDialog(
       context: context,
       barrierDismissible: true,
@@ -75,11 +106,12 @@ class WordPreviewDialog extends StatefulWidget {
         title: title,
         fileName: fileName,
         mimeType: mimeType,
-        downloadUrl: downloadUrl.isNotEmpty ? downloadUrl : resolvedUrl,
+        downloadUrl: effectiveDownload,
         isLegacyDoc: isLegacy,
         s3Key: s3Key,
         courseId: courseId,
         refreshUrl: refreshUrl,
+        isDialog: true,
       ),
     );
   }
@@ -222,6 +254,28 @@ class _WordPreviewDialogState extends State<WordPreviewDialog> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.isDialog) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF1F5F9),
+        body: SafeArea(
+          child: Column(
+            children: [
+              _buildTopHeader(),
+              Expanded(
+                child: _isLegacyDoc
+                    ? _buildLegacyDocView()
+                    : _isLoading
+                        ? _buildLoadingView()
+                        : _errorMessage != null
+                            ? _buildErrorView()
+                            : _buildDocxContentView(),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     final size = MediaQuery.of(context).size;
     final dialogWidth = (size.width * 0.90).clamp(400.0, 1100.0);
     final dialogHeight = (size.height * 0.92).clamp(500.0, 950.0);
@@ -424,7 +478,17 @@ class _WordPreviewDialogState extends State<WordPreviewDialog> {
           IconButton(
             icon: const Icon(Icons.close_rounded, color: Colors.white),
             tooltip: 'Close Preview',
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () {
+              if (kIsWeb && !widget.isDialog) {
+                try {
+                  html.window.close();
+                  return;
+                } catch (_) {}
+              }
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              }
+            },
           ),
         ],
       ),
@@ -882,6 +946,48 @@ class _WordPreviewDialogState extends State<WordPreviewDialog> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Fullscreen standalone page for rendering Word documents in a dedicated browser tab.
+class WordPreviewScreen extends StatelessWidget {
+  final String url;
+  final String title;
+  final String fileName;
+  final String mimeType;
+  final String downloadUrl;
+  final bool isLegacyDoc;
+  final String? s3Key;
+  final String? courseId;
+  final Future<String> Function()? refreshUrl;
+
+  const WordPreviewScreen({
+    super.key,
+    required this.url,
+    required this.title,
+    this.fileName = '',
+    this.mimeType = '',
+    this.downloadUrl = '',
+    this.isLegacyDoc = false,
+    this.s3Key,
+    this.courseId,
+    this.refreshUrl,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return WordPreviewDialog(
+      url: url,
+      title: title,
+      fileName: fileName,
+      mimeType: mimeType,
+      downloadUrl: downloadUrl,
+      isLegacyDoc: isLegacyDoc,
+      s3Key: s3Key,
+      courseId: courseId,
+      refreshUrl: refreshUrl,
+      isDialog: false,
     );
   }
 }

@@ -41,6 +41,7 @@ class PDFPreviewScreen extends StatefulWidget {
     String? s3Key,
     String? courseId,
     Future<String> Function()? refreshUrl,
+    WebTabHandler? tabHandler,
   }) {
     final resolved = DocumentViewerUtils.isPresignedS3Url(pdfUrl)
         ? pdfUrl.trim()
@@ -61,6 +62,7 @@ class PDFPreviewScreen extends StatefulWidget {
     debugPrint('======================================');
 
     if (resolved.trim().isEmpty) {
+      tabHandler?.close();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('PDF URL is empty or not available.'),
@@ -89,11 +91,16 @@ class PDFPreviewScreen extends StatefulWidget {
             ((s3Key != null && s3Key.isNotEmpty)
                 ? () => CourseApiService().getS3MediaAccessUrl(s3Key, courseId: courseId)
                 : null),
+        tabHandler: tabHandler,
       );
       return;
     }
 
-    DocumentViewerUtils.openInNewWindow(resolved, target: '_blank');
+    if (tabHandler != null) {
+      tabHandler.navigate(resolved);
+    } else {
+      DocumentViewerUtils.openInNewWindow(resolved, target: '_blank');
+    }
   }
 
   @override
@@ -546,6 +553,7 @@ class DocumentPreviewDialog extends StatefulWidget {
     String? s3Key,
     String? courseId,
     Future<String> Function()? refreshUrl,
+    WebTabHandler? tabHandler,
   }) {
     final resolved = DocumentViewerUtils.isPresignedS3Url(url)
         ? url.trim()
@@ -566,6 +574,7 @@ class DocumentPreviewDialog extends StatefulWidget {
     debugPrint('===============================================');
 
     if (resolved.trim().isEmpty) {
+      tabHandler?.close();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text("No document URL available to preview '$title'"),
@@ -594,11 +603,16 @@ class DocumentPreviewDialog extends StatefulWidget {
             ((s3Key != null && s3Key.isNotEmpty)
                 ? () => CourseApiService().getS3MediaAccessUrl(s3Key, courseId: courseId)
                 : null),
+        tabHandler: tabHandler,
       );
       return;
     }
 
-    DocumentViewerUtils.openInNewWindow(resolved, target: '_blank');
+    if (tabHandler != null) {
+      tabHandler.navigate(resolved);
+    } else {
+      DocumentViewerUtils.openInNewWindow(resolved, target: '_blank');
+    }
   }
 
   @override

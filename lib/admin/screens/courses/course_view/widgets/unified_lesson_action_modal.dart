@@ -615,19 +615,51 @@ class UnifiedLessonActionModal {
                                         padding: EdgeInsets.zero,
                                         constraints: const BoxConstraints(),
                                         onPressed: () async {
+                                          final tab = WebTabHandler.create();
                                           try {
                                             final file = await _resolveLessonFile(pdf, courseId);
-                                            if (!context.mounted) return;
+                                            if (!context.mounted) {
+                                              tab.close();
+                                              return;
+                                            }
+                                            final mime = (pdf['mimetype'] ?? pdf['mimeType'] ?? '').toString();
+                                            final isWord = DocumentViewerUtils.isWordDocument(file.fileName, mimeType: mime) ||
+                                                DocumentViewerUtils.isWordDocument(file.url, mimeType: mime);
+                                            final pdfKey = (pdf['s3Key'] ?? pdf['key'])?.toString();
+                                            if (isWord) {
+                                              final isLegacy = DocumentViewerUtils.isLegacyDoc(file.fileName, mimeType: mime) ||
+                                                  DocumentViewerUtils.isLegacyDoc(file.url, mimeType: mime);
+                                              WordPreviewDialog.show(
+                                                context,
+                                                url: file.url,
+                                                title: pdfTitle,
+                                                fileName: file.fileName,
+                                                mimeType: mime,
+                                                downloadUrl: getDownloadUrl(file.url),
+                                                isLegacyDoc: isLegacy,
+                                                s3Key: pdfKey,
+                                                courseId: courseId,
+                                                refreshUrl: pdfKey != null && pdfKey.isNotEmpty
+                                                    ? () => CourseApiService().getS3MediaAccessUrl(pdfKey, courseId: courseId)
+                                                    : null,
+                                                tabHandler: tab,
+                                              );
+                                              return;
+                                            }
                                             DocumentPreviewDialog.show(
                                               context,
                                               url: file.url,
                                               title: pdfTitle,
-                                              mimeType: (pdf['mimetype'] ?? pdf['mimeType'] ?? '').toString(),
+                                              mimeType: mime,
                                               resourceType: (pdf['resource_type'] ?? pdf['resourceType'] ?? 'raw').toString(),
                                               publicId: (pdf['public_id'] ?? pdf['publicId'] ?? '').toString(),
                                               downloadUrl: getDownloadUrl(file.url),
+                                              s3Key: pdfKey,
+                                              courseId: courseId,
+                                              tabHandler: tab,
                                             );
                                           } catch (error) {
+                                            tab.close();
                                             if (!context.mounted) return;
                                             ScaffoldMessenger.of(context).showSnackBar(
                                               SnackBar(content: Text('Unable to preview this file: $error')),
@@ -799,9 +831,13 @@ class UnifiedLessonActionModal {
                                         padding: EdgeInsets.zero,
                                         constraints: const BoxConstraints(),
                                         onPressed: () async {
+                                          final tab = WebTabHandler.create();
                                           try {
                                             final file = await _resolveLessonFile(assign, courseId);
-                                            if (!context.mounted) return;
+                                            if (!context.mounted) {
+                                              tab.close();
+                                              return;
+                                            }
 
                                             final resolvedWord = isWordAssignment ||
                                                 DocumentViewerUtils.isWordDocument(file.fileName, mimeType: assignMimeType) ||
@@ -829,6 +865,7 @@ class UnifiedLessonActionModal {
                                                           courseId: courseId,
                                                         )
                                                     : null,
+                                                tabHandler: tab,
                                               );
                                               return;
                                             }
@@ -837,6 +874,7 @@ class UnifiedLessonActionModal {
                                                 DocumentViewerUtils.isPdf(file.fileName, mimeType: assignMimeType, url: file.url);
 
                                             if (resolvedPdf) {
+                                              final s3Key = (assign['s3Key'] ?? assign['key'])?.toString();
                                               DocumentPreviewDialog.show(
                                                 context,
                                                 url: file.url,
@@ -845,15 +883,20 @@ class UnifiedLessonActionModal {
                                                 resourceType: (assign['resource_type'] ?? assign['resourceType'] ?? 'raw').toString(),
                                                 publicId: (assign['public_id'] ?? assign['publicId'] ?? '').toString(),
                                                 downloadUrl: getDownloadUrl(file.url),
+                                                s3Key: s3Key,
+                                                courseId: courseId,
+                                                tabHandler: tab,
                                               );
                                             } else {
                                               DocumentViewerUtils.launchDocumentUrl(
                                                 context,
                                                 file.url,
                                                 title: assignTitle,
+                                                tabHandler: tab,
                                               );
                                             }
                                           } catch (error) {
+                                            tab.close();
                                             if (!context.mounted) return;
                                             ScaffoldMessenger.of(context).showSnackBar(
                                               SnackBar(content: Text('Unable to preview this file: $error')),

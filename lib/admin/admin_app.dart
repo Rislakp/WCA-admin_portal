@@ -1,4 +1,7 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:universal_html/html.dart' as html;
 import 'package:homeopathy/admin/admin_shell_layout.dart';
 import 'package:homeopathy/admin/providers/video_provider.dart';
 import 'package:homeopathy/admin/providers/course_management_provider.dart';
@@ -22,6 +25,7 @@ import 'screens/faculty/provider/faculty_provider.dart';
 import 'screens/unani/exams/provider/unani_exam_provider.dart';
 import 'screens/unani/rank/provider/unani_rank_provider.dart';
 import 'screens/unani/reviews/provider/unani_review_provider.dart';
+import 'screens/courses/widgets/word_preview_screen.dart';
 
 class WhiteCoatAdminPortal extends StatelessWidget {
   const WhiteCoatAdminPortal({super.key});
@@ -153,6 +157,43 @@ class WhiteCoatAdminPortal extends StatelessWidget {
                   child: AdminShellLayout(),
                 );
               },
+            },
+            onGenerateRoute: (settings) {
+              final uri = Uri.tryParse(settings.name ?? '');
+              final path = uri?.path ?? settings.name;
+              if (path == '/word-preview' || path == '/document-preview') {
+                final Map<String, String> params =
+                    Map<String, String>.from(uri?.queryParameters ?? {});
+                if (kIsWeb && (params['url'] == null || params['url']!.isEmpty)) {
+                  try {
+                    final stored = html.window.localStorage['active_word_preview'];
+                    if (stored != null && stored.isNotEmpty) {
+                      final decoded = jsonDecode(stored);
+                      if (decoded is Map) {
+                        decoded.forEach((k, v) => params[k.toString()] = v.toString());
+                      }
+                    }
+                  } catch (_) {}
+                }
+                return MaterialPageRoute(
+                  settings: settings,
+                  builder: (context) => RoleGuard(
+                    requiredRole: 'admin',
+                    fallback: const AdminLoginScreen(),
+                    child: WordPreviewScreen(
+                      url: params['url'] ?? '',
+                      title: params['title'] ?? 'Word Document',
+                      fileName: params['fileName'] ?? '',
+                      mimeType: params['mimeType'] ?? '',
+                      downloadUrl: params['downloadUrl'] ?? '',
+                      isLegacyDoc: params['isLegacyDoc'] == 'true',
+                      s3Key: params['s3Key'],
+                      courseId: params['courseId'],
+                    ),
+                  ),
+                );
+              }
+              return null;
             },
           );
         },

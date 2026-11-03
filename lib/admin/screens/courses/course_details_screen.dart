@@ -1750,10 +1750,15 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     String mimeType = '',
     String resourceType = 'raw',
     String publicId = '',
+    WebTabHandler? tabHandler,
   }) async {
+    final tab = tabHandler ?? WebTabHandler.create();
     try {
       final file = await _resolveCourseDocument(reference);
-      if (!context.mounted) return;
+      if (!context.mounted) {
+        tab.close();
+        return;
+      }
       final refKey = (reference['s3Key'] ?? reference['key'])?.toString();
       final courseId = widget.course.id.isNotEmpty
           ? widget.course.id
@@ -1774,21 +1779,35 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           refreshUrl: (refKey != null && refKey.isNotEmpty)
               ? () => CourseApiService().getS3MediaAccessUrl(refKey, courseId: courseId)
               : null,
+          tabHandler: tab,
         );
         return;
       }
-      PDFPreviewScreen.show(
-        context,
-        pdfUrl: file.url,
-        title: title,
-        mimeType: mimeType,
-        resourceType: resourceType,
-        publicId: publicId,
-        downloadUrl: getDownloadUrl(file.url),
-        s3Key: refKey,
-        courseId: courseId,
-      );
+      final isPdf = DocumentViewerUtils.isPdf(file.fileName, mimeType: mimeType, url: file.url) ||
+          DocumentViewerUtils.isPdf(title, mimeType: mimeType);
+      if (isPdf) {
+        PDFPreviewScreen.show(
+          context,
+          pdfUrl: file.url,
+          title: title,
+          mimeType: mimeType,
+          resourceType: resourceType,
+          publicId: publicId,
+          downloadUrl: getDownloadUrl(file.url),
+          s3Key: refKey,
+          courseId: courseId,
+          tabHandler: tab,
+        );
+      } else {
+        DocumentViewerUtils.launchDocumentUrl(
+          context,
+          file.url,
+          title: title,
+          tabHandler: tab,
+        );
+      }
     } catch (error) {
+      tab.close();
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Unable to preview this file: $error')),
@@ -1803,32 +1822,17 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     String mimeType = '',
     String resourceType = 'raw',
     String publicId = '',
-  }) async {
-    try {
-      final file = await _resolveCourseDocument(reference);
-      if (!context.mounted) return;
-      final isPdf = file.fileName.toLowerCase().endsWith('.pdf') ||
-          mimeType.toLowerCase().contains('pdf');
-      if (isPdf) {
-        PDFPreviewScreen.show(
-          context,
-          pdfUrl: file.url,
-          title: title,
-          mimeType: mimeType,
-          resourceType: resourceType,
-          publicId: publicId,
-          downloadUrl: getDownloadUrl(file.url),
-        );
-      } else {
-        DocumentViewerUtils.launchDocumentUrl(context, file.url, title: title);
-      }
-    } catch (error) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to preview this file: $error')),
+    WebTabHandler? tabHandler,
+  }) =>
+      _previewCourseDocument(
+        context,
+        reference,
+        title: title,
+        mimeType: mimeType,
+        resourceType: resourceType,
+        publicId: publicId,
+        tabHandler: tabHandler,
       );
-    }
-  }
 
   Future<void> _downloadCourseDocument(
     BuildContext context,
@@ -2691,63 +2695,14 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                         .toString();
                 final publicId = (att['public_id'] ?? att['publicId'] ?? '')
                     .toString();
-                Future<void> previewAttachment() async {
-                  try {
-                    final file = await _resolveCourseDocument(att);
-                    if (!context.mounted) return;
-                    final isWord = DocumentViewerUtils.isWordDocument(file.fileName, mimeType: mimeType) ||
-                        DocumentViewerUtils.isWordDocument(titleStr, mimeType: mimeType) ||
-                        DocumentViewerUtils.isWordDocument(file.url, mimeType: mimeType);
-                    final attKey = (att['s3Key'] ?? att['key'])?.toString();
-                    final courseId = widget.course.id.isNotEmpty
-                        ? widget.course.id
-                        : widget.course.courseId;
-                    if (isWord) {
-                      WordPreviewDialog.show(
-                        context,
-                        url: file.url,
-                        title: titleStr,
-                        fileName: file.fileName,
-                        mimeType: mimeType,
-                        downloadUrl: getDownloadUrl(file.url),
-                        isLegacyDoc: DocumentViewerUtils.isLegacyDoc(file.fileName, mimeType: mimeType) ||
-                            DocumentViewerUtils.isLegacyDoc(file.url, mimeType: mimeType),
-                        s3Key: attKey,
-                        courseId: courseId,
-                        refreshUrl: (attKey != null && attKey.isNotEmpty)
-                            ? () => CourseApiService().getS3MediaAccessUrl(attKey, courseId: courseId)
-                            : null,
-                      );
-                      return;
-                    }
-                    final isPdf = DocumentViewerUtils.isPdf(file.fileName, mimeType: mimeType, url: file.url) ||
-                        DocumentViewerUtils.isPdf(titleStr, mimeType: mimeType);
-                    if (isPdf) {
-                      PDFPreviewScreen.show(
-                        context,
-                        pdfUrl: file.url,
-                        title: titleStr,
-                        mimeType: mimeType,
-                        resourceType: resType,
-                        publicId: publicId,
-                        downloadUrl: getDownloadUrl(file.url),
-                        s3Key: attKey,
-                        courseId: courseId,
-                      );
-                    } else {
-                      DocumentViewerUtils.launchDocumentUrl(
-                        context,
-                        file.url,
-                        title: titleStr,
-                      );
-                    }
-                  } catch (error) {
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Unable to preview this file: $error')),
-                    );
-                  }
-                }
+                Future<void> previewAttachment() => _previewCourseDocument(
+                  context,
+                  att,
+                  title: titleStr,
+                  mimeType: mimeType,
+                  resourceType: resType,
+                  publicId: publicId,
+                );
                 Future<void> downloadAttachment() => _downloadCourseDocument(
                   context,
                   att,

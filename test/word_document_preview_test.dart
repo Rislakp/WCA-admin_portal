@@ -347,5 +347,60 @@ void main() {
 
       expect(find.text('Legacy Binary Format (.doc)'), findsNothing);
     });
+
+    testWidgets('WordPreviewScreen renders as full-page Scaffold with header and actions', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: WordPreviewScreen(
+            url: 'https://whitecoat-media-prod.s3.amazonaws.com/documents/sample.doc',
+            title: 'Sample Document',
+            fileName: 'sample.doc',
+            isLegacyDoc: true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify header rendered directly in Scaffold body
+      expect(find.text('sample.doc'), findsOneWidget);
+      expect(find.text('Legacy Word Document (.doc)'), findsOneWidget);
+      expect(find.text('Download'), findsOneWidget);
+      expect(find.byTooltip('Close Preview'), findsOneWidget);
+      // Verify legacy body
+      expect(find.text('Legacy Binary Format (.doc)'), findsOneWidget);
+      expect(find.text('Download .DOC File'), findsOneWidget);
+    });
+  });
+
+  group('WebTabHandler & Tab URL Builder Tests', () {
+    test('buildWordPreviewTabUrl builds valid preview URL with query parameters', () {
+      final tabUrl = DocumentViewerUtils.buildWordPreviewTabUrl(
+        url: 'https://whitecoat-media-prod.s3.amazonaws.com/documents/test.docx?X-Amz-Signature=123',
+        title: 'Test Worksheet',
+        fileName: 'test.docx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        downloadUrl: 'https://whitecoat-media-prod.s3.amazonaws.com/documents/test.docx',
+        s3Key: 'documents/test.docx',
+        courseId: 'course_123',
+      );
+
+      expect(tabUrl, contains('/word-preview'));
+      expect(tabUrl, contains('title=Test+Worksheet'));
+      expect(tabUrl, contains('fileName=test.docx'));
+      expect(tabUrl, contains('s3Key=documents%2Ftest.docx'));
+      expect(tabUrl, contains('courseId=course_123'));
+    });
+
+    test('WebTabHandler creates instance safely on non-web and handles calls without error', () {
+      final handler = WebTabHandler.create();
+      expect(handler, isNotNull);
+      // These must not throw on any platform:
+      handler.navigate('https://example.com/test.pdf');
+      handler.close();
+    });
   });
 }

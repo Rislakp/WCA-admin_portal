@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -360,6 +361,46 @@ class DocumentViewerUtils {
         debugPrint('External document preview error: $e');
       }
     }
+  }
+
+  /// Builds the full URL for opening the Word preview interface in a dedicated browser tab.
+  /// Also mirrors parameters in localStorage for instant retrieval across browser tabs.
+  static String buildWordPreviewTabUrl({
+    required String url,
+    required String title,
+    String fileName = '',
+    String mimeType = '',
+    String downloadUrl = '',
+    bool isLegacyDoc = false,
+    String? s3Key,
+    String? courseId,
+  }) {
+    final queryParams = <String, String>{
+      'url': url,
+      'title': title,
+      if (fileName.isNotEmpty) 'fileName': fileName,
+      if (mimeType.isNotEmpty) 'mimeType': mimeType,
+      if (downloadUrl.isNotEmpty) 'downloadUrl': downloadUrl,
+      'isLegacyDoc': isLegacyDoc ? 'true' : 'false',
+      if (s3Key != null && s3Key.isNotEmpty) 's3Key': s3Key,
+      if (courseId != null && courseId.isNotEmpty) 'courseId': courseId,
+    };
+
+    if (kIsWeb) {
+      try {
+        html.window.localStorage['active_word_preview'] = jsonEncode(queryParams);
+      } catch (_) {}
+      final origin = html.window.location.origin;
+      final pathname = html.window.location.pathname;
+      final uri = Uri(
+        path: '/word-preview',
+        queryParameters: queryParams,
+      );
+      return '$origin$pathname#${uri.toString()}';
+    }
+
+    final uri = Uri(path: '/word-preview', queryParameters: queryParams);
+    return uri.toString();
   }
 
   /// Converts a backend-relative media path into an absolute URL.
@@ -890,9 +931,11 @@ class DocumentViewerUtils {
     BuildContext context,
     String? rawUrl, {
     String? title,
+    WebTabHandler? tabHandler,
   }) async {
     final String urlStr = (rawUrl ?? '').trim();
     if (urlStr.isEmpty) {
+      tabHandler?.close();
       if (context.mounted) {
         _showErrorSnackBar(
           context,
@@ -907,6 +950,7 @@ class DocumentViewerUtils {
         ? urlStr
         : getSafeFileUrl(urlStr);
     if (fileUrl.trim().isEmpty) {
+      tabHandler?.close();
       if (context.mounted) {
         _showErrorSnackBar(
           context,
@@ -915,6 +959,11 @@ class DocumentViewerUtils {
               : "Invalid document URL.",
         );
       }
+      return;
+    }
+
+    if (tabHandler != null) {
+      tabHandler.navigate(fileUrl);
       return;
     }
 
@@ -1226,5 +1275,58 @@ String formatResourceSize(dynamic rawSize, {String fallback = 'Document'}) {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
   } else {
     return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
+}
+
+/// A lightweight tab controller to preserve user gesture activation and bypass browser popup blockers.
+///
+/// On web: [WebTabHandler.create] synchronously opens a tab directly within the user's click interaction.
+/// Once asynchronous file/URL resolution completes, [navigate] points the new tab to the target URL.
+/// If an error occurs during resolution, [close] cleanly closes the tab.
+/// On native platforms: no-op wrapper that safely delegates to [DocumentViewerUtils.openInNewWindow].
+class WebTabHandler {
+  final dynamic _window;
+
+  const WebTabHandler._(this._window);
+
+  /// Synchronously opens a new browser tab within a user gesture.
+  static WebTabHandler create({String initialUrl = 'about:blank'}) {
+    if (kIsWeb) {
+      try {
+        final win = html.window.open(initialUrl, '_blank');
+        return WebTabHandler._(win);
+      } catch (e) {
+        debugPrint('WebTabHandler popup creation error: $e');
+      }
+    }
+    return const WebTabHandler._(null);
+  }
+
+  /// Navigates the open tab to the target [url].
+  void navigate(String url) {
+    final sanitized = DocumentViewerUtils.isPresignedS3Url(url)
+        ? url.trim()
+        : DocumentViewerUtils.sanitizeDocumentUrl(url);
+    if (sanitized.isEmpty) return;
+
+    if (kIsWeb && _window != null) {
+      try {
+        _window.location.href = sanitized;
+        return;
+      } catch (e) {
+        debugPrint('WebTabHandler navigation error: $e');
+      }
+    }
+    // Fallback if popup handle was blocked or unavailable
+    DocumentViewerUtils.openInNewWindow(sanitized, target: '_blank');
+  }
+
+  /// Closes the popup tab if an error occurred during preparation.
+  void close() {
+    if (kIsWeb && _window != null) {
+      try {
+        _window.close();
+      } catch (_) {}
+    }
   }
 }

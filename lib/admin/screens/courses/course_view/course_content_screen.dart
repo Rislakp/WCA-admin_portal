@@ -2489,9 +2489,13 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             borderColor: borderColor,
             isPdf: true,
             onPreview: () async {
+              final tab = WebTabHandler.create();
               try {
                 final file = await _resolveCourseContentFile(pdf, widget.courseId);
-                if (!context.mounted) return;
+                if (!context.mounted) {
+                  tab.close();
+                  return;
+                }
                 final pdfKey = (pdf['s3Key'] ?? pdf['key'])?.toString();
                 if (DocumentViewerUtils.isWordDocument(file.fileName, mimeType: pdfMimeType) ||
                     DocumentViewerUtils.isWordDocument(file.url, mimeType: pdfMimeType)) {
@@ -2509,6 +2513,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                     refreshUrl: pdfKey != null && pdfKey.isNotEmpty
                         ? () => CourseApiService().getS3MediaAccessUrl(pdfKey, courseId: widget.courseId)
                         : null,
+                    tabHandler: tab,
                   );
                   return;
                 }
@@ -2522,8 +2527,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                   downloadUrl: getDownloadUrl(file.url),
                   s3Key: pdfKey,
                   courseId: widget.courseId,
+                  tabHandler: tab,
                 );
               } catch (error) {
+                tab.close();
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('Unable to preview this file: $error')),
@@ -2623,9 +2630,13 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             isPdf: true,
             isAssignment: true,
             onPreview: () async {
+              final tab = WebTabHandler.create();
               try {
                 final file = await _resolveCourseContentFile(asgn, widget.courseId);
-                if (!context.mounted) return;
+                if (!context.mounted) {
+                  tab.close();
+                  return;
+                }
                 final isWord = DocumentViewerUtils.isWordDocument(
                       asgn['fileName'] ?? asgn['originalFileName'] ?? asgnTitle,
                       mimeType: asgnMimeType,
@@ -2655,6 +2666,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                     refreshUrl: asgnKey != null && asgnKey.isNotEmpty
                         ? () => CourseApiService().getS3MediaAccessUrl(asgnKey, courseId: widget.courseId)
                         : null,
+                    tabHandler: tab,
                   );
                   return;
                 }
@@ -2671,11 +2683,18 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                     downloadUrl: getDownloadUrl(file.url),
                     s3Key: asgnKey,
                     courseId: widget.courseId,
+                    tabHandler: tab,
                   );
                 } else {
-                  DocumentViewerUtils.launchDocumentUrl(context, file.url, title: asgnTitle);
+                  DocumentViewerUtils.launchDocumentUrl(
+                    context,
+                    file.url,
+                    title: asgnTitle,
+                    tabHandler: tab,
+                  );
                 }
               } catch (error) {
+                tab.close();
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('Unable to preview this file: $error')),
@@ -2775,9 +2794,13 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             borderColor: borderColor,
             isPdf: isPdfAtt,
             onPreview: () async {
+              final tab = WebTabHandler.create();
               try {
                 final file = await _resolveCourseContentFile(att, widget.courseId);
-                if (!context.mounted) return;
+                if (!context.mounted) {
+                  tab.close();
+                  return;
+                }
                 final isWord = DocumentViewerUtils.isWordDocument(
                       att['fileName'] ?? att['originalFileName'] ?? attTitle,
                       mimeType: attMimeType,
@@ -2807,6 +2830,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                     refreshUrl: attKey != null && attKey.isNotEmpty
                         ? () => CourseApiService().getS3MediaAccessUrl(attKey, courseId: widget.courseId)
                         : null,
+                    tabHandler: tab,
                   );
                   return;
                 }
@@ -2823,11 +2847,18 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                     downloadUrl: getDownloadUrl(file.url),
                     s3Key: attKey,
                     courseId: widget.courseId,
+                    tabHandler: tab,
                   );
                 } else {
-                  DocumentViewerUtils.launchDocumentUrl(context, file.url, title: attTitle);
+                  DocumentViewerUtils.launchDocumentUrl(
+                    context,
+                    file.url,
+                    title: attTitle,
+                    tabHandler: tab,
+                  );
                 }
               } catch (error) {
+                tab.close();
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('Unable to preview this file: $error')),

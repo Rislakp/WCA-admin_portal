@@ -10,6 +10,8 @@ import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/services/cloudinary_upload_service.dart';
 import 'package:homeopathy/services/s3_media_upload_service.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
+import 'widgets/pdf_preview_screen.dart';
+import 'widgets/word_preview_screen.dart';
 
 /// Neutral color constants for charcoal / dark slate professional styling
 class _NeutralColors {
@@ -411,15 +413,62 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
   );
 
   Future<void> _previewExistingFile(Map<String, dynamic> reference) async {
+    final tab = WebTabHandler.create();
     try {
       final file = await _resolveExistingFile(reference);
-      if (!mounted) return;
-      await DocumentViewerUtils.launchDocumentUrl(
-        context,
-        file.url,
-        title: (reference['title'] ?? file.fileName).toString(),
-      );
+      if (!mounted) {
+        tab.close();
+        return;
+      }
+      final title = (reference['title'] ?? file.fileName).toString();
+      final mimeType = (reference['mimeType'] ?? reference['mimetype'] ?? '').toString();
+      final s3Key = (reference['s3Key'] ?? reference['key'])?.toString();
+      final isWord = DocumentViewerUtils.isWordDocument(file.fileName, mimeType: mimeType) ||
+          DocumentViewerUtils.isWordDocument(title, mimeType: mimeType) ||
+          DocumentViewerUtils.isWordDocument(file.url, mimeType: mimeType);
+      if (isWord) {
+        final isLegacy = DocumentViewerUtils.isLegacyDoc(file.fileName, mimeType: mimeType) ||
+            DocumentViewerUtils.isLegacyDoc(file.url, mimeType: mimeType);
+        WordPreviewDialog.show(
+          context,
+          url: file.url,
+          title: title,
+          fileName: file.fileName,
+          mimeType: mimeType,
+          downloadUrl: getDownloadUrl(file.url),
+          isLegacyDoc: isLegacy,
+          s3Key: s3Key,
+          courseId: widget.courseId,
+          refreshUrl: (s3Key != null && s3Key.isNotEmpty)
+              ? () => CourseApiService().getS3MediaAccessUrl(s3Key, courseId: widget.courseId)
+              : null,
+          tabHandler: tab,
+        );
+        return;
+      }
+      final isPdf = DocumentViewerUtils.isPdf(file.fileName, mimeType: mimeType, url: file.url) ||
+          DocumentViewerUtils.isPdf(title, mimeType: mimeType);
+      if (isPdf) {
+        PDFPreviewScreen.show(
+          context,
+          pdfUrl: file.url,
+          title: title,
+          mimeType: mimeType,
+          downloadUrl: getDownloadUrl(file.url),
+          s3Key: s3Key,
+          courseId: widget.courseId,
+          tabHandler: tab,
+        );
+      } else {
+        await DocumentViewerUtils.launchDocumentUrl(
+          context,
+          file.url,
+          title: title,
+          tabHandler: tab,
+        );
+      }
     } catch (error) {
+      tab.close();
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
