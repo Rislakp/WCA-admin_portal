@@ -23,6 +23,7 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
   late String _instructor;
   late String _category;
   late double _price;
+  bool _isFree = false;
   late String _duration;
   late int _students;
   late String _status;
@@ -69,6 +70,7 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
     _instructor = c.instructor;
     _category = c.category;
     _price = c.price;
+    _isFree = c.price <= 0;
     _duration = c.duration.isNotEmpty ? c.duration : '~10 Months';
     _students = c.students;
     _status = c.status;
@@ -218,16 +220,41 @@ class _EditCourseDialogState extends State<EditCourseDialog> {
                       Row(
                         children: [
                           Expanded(
-                            child: TextFormField(
-                              initialValue: _price.toStringAsFixed(0),
-                              decoration: const InputDecoration(labelText: 'Price (₹)', prefixIcon: Icon(Icons.currency_rupee, size: 18)),
-                              keyboardType: TextInputType.number,
-                              validator: (v) {
-                                if (v == null || v.trim().isEmpty) return 'Price is required';
-                                if (double.tryParse(v.trim()) == null) return 'Enter valid price';
-                                return null;
-                              },
-                              onSaved: (v) => _price = double.parse(v!.trim()),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                TextFormField(
+                                  key: ValueKey(_isFree),
+                                  enabled: !_isFree,
+                                  initialValue: _isFree ? '0' : _price.toStringAsFixed(0),
+                                  decoration: InputDecoration(
+                                    labelText: _isFree ? 'Price (Free Course)' : 'Price (₹)',
+                                    prefixIcon: const Icon(Icons.currency_rupee, size: 18),
+                                  ),
+                                  keyboardType: TextInputType.number,
+                                  validator: (v) {
+                                    if (_isFree) return null;
+                                    if (v == null || v.trim().isEmpty) return 'Price is required';
+                                    if (double.tryParse(v.trim()) == null) return 'Enter valid price';
+                                    return null;
+                                  },
+                                  onSaved: (v) => _price = _isFree ? 0.0 : (double.tryParse(v?.trim() ?? '0') ?? 0.0),
+                                ),
+                                Row(
+                                  children: [
+                                    Checkbox(
+                                      value: _isFree,
+                                      onChanged: (val) {
+                                        setState(() {
+                                          _isFree = val ?? false;
+                                          if (_isFree) _price = 0.0;
+                                        });
+                                      },
+                                    ),
+                                    const Text('Free Course', style: TextStyle(fontSize: 13)),
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
                           const SizedBox(width: 16),

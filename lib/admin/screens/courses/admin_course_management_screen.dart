@@ -1286,7 +1286,7 @@ class _AdminCourseManagementScreenState
                       // Price
                       DataCell(
                         Text(
-                          '₹${course.price.toStringAsFixed(0)}',
+                          course.price > 0 ? '₹${course.price.toStringAsFixed(0)}' : 'Free',
                           style: AppTextStyles.titleSmall.copyWith(
                             color: Theme.of(context).colorScheme.onSurface,
                             fontWeight: FontWeight.w700,

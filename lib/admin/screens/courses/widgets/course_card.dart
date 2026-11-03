@@ -146,7 +146,7 @@ class CourseCard extends StatelessWidget {
         : '~10 Months';
     final displayPrice = course.price > 0
         ? currencyFormat.format(course.price)
-        : '₹8,999';
+        : 'Free';
     final displayStatus = course.status.trim().isNotEmpty
         ? course.status.trim()
         : 'Published';

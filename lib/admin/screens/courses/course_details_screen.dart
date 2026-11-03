@@ -762,7 +762,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                     _buildMetaPill(
                       Icons.currency_rupee_rounded,
                       'Price',
-                      '₹${course.price.toStringAsFixed(0)}',
+                      course.price > 0 ? '₹${course.price.toStringAsFixed(0)}' : 'Free',
                       minWidth: isNarrow ? (cardWidth / 2 - 24) : 110,
                     ),
                     if (!isMobile)

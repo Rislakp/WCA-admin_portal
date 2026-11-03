@@ -94,8 +94,8 @@ class S3MediaUploadService {
     final key = _first(presign, ['s3Key', 'key', 'objectKey']);
     if (putUrl.isEmpty || key.isEmpty) throw Exception('The S3 presign response did not include an upload URL and object key.');
     try {
-      final source = await _objectStream(file);
-      await _dio.put(putUrl, data: source.stream, options: Options(headers: {'Content-Type': contentType, 'Content-Length': source.length}, responseType: ResponseType.plain), onSendProgress: (sent, total) { if (total > 0) onProgress?.call(sent / total); }, cancelToken: cancelToken);
+      final source = await _objectPayload(file);
+      await _dio.put(putUrl, data: source.data, options: Options(headers: {'Content-Type': contentType, 'Content-Length': source.length}, responseType: ResponseType.plain), onSendProgress: (sent, total) { if (total > 0) onProgress?.call(sent / total); }, cancelToken: cancelToken);
       final complete = _map((await _dio.post(ApiConstants.s3Complete, data: {'mediaType': mediaType, 'key': key, 'fileName': name, 'contentType': contentType, 'fileSize': file.size}, options: Options(headers: headers), cancelToken: cancelToken)).data);
       return _mediaResult(complete, key, name, effectiveType, contentType, file.size);
     } catch (error) { throw Exception('S3 object upload or completion failed: $error'); }
@@ -221,12 +221,27 @@ class S3MediaUploadService {
     return {...response, 'title': name, 'name': name, 'fileName': name, 'storageProvider': 's3', 's3Key': key, 'resourceType': type, 'contentType': contentType, 'size': size, 'url': signedOrDeliveredUrl.isEmpty ? key : signedOrDeliveredUrl, 'secureUrl': signedOrDeliveredUrl};
   }
 
-  Future<({Stream<List<int>> stream, int length})> _objectStream(PlatformFile file) async {
-    if (file.readStream != null) return (stream: file.readStream!, length: file.size);
-    if (file.bytes != null) return (stream: Stream<List<int>>.value(file.bytes!), length: file.bytes!.length);
+  Future<({dynamic data, int length})> _objectPayload(PlatformFile file) async {
+    if (kIsWeb) {
+      Uint8List bytes;
+      if (file.bytes != null && file.bytes!.isNotEmpty) {
+        bytes = file.bytes!;
+      } else if (file.readStream != null) {
+        final builder = BytesBuilder(copy: false);
+        await for (final chunk in file.readStream!) {
+          builder.add(chunk);
+        }
+        bytes = builder.takeBytes();
+      } else {
+        throw Exception('The selected file has no readable data on Web. Reselect the file and try again.');
+      }
+      return (data: bytes, length: bytes.length);
+    }
+    if (file.bytes != null) return (data: Stream<List<int>>.value(file.bytes!), length: file.bytes!.length);
+    if (file.readStream != null) return (data: file.readStream!, length: file.size);
     if (!kIsWeb && file.path != null && file.path!.isNotEmpty) {
       final ioFile = File(file.path!);
-      return (stream: ioFile.openRead(), length: await ioFile.length());
+      return (data: ioFile.openRead(), length: await ioFile.length());
     }
     throw Exception('The selected file has no readable path, byte stream, or in-memory data. Reselect the file and try again.');
   }

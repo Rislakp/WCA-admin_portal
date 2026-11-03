@@ -18,6 +18,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
   String _instructor = '';
   String _category = 'Materia Medica';
   double _price = 0.0;
+  bool _isFree = false;
   String _duration = '~10 Months';
   int _students = 0;
   String _status = 'Published';
@@ -180,15 +181,39 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                       Row(
                         children: [
                           Expanded(
-                            child: TextFormField(
-                              decoration: const InputDecoration(labelText: 'Price (₹)', prefixIcon: Icon(Icons.currency_rupee, size: 18)),
-                              keyboardType: TextInputType.number,
-                              validator: (v) {
-                                if (v == null || v.trim().isEmpty) return 'Price is required';
-                                if (double.tryParse(v.trim()) == null) return 'Enter valid price';
-                                return null;
-                              },
-                              onSaved: (v) => _price = double.parse(v!.trim()),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                TextFormField(
+                                  enabled: !_isFree,
+                                  decoration: InputDecoration(
+                                    labelText: _isFree ? 'Price (Free Course)' : 'Price (₹)',
+                                    prefixIcon: const Icon(Icons.currency_rupee, size: 18),
+                                  ),
+                                  keyboardType: TextInputType.number,
+                                  validator: (v) {
+                                    if (_isFree) return null;
+                                    if (v == null || v.trim().isEmpty) return 'Price is required';
+                                    if (double.tryParse(v.trim()) == null) return 'Enter valid price';
+                                    return null;
+                                  },
+                                  onSaved: (v) => _price = _isFree ? 0.0 : (double.tryParse(v?.trim() ?? '0') ?? 0.0),
+                                ),
+                                Row(
+                                  children: [
+                                    Checkbox(
+                                      value: _isFree,
+                                      onChanged: (val) {
+                                        setState(() {
+                                          _isFree = val ?? false;
+                                          if (_isFree) _price = 0.0;
+                                        });
+                                      },
+                                    ),
+                                    const Text('Free Course', style: TextStyle(fontSize: 13)),
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
                           const SizedBox(width: 16),
