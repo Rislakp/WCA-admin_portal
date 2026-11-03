@@ -82,7 +82,7 @@ class CourseProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> updateCourse(CourseModel course) async {
+  Future<CourseModel> updateCourse(CourseModel course) async {
     _isLoading = true;
     notifyListeners();
     try {
@@ -98,12 +98,38 @@ class CourseProvider extends ChangeNotifier {
         description: course.description,
         courseBanner: course.courseBanner,
       );
-      final index = _allCourses.indexWhere((c) => c.id == course.id);
+      final index = _allCourses.indexWhere(
+        (c) => c.id == course.id || (course.courseId.isNotEmpty && c.courseId == course.courseId),
+      );
       if (index != -1) {
         _allCourses[index] = updated;
       }
+      return updated;
     } catch (e) {
       debugPrint('Error updating course: $e');
+      rethrow;
+    } finally {
+      _isLoading = false;
+      _applyFilters();
+      notifyListeners();
+    }
+  }
+
+  Future<CourseModel> toggleCourseStatus(CourseModel course) async {
+    _isLoading = true;
+    notifyListeners();
+    try {
+      final updated = await _apiService.togglePublishStatus(course);
+      final index = _allCourses.indexWhere(
+        (c) => c.id == course.id || (course.courseId.isNotEmpty && c.courseId == course.courseId),
+      );
+      if (index != -1) {
+        _allCourses[index] = updated;
+      }
+      return updated;
+    } catch (e) {
+      debugPrint('Error toggling course status in provider: $e');
+      rethrow;
     } finally {
       _isLoading = false;
       _applyFilters();

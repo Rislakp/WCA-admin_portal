@@ -41,6 +41,7 @@ class CourseModel {
   }
 
   String get courseId => id;
+  bool get isPublished => status.trim().toLowerCase() == 'published';
 
   const CourseModel({
     required this.id,

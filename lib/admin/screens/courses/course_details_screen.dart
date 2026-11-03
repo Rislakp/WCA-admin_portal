@@ -95,6 +95,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   @override
   void didUpdateWidget(covariant CourseDetailsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.course.status != oldWidget.course.status && widget.course.status.isNotEmpty) {
+      _currentStatus = widget.course.status;
+    }
     final oldCourseId = oldWidget.course.id.isNotEmpty
         ? oldWidget.course.id
         : oldWidget.course.courseId;
@@ -157,6 +160,15 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       setState(() => _isLoadingModules = true);
     }
     try {
+      try {
+        final freshCourse = await CourseApiService().getCourseById(widget.course.id);
+        if (mounted && freshCourse.status.isNotEmpty) {
+          setState(() {
+            _currentStatus = freshCourse.status;
+          });
+        }
+      } catch (_) {}
+
       final apiModules = await CourseApiService().getModules(widget.course.id);
       final List<Map<String, dynamic>> loadedModules = [];
       for (var item in apiModules) {
@@ -354,9 +366,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 
   Future<void> _handleTogglePublishStatus() async {
     if (_isTogglingPublish) return;
+    final previousStatus = _currentStatus;
     setState(() => _isTogglingPublish = true);
     try {
-      final updated = await CourseApiService().togglePublishStatus(
+      final updated = await context.read<CourseProvider>().toggleCourseStatus(
         widget.course.copyWith(status: _currentStatus),
       );
       if (mounted) {
@@ -406,7 +419,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     } catch (e) {
       debugPrint("Error toggling publish status: $e");
       if (mounted) {
-        setState(() => _isTogglingPublish = false);
+        setState(() {
+          _currentStatus = previousStatus;
+          _isTogglingPublish = false;
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text("Failed to update status: $e"),
