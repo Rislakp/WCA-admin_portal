@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:js_util' as js_util;
 import 'package:universal_html/html.dart' as html;
 import 'package:flutter/foundation.dart';
+import 'recording_error_helper.dart';
 
 Future<html.MediaStream?> getDisplayMediaStream() async {
   final mediaDevices = html.window.navigator.mediaDevices;
@@ -72,9 +73,7 @@ Future<html.MediaStream?> getDisplayMediaStream() async {
       track.stop();
     }
     await _closeAudioContext(audioContext);
-    throw StateError(
-      'Microphone audio is unavailable. Allow microphone access and try again.',
-    );
+    throw const MicrophonePermissionException();
   }
 
   final displayVideoTracks = displayStream.getVideoTracks();
@@ -104,9 +103,7 @@ Future<html.MediaStream?> getDisplayMediaStream() async {
       track.stop();
     }
     await _closeAudioContext(audioContext);
-    throw StateError(
-      'Microphone audio is unavailable. Check the selected microphone and try again.',
-    );
+    throw const MicrophonePermissionException();
   }
 
   // Await the activation-bound resume request and retry after the prompts if

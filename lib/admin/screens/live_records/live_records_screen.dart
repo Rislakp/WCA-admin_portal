@@ -163,14 +163,7 @@ class _LiveRecordsScreenState extends State<LiveRecordsScreen> {
       } catch (e) {
         debugPrint('[LiveRecords] Browser MediaRecorder init note: $e');
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Screen recording could not start: $e'),
-              backgroundColor: Colors.redAccent,
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 4),
-            ),
-          );
+          showRecordingErrorSnackBar(context, e);
         }
         return; // Abort recording state initialization
       }
