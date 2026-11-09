@@ -233,12 +233,16 @@ html.MediaRecorder createMediaRecorderForStream(html.MediaStream stream) {
     throw StateError('This browser does not support MediaRecorder.');
   }
 
+  // Prefer genuine MP4/H.264/AAC output (Chrome 126+, Safari, Edge 126+).
+  // Browsers that cannot produce native MP4 fall back to WEBM, which the
+  // backend videoConversionService automatically converts to H.264/AAC MP4.
   const preferredMimeTypes = [
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    'video/mp4;codecs=h264,aac',
+    'video/mp4',
     'video/webm;codecs=vp8,opus',
     'video/webm;codecs=vp9,opus',
-    'video/webm;codecs=opus',
     'video/webm',
-    'video/mp4',
   ];
   String? selectedMimeType;
   for (final mimeType in preferredMimeTypes) {
