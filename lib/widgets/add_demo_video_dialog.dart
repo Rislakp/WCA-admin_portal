@@ -237,7 +237,12 @@ class _AddDemoVideoDialogState extends State<AddDemoVideoDialog> {
           },
         );
 
-        videoUrl = (s3Result['secureUrl'] ?? s3Result['url'] ?? '').toString();
+        videoUrl = [s3Result['secureUrl'], s3Result['url'], s3Result['s3Key']]
+            .map((v) => (v ?? '').toString().trim())
+            .firstWhere((v) => v.isNotEmpty, orElse: () => '');
+        if (videoUrl.isEmpty) {
+          throw Exception('Upload finished but no video link was returned. Please retry.');
+        }
         _uploadedVideoUrl = videoUrl;
 
         if (mounted) {
