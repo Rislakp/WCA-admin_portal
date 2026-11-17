@@ -18,6 +18,7 @@ class S3MediaUploadService {
 
   final Dio _dio = Dio();
   static const int _partSize = 8 * 1024 * 1024;
+  static const int _parallelParts = 4;
 
   Future<Map<String, String>> _headers() async {
     String? token;
@@ -149,24 +150,14 @@ class S3MediaUploadService {
       final uploadId = session.uploadId!;
       final key = session.key!;
       final totalParts = (file.size / _partSize).ceil();
-      if (session.parts.isNotEmpty) onProgress?.call(session.sentTotal / file.size);
-      for (var partNo = session.parts.length + 1; partNo <= totalParts; partNo++) {
-        if (cancelToken?.isCancelled == true) {
-          throw DioException.requestCancelled(
-            requestOptions: RequestOptions(path: ''),
-            reason: 'Upload cancelled by user',
-          );
-        }
-        final start = (partNo - 1) * _partSize;
-        final end = (start + _partSize < file.size) ? start + _partSize : file.size;
-        // Keep the part's bytes until S3 accepts it, so a retry can send it again.
-        Uint8List bytes;
-        try {
-          bytes = session.pendingPart ??= await session.reader.read(end - start);
-        } catch (e) {
-          session.broken = true;
-          throw Exception('Could not read the selected video ($e). Please select the file again and retry.');
-        }
+      // Bytes of parts still in flight, for a smooth progress bar.
+      final inFlight = <int, int>{};
+      void report() {
+        final sent = session.sentTotal + inFlight.values.fold<int>(0, (a, b) => a + b);
+        onProgress?.call((sent / file.size).clamp(0.0, 1.0));
+      }
+
+      Future<void> uploadPart(int partNo, Uint8List bytes) async {
         final grant = _map((await _dio.post(
           ApiConstants.s3MultipartPartUrl,
           data: {'uploadId': uploadId, 'key': key, 'partNumber': partNo},
@@ -190,27 +181,74 @@ class S3MediaUploadService {
                 },
                 responseType: ResponseType.plain,
               ),
+              onSendProgress: (sent, _) {
+                inFlight[partNo] = sent;
+                report();
+              },
               cancelToken: cancelToken,
             );
             break;
           } on DioException {
+            inFlight.remove(partNo);
             if (cancelToken?.isCancelled == true) rethrow;
             if (attempt == 3) rethrow;
             await Future.delayed(Duration(milliseconds: 500 * attempt));
           }
         }
+        inFlight.remove(partNo);
         final etag = response?.headers.value('etag') ?? response?.headers.value('ETag');
         if (etag == null || etag.isEmpty) {
           throw Exception('S3 did not return an ETag for video part $partNo.');
         }
-        session.parts.add({'partNumber': partNo, 'etag': etag});
+        session.etags[partNo] = etag;
+        session.pending.remove(partNo);
         session.sentTotal += bytes.length;
-        session.pendingPart = null;
-        onProgress?.call(session.sentTotal / file.size);
+        report();
       }
+
+      if (session.etags.isNotEmpty) report();
+      // Send several parts at once: one at a time is slow over a long distance
+      // (each part waits for its own round trips to the API and to S3).
+      while (session.etags.length < totalParts) {
+        if (cancelToken?.isCancelled == true) {
+          throw DioException.requestCancelled(
+            requestOptions: RequestOptions(path: ''),
+            reason: 'Upload cancelled by user',
+          );
+        }
+        final batch = <int, Uint8List>{};
+        // Parts already read but not accepted by S3 (a retry) go first.
+        for (final entry in session.pending.entries) {
+          if (batch.length >= _parallelParts) break;
+          batch[entry.key] = entry.value;
+        }
+        // The picked file can only be read in order, one part after another.
+        while (batch.length < _parallelParts && session.nextPartToRead <= totalParts) {
+          final partNo = session.nextPartToRead;
+          final start = (partNo - 1) * _partSize;
+          final end = (start + _partSize < file.size) ? start + _partSize : file.size;
+          Uint8List bytes;
+          try {
+            bytes = await session.reader.read(end - start);
+          } catch (e) {
+            session.broken = true;
+            throw Exception('Could not read the selected video ($e). Please select the file again and retry.');
+          }
+          session.pending[partNo] = bytes;
+          session.nextPartToRead++;
+          batch[partNo] = bytes;
+        }
+        if (batch.isEmpty) {
+          throw Exception('Video upload lost track of its parts. Please select the file again and retry.');
+        }
+        await Future.wait(batch.entries.map((e) => uploadPart(e.key, e.value)));
+      }
+      final parts = (session.etags.keys.toList()..sort())
+          .map((n) => {'partNumber': n, 'etag': session.etags[n]})
+          .toList();
       final done = _map((await _dio.post(
         ApiConstants.s3MultipartComplete,
-        data: {'uploadId': uploadId, 'key': key, 'parts': session.parts},
+        data: {'uploadId': uploadId, 'key': key, 'parts': parts},
         options: Options(headers: headers),
         cancelToken: cancelToken,
       )).data);
@@ -287,9 +325,10 @@ class _S3VideoUploadSession {
   final _S3PartReader reader;
   String? uploadId;
   String? key;
-  final List<Map<String, dynamic>> parts = [];
+  final Map<int, String> etags = {};
+  final Map<int, Uint8List> pending = {};
+  int nextPartToRead = 1;
   int sentTotal = 0;
-  Uint8List? pendingPart;
   bool broken = false;
 }
 
