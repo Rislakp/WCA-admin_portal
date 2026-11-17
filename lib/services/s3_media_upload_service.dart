@@ -281,7 +281,10 @@ class S3MediaUploadService {
     final resultKey = _first(response, ['s3Key', 'key', 'objectKey']);
     if (resultKey.isNotEmpty && resultKey != key) throw Exception('S3 completion returned an unexpected object key.');
     final signedOrDeliveredUrl = _first(response, ['url', 'secureUrl', 'secure_url']);
-    return {...response, 'title': name, 'name': name, 'fileName': name, 'storageProvider': 's3', 's3Key': key, 'resourceType': type, 'contentType': contentType, 'size': size, 'url': signedOrDeliveredUrl.isEmpty ? key : signedOrDeliveredUrl, 'secureUrl': signedOrDeliveredUrl};
+    // Callers pick a link with `secureUrl ?? url`; an empty string would win and
+    // be saved as "no video", so every link field falls back to the S3 key.
+    final link = signedOrDeliveredUrl.isEmpty ? key : signedOrDeliveredUrl;
+    return {...response, 'title': name, 'name': name, 'fileName': name, 'storageProvider': 's3', 's3Key': key, 'resourceType': type, 'contentType': contentType, 'size': size, 'url': link, 'secureUrl': link, 'secure_url': link};
   }
 
   Future<({dynamic data, int length})> _objectPayload(PlatformFile file) async {
