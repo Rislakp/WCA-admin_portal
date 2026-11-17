@@ -101,6 +101,12 @@ class S3MediaUploadService {
     } catch (error) { throw Exception('S3 object upload or completion failed: $error'); }
   }
 
+  /// Upload progress kept per picked file, so a retry continues where the failed
+  /// attempt stopped. On web the picker gives a stream that can be read only once:
+  /// starting over would fail with "Stream has already been listened to".
+  static final Expando<_S3VideoUploadSession> _videoSessions = Expando('s3VideoUpload');
+  static final Expando<Uint8List> _objectBytes = Expando('s3ObjectBytes');
+
   Future<Map<String, dynamic>> uploadVideo({
     required PlatformFile file,
     CancelToken? cancelToken,
@@ -123,25 +129,28 @@ class S3MediaUploadService {
                         ? 'video/$extension'
                         : 'video/mp4';
     final headers = await _headers();
-    String? uploadId;
-    String? key;
-    final reader = _S3PartReader(file);
+    final session = _videoSessions[file] ??= _S3VideoUploadSession(_S3PartReader(file));
     try {
-      final init = _map((await _dio.post(
-        ApiConstants.s3MultipartInitiate,
-        data: {'fileName': name, 'contentType': contentType, 'fileSize': file.size},
-        options: Options(headers: headers),
-        cancelToken: cancelToken,
-      )).data);
-      uploadId = _first(init, ['uploadId', 'upload_id', 'multipartUploadId']);
-      key = _first(init, ['s3Key', 'key', 'objectKey']);
-      if (uploadId.isEmpty || key.isEmpty) {
-        throw Exception('The multipart API did not return an upload ID and S3 key.');
+      if (session.uploadId == null || session.key == null) {
+        final init = _map((await _dio.post(
+          ApiConstants.s3MultipartInitiate,
+          data: {'fileName': name, 'contentType': contentType, 'fileSize': file.size},
+          options: Options(headers: headers),
+          cancelToken: cancelToken,
+        )).data);
+        final uploadId = _first(init, ['uploadId', 'upload_id', 'multipartUploadId']);
+        final key = _first(init, ['s3Key', 'key', 'objectKey']);
+        if (uploadId.isEmpty || key.isEmpty) {
+          throw Exception('The multipart API did not return an upload ID and S3 key.');
+        }
+        session.uploadId = uploadId;
+        session.key = key;
       }
-      final parts = <Map<String, dynamic>>[];
+      final uploadId = session.uploadId!;
+      final key = session.key!;
       final totalParts = (file.size / _partSize).ceil();
-      var sentTotal = 0;
-      for (var partNo = 1; partNo <= totalParts; partNo++) {
+      if (session.parts.isNotEmpty) onProgress?.call(session.sentTotal / file.size);
+      for (var partNo = session.parts.length + 1; partNo <= totalParts; partNo++) {
         if (cancelToken?.isCancelled == true) {
           throw DioException.requestCancelled(
             requestOptions: RequestOptions(path: ''),
@@ -150,7 +159,14 @@ class S3MediaUploadService {
         }
         final start = (partNo - 1) * _partSize;
         final end = (start + _partSize < file.size) ? start + _partSize : file.size;
-        final bytes = await reader.read(end - start);
+        // Keep the part's bytes until S3 accepts it, so a retry can send it again.
+        Uint8List bytes;
+        try {
+          bytes = session.pendingPart ??= await session.reader.read(end - start);
+        } catch (e) {
+          session.broken = true;
+          throw Exception('Could not read the selected video ($e). Please select the file again and retry.');
+        }
         final grant = _map((await _dio.post(
           ApiConstants.s3MultipartPartUrl,
           data: {'uploadId': uploadId, 'key': key, 'partNumber': partNo},
@@ -166,7 +182,7 @@ class S3MediaUploadService {
           try {
             response = await _dio.put(
               partUrl,
-              data: Stream<List<int>>.value(bytes),
+              data: bytes,
               options: Options(
                 headers: {
                   'Content-Length': bytes.length,
@@ -187,30 +203,39 @@ class S3MediaUploadService {
         if (etag == null || etag.isEmpty) {
           throw Exception('S3 did not return an ETag for video part $partNo.');
         }
-        sentTotal += bytes.length;
-        parts.add({'partNumber': partNo, 'etag': etag});
-        onProgress?.call(sentTotal / file.size);
+        session.parts.add({'partNumber': partNo, 'etag': etag});
+        session.sentTotal += bytes.length;
+        session.pendingPart = null;
+        onProgress?.call(session.sentTotal / file.size);
       }
       final done = _map((await _dio.post(
         ApiConstants.s3MultipartComplete,
-        data: {'uploadId': uploadId, 'key': key, 'parts': parts},
+        data: {'uploadId': uploadId, 'key': key, 'parts': session.parts},
         options: Options(headers: headers),
         cancelToken: cancelToken,
       )).data);
+      _videoSessions[file] = null;
+      session.reader.close();
       return _mediaResult(done, key, name, 'video', contentType, file.size);
     } catch (_) {
-      if (uploadId != null && key != null) {
-        try {
-          await _dio.post(
-            ApiConstants.s3MultipartAbort,
-            data: {'uploadId': uploadId, 'key': key},
-            options: Options(headers: headers),
-          );
-        } catch (_) {}
+      // The upload stays open so "Retry" resumes it. Only a file that can no longer
+      // be read is given up; the admin then selects the file again.
+      if (session.broken) {
+        _videoSessions[file] = null;
+        session.reader.close();
+        final uploadId = session.uploadId;
+        final key = session.key;
+        if (uploadId != null && key != null) {
+          try {
+            await _dio.post(
+              ApiConstants.s3MultipartAbort,
+              data: {'uploadId': uploadId, 'key': key},
+              options: Options(headers: headers),
+            );
+          } catch (_) {}
+        }
       }
       rethrow;
-    } finally {
-      reader.close();
     }
   }
 
@@ -226,12 +251,19 @@ class S3MediaUploadService {
       Uint8List bytes;
       if (file.bytes != null && file.bytes!.isNotEmpty) {
         bytes = file.bytes!;
+      } else if (_objectBytes[file] != null) {
+        bytes = _objectBytes[file]!;
       } else if (file.readStream != null) {
         final builder = BytesBuilder(copy: false);
-        await for (final chunk in file.readStream!) {
-          builder.add(chunk);
+        try {
+          await for (final chunk in file.readStream!) {
+            builder.add(chunk);
+          }
+        } on StateError {
+          throw Exception('The selected file can no longer be read. Please select the file again and retry.');
         }
         bytes = builder.takeBytes();
+        _objectBytes[file] = bytes;
       } else {
         throw Exception('The selected file has no readable data on Web. Reselect the file and try again.');
       }
@@ -249,6 +281,18 @@ class S3MediaUploadService {
 
 /// Reads one bounded part at a time from the picker stream or disk. This keeps
 /// large video uploads from buffering the entire file in Dart memory.
+class _S3VideoUploadSession {
+  _S3VideoUploadSession(this.reader);
+
+  final _S3PartReader reader;
+  String? uploadId;
+  String? key;
+  final List<Map<String, dynamic>> parts = [];
+  int sentTotal = 0;
+  Uint8List? pendingPart;
+  bool broken = false;
+}
+
 class _S3PartReader {
   _S3PartReader(PlatformFile file)
       : _bytes = file.bytes,
