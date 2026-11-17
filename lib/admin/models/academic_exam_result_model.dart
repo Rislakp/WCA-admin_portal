@@ -171,6 +171,32 @@ class StudentExamGroup {
   /// Total number of attempts recorded for this student
   int get attemptCount => attempts.length;
 
+  /// The highest score achieved across all recorded attempts for this student.
+  Object? get bestScore {
+    if (attempts.isEmpty) return null;
+    num? maxNumeric;
+    Object? bestRaw;
+    for (final att in attempts) {
+      final s = att.score;
+      if (s == null) continue;
+      num? numeric;
+      if (s is num) {
+        numeric = s;
+      } else {
+        numeric = num.tryParse(s.toString().trim());
+      }
+      if (numeric != null) {
+        if (maxNumeric == null || numeric > maxNumeric) {
+          maxNumeric = numeric;
+          bestRaw = s;
+        }
+      } else {
+        bestRaw ??= s;
+      }
+    }
+    return bestRaw ?? latestAttempt.score;
+  }
+
   /// Groups raw exam result records into distinct students with chronological attempts.
   static List<StudentExamGroup> groupResults(List<AcademicExamResultModel> rawResults) {
     if (rawResults.isEmpty) return const [];

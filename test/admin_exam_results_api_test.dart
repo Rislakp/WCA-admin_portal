@@ -913,6 +913,94 @@ void main() {
       expect(find.text('Attempt History'), findsNothing);
     });
 
+    testWidgets('student with 4 attempts displays Attempt 1, Attempt 2, Attempt 3, Attempt 4 sequentially in modal', (tester) async {
+      tester.view.physicalSize = const Size(2000, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'results': [
+              {
+                'id': 'att-1',
+                'resultId': 'att-1',
+                'student': {'name': 'Four Attempts Student', 'email': 'four@example.com'},
+                'score': 10,
+                'totalMarks': 100,
+                'percentage': 10.0,
+                'submittedAt': '2026-10-10T10:00:00.000Z',
+              },
+              {
+                'id': 'att-2',
+                'resultId': 'att-2',
+                'student': {'name': 'Four Attempts Student', 'email': 'four@example.com'},
+                'score': 30,
+                'totalMarks': 100,
+                'percentage': 30.0,
+                'submittedAt': '2026-10-11T10:00:00.000Z',
+              },
+              {
+                'id': 'att-3',
+                'resultId': 'att-3',
+                'student': {'name': 'Four Attempts Student', 'email': 'four@example.com'},
+                'score': 60,
+                'totalMarks': 100,
+                'percentage': 60.0,
+                'submittedAt': '2026-10-12T10:00:00.000Z',
+              },
+              {
+                'id': 'att-4',
+                'resultId': 'att-4',
+                'student': {'name': 'Four Attempts Student', 'email': 'four@example.com'},
+                'score': 90,
+                'totalMarks': 100,
+                'percentage': 90.0,
+                'submittedAt': '2026-10-13T10:00:00.000Z',
+              },
+            ],
+            'pagination': {'page': 1, 'limit': 20, 'total': 4, 'totalPages': 1},
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final examService = ExamService(client: mockClient, authToken: 'test-token');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AcademicExamResultsDialog(
+              exam: testExam,
+              examService: examService,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      final detailsBtn = find.widgetWithText(TextButton, 'Details');
+      expect(detailsBtn, findsOneWidget);
+      await tester.tap(detailsBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Attempt History'), findsOneWidget);
+      expect(find.text('4 Attempts'), findsOneWidget);
+      expect(find.text('Attempt 1'), findsOneWidget);
+      expect(find.text('Attempt 2'), findsOneWidget);
+      expect(find.text('Attempt 3'), findsOneWidget);
+      expect(find.text('Attempt 4'), findsOneWidget);
+      expect(find.text('Latest'), findsOneWidget);
+
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('Attempt History'), findsNothing);
+    });
+
     testWidgets('different students remain separate rows in main table', (tester) async {
       tester.view.physicalSize = const Size(2000, 1000);
       tester.view.devicePixelRatio = 1.0;
@@ -1038,6 +1126,76 @@ void main() {
       expect(find.text('8 / 10'), findsOneWidget);
       expect(find.text('2 Attempts'), findsOneWidget);
     });
+
+    testWidgets('details dialog displays both Latest Score and Best Score with accurate computation', (tester) async {
+      tester.view.physicalSize = const Size(2000, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'results': [
+              {
+                'id': 'att-1',
+                'resultId': 'res-1',
+                'student': {'name': 'Best Score Student', 'email': 'best@example.com'},
+                'score': 85,
+                'totalMarks': 100,
+                'percentage': 85.0,
+                'submittedAt': '2026-10-10T10:00:00.000Z',
+              },
+              {
+                'id': 'att-2',
+                'resultId': 'res-2',
+                'student': {'name': 'Best Score Student', 'email': 'best@example.com'},
+                'score': 55,
+                'totalMarks': 100,
+                'percentage': 55.0,
+                'submittedAt': '2026-10-12T10:00:00.000Z',
+              },
+            ],
+            'pagination': {'page': 1, 'limit': 20, 'total': 2, 'totalPages': 1},
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final examService = ExamService(client: mockClient, authToken: 'test-token');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AcademicExamResultsDialog(
+              exam: testExam,
+              examService: examService,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      final detailsBtn = find.widgetWithText(TextButton, 'Details');
+      expect(detailsBtn, findsOneWidget);
+      await tester.tap(detailsBtn);
+      await tester.pumpAndSettle();
+
+      // Verify Record Details has both Latest Score and Best Score
+      expect(find.text('Record Details'), findsOneWidget);
+      expect(find.text('Latest Score'), findsOneWidget);
+      expect(find.text('Best Score'), findsOneWidget);
+
+      // Latest score is 55, Best score is 85
+      expect(find.descendant(of: find.byType(AlertDialog), matching: find.text('55')), findsWidgets);
+      expect(find.descendant(of: find.byType(AlertDialog), matching: find.text('85')), findsWidgets);
+
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+    });
   });
 
   group('StudentExamGroup unit tests', () {
@@ -1080,6 +1238,21 @@ void main() {
       expect(group.attempts[0].parsedAttemptNumber, 1);
       expect(group.attempts[1].parsedAttemptNumber, 2);
       expect(group.attempts[2].parsedAttemptNumber, 3);
+      expect(group.bestScore, 7);
+    });
+
+    test('StudentExamGroup.bestScore calculates highest score across mixed/decimal/string scores', () {
+      final group = StudentExamGroup(
+        studentKey: 'student-best',
+        attempts: [
+          AcademicExamResultModel(data: {'score': 20}),
+          AcademicExamResultModel(data: {'score': 95.5}),
+          AcademicExamResultModel(data: {'score': '60'}),
+          AcademicExamResultModel(data: {'score': 40}),
+        ],
+      );
+      expect(group.latestAttempt.score, 40);
+      expect(group.bestScore, 95.5);
     });
   });
 }

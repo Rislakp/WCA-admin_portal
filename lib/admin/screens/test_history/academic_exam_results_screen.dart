@@ -771,12 +771,10 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
     int index,
     List<AcademicExamResultModel> allAttempts,
   ) {
-    final parsed = attempt.parsedAttemptNumber;
-    if (allAttempts.length > 1 &&
-        allAttempts.every((a) => a.parsedAttemptNumber == parsed)) {
+    if (allAttempts.length > 1) {
       return index + 1;
     }
-    return parsed ?? (index + 1);
+    return attempt.parsedAttemptNumber ?? (index + 1);
   }
 
   Widget _buildResultTable(ColorScheme colorScheme) {
@@ -1182,7 +1180,7 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                ...group.latestAttempt.availableDetails.map(
+                ..._buildRecordDetails(group).map(
                   (detail) => Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
@@ -1216,6 +1214,22 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
         ],
       ),
     );
+  }
+
+  List<({String label, Object value})> _buildRecordDetails(StudentExamGroup group) {
+    final details = <({String label, Object value})>[];
+    final bestScore = group.bestScore;
+    for (final detail in group.latestAttempt.availableDetails) {
+      if (detail.label == 'Score') {
+        details.add((label: 'Latest Score', value: detail.value));
+        if (bestScore != null) {
+          details.add((label: 'Best Score', value: bestScore));
+        }
+      } else {
+        details.add(detail);
+      }
+    }
+    return details;
   }
 
   Widget _buildAttemptCard({
