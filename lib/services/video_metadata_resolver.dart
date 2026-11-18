@@ -35,9 +35,23 @@ class VideoMetadataResolver {
     _pendingUrls.clear();
   }
 
+  /// Checks whether [url] references an MP4 or M4V media file, safely ignoring
+  /// any CloudFront/S3 signed query parameters, signatures, or tokens.
+  static bool isMp4Url(String url) {
+    final clean = url.trim();
+    if (clean.isEmpty) return false;
+    final uri = Uri.tryParse(clean);
+    final path = (uri != null && uri.path.isNotEmpty)
+        ? uri.path.toLowerCase()
+        : clean.split('?').first.toLowerCase();
+    return path.endsWith('.mp4') || path.endsWith('.m4v');
+  }
+
   /// Asynchronously resolves duration in seconds from a video URL.
-  /// First attempts fast HTTP Range request EBML parsing (reading the Info header and final cluster),
-  /// falling back to the browser HTML5 VideoElement probe on web platforms.
+  /// For WebM containers, first attempts fast HTTP Range request EBML parsing
+  /// (reading the Info header and final cluster), falling back to the browser probe.
+  /// For MP4 containers, bypasses EBML range requests completely to avoid CORS
+  /// preflight failures and resolves directly via the browser video element probe.
   Future<double?> resolveDuration(String url) async {
     final cleanUrl = url.trim();
     if (cleanUrl.isEmpty) return null;
@@ -56,19 +70,26 @@ class VideoMetadataResolver {
 
     _pendingUrls.add(cleanUrl);
 
-    // 1. Primary: Fast HTTP Range request EBML duration parser
-    try {
-      final rangeDur = await _resolveDurationViaRangeRequests(cleanUrl);
-      if (rangeDur != null && rangeDur > 0) {
-        cacheDuration(cleanUrl, rangeDur);
-        _pendingUrls.remove(cleanUrl);
-        return rangeDur;
+    final isMp4 = isMp4Url(cleanUrl);
+
+    // 1. Primary for WebM/Matroska containers: Fast HTTP Range request EBML duration parser.
+    // For .mp4 (and other ISO-BMFF containers), EBML range parsing is completely bypassed
+    // to prevent triggering CORS preflight OPTIONS requests on CloudFront / S3 signed URLs.
+    if (!isMp4) {
+      try {
+        final rangeDur = await _resolveDurationViaRangeRequests(cleanUrl);
+        if (rangeDur != null && rangeDur > 0) {
+          cacheDuration(cleanUrl, rangeDur);
+          _pendingUrls.remove(cleanUrl);
+          return rangeDur;
+        }
+      } catch (e) {
+        debugPrint('[VideoMetadataResolver] Range request EBML parser error: $e');
       }
-    } catch (e) {
-      debugPrint('[VideoMetadataResolver] Range request EBML parser error: $e');
     }
 
-    // 2. Secondary fallback: HTML5 VideoElement probe on browser platforms
+    // 2. Browser video metadata probe: HTML5 VideoElement on browser platforms.
+    // (Used as primary resolver for MP4 on web, and as fallback for WebM if range parsing fails).
     if (kIsWeb) {
       try {
         final probeDur = await _probeBrowserVideo(cleanUrl);
@@ -86,6 +107,8 @@ class VideoMetadataResolver {
 
   /// Fetches the WebM header (128 KB) and, if unindexed, the tail (1.5 MB) via HTTP Range requests.
   Future<double?> _resolveDurationViaRangeRequests(String url) async {
+    if (isMp4Url(url)) return null;
+
     final uri = Uri.parse(url);
 
     // 1. Fetch initial 128 KB

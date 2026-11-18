@@ -1,8 +1,11 @@
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homeopathy/models/video_part_model.dart';
 import 'package:homeopathy/models/live_record_model.dart';
 import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/services/video_metadata_resolver.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 void main() {
   group('VideoPartModel & Video Metadata Handling', () {
@@ -224,6 +227,101 @@ void main() {
       // On non-web/test platforms, resolveDuration returns null cleanly without throw
       final resolved = await resolver.resolveDuration('https://example.com/videos/non_cached.mp4');
       expect(resolved, isNull);
+    });
+
+    test('10. VideoMetadataResolver.isMp4Url handles signed URLs with query parameters correctly', () {
+      // CloudFront signed URL with Expires, Signature, Key-Pair-Id
+      expect(
+        VideoMetadataResolver.isMp4Url(
+          'https://media.whitecoat.academy/videos/demo.mp4?Expires=1731900000&Signature=abc123xyz&Key-Pair-Id=K2ABCD1234',
+        ),
+        isTrue,
+      );
+
+      // S3 presigned URL with SigV4 query parameters
+      expect(
+        VideoMetadataResolver.isMp4Url(
+          'https://s3.amazonaws.com/wca-bucket/videos/sample.MP4?X-Amz-Signature=xyz&X-Amz-Expires=900',
+        ),
+        isTrue,
+      );
+
+      // Standard MP4 and M4V URLs
+      expect(VideoMetadataResolver.isMp4Url('https://example.com/videos/video.mp4'), isTrue);
+      expect(VideoMetadataResolver.isMp4Url('https://example.com/videos/video.m4v?auth=token'), isTrue);
+      expect(VideoMetadataResolver.isMp4Url('videos/intro.mp4'), isTrue);
+
+      // WebM and MKV containers must return false
+      expect(
+        VideoMetadataResolver.isMp4Url(
+          'https://media.whitecoat.academy/live_records/rec1.webm?Expires=1731900000&Signature=abc',
+        ),
+        isFalse,
+      );
+      expect(VideoMetadataResolver.isMp4Url('https://example.com/recording.webm'), isFalse);
+      expect(VideoMetadataResolver.isMp4Url('https://example.com/video.mkv'), isFalse);
+      expect(VideoMetadataResolver.isMp4Url(''), isFalse);
+      expect(VideoMetadataResolver.isMp4Url('   '), isFalse);
+    });
+
+    test('11. resolveDuration skips HTTP suffix range requests for MP4 URLs', () async {
+      final resolver = VideoMetadataResolver.instance;
+      resolver.clearCache();
+
+      final requestedUrls = <Uri>[];
+      final requestedHeaders = <Map<String, String>>[];
+
+      final mockClient = MockClient((request) async {
+        requestedUrls.add(request.url);
+        requestedHeaders.add(request.headers);
+        return http.Response('', 403);
+      });
+
+      await http.runWithClient(() async {
+        // MP4 URL with CloudFront signature query params
+        const mp4Url =
+            'https://media.whitecoat.academy/videos/course_demo.mp4?Expires=1731900000&Signature=abc&Key-Pair-Id=K1';
+        final dur = await resolver.resolveDuration(mp4Url);
+
+        expect(dur, isNull);
+        // Proves that ZERO HTTP Range requests were dispatched for MP4
+        expect(requestedUrls, isEmpty);
+        expect(requestedHeaders, isEmpty);
+      }, () => mockClient);
+    });
+
+    test('12. resolveDuration preserves HTTP Range requests for WebM URLs', () async {
+      final resolver = VideoMetadataResolver.instance;
+      resolver.clearCache();
+
+      final requestedHeaders = <Map<String, String>>[];
+
+      final mockClient = MockClient((request) async {
+        requestedHeaders.add(request.headers);
+        if (request.headers['Range'] == 'bytes=0-131071') {
+          // Return non-EBML 200 to trigger tail range request
+          return http.Response.bytes(Uint8List(100), 200);
+        }
+        return http.Response('', 404);
+      });
+
+      await http.runWithClient(() async {
+        const webmUrl =
+            'https://media.whitecoat.academy/live_records/recording.webm?Expires=1731900000&Signature=abc';
+        final dur = await resolver.resolveDuration(webmUrl);
+
+        expect(dur, isNull);
+        // Proves that WebM still triggers Range requests
+        expect(requestedHeaders, isNotEmpty);
+        expect(
+          requestedHeaders.any((h) => h['Range'] == 'bytes=0-131071'),
+          isTrue,
+        );
+        expect(
+          requestedHeaders.any((h) => h['Range'] == 'bytes=-1572864'),
+          isTrue,
+        );
+      }, () => mockClient);
     });
   });
 }
