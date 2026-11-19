@@ -1902,14 +1902,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             .toString()
             .trim();
 
-    final meetingUrlLower = meetingUrl.toLowerCase();
-    if (meetingUrlLower.contains('s3.amazonaws.com') ||
-        meetingUrlLower.contains('whitecoat-media-prod') ||
-        meetingUrlLower.endsWith('.mp4') ||
-        meetingUrlLower.contains('/videos/') ||
-        meetingUrlLower.contains('cloudinary.com/video') ||
-        meetingUrlLower.contains('res.cloudinary.com') ||
-        meetingUrlLower.contains('recordings/')) {
+    if (!DocumentViewerUtils.isMeetingUrl(meetingUrl) ||
+        DocumentViewerUtils.isMediaOrRecordingUrl(meetingUrl)) {
       meetingUrl = '';
     }
 

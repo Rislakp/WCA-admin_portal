@@ -1,7 +1,9 @@
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/services/course_api_service.dart';
+import 'package:homeopathy/admin/screens/courses/update_class_content_screen.dart';
 
 void main() {
   group('DocumentViewerUtils & Lesson Sanitization Tests', () {
@@ -122,6 +124,144 @@ void main() {
       expect(sanitized['videoParts'], isEmpty);
       expect(sanitized['videoUrl'], isEmpty);
       expect(sanitized['pdfNotes'], hasLength(1));
+    });
+  });
+
+  group('Desktop UpdateClassContentScreen Initialization Tests', () {
+    testWidgets('Desktop: Signed CloudFront PDF URL in mediaUrlOrPath does not appear in Live Class field', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 900));
+
+      final Map<String, dynamic> lessonData = {
+        'id': '6ad4c0601d1d06b448ce3785',
+        'title': 'BTP-2',
+        'type': 'PDF Notes',
+        'meetingUrl': '',
+        'mediaUrlOrPath': 'https://media.whitecoat.academy/courses/BT2-notes.pdf?Expires=1763533800&Key-Pair-Id=K123&Signature=abc',
+        'pdfNotes': [
+          {
+            'title': 'BT2-notes.pdf',
+            'url': 'https://media.whitecoat.academy/courses/BT2-notes.pdf?Expires=1763533800&Key-Pair-Id=K123&Signature=abc',
+          }
+        ]
+      };
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UpdateClassContentScreen(
+              lessonTitle: 'BTP-2',
+              lesson: lessonData,
+              initialMediaUrl: lessonData['mediaUrlOrPath']?.toString(),
+              initialMeetingUrl: null,
+              onBack: () {},
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      final liveClassField = find.byWidgetPredicate((widget) {
+        if (widget is TextField) {
+          final decoration = widget.decoration;
+          return decoration?.hintText?.contains('Google Meet') ?? false;
+        }
+        return false;
+      });
+
+      expect(liveClassField, findsOneWidget);
+      final textField = tester.widget<TextField>(liveClassField);
+      expect(textField.controller?.text, isEmpty);
+    });
+
+    testWidgets('Desktop: PDF CloudFront URL mistakenly in meetingUrl is stripped and does not appear in Live Class field', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 900));
+
+      final Map<String, dynamic> lessonData = {
+        'id': '6adf190d2cea39ee852c3d07',
+        'title': 'part-6',
+        'type': 'Recorded Video',
+        'meetingUrl': 'https://media.whitecoat.academy/pdfs/notes.pdf?Expires=1763533800&Key-Pair-Id=K123&Signature=abc',
+        'mediaUrlOrPath': 'https://media.whitecoat.academy/videos/video.mp4',
+        'videoParts': [
+          {
+            'title': 'video.mp4',
+            'url': 'https://media.whitecoat.academy/videos/video.mp4',
+          }
+        ],
+        'pdfNotes': [
+          {
+            'title': 'notes.pdf',
+            'url': 'https://media.whitecoat.academy/pdfs/notes.pdf',
+          }
+        ]
+      };
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UpdateClassContentScreen(
+              lessonTitle: 'part-6',
+              lesson: lessonData,
+              initialMeetingUrl: lessonData['meetingUrl']?.toString(),
+              initialMediaUrl: lessonData['mediaUrlOrPath']?.toString(),
+              onBack: () {},
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      final liveClassField = find.byWidgetPredicate((widget) {
+        if (widget is TextField) {
+          final decoration = widget.decoration;
+          return decoration?.hintText?.contains('Google Meet') ?? false;
+        }
+        return false;
+      });
+
+      expect(liveClassField, findsOneWidget);
+      final textField = tester.widget<TextField>(liveClassField);
+      expect(textField.controller?.text, isEmpty);
+    });
+
+    testWidgets('Desktop: Genuine Google Meet link correctly populates Live Class field', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 900));
+
+      final Map<String, dynamic> lessonData = {
+        'id': '6aeddf6d22378ff1db3fea3d',
+        'title': 'Live Q&A Session',
+        'type': 'Live Class',
+        'meetingUrl': 'https://meet.google.com/ukm-sjrf-knf',
+      };
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UpdateClassContentScreen(
+              lessonTitle: 'Live Q&A Session',
+              lesson: lessonData,
+              initialMeetingUrl: 'https://meet.google.com/ukm-sjrf-knf',
+              onBack: () {},
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      final liveClassField = find.byWidgetPredicate((widget) {
+        if (widget is TextField) {
+          final decoration = widget.decoration;
+          return decoration?.hintText?.contains('Google Meet') ?? false;
+        }
+        return false;
+      });
+
+      expect(liveClassField, findsOneWidget);
+      final textField = tester.widget<TextField>(liveClassField);
+      expect(textField.controller?.text, equals('https://meet.google.com/ukm-sjrf-knf'));
     });
   });
 }

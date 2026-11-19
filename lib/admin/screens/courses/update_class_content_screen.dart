@@ -197,14 +197,20 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
       _selectedVisibility = 'Public';
     }
 
-    String initialMeeting = widget.initialMeetingUrl ?? '';
+    String rawMeeting = widget.initialMeetingUrl ?? '';
     String? mediaUrl = widget.initialMediaUrl;
 
     if (widget.lesson != null && widget.lesson is Map) {
       final map = widget.lesson as Map<String, dynamic>;
       if (map['meetingUrl'] != null &&
-          map['meetingUrl'].toString().isNotEmpty) {
-        initialMeeting = map['meetingUrl'].toString();
+          map['meetingUrl'].toString().trim().isNotEmpty) {
+        rawMeeting = map['meetingUrl'].toString().trim();
+      } else if (map['liveLink'] != null &&
+          map['liveLink'].toString().trim().isNotEmpty) {
+        rawMeeting = map['liveLink'].toString().trim();
+      } else if (map['meetingLink'] != null &&
+          map['meetingLink'].toString().trim().isNotEmpty) {
+        rawMeeting = map['meetingLink'].toString().trim();
       }
       if (mediaUrl == null || mediaUrl.isEmpty) {
         mediaUrl =
@@ -282,21 +288,28 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
       }
     }
 
+    final String initialMeeting = (DocumentViewerUtils.isMeetingUrl(rawMeeting) &&
+            !DocumentViewerUtils.isMediaOrRecordingUrl(rawMeeting))
+        ? rawMeeting
+        : '';
     _meetingUrlController = TextEditingController(text: initialMeeting);
 
     if (mediaUrl != null && mediaUrl.isNotEmpty) {
-      if (mediaUrl.endsWith('.pdf') ||
-          mediaUrl.endsWith('.doc') ||
-          mediaUrl.endsWith('.docx') ||
-          mediaUrl.endsWith('.txt')) {
+      final cleanMediaLower = mediaUrl.toLowerCase().split('?').first;
+      if (cleanMediaLower.endsWith('.pdf') ||
+          cleanMediaLower.endsWith('.doc') ||
+          cleanMediaLower.endsWith('.docx') ||
+          cleanMediaLower.endsWith('.txt')) {
         _existingNotesPath = mediaUrl;
-      } else if (mediaUrl.endsWith('.mp4') ||
-          mediaUrl.endsWith('.mov') ||
-          mediaUrl.endsWith('.avi') ||
-          mediaUrl.endsWith('.mkv') ||
-          mediaUrl.endsWith('.webm')) {
+      } else if (cleanMediaLower.endsWith('.mp4') ||
+          cleanMediaLower.endsWith('.mov') ||
+          cleanMediaLower.endsWith('.avi') ||
+          cleanMediaLower.endsWith('.mkv') ||
+          cleanMediaLower.endsWith('.webm')) {
         _existingVideoPath = mediaUrl;
-      } else if (mediaUrl.startsWith('http') && initialMeeting.isEmpty) {
+      } else if (DocumentViewerUtils.isMeetingUrl(mediaUrl) &&
+          !DocumentViewerUtils.isMediaOrRecordingUrl(mediaUrl) &&
+          initialMeeting.isEmpty) {
         _meetingUrlController.text = mediaUrl;
       } else {
         _existingVideoPath = mediaUrl;
@@ -732,7 +745,11 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
           : '45 mins';
       final description = _descriptionController.text.trim();
       final status = isPublishing ? 'Published' : 'Draft';
-      final meetingUrl = _meetingUrlController.text.trim();
+      final rawMeeting = _meetingUrlController.text.trim();
+      final meetingUrl = (DocumentViewerUtils.isMeetingUrl(rawMeeting) &&
+              !DocumentViewerUtils.isMediaOrRecordingUrl(rawMeeting))
+          ? rawMeeting
+          : '';
 
       // Merge existing server items with newly picked files with full S3 references
       final List<Map<String, dynamic>> videoParts = [
@@ -911,7 +928,7 @@ class _UpdateClassContentScreenState extends State<UpdateClassContentScreen> {
                 ? (pdfNotesList.first['secure_url'] ??
                       pdfNotesList.first['url'] ??
                       '')
-                : meetingUrl);
+                : '');
 
       final Map<String, dynamic> body = {
         "lessonTitle": title,

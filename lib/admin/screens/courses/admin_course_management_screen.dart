@@ -77,7 +77,22 @@ class _AdminCourseManagementScreenState
                 ?.toString() ??
             _selectedCourse?.duration,
         initialDescription: lessonData?['description']?.toString(),
-        initialMediaUrl: lessonData?['mediaUrlOrPath']?.toString(),
+        initialMediaUrl: () {
+          final raw = (lessonData?['mediaUrlOrPath'] ?? '').toString().trim();
+          return !DocumentViewerUtils.isMeetingUrl(raw) ? raw : '';
+        }(),
+        initialMeetingUrl: () {
+          final raw = (lessonData?['meetingUrl'] ??
+                  lessonData?['liveLink'] ??
+                  lessonData?['meetingLink'] ??
+                  '')
+              .toString()
+              .trim();
+          return (DocumentViewerUtils.isMeetingUrl(raw) &&
+                  !DocumentViewerUtils.isMediaOrRecordingUrl(raw))
+              ? raw
+              : '';
+        }(),
         initialVisibility: lessonData?['visibility']?.toString(),
         initialStatus: lessonData?['status']?.toString(),
         onBack: () async {
