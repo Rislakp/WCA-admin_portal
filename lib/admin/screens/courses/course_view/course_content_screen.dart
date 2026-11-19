@@ -3221,6 +3221,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
           .toString();
       final url = (vp['secure_url'] ?? vp['url'])?.toString();
       final pubId = vp['public_id']?.toString();
+      if (url != null && DocumentViewerUtils.isMeetingUrl(url)) continue;
       existingAttachments.add(
         LessonAttachmentItem(
           name: name,
@@ -3303,9 +3304,11 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       currentType: _getLessonTypeName(lesson.type),
       currentStatus: lesson.status,
       durationOrPages: lesson.durationOrPages,
-      mediaUrl: lesson.mediaUrlOrPath,
+      mediaUrl: !DocumentViewerUtils.isMeetingUrl(lesson.mediaUrlOrPath) ? lesson.mediaUrlOrPath : '',
       moduleTitle: module.title,
-      meetingUrl: lesson.meetingUrl.isNotEmpty ? lesson.meetingUrl : null,
+      meetingUrl: (DocumentViewerUtils.isMeetingUrl(lesson.meetingUrl) && !DocumentViewerUtils.isMediaOrRecordingUrl(lesson.meetingUrl))
+          ? lesson.meetingUrl
+          : null,
       description: lesson.description.isNotEmpty ? lesson.description : null,
       initialAttachments: existingAttachments.isNotEmpty
           ? existingAttachments

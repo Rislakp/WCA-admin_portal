@@ -1014,12 +1014,71 @@ class DocumentViewerUtils {
       ),
     );
   }
+  /// Checks whether a URL or string points to a media/recording file, S3 bucket,
+  /// or CloudFront distribution, and therefore is NOT a live meeting link.
+  static bool isMediaOrRecordingUrl(dynamic url) {
+    if (url == null) return false;
+    final s = url.toString().trim().toLowerCase();
+    if (s.isEmpty) return false;
+
+    final cleanPath = s.split('?').first;
+    if (cleanPath.endsWith('.mp4') ||
+        cleanPath.endsWith('.webm') ||
+        cleanPath.endsWith('.m4v') ||
+        cleanPath.endsWith('.mov') ||
+        cleanPath.endsWith('.avi') ||
+        cleanPath.endsWith('.mkv') ||
+        cleanPath.endsWith('.pdf') ||
+        cleanPath.endsWith('.docx') ||
+        cleanPath.endsWith('.doc')) {
+      return true;
+    }
+
+    if (s.contains('s3.amazonaws.com') ||
+        s.contains('whitecoat-media-prod') ||
+        s.contains('media.whitecoat.academy') ||
+        s.contains('/videos/') ||
+        s.contains('/pdfs/') ||
+        s.contains('/recordings/') ||
+        s.contains('cloudinary.com/video') ||
+        s.contains('res.cloudinary.com')) {
+      return true;
+    }
+
+    return false;
+  }
+
+  /// Checks whether an S3 key points to an actual video file (e.g. videos/... or .mp4/.webm)
+  /// and is not an arbitrary slug (such as a meeting link path) or document.
+  static bool isValidVideoS3Key(dynamic s3Key) {
+    if (s3Key == null) return false;
+    final k = s3Key.toString().trim().toLowerCase();
+    if (k.isEmpty) return false;
+    final clean = k.split('?').first;
+    if (clean.endsWith('.pdf') ||
+        clean.endsWith('.docx') ||
+        clean.endsWith('.doc')) {
+      return false;
+    }
+    return clean.startsWith('videos/') ||
+        clean.endsWith('.mp4') ||
+        clean.endsWith('.webm') ||
+        clean.endsWith('.m4v') ||
+        clean.endsWith('.mov') ||
+        clean.endsWith('.avi') ||
+        clean.endsWith('.mkv');
+  }
+
   /// Checks if a given string or URL represents a live meeting or web conference link
   /// (e.g. Google Meet, Zoom, Microsoft Teams, Webex, Jitsi, Chime).
   static bool isMeetingUrl(dynamic url) {
     if (url == null) return false;
     final s = url.toString().trim().toLowerCase();
     if (s.isEmpty) return false;
+
+    // A media file or S3/CloudFront recording URL is never a live meeting link
+    if (isMediaOrRecordingUrl(s)) return false;
+
     return s.contains('meet.google.com') ||
         s.contains('tel.meet') ||
         s.contains('zoom.us') ||
@@ -1047,7 +1106,15 @@ class DocumentViewerUtils {
     }
     if (resource is Map) {
       final s3Key = (resource['s3Key'] ?? resource['key'])?.toString().trim();
-      if (s3Key != null && s3Key.isNotEmpty) return true;
+      if (s3Key != null && s3Key.isNotEmpty) {
+        if (isMeetingUrl(s3Key)) return false;
+        if (meetingUrl != null &&
+            meetingUrl.trim().isNotEmpty &&
+            (meetingUrl.trim() == s3Key || meetingUrl.contains(s3Key))) {
+          return false;
+        }
+        return true;
+      }
       final pubId = (resource['public_id'] ?? resource['publicId'])
           ?.toString()
           .trim();

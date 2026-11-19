@@ -481,6 +481,9 @@ class CourseApiService {
                 '')
             .toString()
             .trim();
+    if (DocumentViewerUtils.isMediaOrRecordingUrl(meetingUrl)) {
+      meetingUrl = '';
+    }
     if (meetingUrl.isEmpty) {
       final cand = (unnestedRaw['mediaUrlOrPath'] ??
               unnestedRaw['fileOrLink'] ??
@@ -488,7 +491,8 @@ class CourseApiService {
           ?.toString()
           .trim() ??
           '';
-      if (DocumentViewerUtils.isMeetingUrl(cand)) {
+      if (DocumentViewerUtils.isMeetingUrl(cand) &&
+          !DocumentViewerUtils.isMediaOrRecordingUrl(cand)) {
         meetingUrl = cand;
       }
     }
@@ -521,9 +525,14 @@ class CourseApiService {
                   .trim();
           final isMeeting = DocumentViewerUtils.isMeetingUrl(rawUrl) ||
               (meetingUrl.isNotEmpty && rawUrl == meetingUrl);
-          final hasValidMedia = (s3Key != null && s3Key.isNotEmpty) ||
-              (rawUrl.isNotEmpty && !isMeeting);
-          if (!hasValidMedia) continue;
+          final hasValidS3 = (s3Key != null &&
+              s3Key.isNotEmpty &&
+              DocumentViewerUtils.isValidVideoS3Key(s3Key) &&
+              (meetingUrl.isEmpty || (!meetingUrl.contains(s3Key) && s3Key != meetingUrl)));
+          final hasValidUrl = rawUrl.isNotEmpty &&
+              !isMeeting &&
+              !DocumentViewerUtils.isMeetingUrl(rawUrl);
+          if (!hasValidS3 && !hasValidUrl) continue;
 
           final resolvedUrl = DocumentViewerUtils.resolveUrl(rawUrl);
           final url = resolvedUrl.isNotEmpty ? resolvedUrl : (s3Key ?? '');
@@ -585,7 +594,10 @@ class CourseApiService {
       final s3Key = (unnestedRaw['s3Key'] ?? unnestedRaw['videoS3Key'])
           ?.toString()
           .trim();
-      if (s3Key != null && s3Key.isNotEmpty) {
+      if (s3Key != null &&
+          s3Key.isNotEmpty &&
+          DocumentViewerUtils.isValidVideoS3Key(s3Key) &&
+          (meetingUrl.isEmpty || !meetingUrl.contains(s3Key))) {
         final videoModel = VideoPartModel.fromJson({
           'title': title.isNotEmpty ? title : 'Video Part',
           's3Key': s3Key,
@@ -851,14 +863,25 @@ class CourseApiService {
         raw['url'] != null && raw['url'].toString().trim().isNotEmpty
         ? DocumentViewerUtils.resolveUrl(raw['url'].toString().trim())
         : resolvedMedia;
-    sanitized['videoUrl'] =
-        raw['videoUrl'] != null && raw['videoUrl'].toString().trim().isNotEmpty
+    final String explicitVideoUrl = (raw['videoUrl'] != null &&
+            raw['videoUrl'].toString().trim().isNotEmpty &&
+            !DocumentViewerUtils.isMeetingUrl(raw['videoUrl'].toString().trim()))
         ? DocumentViewerUtils.resolveUrl(raw['videoUrl'].toString().trim())
+        : '';
+
+    sanitized['videoUrl'] = explicitVideoUrl.isNotEmpty
+        ? explicitVideoUrl
         : (cleanVideoParts.isNotEmpty
-              ? cleanVideoParts.first['url']
-              : resolvedMedia);
-    sanitized['mediaUrlOrPath'] = resolvedMedia;
-    sanitized['fileOrLink'] = resolvedMedia;
+            ? cleanVideoParts.first['url']
+            : '');
+    sanitized['mediaUrlOrPath'] = cleanVideoParts.isNotEmpty
+        ? cleanVideoParts.first['url']
+        : (cleanPdfNotes.isNotEmpty
+            ? cleanPdfNotes.first['url']
+            : (cleanAssignments.isNotEmpty
+                ? cleanAssignments.first['url']
+                : ''));
+    sanitized['fileOrLink'] = sanitized['mediaUrlOrPath'];
 
     return sanitized;
   }

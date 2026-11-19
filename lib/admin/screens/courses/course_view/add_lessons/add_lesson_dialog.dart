@@ -8,6 +8,7 @@ import 'package:homeopathy/services/cloudinary_upload_service.dart';
 import 'package:homeopathy/services/s3_media_upload_service.dart';
 import 'package:dio/dio.dart';
 import 'package:homeopathy/utils/app_colors.dart';
+import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:universal_html/html.dart' as html;
 import '../course_content_screen.dart';
 import 'package:video_player/video_player.dart';
@@ -287,6 +288,30 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     for (final item in items) {
       final name = _mediaItemName(item, category);
       if (name.trim().isEmpty) continue;
+
+      if (category.toLowerCase().contains('video')) {
+        final rawKey = (item is Map)
+            ? (item['s3Key'] ?? item['key'])?.toString().trim()
+            : null;
+        final rawUrl = (item is Map)
+            ? (item['secure_url'] ??
+                    item['secureUrl'] ??
+                    item['url'] ??
+                    item['videoUrl'])
+                ?.toString()
+                .trim()
+            : (item is String ? item.trim() : null);
+        if (rawUrl != null &&
+            (DocumentViewerUtils.isMeetingUrl(rawUrl) ||
+                DocumentViewerUtils.isMeetingUrl(name))) {
+          continue;
+        }
+        if (rawKey != null &&
+            !DocumentViewerUtils.isValidVideoS3Key(rawKey) &&
+            (rawUrl == null || rawUrl.isEmpty)) {
+          continue;
+        }
+      }
       String? publicId;
       String? secureUrl;
       String? resType;
@@ -456,8 +481,16 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     if (lessonDescription.isNotEmpty) {
       _descriptionController.text = lessonDescription;
     }
-    if (lessonMeetingUrl.isNotEmpty) {
-      _meetingUrlController.text = lessonMeetingUrl;
+    final rawMeeting = (widget.initialMeetingUrl != null &&
+            widget.initialMeetingUrl!.isNotEmpty)
+        ? widget.initialMeetingUrl!
+        : lessonMeetingUrl;
+    if (rawMeeting.isNotEmpty &&
+        DocumentViewerUtils.isMeetingUrl(rawMeeting) &&
+        !DocumentViewerUtils.isMediaOrRecordingUrl(rawMeeting)) {
+      _meetingUrlController.text = rawMeeting;
+    } else {
+      _meetingUrlController.text = '';
     }
 
     final rawRecord =
@@ -482,14 +515,19 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
     }
     _selectedCategory = _normalizeCategory(categorySource);
 
-    if (widget.initialMeetingUrl != null &&
-        widget.initialMeetingUrl!.isNotEmpty) {
-      _meetingUrlController.text = widget.initialMeetingUrl!;
-    }
-    if (widget.initialMediaUrl != null && widget.initialMediaUrl!.isNotEmpty) {
-      _selectedFileName = widget.initialMediaUrl!;
-    } else if (lessonMediaUrl.isNotEmpty) {
-      _selectedFileName = lessonMediaUrl;
+    final candMedia = (widget.initialMediaUrl != null &&
+            widget.initialMediaUrl!.isNotEmpty)
+        ? widget.initialMediaUrl!
+        : lessonMediaUrl;
+    final candMediaLower = candMedia.toLowerCase().split('?').first;
+    final isCandVideo = candMediaLower.endsWith('.mp4') ||
+        candMediaLower.endsWith('.webm') ||
+        candMediaLower.endsWith('.m4v') ||
+        candMediaLower.endsWith('.mov') ||
+        candMediaLower.endsWith('.avi') ||
+        candMediaLower.endsWith('.mkv');
+    if (isCandVideo && !DocumentViewerUtils.isMeetingUrl(candMedia)) {
+      _selectedFileName = candMedia;
     }
 
     if (widget.initialAttachments != null &&
@@ -517,7 +555,11 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
           _addLessonAttachments(model.attachments, 'Attachment');
         } catch (_) {}
       }
-      if (_attachments.isEmpty && lessonMediaUrl.isNotEmpty) {
+      if (_attachments.isEmpty &&
+          lessonMediaUrl.isNotEmpty &&
+          _selectedCategory == 'Recorded Video' &&
+          isCandVideo &&
+          !DocumentViewerUtils.isMeetingUrl(lessonMediaUrl)) {
         _attachments.add(
           LessonAttachmentItem(name: lessonMediaUrl, category: 'Video Part 1'),
         );
@@ -1657,8 +1699,19 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
       activeItem = videoItems[safeIndex];
     }
 
-    if (activeItem == null &&
-        (_selectedFileName == null || _selectedFileName!.isEmpty)) {
+    final bool hasValidActiveVideo = activeItem != null &&
+        (activeItem.localBlobUrl != null ||
+            (activeItem.secureUrl != null &&
+                activeItem.secureUrl!.isNotEmpty &&
+                !DocumentViewerUtils.isMeetingUrl(activeItem.secureUrl!)) ||
+            (activeItem.s3Metadata?['s3Key'] != null &&
+                DocumentViewerUtils.isValidVideoS3Key(
+                    activeItem.s3Metadata!['s3Key'])));
+
+    final bool hasNewPickedVideo = _isNewFileSelected &&
+        (_selectedFilePath != null || _selectedFileName != null);
+
+    if (!hasValidActiveVideo && !hasNewPickedVideo) {
       return GestureDetector(
         onTap: _pickVideoFiles,
         child: Container(
@@ -3881,13 +3934,18 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                   final description = _descriptionController
                                       .text
                                       .trim();
-                                  final meetingUrl = _meetingUrlController.text
+                                  final rawMeetingUrl = _meetingUrlController.text
                                       .trim();
+                                  final meetingUrl = (DocumentViewerUtils.isMeetingUrl(rawMeetingUrl) &&
+                                          !DocumentViewerUtils.isMediaOrRecordingUrl(rawMeetingUrl))
+                                      ? rawMeetingUrl
+                                      : '';
 
                                   final bool hasVideo =
                                       _videoAttachments.isNotEmpty ||
                                       (_selectedFileName != null &&
-                                          _selectedFileName!.isNotEmpty);
+                                          _selectedFileName!.isNotEmpty &&
+                                          DocumentViewerUtils.isMediaOrRecordingUrl(_selectedFileName));
                                   final bool hasPdfNotes =
                                       _pdfAttachments.isNotEmpty;
                                   final bool hasAssignment =
@@ -4049,7 +4107,9 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                       widget.initialMediaUrl!.isNotEmpty &&
                                       !_isNewFileSelected &&
                                       _selectedCategory == 'Recorded Video' &&
-                                      _videoAttachments.isNotEmpty) {
+                                      _videoAttachments.isNotEmpty &&
+                                      DocumentViewerUtils.isMediaOrRecordingUrl(widget.initialMediaUrl!) &&
+                                      !DocumentViewerUtils.isMeetingUrl(widget.initialMediaUrl!)) {
                                     final parsed =
                                         CloudinaryUploadService.parseCloudinaryUrl(
                                           widget.initialMediaUrl!,
@@ -4237,8 +4297,6 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                   String mediaUrlOrPath = '';
                                   if (hasS3Media) {
                                     mediaUrlOrPath = '';
-                                  } else if (meetingUrl.isNotEmpty) {
-                                    mediaUrlOrPath = meetingUrl;
                                   } else if (effectiveCategory ==
                                           'Recorded Video' &&
                                       videoPartsList.isNotEmpty) {
@@ -4284,10 +4342,25 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         '';
                                   }
 
+                                  if (DocumentViewerUtils.isMeetingUrl(mediaUrlOrPath)) {
+                                    mediaUrlOrPath = '';
+                                  }
+
                                   final LessonAttachmentItem? primaryVideo =
                                       _videoAttachments.isNotEmpty
                                       ? _videoAttachments.first
                                       : null;
+                                  final String? explicitVideoUrl = (hasVideo &&
+                                          primaryVideo?.secureUrl != null &&
+                                          primaryVideo!.secureUrl!.trim().isNotEmpty &&
+                                          !DocumentViewerUtils.isMeetingUrl(primaryVideo.secureUrl!))
+                                      ? primaryVideo.secureUrl!.trim()
+                                      : (hasVideo &&
+                                              videoPartsList.isNotEmpty &&
+                                              videoPartsList.first['secure_url'] != null &&
+                                              !DocumentViewerUtils.isMeetingUrl(videoPartsList.first['secure_url']))
+                                          ? videoPartsList.first['secure_url'].toString().trim()
+                                          : null;
                                   bool apiSuccess = false;
 
                                   if (widget.isEdit &&
@@ -4309,11 +4382,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                             widget.initialStatus ?? 'Published',
                                         mediaUrlOrPath: mediaUrlOrPath,
                                         videoParts: videoPartsList,
-                                        videoUrl:
-                                            primaryVideo?.secureUrl ??
-                                            (mediaUrlOrPath.isNotEmpty
-                                                ? mediaUrlOrPath
-                                                : null),
+                                        videoUrl: explicitVideoUrl,
                                         videoPublicId:
                                             primaryVideo?.publicId ??
                                             primaryVideo
@@ -4389,11 +4458,7 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                                         status: 'Published',
                                         mediaUrlOrPath: mediaUrlOrPath,
                                         videoParts: videoPartsList,
-                                        videoUrl:
-                                            primaryVideo?.secureUrl ??
-                                            (mediaUrlOrPath.isNotEmpty
-                                                ? mediaUrlOrPath
-                                                : null),
+                                        videoUrl: explicitVideoUrl,
                                         videoPublicId:
                                             primaryVideo?.publicId ??
                                             primaryVideo

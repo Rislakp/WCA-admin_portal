@@ -4028,6 +4028,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           final s3Key = (unnested['s3Key'] ?? unnested['key'])?.toString();
           final secUrl = (unnested['secure_url'] ?? unnested['secureUrl'] ?? unnested['url'])?.toString();
           final pubId = (unnested['public_id'] ?? unnested['publicId'])?.toString();
+          if (secUrl != null && DocumentViewerUtils.isMeetingUrl(secUrl)) continue;
+          if (s3Key != null && s3Key.isNotEmpty && !DocumentViewerUtils.isValidVideoS3Key(s3Key)) continue;
           final size = int.tryParse((unnested['size'] ?? unnested['fileSize'] ?? unnested['bytes'] ?? 0).toString()) ?? 0;
           final s3Meta = (s3Key != null && s3Key.isNotEmpty)
               ? {
@@ -4051,7 +4053,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               isUploaded: true,
             ),
           );
-        } else if (vp is String && vp.isNotEmpty) {
+        } else if (vp is String && vp.isNotEmpty && !DocumentViewerUtils.isMeetingUrl(vp) && DocumentViewerUtils.isMediaOrRecordingUrl(vp)) {
           existingAttachments.add(
             LessonAttachmentItem(
               name: vp,
@@ -4070,7 +4072,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     if (existingAttachments.where((a) => a.category.contains('Video')).isEmpty) {
       final lessonS3 =
           (lesson['s3Key'] ?? lesson['videoS3Key'])?.toString().trim();
-      if (lessonS3 != null && lessonS3.isNotEmpty) {
+      if (lessonS3 != null && lessonS3.isNotEmpty && DocumentViewerUtils.isValidVideoS3Key(lessonS3)) {
         final name = (lesson['title'] ??
                 lesson['lessonTitle'] ??
                 lesson['name'] ??
@@ -4202,13 +4204,20 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         initialStatus: lesson['status']?.toString() ?? 'Published',
         initialDurationOrPages:
             (lesson['durationOrPages'] ?? lesson['duration'] ?? '').toString(),
-        initialMediaUrl: (lesson['mediaUrlOrPath'] ?? '').toString(),
-        initialMeetingUrl:
-            (lesson['meetingUrl'] ??
-                    lesson['liveLink'] ??
-                    lesson['meetingLink'] ??
-                    '')
-                .toString(),
+        initialMediaUrl: () {
+          final raw = (lesson['mediaUrlOrPath'] ?? '').toString().trim();
+          return !DocumentViewerUtils.isMeetingUrl(raw) ? raw : '';
+        }(),
+        initialMeetingUrl: () {
+          final raw = (lesson['meetingUrl'] ??
+                  lesson['liveLink'] ??
+                  lesson['meetingLink'] ??
+                  '')
+              .toString().trim();
+          return (DocumentViewerUtils.isMeetingUrl(raw) && !DocumentViewerUtils.isMediaOrRecordingUrl(raw))
+              ? raw
+              : '';
+        }(),
         initialAttachments: existingAttachments.isNotEmpty
             ? existingAttachments
             : null,
