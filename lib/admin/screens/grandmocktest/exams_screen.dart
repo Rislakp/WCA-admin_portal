@@ -2101,13 +2101,7 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
     final theme = Theme.of(context);
     return Column(
       children: [
-        Expanded(
-          child: SingleChildScrollView(
-            controller: _editorScrollController,
-            padding: const EdgeInsets.fromLTRB(24, 22, 24, 24),
-            child: _buildEditor(context),
-          ),
-        ),
+        Expanded(child: _buildEditor(context)),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           decoration: BoxDecoration(
@@ -2151,34 +2145,65 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
     );
   }
 
+  // Builds only the question cards on screen (a long test has hundreds of text
+  // fields). Each card is its own widget, so typing or changing one question
+  // never rebuilds the others.
   Widget _buildEditor(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ListView.separated(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: _drafts.length,
-          separatorBuilder: (context, index) => const SizedBox(height: 14),
-          itemBuilder: (context, index) => _buildQuestionCard(context, index),
-        ),
-        const SizedBox(height: 14),
-        OutlinedButton.icon(
-          onPressed: _addQuestion,
-          icon: const Icon(Icons.add_rounded),
-          label: const Text('Add Another Question'),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: GrandMockPage.primaryBlue,
-            side: const BorderSide(color: GrandMockPage.primaryBlue),
-            padding: const EdgeInsets.symmetric(vertical: 13),
+    return ListView.builder(
+      controller: _editorScrollController,
+      padding: const EdgeInsets.fromLTRB(24, 22, 24, 24),
+      itemCount: _drafts.length + 1,
+      itemBuilder: (context, index) {
+        if (index == _drafts.length) {
+          return OutlinedButton.icon(
+            onPressed: _addQuestion,
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Add Another Question'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: GrandMockPage.primaryBlue,
+              side: const BorderSide(color: GrandMockPage.primaryBlue),
+              padding: const EdgeInsets.symmetric(vertical: 13),
+            ),
+          );
+        }
+        final draft = _drafts[index];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: _ManualQuestionCard(
+            key: ObjectKey(draft),
+            draft: draft,
+            number: index + 1,
+            onRemove: () => _removeQuestion(index),
           ),
-        ),
-      ],
+        );
+      },
     );
   }
+}
 
-  Widget _buildQuestionCard(BuildContext context, int index) {
-    final draft = _drafts[index];
+/// One question in the manual builder. Text lives in the draft's controllers,
+/// so typing needs no rebuild at all; other edits rebuild only this card.
+class _ManualQuestionCard extends StatefulWidget {
+  final _ManualQuestionDraft draft;
+  final int number;
+  final VoidCallback onRemove;
+
+  const _ManualQuestionCard({
+    super.key,
+    required this.draft,
+    required this.number,
+    required this.onRemove,
+  });
+
+  @override
+  State<_ManualQuestionCard> createState() => _ManualQuestionCardState();
+}
+
+class _ManualQuestionCardState extends State<_ManualQuestionCard> {
+  _ManualQuestionDraft get draft => widget.draft;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
@@ -2193,7 +2218,7 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
           Row(
             children: [
               Text(
-                'Q${index + 1}',
+                'Q${widget.number}',
                 style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
@@ -2202,7 +2227,7 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
               ),
               const Spacer(),
               IconButton(
-                onPressed: () => _removeQuestion(index),
+                onPressed: widget.onRemove,
                 icon: const Icon(
                   Icons.delete_outline_rounded,
                   color: GrandMockPage.dangerRed,
@@ -2236,7 +2261,7 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              onPressed: () => _pickImage(draft),
+              onPressed: _pickImage,
               icon: const Icon(Icons.image_outlined, size: 17),
               label: Text(
                 draft.image == null ? 'Add Question Image' : 'Change Image',
@@ -2245,8 +2270,9 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
           ),
           TextField(
             controller: draft.questionController,
-            maxLines: 3,
-            onChanged: (_) => setState(() {}),
+            minLines: 3,
+            maxLines: null,
+            keyboardType: TextInputType.multiline,
             decoration: const InputDecoration(
               labelText: 'Question',
               hintText: 'Enter the question title or body',
@@ -2276,7 +2302,6 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
                       Expanded(
                         child: TextField(
                           controller: entry.value,
-                          onChanged: (_) => setState(() {}),
                           decoration: InputDecoration(
                             hintText:
                                 'Option ${String.fromCharCode(65 + optionIndex)}',
@@ -2320,7 +2345,7 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
     );
   }
 
-  Future<void> _pickImage(_ManualQuestionDraft draft) async {
+  Future<void> _pickImage() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
