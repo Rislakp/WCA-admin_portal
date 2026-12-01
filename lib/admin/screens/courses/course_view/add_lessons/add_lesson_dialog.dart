@@ -649,6 +649,28 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
   bool _isSaving = false;
   bool _isUploading = false;
 
+  /// Names of non-video files (PDF notes, assignments, attachments) that have
+  /// no stored location: their upload failed or never finished.
+  List<String> _filesNotUploaded() {
+    bool hasLocation(LessonAttachmentItem a) {
+      final key = (a.s3Metadata?['s3Key'] ?? a.s3Metadata?['key'] ?? '')
+          .toString()
+          .trim();
+      final url = (a.secureUrl ?? '').trim();
+      return key.isNotEmpty || url.startsWith('http') || url.contains('/');
+    }
+
+    final files = <LessonAttachmentItem>{
+      ..._pdfAttachments,
+      ..._assignmentAttachments,
+      ..._attachments.where((a) => !_videoAttachments.contains(a)),
+    };
+    return files
+        .where((a) => a.errorMessage != null || !hasLocation(a))
+        .map((a) => a.name)
+        .toList();
+  }
+
   bool get isUploading =>
       _isUploading ||
       _attachments.any((a) => a.isUploading) ||
@@ -3888,6 +3910,22 @@ class _AddLessonDialogState extends State<AddLessonDialog> {
                               _titleController.text.trim().isEmpty)
                           ? null
                           : () async {
+                              // A file that did not reach S3 would be saved as
+                              // just its name: students then see a broken,
+                              // duplicated entry. Block the save instead.
+                              final notUploaded = _filesNotUploaded();
+                              if (notUploaded.isNotEmpty) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    backgroundColor: Colors.red.shade700,
+                                    content: Text(
+                                      'These files were not uploaded: '
+                                      '${notUploaded.join(', ')}. Remove them and add them again before saving.',
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
                               if (_formKey.currentState!.validate()) {
                                 _formKey.currentState!.save();
                                 setState(() => _isSaving = true);
