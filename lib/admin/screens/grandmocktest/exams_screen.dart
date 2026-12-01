@@ -1594,12 +1594,18 @@ class _GrandMockPageState extends State<GrandMockPage> {
                   question.imageUrl!.trim().isNotEmpty)) ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: GrandMockPage.buildQuestionImageWidget(
-                bytes: question.imageBytes,
-                url: question.imageUrl,
+              child: Container(
                 height: 220,
                 width: double.infinity,
-                fit: BoxFit.cover,
+                color: Colors.white,
+                alignment: Alignment.center,
+                child: GrandMockPage.buildQuestionImageWidget(
+                  bytes: question.imageBytes,
+                  url: question.imageUrl,
+                  height: 220,
+                  width: double.infinity,
+                  fit: BoxFit.contain,
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -2210,11 +2216,19 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
               (draft.imageUrl != null && draft.imageUrl!.isNotEmpty)) ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: GrandMockPage.buildQuestionImageWidget(
-                bytes: draft.image?.bytes ?? draft.imageBytes,
-                url: draft.imageUrl,
-                path: !kIsWeb ? draft.image?.path : null,
+              child: Container(
                 height: 120,
+                width: double.infinity,
+                color: Colors.white,
+                alignment: Alignment.center,
+                child: GrandMockPage.buildQuestionImageWidget(
+                  bytes: draft.image?.bytes ?? draft.imageBytes,
+                  url: draft.imageUrl,
+                  path: !kIsWeb ? draft.image?.path : null,
+                  height: 120,
+                  width: double.infinity,
+                  fit: BoxFit.contain,
+                ),
               ),
             ),
             const SizedBox(height: 8),
