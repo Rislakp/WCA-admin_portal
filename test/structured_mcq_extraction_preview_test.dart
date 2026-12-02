@@ -412,32 +412,36 @@ void main() {
       final provider = GrandMockProvider(apiService: fakeApi)
         ..setTitle('Strict Publish Gate');
 
-      // 1. Complete question but unapproved -> blocked
-      final unapproved = AdminMCQQuestion.fromJson({
+      // 1. Clean extracted question without manual Approve button -> publishes via backend review
+      final cleanExtracted = AdminMCQQuestion.fromJson({
         'questionType': 'standard_mcq',
-        'questionText': 'Unapproved valid stem?',
+        'questionText': 'Clean valid stem?',
         'options': {'A': '1', 'B': '2', 'C': '3', 'D': '4'},
         'correctOption': 'A',
         'approved': false,
         'needsReview': false,
       });
-      provider.addQuestion(unapproved);
-      await expectLater(
-        provider.publishMockExam(),
-        throwsA(predicate((e) => e.toString().contains('not approved by admin'))),
-      );
+      provider.addQuestion(cleanExtracted);
+      await provider.publishMockExam();
+      expect(fakeApi.savedPayloads, hasLength(1));
+      fakeApi.lastSavedPayload = null;
 
       // 2. needsReview: true -> blocked even if options/answer present
-      provider.questions[0] = AdminMCQQuestion.fromJson({
-        'questionType': 'image_based',
-        'questionText': 'Match list garbled OCR',
-        'imageUrl': _kSampleDataUri,
-        'options': {'A': '1', 'B': '2', 'C': '3', 'D': '4'},
-        'correctOption': 'B',
-        'reviewReasons': ['corrupted_table_ocr'],
-        'needsReview': true,
-        'approved': false,
-      });
+      provider.setTitle('Strict Publish Gate');
+      provider.questions
+        ..clear()
+        ..add(
+          AdminMCQQuestion.fromJson({
+            'questionType': 'image_based',
+            'questionText': 'Match list garbled OCR',
+            'imageUrl': _kSampleDataUri,
+            'options': {'A': '1', 'B': '2', 'C': '3', 'D': '4'},
+            'correctOption': 'B',
+            'reviewReasons': ['corrupted_table_ocr'],
+            'needsReview': true,
+            'approved': false,
+          }),
+        );
       await expectLater(
         provider.publishMockExam(),
         throwsA(predicate((e) => e.toString().contains('flagged for review'))),
@@ -640,20 +644,13 @@ void main() {
         expect(edited.questionData?['reasonLabel'], 'Custom Reason (R)');
         expect(find.text('Updated Assertion Stem'), findsOneWidget);
 
-        // Explicit Approve button approves the resolved question
-        await tester.tap(find.byTooltip('Approve Question'));
-        await tester.pumpAndSettle();
-
-        expect(provider.questions.first.approved, isTrue);
-        expect(provider.questions.first.needsReview, isFalse);
-        expect(find.text('Approved'), findsOneWidget);
-
-        // Clicking Approve again unapproves and puts back into pending review
-        await tester.tap(find.byTooltip('Approved (click to unapprove)'));
-        await tester.pumpAndSettle();
-        expect(provider.questions.first.approved, isFalse);
-        expect(provider.questions.first.needsReview, isTrue);
-        expect(provider.pendingReviewCount, 1);
+        // No separate Approve button or Approval badge appears in the question card
+        expect(find.byTooltip('Approve Question'), findsNothing);
+        expect(find.byTooltip('Approved (click to unapprove)'), findsNothing);
+        expect(find.text('Approved'), findsNothing);
+        expect(find.text('Pending Approval'), findsNothing);
+        // Unresolved extraction warning remains visible until fixed
+        expect(find.text('Needs Review: low_ocr_confidence'), findsOneWidget);
       },
     );
 

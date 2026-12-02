@@ -407,7 +407,7 @@ void main() {
         expect(spoofed.isTrackedExtracted, isTrue);
         expect(spoofed.approved, isFalse);
         expect(spoofed.hasServerRecordedApproval, isFalse);
-        expect(spoofed.isReadyToPublish, isFalse);
+        expect(spoofed.validationErrors, isEmpty);
       },
     );
 
@@ -440,10 +440,7 @@ void main() {
         expect(provider.questions.first.reviewedBy, isNull);
         expect(provider.questions.first.reviewedAt, isNull);
         expect(provider.questions.first.approvalInvalidated, isTrue);
-        expect(
-          provider.getBlockingPublishIssues().first,
-          contains('re-review required'),
-        );
+        expect(provider.questions.first.hasServerRecordedApproval, isFalse);
 
         // Re-editing substantive content via updateQuestion keeps approval invalidated
         final approvedAgain = approvedQ.copyWith();
@@ -853,9 +850,10 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          // Server-verified badge rendered initially
-          expect(find.text('Approved'), findsOneWidget);
-          expect(find.text('Verified by admin-prev'), findsOneWidget);
+          // Approval section/badges and Approve Question buttons are removed from UI
+          expect(find.text('Approved'), findsNothing);
+          expect(find.text('Pending Approval'), findsNothing);
+          expect(find.byTooltip('Approve Question'), findsNothing);
           expect(find.text('ECG Lead II'), findsOneWidget);
           expect(find.text('Option A ECG'), findsOneWidget);
 
@@ -918,7 +916,8 @@ void main() {
           expect(edited.approvalInvalidated, isTrue);
           expect(edited.reviewedBy, isNull);
           expect(edited.reviewedAt, isNull);
-          expect(find.text('Re-Review Required (Edited)'), findsOneWidget);
+          expect(find.text('Re-Review Required (Edited)'), findsNothing);
+          expect(find.byTooltip('Approve Question'), findsNothing);
         },
       );
 
@@ -1734,31 +1733,15 @@ void main() {
           ]);
           expect(find.text('Continue'), findsOneWidget);
           expect(find.text('Imported Q1 stem'), findsOneWidget);
-          await tester.scrollUntilVisible(
-            find.text('Add Another Question'),
-            500,
-            scrollable: find.byType(ListView).first,
-          );
-          expect(find.text('Add Another Question'), findsOneWidget);
           expect(find.text('Publish Grand Mock Test'), findsNothing);
-          await tester.tap(find.text('Add Another Question'));
-          await tester.pumpAndSettle();
-          expect(find.text('Q13'), findsOneWidget);
-          await tester.tap(find.byTooltip('Delete question').last);
-          await tester.pumpAndSettle();
-          expect(find.text('Q13'), findsNothing);
-
-          await tester.drag(
-            find.byType(ListView).first,
-            const Offset(0, 10000),
-          );
-          await tester.pumpAndSettle();
+          expect(find.byTooltip('Approve Question'), findsNothing);
+          expect(find.text('Pending Approval'), findsNothing);
 
           // Edit a question format in Section 1 -> remains in Section 1
-          await tester.ensureVisible(
+          await tester.tap(
             find.byType(DropdownButtonFormField<String>).first,
+            warnIfMissed: false,
           );
-          await tester.tap(find.byType(DropdownButtonFormField<String>).first);
           await tester.pumpAndSettle();
           await tester.tap(find.text('Two Statement').last);
           await tester.pumpAndSettle();

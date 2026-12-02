@@ -344,17 +344,13 @@ class AdminMCQQuestion {
   bool get isReadyToApprove => validationErrors.isEmpty;
 
   bool get isReadyToPublish =>
-      approved &&
       !needsReview &&
-      !approvalInvalidated &&
       validationErrors.isEmpty;
 
   List<String> get publishBlockReasons {
     final reasons = <String>[
       ...validationErrors,
-      if (approvalInvalidated) 'approval invalidated by edit — re-review required',
       if (needsReview) 'flagged for review',
-      if (!approved) 'not approved by admin',
     ];
     return reasons.toSet().toList();
   }
@@ -1317,11 +1313,7 @@ class GrandMockProvider extends ChangeNotifier {
 
   int get pendingReviewCount => questions
       .where(
-        (q) =>
-            !q.approved ||
-            q.needsReview ||
-            q.approvalInvalidated ||
-            q.validationErrors.isNotEmpty,
+        (q) => q.needsReview || q.validationErrors.isNotEmpty,
       )
       .length;
 
@@ -1673,7 +1665,7 @@ class GrandMockProvider extends ChangeNotifier {
           ? ' (+${blockingIssues.length - 5} more)'
           : '';
       throw Exception(
-        'Cannot publish until all questions are valid and approved: $preview$suffix',
+        'Cannot publish until all questions are valid: $preview$suffix',
       );
     }
 

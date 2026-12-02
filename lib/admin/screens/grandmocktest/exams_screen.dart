@@ -1449,7 +1449,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
                                 context: context,
                                 builder: (dialogCtx) => AlertDialog(
                                   title: const Text(
-                                    'Review Required Before Publishing',
+                                    'Fix Invalid Questions Before Publishing',
                                   ),
                                   content: SizedBox(
                                     width: 520,
@@ -1460,7 +1460,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            '${blockingIssues.length} question(s) must be validated and explicitly approved before saving/publishing:',
+                                            '${blockingIssues.length} question(s) have unresolved issues that must be fixed before saving/publishing:',
                                             style: const TextStyle(
                                               fontWeight: FontWeight.w600,
                                             ),
@@ -1491,7 +1491,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
                                         backgroundColor: primaryBlue,
                                         foregroundColor: Colors.white,
                                       ),
-                                      child: const Text('Review Questions'),
+                                      child: const Text('Edit Questions'),
                                     ),
                                   ],
                                 ),
@@ -1662,8 +1662,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final errors = question.validationErrors;
-    final bool needsAttention =
-        question.needsReview || !question.approved || errors.isNotEmpty;
+    final bool needsAttention = question.needsReview || errors.isNotEmpty;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -1763,26 +1762,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
                       _metaBadge(
                         'Confidence: ${(question.extractionConfidence! * 100).clamp(0, 100).round()}%',
                       ),
-                    if (question.approvalInvalidated)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEE2E2),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Text(
-                          'Re-Review Required (Edited)',
-                          style: TextStyle(
-                            color: dangerRed,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                      )
-                    else if (question.needsReview || errors.isNotEmpty)
+                    if (question.needsReview || errors.isNotEmpty)
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
@@ -1802,94 +1782,9 @@ class _GrandMockPageState extends State<GrandMockPage> {
                             fontSize: 12,
                           ),
                         ),
-                      )
-                    else if (!question.approved)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFEDD5),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Text(
-                          'Pending Approval',
-                          style: TextStyle(
-                            color: Color(0xFF9A3412),
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                      )
-                    else ...[
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFD1FAE5),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Text(
-                          'Approved',
-                          style: TextStyle(
-                            color: Color(0xFF065F46),
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
                       ),
-                      if (question.hasServerRecordedApproval)
-                        _metaBadge('Verified by ${question.reviewedBy}')
-                      else if (question.isTrackedExtracted)
-                        _metaBadge('Pending Server Review'),
-                    ],
                   ],
                 ),
-              ),
-              IconButton(
-                icon: Icon(
-                  question.approved
-                      ? Icons.verified_rounded
-                      : Icons.verified_outlined,
-                  size: 18,
-                  color: question.approved
-                      ? const Color(0xFF059669)
-                      : secondaryText,
-                ),
-                onPressed: () async {
-                  if (!question.approved && !question.isReadyToApprove) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Fix before approving Q${index + 1}: ${errors.join(', ')}',
-                        ),
-                        backgroundColor: dangerRed,
-                      ),
-                    );
-                    _showEditQuestionDialog(context, index, question, provider);
-                    return;
-                  }
-                  try {
-                    await provider.submitQuestionReview(index);
-                  } catch (e) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            e.toString().replaceFirst('Exception: ', ''),
-                          ),
-                          backgroundColor: dangerRed,
-                        ),
-                      );
-                    }
-                  }
-                },
-                tooltip: question.approved
-                    ? 'Approved (click to unapprove)'
-                    : 'Approve Question',
               ),
               IconButton(
                 icon: const Icon(
@@ -1913,8 +1808,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
             ],
           ),
 
-          if (question.approvalInvalidated ||
-              question.reviewReasons.isNotEmpty ||
+          if (question.reviewReasons.isNotEmpty ||
               question.uncertainFields.isNotEmpty ||
               errors.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -1929,18 +1823,6 @@ class _GrandMockPageState extends State<GrandMockPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (question.approvalInvalidated)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 2),
-                      child: Text(
-                        'Re-review required: substantive question content was modified after previous approval.',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: dangerRed,
-                        ),
-                      ),
-                    ),
                   if (question.reviewReasons.isNotEmpty)
                     Text(
                       'Review Reasons: ${question.reviewReasons.join(', ')}',
