@@ -8,6 +8,7 @@ import 'package:homeopathy/services/course_api_service.dart';
 import 'package:homeopathy/admin/models/admin_menu_item.dart';
 import 'package:homeopathy/admin/providers/drawer_provider.dart';
 import 'package:homeopathy/admin/screens/grandmocktest/provider/test_provider.dart';
+import 'package:homeopathy/admin/screens/grandmocktest/widgets/structured_mcq_widgets.dart';
 import 'package:homeopathy/admin/screens/test_history/academic_exam_results_screen.dart';
 import 'package:homeopathy/admin/widgets/common/admin_pagination.dart';
 import 'package:homeopathy/admin/widgets/common/app_shimmer.dart';
@@ -1416,6 +1417,22 @@ class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
     ColorScheme colorScheme,
     ThemeData theme,
   ) {
+    Widget metaChip(String text) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1426,11 +1443,30 @@ class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              metaChip(questionTypeDisplayLabel(q.questionType)),
+              if (q.questionNumber != null)
+                metaChip('Paper Q#${q.questionNumber}'),
+              if (q.sourceQuestionId != null &&
+                  q.sourceQuestionId!.trim().isNotEmpty)
+                metaChip('ID: ${q.sourceQuestionId!.trim()}'),
+              if (q.subject != null && q.subject!.trim().isNotEmpty)
+                metaChip(q.subject!.trim()),
+              if (q.chapter != null && q.chapter!.trim().isNotEmpty)
+                metaChip('Ch: ${q.chapter!.trim()}'),
+              if (q.topic != null && q.topic!.trim().isNotEmpty)
+                metaChip('Topic: ${q.topic!.trim()}'),
+            ],
+          ),
+          const SizedBox(height: 8),
           if (q.imageUrl != null && q.imageUrl!.trim().isNotEmpty) ...[
             Container(
               constraints: const BoxConstraints(maxHeight: 220),
               width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 10),
+              margin: const EdgeInsets.only(bottom: 6),
               decoration: BoxDecoration(
                 color: colorScheme.surfaceContainerHighest.withValues(
                   alpha: 0.35,
@@ -1440,49 +1476,37 @@ class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: Image.network(
-                  q.imageUrl!.trim(),
+                child: StructuredQuestionImage(
+                  url: q.imageUrl!.trim(),
                   fit: BoxFit.contain,
-                  loadingBuilder: (ctx, child, progress) {
-                    if (progress == null) return child;
-                    return AppShimmer(
-                      child: Container(
-                        height: 140,
-                        width: double.infinity,
-                        color: Colors.white,
-                      ),
-                    );
-                  },
-                  errorBuilder: (ctx, err, _) => Container(
-                    height: 80,
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.all(8),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.broken_image_outlined,
-                          size: 20,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Unable to load image',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ),
               ),
             ),
+            if (q.imageCaption != null && q.imageCaption!.trim().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  q.imageCaption!.trim(),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontStyle: FontStyle.italic,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
           ],
           Text(
             'Q${index + 1}. ${q.questionText}',
             style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+          ),
+          StructuredQuestionContent(
+            questionType: q.questionType,
+            questionData: q.questionData,
+            passage: q.passage,
+            tableData: q.tableData,
+            optionImages: q.optionImages,
+            accentColor: colorScheme.primary,
+            borderColor: colorScheme.outlineVariant,
           ),
           if (q.options.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -1491,7 +1515,7 @@ class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
                 Padding(
                   padding: const EdgeInsets.only(left: 12, bottom: 4),
                   child: Text(
-                    '• $key. ${q.options[key]}',
+                    '• ${q.displayLabelFor(key)}. ${q.options[key]}',
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight:
@@ -1508,11 +1532,21 @@ class _AcademicViewTestDialogState extends State<_AcademicViewTestDialog> {
           if (q.correctOption.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
-              'Correct Answer: ${q.correctOption}',
+              'Correct Answer: ${q.displayLabelFor(q.correctOption)}',
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
                 color: Colors.green,
+              ),
+            ),
+          ],
+          if (q.explanation != null && q.explanation!.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Explanation: ${q.explanation!.trim()}',
+              style: TextStyle(
+                fontSize: 12,
+                color: colorScheme.onSurfaceVariant,
               ),
             ),
           ],

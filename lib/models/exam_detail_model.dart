@@ -1,19 +1,86 @@
+import 'dart:convert';
+
+/// Deeply clones a supported tableData structure (`Map` or `List`), or returns `null`.
+dynamic cloneTableData(dynamic raw) {
+  if (raw == null) return null;
+  dynamic value = raw;
+  if (value is String) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    try {
+      value = jsonDecode(trimmed);
+    } catch (_) {
+      return null;
+    }
+  }
+  if (value is Map || value is List) {
+    return jsonDecode(jsonEncode(value));
+  }
+  return null;
+}
+
 /// Model representing a single question with its options and correct answer.
 class QuestionModel {
   final String? id;
+  final String questionType;
   final String questionText;
+  final Map<String, dynamic>? questionData;
+  final String? passage;
+  final dynamic tableData;
   final Map<String, String> options;
+  final Map<String, String>? optionLabels;
+  final String? optionLabelStyle;
   final String correctOption;
   final String? imageUrl;
+  final String? imageCaption;
+  final Map<String, dynamic>? optionImages;
   final String? explanation;
+  final String? sourceQuestionId;
+  final int? questionNumber;
+  final String? subject;
+  final String? chapter;
+  final String? topic;
+  final bool isExtracted;
+  final bool? approved;
+  final bool? needsReview;
+  final List<String> reviewReasons;
+  final List<String> uncertainFields;
+  final double? extractionConfidence;
+  final String? extractionSessionId;
+  final String? extractedQuestionId;
+  final String? reviewedBy;
+  final DateTime? reviewedAt;
 
   const QuestionModel({
     this.id,
+    this.questionType = 'standard_mcq',
     required this.questionText,
+    this.questionData,
+    this.passage,
+    this.tableData,
     required this.options,
+    this.optionLabels,
+    this.optionLabelStyle,
     required this.correctOption,
     this.imageUrl,
+    this.imageCaption,
+    this.optionImages,
     this.explanation,
+    this.sourceQuestionId,
+    this.questionNumber,
+    this.subject,
+    this.chapter,
+    this.topic,
+    this.isExtracted = false,
+    this.approved,
+    this.needsReview,
+    this.reviewReasons = const [],
+    this.uncertainFields = const [],
+    this.extractionConfidence,
+    this.extractionSessionId,
+    this.extractedQuestionId,
+    this.reviewedBy,
+    this.reviewedAt,
   });
 
   /// Helper getters for standard A, B, C, D options
@@ -22,34 +89,162 @@ class QuestionModel {
   String get optionC => options['C'] ?? '';
   String get optionD => options['D'] ?? '';
 
+  /// Returns the original display label for a canonical option key ('A'-'D').
+  String displayLabelFor(String key) {
+    final label = optionLabels?[key];
+    if (label != null && label.trim().isNotEmpty) return label.trim();
+    return key;
+  }
+
   /// Factory constructor to parse a [QuestionModel] from JSON map.
   factory QuestionModel.fromJson(Map<String, dynamic> json) {
     Map<String, String> parsedOptions = {};
-    if (json['options'] is Map) {
-      final Map<dynamic, dynamic> rawOptions =
-          json['options'] as Map<dynamic, dynamic>;
-      parsedOptions = rawOptions.map(
+    final dynamic rawOpts = json['options'];
+    if (rawOpts is Map) {
+      parsedOptions = rawOpts.map(
         (key, value) => MapEntry(key.toString(), value?.toString() ?? ''),
       );
+    } else if (rawOpts is List) {
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+      for (var i = 0; i < rawOpts.length && i < letters.length; i++) {
+        final item = rawOpts[i];
+        final text = (item is Map && item.containsKey('text'))
+            ? (item['text']?.toString() ?? '')
+            : (item?.toString() ?? '');
+        parsedOptions[letters[i]] = text;
+      }
     }
 
+    String parsedCorrect = '';
+    final dynamic rawCorrect =
+        json['correctOption'] ?? json['correctAnswer'] ?? json['answer'];
+    if (rawCorrect != null) {
+      final upper = rawCorrect.toString().trim().toUpperCase();
+      if (upper == '1' || upper == 'OPTION 1' || upper == 'OPTION A') {
+        parsedCorrect = 'A';
+      } else if (upper == '2' || upper == 'OPTION 2' || upper == 'OPTION B') {
+        parsedCorrect = 'B';
+      } else if (upper == '3' || upper == 'OPTION 3' || upper == 'OPTION C') {
+        parsedCorrect = 'C';
+      } else if (upper == '4' || upper == 'OPTION 4' || upper == 'OPTION D') {
+        parsedCorrect = 'D';
+      } else if (upper == 'A' || upper == 'B' || upper == 'C' || upper == 'D') {
+        parsedCorrect = upper;
+      } else {
+        parsedCorrect = rawCorrect.toString().trim();
+      }
+    }
+
+    final List<String> reasons = [];
+    if (json['reviewReasons'] is List) {
+      for (final r in (json['reviewReasons'] as List)) {
+        final clean = r?.toString().trim() ?? '';
+        if (clean.isNotEmpty && !reasons.contains(clean)) reasons.add(clean);
+      }
+    }
+    final List<String> uncertain = [];
+    if (json['uncertainFields'] is List) {
+      for (final u in (json['uncertainFields'] as List)) {
+        final clean = u?.toString().trim() ?? '';
+        if (clean.isNotEmpty && !uncertain.contains(clean)) uncertain.add(clean);
+      }
+    }
+    final bool? parsedApproved = json['approved'] is bool
+        ? json['approved'] as bool
+        : null;
+    final bool? parsedNeedsReview = json['needsReview'] is bool
+        ? json['needsReview'] as bool
+        : null;
+    final double? parsedConfidence = json['extractionConfidence'] != null
+        ? double.tryParse(json['extractionConfidence'].toString())
+        : null;
+    final String? parsedSessionId = json['extractionSessionId']?.toString().trim();
+    final String? parsedExtractedId = json['extractedQuestionId']?.toString().trim();
+    final String? parsedReviewedBy = json['reviewedBy']?.toString().trim();
+    final DateTime? parsedReviewedAt = json['reviewedAt'] != null
+        ? DateTime.tryParse(json['reviewedAt'].toString())
+        : null;
+    final bool isExtracted = json['isExtracted'] == true ||
+        (parsedSessionId != null && parsedSessionId.isNotEmpty) ||
+        (parsedExtractedId != null && parsedExtractedId.isNotEmpty) ||
+        parsedApproved != null ||
+        parsedNeedsReview != null ||
+        reasons.isNotEmpty ||
+        uncertain.isNotEmpty ||
+        parsedConfidence != null ||
+        (parsedReviewedBy != null && parsedReviewedBy.isNotEmpty) ||
+        parsedReviewedAt != null;
+
     return QuestionModel(
-      id: json['_id'] as String? ?? json['id'] as String?,
-      questionText: json['questionText'] as String? ?? '',
+      id: (json['_id'] ?? json['id'])?.toString(),
+      questionType:
+          (json['questionType']?.toString().trim().isNotEmpty == true)
+          ? json['questionType'].toString().trim()
+          : 'standard_mcq',
+      questionText: (json['questionText'] ?? json['question'])?.toString() ?? '',
+      questionData: json['questionData'] is Map
+          ? Map<String, dynamic>.from(json['questionData'] as Map)
+          : null,
+      passage: json['passage']?.toString(),
+      tableData: cloneTableData(json['tableData']),
       options: parsedOptions,
-      correctOption: json['correctOption'] as String? ?? '',
+      correctOption: parsedCorrect,
       imageUrl:
           (json['imageUrl'] ??
                   json['image_url'] ??
+                  json['image'] ??
+                  json['questionImage'] ??
+                  json['imgUrl'] ??
                   json['imagePath'] ??
                   json['diagramUrl'])
               ?.toString(),
+      imageCaption: (json['imageCaption'] ??
+              (json['questionData'] is Map
+                  ? (json['questionData']['imageCaption'] ??
+                        json['questionData']['image_caption'])
+                  : null))
+          ?.toString(),
+      optionImages: json['optionImages'] is Map
+          ? Map<String, dynamic>.from(json['optionImages'] as Map)
+          : null,
       explanation:
           (json['explanation'] ??
                   json['rationale'] ??
                   json['description'] ??
                   json['solution'])
               ?.toString(),
+      sourceQuestionId: json['sourceQuestionId']?.toString(),
+      optionLabels: json['optionLabels'] is Map
+          ? (json['optionLabels'] as Map).map(
+              (k, v) => MapEntry(k.toString(), v?.toString() ?? k.toString()),
+            )
+          : null,
+      optionLabelStyle: json['optionLabelStyle']?.toString(),
+      questionNumber: json['questionNumber'] != null
+          ? int.tryParse(json['questionNumber'].toString())
+          : null,
+      subject: json['subject']?.toString(),
+      chapter: json['chapter']?.toString(),
+      topic: json['topic']?.toString(),
+      isExtracted: isExtracted,
+      approved: parsedApproved,
+      needsReview: parsedNeedsReview,
+      reviewReasons: reasons,
+      uncertainFields: uncertain,
+      extractionConfidence: parsedConfidence,
+      extractionSessionId:
+          parsedSessionId != null && parsedSessionId.isNotEmpty
+          ? parsedSessionId
+          : null,
+      extractedQuestionId:
+          parsedExtractedId != null && parsedExtractedId.isNotEmpty
+          ? parsedExtractedId
+          : null,
+      reviewedBy:
+          parsedReviewedBy != null && parsedReviewedBy.isNotEmpty
+          ? parsedReviewedBy
+          : null,
+      reviewedAt: parsedReviewedAt,
     );
   }
 
@@ -57,13 +252,45 @@ class QuestionModel {
   Map<String, dynamic> toJson() {
     return {
       if (id != null) '_id': id,
+      'questionType': questionType,
       'questionText': questionText,
+      if (questionData != null) 'questionData': questionData,
+      if (passage != null && passage!.trim().isNotEmpty) 'passage': passage,
+      if (tableData != null) 'tableData': cloneTableData(tableData),
       'options': options,
+      if (optionLabels != null && optionLabels!.isNotEmpty)
+        'optionLabels': optionLabels,
+      if (optionLabelStyle != null && optionLabelStyle!.trim().isNotEmpty)
+        'optionLabelStyle': optionLabelStyle!.trim(),
       'correctOption': correctOption,
       if (imageUrl != null && imageUrl!.trim().isNotEmpty)
         'imageUrl': imageUrl!.trim(),
+      if (imageCaption != null && imageCaption!.trim().isNotEmpty)
+        'imageCaption': imageCaption!.trim(),
+      if (optionImages != null) 'optionImages': optionImages,
       if (explanation != null && explanation!.trim().isNotEmpty)
         'explanation': explanation!.trim(),
+      if (sourceQuestionId != null && sourceQuestionId!.trim().isNotEmpty)
+        'sourceQuestionId': sourceQuestionId!.trim(),
+      if (questionNumber != null) 'questionNumber': questionNumber,
+      if (subject != null && subject!.trim().isNotEmpty)
+        'subject': subject!.trim(),
+      if (chapter != null && chapter!.trim().isNotEmpty)
+        'chapter': chapter!.trim(),
+      if (topic != null && topic!.trim().isNotEmpty) 'topic': topic!.trim(),
+      if (isExtracted) 'isExtracted': true,
+      if (approved != null) 'approved': approved,
+      if (needsReview != null) 'needsReview': needsReview,
+      if (reviewReasons.isNotEmpty) 'reviewReasons': reviewReasons,
+      if (uncertainFields.isNotEmpty) 'uncertainFields': uncertainFields,
+      if (extractionConfidence != null)
+        'extractionConfidence': extractionConfidence,
+      if (extractionSessionId != null)
+        'extractionSessionId': extractionSessionId,
+      if (extractedQuestionId != null)
+        'extractedQuestionId': extractedQuestionId,
+      if (reviewedBy != null) 'reviewedBy': reviewedBy,
+      if (reviewedAt != null) 'reviewedAt': reviewedAt!.toIso8601String(),
     };
   }
 }

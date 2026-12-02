@@ -1,11 +1,12 @@
-import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/screens/grandmocktest/provider/test_provider.dart';
+import 'package:homeopathy/admin/screens/grandmocktest/widgets/structured_mcq_widgets.dart';
 import 'package:homeopathy/models/course_model.dart';
-import 'package:homeopathy/services/cloudinary_upload_service.dart';
+import 'package:homeopathy/models/exam_detail_model.dart';
 import 'package:homeopathy/services/course_api_service.dart';
+import 'package:homeopathy/services/exam_api_service.dart';
 import 'package:provider/provider.dart';
 
 // Top-level theme color constants
@@ -41,35 +42,14 @@ class GrandMockPage extends StatefulWidget {
     double width = double.infinity,
     BoxFit fit = BoxFit.cover,
   }) {
-    if (bytes != null && bytes.isNotEmpty) {
-      return Image.memory(
-        bytes,
-        height: height,
-        width: width,
-        fit: fit,
-        errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-      );
-    }
-    if (url != null && url.trim().isNotEmpty) {
-      final trimmed = url.trim();
-      return Image.network(
-        trimmed,
-        height: height,
-        width: width,
-        fit: fit,
-        errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-      );
-    }
-    if (!kIsWeb && path != null && path.trim().isNotEmpty) {
-      return Image.file(
-        File(path),
-        height: height,
-        width: width,
-        fit: fit,
-        errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-      );
-    }
-    return const SizedBox.shrink();
+    return StructuredQuestionImage(
+      bytes: bytes,
+      url: url,
+      path: path,
+      height: height,
+      width: width,
+      fit: fit,
+    );
   }
 
   @override
@@ -86,20 +66,38 @@ class _GrandMockPageState extends State<GrandMockPage> {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: const [
-          'pdf',
-          'png',
-          'jpg',
-          'jpeg',
-          'webp',
-          'csv',
-          'xlsx',
-          'xls',
-        ],
+        allowedExtensions: ExamApiService.allowedExtractionExtensions,
         withData: true,
       );
       if (result == null || result.files.isEmpty || !mounted) return;
-      provider.setPdf(result.files.single);
+      final file = result.files.single;
+      final byteLength = file.bytes?.length ?? file.size;
+      if (byteLength > ExamApiService.maxExtractionUploadBytes) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Selected file exceeds the 15 MB upload limit.'),
+              backgroundColor: GrandMockPage.dangerRed,
+            ),
+          );
+        }
+        return;
+      }
+      final ext = ExamApiService.extractExtension(file);
+      if (!ExamApiService.allowedExtractionExtensions.contains(ext)) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Unsupported file format: .$ext. Allowed formats: PDF, DOCX, Images (PNG, JPG, WEBP), Spreadsheets (CSV, XLSX, XLS), Text (.txt).',
+              ),
+              backgroundColor: GrandMockPage.dangerRed,
+            ),
+          );
+        }
+        return;
+      }
+      provider.setPdf(file);
       await provider.extractQuestionsFromPdf();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -110,6 +108,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
             backgroundColor: GrandMockPage.successGreen,
           ),
         );
+        provider.setStep(0);
       }
     } catch (error) {
       if (context.mounted) {
@@ -184,8 +183,10 @@ class _GrandMockPageState extends State<GrandMockPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Radio buttons right above "Grand Mock Test Builder" header
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          Wrap(
+            spacing: 28,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _buildRadioOption(
                 label: 'Grand Mock Test',
@@ -195,7 +196,6 @@ class _GrandMockPageState extends State<GrandMockPage> {
                   if (val != null) provider.setTestType(val);
                 },
               ),
-              const SizedBox(width: 28),
               _buildRadioOption(
                 label: 'Course Test',
                 value: 'course_test',
@@ -354,9 +354,9 @@ class _GrandMockPageState extends State<GrandMockPage> {
                     padding: const EdgeInsets.only(right: 28),
                     child: InkWell(
                       onTap: () {
-                        // Allow tapping to previous completed steps or if questions exist
+                        // Allow navigating across steps whenever questions exist or moving back
                         if (index <= currentStep ||
-                            (index == 2 && provider.questions.isNotEmpty)) {
+                            provider.questions.isNotEmpty) {
                           provider.setStep(index);
                         }
                       },
@@ -524,7 +524,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      'Upload Question Paper (PDF, Image, Spreadsheet)',
+                      'Upload Question Paper (PDF, DOCX, Image, Spreadsheet, Text)',
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
@@ -533,7 +533,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Upload a PDF, Image (PNG, JPG, WEBP), or Spreadsheet (CSV, XLSX, XLS) to automatically extract MCQs.',
+                      'Upload a PDF, DOCX, Image (PNG, JPG, WEBP), Spreadsheet (CSV, XLSX, XLS), or Text (.txt) up to 15 MB to automatically extract MCQs.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Theme.of(
@@ -626,16 +626,8 @@ class _GrandMockPageState extends State<GrandMockPage> {
                               try {
                                 final result = await FilePicker.platform.pickFiles(
                                   type: FileType.custom,
-                                  allowedExtensions: const [
-                                    'pdf',
-                                    'png',
-                                    'jpg',
-                                    'jpeg',
-                                    'webp',
-                                    'csv',
-                                    'xlsx',
-                                    'xls',
-                                  ],
+                                  allowedExtensions:
+                                      ExamApiService.allowedExtractionExtensions,
                                   allowMultiple: false,
                                   withData:
                                       true, // Required for Web & in-memory bytes
@@ -647,14 +639,16 @@ class _GrandMockPageState extends State<GrandMockPage> {
 
                                 final file = result.files.single;
 
-                                // Validate file size (50 MB limit)
-                                const int maxSizeBytes = 50 * 1024 * 1024;
-                                if (file.size > maxSizeBytes) {
+                                // Validate file size (15 MB limit)
+                                final byteLength =
+                                    file.bytes?.length ?? file.size;
+                                if (byteLength >
+                                    ExamApiService.maxExtractionUploadBytes) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
                                         content: Text(
-                                          'Selected file exceeds the 50 MB limit.',
+                                          'Selected file exceeds the 15 MB upload limit.',
                                         ),
                                         backgroundColor: dangerRed,
                                       ),
@@ -664,31 +658,17 @@ class _GrandMockPageState extends State<GrandMockPage> {
                                 }
 
                                 // Validate filename extension
-                                const allowedExtensions = [
-                                  'pdf',
-                                  'png',
-                                  'jpg',
-                                  'jpeg',
-                                  'webp',
-                                  'csv',
-                                  'xlsx',
-                                  'xls',
-                                ];
-                                final ext =
-                                    file.extension?.toLowerCase() ??
-                                    (file.name.contains('.')
-                                        ? file.name
-                                              .split('.')
-                                              .last
-                                              .toLowerCase()
-                                        : '');
+                                final ext = ExamApiService.extractExtension(
+                                  file,
+                                );
 
-                                if (!allowedExtensions.contains(ext)) {
+                                if (!ExamApiService.allowedExtractionExtensions
+                                    .contains(ext)) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(
-                                          'Unsupported file format: .$ext. Allowed formats: PDF, Images (PNG, JPG, WEBP), Spreadsheets (CSV, XLSX, XLS).',
+                                          'Unsupported file format: .$ext. Allowed formats: PDF, DOCX, Images (PNG, JPG, WEBP), Spreadsheets (CSV, XLSX, XLS), Text (.txt).',
                                         ),
                                         backgroundColor: dangerRed,
                                       ),
@@ -1177,9 +1157,15 @@ class _GrandMockPageState extends State<GrandMockPage> {
                     );
                   }
 
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [backBtn, nextBtn],
+                  return SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [backBtn, nextBtn],
+                    ),
                   );
                 },
               ),
@@ -1313,6 +1299,10 @@ class _GrandMockPageState extends State<GrandMockPage> {
               ),
             ),
             const Divider(height: 1, color: borderColor),
+
+            if (provider.extractionSummary != null ||
+                provider.pendingReviewCount > 0)
+              _buildExtractionBanner(context, provider),
 
             // Questions List
             Expanded(
@@ -1452,6 +1442,62 @@ class _GrandMockPageState extends State<GrandMockPage> {
                               );
                               return;
                             }
+                            final blockingIssues = provider
+                                .getBlockingPublishIssues();
+                            if (blockingIssues.isNotEmpty) {
+                              await showDialog<void>(
+                                context: context,
+                                builder: (dialogCtx) => AlertDialog(
+                                  title: const Text(
+                                    'Review Required Before Publishing',
+                                  ),
+                                  content: SizedBox(
+                                    width: 520,
+                                    child: SingleChildScrollView(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '${blockingIssues.length} question(s) must be validated and explicitly approved before saving/publishing:',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 10),
+                                          for (final issue in blockingIssues)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 6,
+                                              ),
+                                              child: Text(
+                                                '• $issue',
+                                                style: const TextStyle(
+                                                  fontSize: 13.5,
+                                                  color: dangerRed,
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  actions: [
+                                    ElevatedButton(
+                                      onPressed: () =>
+                                          Navigator.of(dialogCtx).pop(),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: primaryBlue,
+                                        foregroundColor: Colors.white,
+                                      ),
+                                      child: const Text('Review Questions'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              return;
+                            }
 
                             try {
                               await provider.publishMockExam();
@@ -1497,15 +1543,112 @@ class _GrandMockPageState extends State<GrandMockPage> {
                     );
                   }
 
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [backBtn, publishBtn],
+                  return SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [backBtn, publishBtn],
+                    ),
                   );
                 },
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildExtractionBanner(
+    BuildContext context,
+    GrandMockProvider provider,
+  ) {
+    final summary = provider.extractionSummary;
+    final pendingCount = provider.pendingReviewCount;
+    final hasPending = pendingCount > 0;
+    final docType = summary?['documentType']?.toString() ?? 'paper';
+    final totalPages = summary?['totalPages'] ?? 1;
+    final ignoredNoise = summary?['ignoredNoiseBlocks'] ?? 0;
+    final rawBreakdown = summary?['questionTypesBreakdown'];
+    final String detectedFormatsText = rawBreakdown is Map && rawBreakdown.isNotEmpty
+        ? rawBreakdown.entries
+              .map(
+                (e) =>
+                    '${questionTypeDisplayLabel(e.key.toString())} (${e.value})',
+              )
+              .join(', ')
+        : '';
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: hasPending
+            ? const Color(0xFFFFFBEB)
+            : const Color(0xFFECFDF5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: hasPending
+              ? const Color(0xFFF59E0B)
+              : const Color(0xFF10B981),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                hasPending
+                    ? Icons.warning_amber_rounded
+                    : Icons.check_circle_outline_rounded,
+                size: 18,
+                color: hasPending
+                    ? const Color(0xFFB45309)
+                    : const Color(0xFF047857),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  summary != null
+                      ? 'Extracted ${provider.questions.length} question(s) from $docType ($totalPages page(s), $ignoredNoise noise section(s) ignored)${hasPending ? ' • $pendingCount flagged for review' : ''}'
+                      : '$pendingCount question(s) need review before publishing',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: hasPending
+                        ? const Color(0xFF92400E)
+                        : const Color(0xFF065F46),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (detectedFormatsText.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Auto-detected formats: $detectedFormatsText',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: hasPending
+                    ? const Color(0xFF92400E)
+                    : const Color(0xFF065F46),
+              ),
+            ),
+          ],
+          if (provider.extractionWarnings.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              provider.extractionWarnings.join(' '),
+              style: const TextStyle(fontSize: 12, color: Color(0xFF92400E)),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -1521,6 +1664,9 @@ class _GrandMockPageState extends State<GrandMockPage> {
   ) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final errors = question.validationErrors;
+    final bool needsAttention =
+        question.needsReview || !question.approved || errors.isNotEmpty;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -1528,7 +1674,12 @@ class _GrandMockPageState extends State<GrandMockPage> {
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.dividerColor),
+        border: Border.all(
+          color: needsAttention
+              ? const Color(0xFFF59E0B)
+              : theme.dividerColor,
+          width: needsAttention ? 1.5 : 1.0,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.02),
@@ -1540,42 +1691,228 @@ class _GrandMockPageState extends State<GrandMockPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header: Question Number, Marks, Edit & Delete actions
+          // Header: Question Number, Type, Review & Metadata Badges, Edit & Delete actions
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? primaryBlue.withValues(alpha: 0.2)
-                      : lightBlue,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  'Q${index + 1}',
-                  style: const TextStyle(
-                    color: primaryBlue,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                  ),
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? primaryBlue.withValues(alpha: 0.2)
+                            : lightBlue,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        'Q${index + 1}',
+                        style: const TextStyle(
+                          color: primaryBlue,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.scaffoldBackgroundColor,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: theme.dividerColor),
+                      ),
+                      child: Text(
+                        questionTypeDisplayLabel(question.questionType),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${question.marks} ${question.marks == 1.0 ? 'Mark' : 'Marks'}',
+                      style: TextStyle(
+                        color:
+                            theme.textTheme.bodyMedium?.color?.withValues(
+                              alpha: 0.7,
+                            ) ??
+                            secondaryText,
+                        fontSize: 14,
+                      ),
+                    ),
+                    if (question.questionNumber != null)
+                      _metaBadge('Paper Q#${question.questionNumber}'),
+                    if (question.sourceQuestionId != null &&
+                        question.sourceQuestionId!.trim().isNotEmpty)
+                      _metaBadge('ID: ${question.sourceQuestionId}'),
+                    if (question.topic != null &&
+                        question.topic!.trim().isNotEmpty)
+                      _metaBadge('Topic: ${question.topic}'),
+                    if (question.subject != null &&
+                        question.subject!.trim().isNotEmpty)
+                      _metaBadge(question.subject!),
+                    if (question.chapter != null &&
+                        question.chapter!.trim().isNotEmpty)
+                      _metaBadge('Ch: ${question.chapter}'),
+                    if (question.extractionConfidence != null)
+                      _metaBadge(
+                        'Confidence: ${(question.extractionConfidence! * 100).clamp(0, 100).round()}%',
+                      ),
+                    if (question.approvalInvalidated)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEE2E2),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'Re-Review Required (Edited)',
+                          style: TextStyle(
+                            color: dangerRed,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                        ),
+                      )
+                    else if (question.needsReview || errors.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          question.reviewReasons.isNotEmpty
+                              ? 'Needs Review: ${question.reviewReasons.join(', ')}'
+                              : 'Needs Review: ${errors.join(', ')}',
+                          style: const TextStyle(
+                            color: Color(0xFFB45309),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                        ),
+                      )
+                    else if (!question.approved)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFEDD5),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'Pending Approval',
+                          style: TextStyle(
+                            color: Color(0xFF9A3412),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                        ),
+                      )
+                    else ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD1FAE5),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'Approved',
+                          style: TextStyle(
+                            color: Color(0xFF065F46),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      if (question.hasServerRecordedApproval)
+                        _metaBadge(
+                          'Verified by ${question.reviewedBy}',
+                        )
+                      else if (question.isTrackedExtracted)
+                        _metaBadge('Pending Server Review'),
+                    ],
+                  ],
                 ),
               ),
-              const SizedBox(width: 10),
-              Text(
-                '${question.marks} ${question.marks == 1.0 ? 'Mark' : 'Marks'}',
-                style: TextStyle(
-                  color:
-                      theme.textTheme.bodyMedium?.color?.withValues(
-                        alpha: 0.7,
-                      ) ??
-                      secondaryText,
-                  fontSize: 15,
+              IconButton(
+                icon: Icon(
+                  question.approved
+                      ? Icons.verified_rounded
+                      : Icons.verified_outlined,
+                  size: 18,
+                  color: question.approved
+                      ? const Color(0xFF059669)
+                      : secondaryText,
                 ),
+                onPressed: () async {
+                  if (!question.approved && !question.isReadyToApprove) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Fix before approving Q${index + 1}: ${errors.join(', ')}',
+                        ),
+                        backgroundColor: dangerRed,
+                      ),
+                    );
+                    _showEditQuestionDialog(
+                      context,
+                      index,
+                      question,
+                      provider,
+                    );
+                    return;
+                  }
+                  try {
+                    await provider.submitQuestionReview(index);
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            e.toString().replaceFirst('Exception: ', ''),
+                          ),
+                          backgroundColor: dangerRed,
+                        ),
+                      );
+                    }
+                  }
+                },
+                tooltip: question.approved
+                    ? 'Approved (click to unapprove)'
+                    : 'Approve Question',
               ),
-              const Spacer(),
+              IconButton(
+                icon: const Icon(
+                  Icons.edit_outlined,
+                  size: 18,
+                  color: primaryBlue,
+                ),
+                onPressed: () =>
+                    _showEditQuestionDialog(context, index, question, provider),
+                tooltip: 'Edit Question',
+              ),
               IconButton(
                 icon: const Icon(
                   Icons.delete_outline_rounded,
@@ -1587,126 +1924,253 @@ class _GrandMockPageState extends State<GrandMockPage> {
               ),
             ],
           ),
+
+          if (question.approvalInvalidated ||
+              question.reviewReasons.isNotEmpty ||
+              question.uncertainFields.isNotEmpty ||
+              errors.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFCD34D)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (question.approvalInvalidated)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 2),
+                      child: Text(
+                        'Re-review required: substantive question content was modified after previous approval.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: dangerRed,
+                        ),
+                      ),
+                    ),
+                  if (question.reviewReasons.isNotEmpty)
+                    Text(
+                      'Review Reasons: ${question.reviewReasons.join(', ')}',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF92400E),
+                      ),
+                    ),
+                  if (question.uncertainFields.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        'Uncertain Fields: ${question.uncertainFields.join(', ')}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFFB45309),
+                        ),
+                      ),
+                    ),
+                  if (errors.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        'Required Fixes: ${errors.join(', ')}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: dangerRed,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
 
           if (question.imageBytes != null ||
               (question.imageUrl != null &&
-                  question.imageUrl!.trim().isNotEmpty)) ...[
+                  question.imageUrl!.trim().isNotEmpty) ||
+              (!kIsWeb &&
+                  question.imagePath != null &&
+                  question.imagePath!.trim().isNotEmpty)) ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: GrandMockPage.buildQuestionImageWidget(
                 bytes: question.imageBytes,
                 url: question.imageUrl,
+                path: question.imagePath,
                 height: 220,
                 width: double.infinity,
-                fit: BoxFit.cover,
+                fit: BoxFit.contain,
               ),
             ),
+            if (question.imageCaption != null &&
+                question.imageCaption!.trim().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                question.imageCaption!,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontStyle: FontStyle.italic,
+                  color: secondaryText,
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
+          ] else if (question.imageCaption != null &&
+              question.imageCaption!.trim().isNotEmpty) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1F242D) : const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: borderColor),
+              ),
+              child: Text(
+                'Image Caption: ${question.imageCaption!.trim()}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontStyle: FontStyle.italic,
+                  color: secondaryText,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
           ],
 
           // Question Text
           Text(
-            question.question,
+            question.question.trim().isNotEmpty
+                ? question.question
+                : '(Missing question text — click Edit Question)',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w600,
-              color: theme.colorScheme.onSurface,
+              color: question.question.trim().isNotEmpty
+                  ? theme.colorScheme.onSurface
+                  : dangerRed,
               height: 1.4,
             ),
           ),
+          StructuredQuestionContent(
+            questionType: question.questionType,
+            questionData: question.questionData,
+            passage: question.passage,
+            tableData: question.tableData,
+            optionImages: question.optionImages,
+            accentColor: primaryBlue,
+            borderColor: borderColor,
+          ),
           const SizedBox(height: 16),
 
-          // Options A, B, C, D
+          // Options A, B, C, D (tappable to set correct answer without auto-approving)
           ...question.options.asMap().entries.map((entry) {
             final int optIdx = entry.key;
             final String optText = entry.value;
-            final bool isCorrect = optIdx == question.correctAnswer;
+            final bool isCorrect =
+                question.correctAnswer != null &&
+                optIdx == question.correctAnswer;
 
-            return Container(
-              width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: isCorrect
-                    ? (isDark ? primaryBlue.withValues(alpha: 0.2) : lightBlue)
-                    : theme.cardColor,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: isCorrect ? primaryBlue : theme.dividerColor,
-                  width: isCorrect ? 1.5 : 1.0,
+            return InkWell(
+              onTap: () => provider.selectQuestionAnswer(index, optIdx),
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
                 ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isCorrect
-                          ? primaryBlue
-                          : (isDark
-                                ? theme.scaffoldBackgroundColor
-                                : const Color(0xFFF1F5F9)),
-                    ),
-                    child: Text(
-                      String.fromCharCode(65 + optIdx),
-                      style: TextStyle(
-                        color: isCorrect
-                            ? Colors.white
-                            : (theme.textTheme.bodyMedium?.color?.withValues(
-                                    alpha: 0.8,
-                                  ) ??
-                                  secondaryText),
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                      ),
-                    ),
+                decoration: BoxDecoration(
+                  color: isCorrect
+                      ? (isDark ? primaryBlue.withValues(alpha: 0.2) : lightBlue)
+                      : theme.cardColor,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isCorrect ? primaryBlue : theme.dividerColor,
+                    width: isCorrect ? 1.5 : 1.0,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      optText.isNotEmpty ? optText : '—',
-                      style: TextStyle(
-                        color: isCorrect
-                            ? (isDark ? const Color(0xFF90CAF9) : primaryBlue)
-                            : theme.colorScheme.onSurface,
-                        fontWeight: isCorrect
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
-                  if (isCorrect)
+                ),
+                child: Row(
+                  children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: primaryBlue.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(6),
+                        shape: BoxShape.circle,
+                        color: isCorrect
+                            ? primaryBlue
+                            : (isDark
+                                  ? theme.scaffoldBackgroundColor
+                                  : const Color(0xFFF1F5F9)),
                       ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.check, color: primaryBlue, size: 14),
-                          SizedBox(width: 4),
-                          Text(
-                            'Correct Answer',
-                            style: TextStyle(
-                              color: primaryBlue,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        question.displayLabelAt(optIdx),
+                        style: TextStyle(
+                          color: isCorrect
+                              ? Colors.white
+                              : (theme.textTheme.bodyMedium?.color?.withValues(
+                                      alpha: 0.8,
+                                    ) ??
+                                    secondaryText),
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
-                ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        optText.isNotEmpty ? optText : '— (Missing option)',
+                        style: TextStyle(
+                          color: optText.isEmpty
+                              ? dangerRed
+                              : isCorrect
+                              ? (isDark
+                                    ? const Color(0xFF90CAF9)
+                                    : primaryBlue)
+                              : theme.colorScheme.onSurface,
+                          fontWeight: isCorrect
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                    if (isCorrect)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: primaryBlue.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.check, color: primaryBlue, size: 14),
+                            SizedBox(width: 4),
+                            Text(
+                              'Correct Answer',
+                              style: TextStyle(
+                                color: primaryBlue,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
             );
           }),
@@ -1765,6 +2229,41 @@ class _GrandMockPageState extends State<GrandMockPage> {
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _metaBadge(String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: Color(0xFF475569),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showEditQuestionDialog(
+    BuildContext context,
+    int index,
+    AdminMCQQuestion question,
+    GrandMockProvider provider,
+  ) async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => _EditQuestionDialog(
+        index: index,
+        question: question,
+        onSave: (updated) => provider.updateQuestion(index, updated),
       ),
     );
   }
@@ -1898,12 +2397,15 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
   final List<_ManualQuestionDraft> _drafts = [];
   final ScrollController _editorScrollController = ScrollController();
   bool _isImporting = false;
+  late int _syncedQuestionsRevision;
 
   GrandMockProvider get provider => widget.provider;
 
   @override
   void initState() {
     super.initState();
+    _syncedQuestionsRevision = provider.questionsRevision;
+    provider.addListener(_handleProviderChanged);
     if (provider.questions.isNotEmpty) {
       _drafts.addAll(provider.questions.map(_ManualQuestionDraft.fromQuestion));
     } else {
@@ -1911,8 +2413,26 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
     }
   }
 
+  void _handleProviderChanged() {
+    if (!mounted) return;
+    if (provider.questionsRevision == _syncedQuestionsRevision) return;
+    _syncedQuestionsRevision = provider.questionsRevision;
+    for (final draft in _drafts) {
+      draft.dispose();
+    }
+    setState(() {
+      _drafts.clear();
+      if (provider.questions.isNotEmpty) {
+        _drafts.addAll(provider.questions.map(_ManualQuestionDraft.fromQuestion));
+      } else {
+        _drafts.add(_ManualQuestionDraft());
+      }
+    });
+  }
+
   @override
   void dispose() {
+    provider.removeListener(_handleProviderChanged);
     _editorScrollController.dispose();
     for (final draft in _drafts) {
       draft.dispose();
@@ -1948,20 +2468,39 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: const [
-          'pdf',
-          'png',
-          'jpg',
-          'jpeg',
-          'webp',
-          'csv',
-          'xlsx',
-          'xls',
-        ],
+        allowedExtensions: ExamApiService.allowedExtractionExtensions,
         withData: true,
       );
       if (result == null || result.files.isEmpty || !mounted) return;
-      provider.setPdf(result.files.single);
+      final file = result.files.single;
+      final byteLength = file.bytes?.length ?? file.size;
+      if (byteLength > ExamApiService.maxExtractionUploadBytes) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Selected file exceeds the 15 MB upload limit.'),
+              backgroundColor: GrandMockPage.dangerRed,
+            ),
+          );
+        }
+        return;
+      }
+      final ext = ExamApiService.extractExtension(file);
+      if (!ExamApiService.allowedExtractionExtensions.contains(ext)) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Unsupported file format: .$ext. Allowed formats: PDF, DOCX, Images (PNG, JPG, WEBP), Spreadsheets (CSV, XLSX, XLS), Text (.txt).',
+              ),
+              backgroundColor: GrandMockPage.dangerRed,
+            ),
+          );
+        }
+        return;
+      }
+
+      provider.setPdf(file);
       setState(() => _isImporting = true);
       await provider.extractQuestionsFromPdf();
       if (!mounted) return;
@@ -1969,6 +2508,7 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
         draft.dispose();
       }
       setState(() {
+        _syncedQuestionsRevision = provider.questionsRevision;
         _drafts
           ..clear()
           ..addAll(provider.questions.map(_ManualQuestionDraft.fromQuestion));
@@ -1982,6 +2522,7 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
             backgroundColor: GrandMockPage.successGreen,
           ),
         );
+        provider.setStep(0);
       }
     } catch (error) {
       if (mounted) {
@@ -2008,66 +2549,39 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
       final options = draft.optionControllers
           .map((controller) => controller.text.trim())
           .toList();
-      if (questionText.isEmpty || options.any((option) => option.isEmpty)) {
+      final isCompletelyBlank =
+          questionText.isEmpty &&
+          options.every((option) => option.isEmpty) &&
+          draft.correctAnswer == null &&
+          draft.image == null &&
+          draft.imageBytes == null &&
+          (draft.imageUrl == null || draft.imageUrl!.trim().isEmpty) &&
+          draft.attachments.isEmpty &&
+          draft.optionImages.isEmpty &&
+          !draft.hasTable;
+      if (_drafts.length == 1 && isCompletelyBlank) {
+        if (provider.questions.isNotEmpty) {
+          widget.onContinue();
+          return;
+        }
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+          const SnackBar(
             content: Text(
-              'Complete Question ${index + 1} and all of its options.',
+              'Please add or import at least one question before continuing.',
             ),
+            backgroundColor: GrandMockPage.dangerRed,
           ),
         );
         return;
       }
-      String? imageUrl = draft.imageUrl;
-      if (draft.image != null &&
-          (imageUrl == null ||
-              imageUrl.isEmpty ||
-              !imageUrl.startsWith('http'))) {
-        setState(() => _isImporting = true);
-        try {
-          final bytes = draft.image?.bytes ?? draft.imageBytes;
-          if (bytes != null && bytes.isNotEmpty) {
-            final uploadedUrl =
-                await CloudinaryUploadService.uploadQuestionImage(
-                  bytes: bytes,
-                  fileName:
-                      draft.image?.name ?? 'manual_question_${index + 1}.png',
-                  folder: 'grand_mock_questions',
-                );
-            imageUrl = uploadedUrl;
-            draft.imageUrl = uploadedUrl;
-          } else {
-            final asset = await CloudinaryUploadService.uploadFile(
-              file: draft.image!,
-              folder: 'grand_mock_questions',
-              resourceTypeOverride: 'image',
-            );
-            final uploadedUrl =
-                CloudinaryUploadService.extractCloudinaryUrl(asset.toMap()) ??
-                (asset.secureUrl.isNotEmpty ? asset.secureUrl : asset.url);
-            if (uploadedUrl.isNotEmpty &&
-                (uploadedUrl.startsWith('http://') ||
-                    uploadedUrl.startsWith('https://'))) {
-              imageUrl = uploadedUrl;
-              draft.imageUrl = uploadedUrl;
-            }
-          }
-        } catch (e) {
-          debugPrint('[ManualQuestionBuilder] Cloudinary upload error: $e');
-        } finally {
-          if (mounted) setState(() => _isImporting = false);
-        }
-      }
+
       questions.add(
-        AdminMCQQuestion(
-          question: questionText,
-          options: options,
-          correctAnswer: draft.correctAnswer,
+        draft.toAdminMcq(
           marks: provider.marksPerQuestion,
-          imageUrl: imageUrl,
+          imageUrl: draft.imageUrl,
           imageBytes: draft.image?.bytes ?? draft.imageBytes,
-          imagePath: kIsWeb ? null : draft.image?.path,
+          imagePath: kIsWeb ? null : (draft.image?.path ?? draft.imagePath),
         ),
       );
     }
@@ -2134,9 +2648,15 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
                   children: [continueButton, const SizedBox(height: 10), clear],
                 );
               }
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [clear, continueButton],
+              return SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [clear, continueButton],
+                ),
               );
             },
           ),
@@ -2174,27 +2694,82 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
   Widget _buildQuestionCard(BuildContext context, int index) {
     final draft = _drafts[index];
     final theme = Theme.of(context);
+    final bool needsAttention = draft.needsReview || draft.correctAnswer == null;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.scaffoldBackgroundColor,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: theme.dividerColor),
+        border: Border.all(
+          color: needsAttention
+              ? const Color(0xFFF59E0B)
+              : theme.dividerColor,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Q${index + 1}',
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: GrandMockPage.primaryBlue,
+              Expanded(
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    Text(
+                      'Q${index + 1}',
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: GrandMockPage.primaryBlue,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: GrandMockPage.primaryBlue.withValues(
+                          alpha: 0.08,
+                        ),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        questionTypeDisplayLabel(draft.questionType),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: GrandMockPage.primaryBlue,
+                        ),
+                      ),
+                    ),
+                    if (needsAttention)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          draft.correctAnswer == null
+                              ? 'Select Answer'
+                              : 'Needs Review',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFB45309),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              const Spacer(),
               IconButton(
                 onPressed: () => _removeQuestion(index),
                 icon: const Icon(
@@ -2205,100 +2780,1327 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
               ),
             ],
           ),
-          if (draft.image != null ||
-              draft.imageBytes != null ||
-              (draft.imageUrl != null && draft.imageUrl!.isNotEmpty)) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: GrandMockPage.buildQuestionImageWidget(
-                bytes: draft.image?.bytes ?? draft.imageBytes,
-                url: draft.imageUrl,
-                path: !kIsWeb ? draft.image?.path : null,
-                height: 120,
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => _pickImage(draft),
-              icon: const Icon(Icons.image_outlined, size: 17),
-              label: Text(
-                draft.image == null ? 'Add Question Image' : 'Change Image',
-              ),
-            ),
-          ),
-          TextField(
-            controller: draft.questionController,
-            maxLines: 3,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              labelText: 'Question',
-              hintText: 'Enter the question title or body',
-            ),
-          ),
+          const SizedBox(height: 8),
+          draft.buildStructuredFormBody(context, () => setState(() {})),
           const SizedBox(height: 12),
-          RadioGroup<int>(
-            groupValue: draft.correctAnswer,
-            onChanged: (value) =>
-                setState(() => draft.correctAnswer = value ?? 0),
-            child: Column(
-              children: draft.optionControllers.asMap().entries.map((entry) {
-                final optionIndex = entry.key;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: [
-                      Radio<int>(
-                        value: optionIndex,
-                        activeColor: GrandMockPage.primaryBlue,
+          draft.buildOptionsEditor(context, () => setState(() {})),
+          const SizedBox(height: 8),
+          draft.buildExplanationField(context, () => setState(() {})),
+          const SizedBox(height: 4),
+          draft.buildAdditionalDetailsSection(context, () => setState(() {})),
+        ],
+      ),
+    );
+  }
+}
+
+class _SubStatementDraftRow {
+  String label;
+  final TextEditingController controller;
+
+  _SubStatementDraftRow({
+    required this.label,
+    required String text,
+  }) : controller = TextEditingController(text: text);
+
+  void dispose() => controller.dispose();
+}
+
+class _ManualQuestionDraft {
+  String questionType;
+  final String originalQuestionType;
+  final TextEditingController questionController;
+  final List<TextEditingController> optionControllers;
+  final List<bool> activeOptions;
+  Map<String, String>? optionLabels;
+  String? optionLabelStyle;
+  final TextEditingController statement1Controller;
+  final TextEditingController statement2Controller;
+  final TextEditingController assertionController;
+  final TextEditingController reasonController;
+  final TextEditingController mainStatementController;
+  final TextEditingController statementsListController;
+  final List<_SubStatementDraftRow> subStatementRows;
+  final TextEditingController passageController;
+  final TextEditingController patientMetaController;
+  final String _initialPatientMetaText;
+  final TextEditingController imageCaptionController;
+  final TextEditingController explanationController;
+  final TextEditingController sourceQuestionIdController;
+  final TextEditingController subjectController;
+  final TextEditingController chapterController;
+  final TextEditingController topicController;
+  int? correctAnswer;
+  PlatformFile? image;
+  String? imageUrl;
+  Uint8List? imageBytes;
+  String? imagePath;
+  bool imageRemoved;
+  Map<String, dynamic>? originalQuestionData;
+  dynamic originalTableData;
+  bool _tableDirty;
+  bool _tableWasListShape;
+  bool _tableIsMatchListShape;
+  List<String> _tableHeaders;
+  List<Map<String, String>> _tableMatchRowMeta;
+  List<List<TextEditingController>> _tableRowControllers;
+  Map<String, Map<String, dynamic>> optionImages;
+  final List<TextEditingController> optionImageCaptionControllers;
+  List<Map<String, dynamic>> attachments;
+  final List<TextEditingController> attachmentCaptionControllers;
+  final AdminMCQQuestion? sourceQuestion;
+  int? questionNumber;
+  bool isFromReviewOrEdit;
+  bool wasApproved;
+  bool needsReview;
+  List<String> reviewReasons;
+  List<String> uncertainFields;
+  double? extractionConfidence;
+  List<int> pageNumbers;
+
+  _ManualQuestionDraft({
+    this.questionType = 'standard_mcq',
+    String? originalQuestionType,
+    String question = '',
+    List<String>? options,
+    this.optionLabels,
+    this.optionLabelStyle,
+    this.correctAnswer,
+    this.imageUrl,
+    this.imageBytes,
+    this.imagePath,
+    String statement1 = '',
+    String statement2 = '',
+    String assertion = '',
+    String reason = '',
+    String mainStatement = '',
+    String statementsListText = '',
+    List<Map<String, String>>? initialSubStatements,
+    String passage = '',
+    String patientMeta = '',
+    String imageCaption = '',
+    String explanation = '',
+    String sourceQuestionId = '',
+    String subject = '',
+    String chapter = '',
+    String topic = '',
+    this.originalQuestionData,
+    dynamic tableData,
+    Map<String, dynamic>? optionImages,
+    List<dynamic>? initialAttachments,
+    this.sourceQuestion,
+    this.questionNumber,
+    this.isFromReviewOrEdit = false,
+    this.wasApproved = true,
+    this.needsReview = false,
+    this.reviewReasons = const [],
+    this.uncertainFields = const [],
+    this.extractionConfidence,
+    this.pageNumbers = const [1],
+  }) : imageRemoved = false,
+       originalQuestionType = originalQuestionType ?? questionType,
+       originalTableData = cloneTableData(tableData),
+       _tableDirty = false,
+       _tableWasListShape = false,
+       _tableIsMatchListShape = false,
+       _tableHeaders = [],
+       _tableMatchRowMeta = [],
+       _tableRowControllers = [],
+       optionImages = _copyNormalizedOptionImages(optionImages),
+       optionImageCaptionControllers = List.generate(4, (i) {
+         final key = String.fromCharCode(65 + i);
+         final normalized = _copyNormalizedOptionImages(optionImages);
+         return TextEditingController(
+           text: normalized[key]?['caption']?.toString() ?? '',
+         );
+       }),
+       attachments = normalizeAttachmentsList(
+         initialAttachments ?? originalQuestionData?['attachments'],
+       ).map((e) => Map<String, dynamic>.from(e)).toList(),
+       attachmentCaptionControllers = normalizeAttachmentsList(
+         initialAttachments ?? originalQuestionData?['attachments'],
+       )
+           .map(
+             (e) => TextEditingController(
+               text: e['caption']?.toString() ?? '',
+             ),
+           )
+           .toList(),
+       questionController = TextEditingController(text: question),
+       optionControllers = List.generate(
+         4,
+         (i) => TextEditingController(
+           text: (options != null && i < options.length) ? options[i] : '',
+         ),
+       ),
+       activeOptions = _initActiveOptions(options),
+       statement1Controller = TextEditingController(text: statement1),
+       statement2Controller = TextEditingController(text: statement2),
+       assertionController = TextEditingController(text: assertion),
+       reasonController = TextEditingController(text: reason),
+       mainStatementController = TextEditingController(text: mainStatement),
+       statementsListController = TextEditingController(
+         text: statementsListText,
+       ),
+       subStatementRows = _initSubStatementRows(
+         initialSubStatements,
+         statementsListText,
+       ),
+       passageController = TextEditingController(text: passage),
+       patientMetaController = TextEditingController(text: patientMeta),
+       _initialPatientMetaText = patientMeta.trim(),
+       imageCaptionController = TextEditingController(text: imageCaption),
+       explanationController = TextEditingController(text: explanation),
+       sourceQuestionIdController = TextEditingController(
+         text: sourceQuestionId,
+       ),
+       subjectController = TextEditingController(text: subject),
+       chapterController = TextEditingController(text: chapter),
+       topicController = TextEditingController(text: topic) {
+    _initTableFromRaw(originalTableData);
+  }
+
+  static List<bool> _initActiveOptions(List<String>? options) {
+    if (options == null || options.every((o) => o.trim().isEmpty)) {
+      return List<bool>.filled(4, true);
+    }
+    return List<bool>.generate(
+      4,
+      (i) => i < options.length && options[i].trim().isNotEmpty,
+    );
+  }
+
+  static String _romanNumeralFor(int index) {
+    const romans = [
+      'I',
+      'II',
+      'III',
+      'IV',
+      'V',
+      'VI',
+      'VII',
+      'VIII',
+      'IX',
+      'X',
+    ];
+    if (index >= 0 && index < romans.length) return romans[index];
+    return '${index + 1}';
+  }
+
+  static List<_SubStatementDraftRow> _initSubStatementRows(
+    List<Map<String, String>>? initialSubStatements,
+    String statementsListText,
+  ) {
+    if (initialSubStatements != null && initialSubStatements.isNotEmpty) {
+      return initialSubStatements
+          .asMap()
+          .entries
+          .map(
+            (e) => _SubStatementDraftRow(
+              label: (e.value['label'] ?? '').trim().isNotEmpty
+                  ? e.value['label']!.trim()
+                  : _romanNumeralFor(e.key),
+              text: e.value['text'] ?? '',
+            ),
+          )
+          .toList();
+    }
+    final parsed = _parseSubStatementLines(statementsListText);
+    if (parsed.isNotEmpty) {
+      return parsed
+          .asMap()
+          .entries
+          .map(
+            (e) => _SubStatementDraftRow(
+              label: (e.value['label'] ?? '').trim().isNotEmpty
+                  ? e.value['label']!.trim()
+                  : _romanNumeralFor(e.key),
+              text: e.value['text'] ?? '',
+            ),
+          )
+          .toList();
+    }
+    return [
+      _SubStatementDraftRow(label: 'I', text: ''),
+      _SubStatementDraftRow(label: 'II', text: ''),
+    ];
+  }
+
+  String optionDisplayLabel(int optionIndex) {
+    if (optionIndex < 0 || optionIndex >= 4) return '${optionIndex + 1}';
+    final key = String.fromCharCode(65 + optionIndex);
+    final label = optionLabels?[key];
+    if (label != null && label.trim().isNotEmpty) return label.trim();
+    return key;
+  }
+
+  void addSubStatementRow(VoidCallback refresh) {
+    subStatementRows.add(
+      _SubStatementDraftRow(
+        label: _romanNumeralFor(subStatementRows.length),
+        text: '',
+      ),
+    );
+    refresh();
+  }
+
+  void removeSubStatementRow(int index, VoidCallback refresh) {
+    if (index < 0 || index >= subStatementRows.length) return;
+    if (subStatementRows.length <= 1) {
+      subStatementRows[0].controller.clear();
+    } else {
+      subStatementRows[index].dispose();
+      subStatementRows.removeAt(index);
+    }
+    refresh();
+  }
+
+  void removeOptionSlot(int optionIndex, VoidCallback refresh) {
+    if (optionIndex < 0 || optionIndex >= 4) return;
+    if (activeOptions.where((a) => a).length <= 1) return;
+    final letter = String.fromCharCode(65 + optionIndex);
+    activeOptions[optionIndex] = false;
+    optionControllers[optionIndex].clear();
+    optionImages.remove(letter);
+    if (optionIndex < optionImageCaptionControllers.length) {
+      optionImageCaptionControllers[optionIndex].clear();
+    }
+    if (correctAnswer == optionIndex) {
+      correctAnswer = null;
+    }
+    refresh();
+  }
+
+  void addOptionSlot(VoidCallback refresh) {
+    final firstInactive = activeOptions.indexWhere((a) => !a);
+    if (firstInactive == -1) return;
+    activeOptions[firstInactive] = true;
+    refresh();
+  }
+
+  bool get hasTable => _tableRowControllers.isNotEmpty;
+
+  void _disposeTableControllers() {
+    for (final row in _tableRowControllers) {
+      for (final ctrl in row) {
+        ctrl.dispose();
+      }
+    }
+    _tableRowControllers = [];
+    _tableHeaders = [];
+    _tableMatchRowMeta = [];
+  }
+
+  void _initTableFromRaw(dynamic raw) {
+    _disposeTableControllers();
+    if (raw == null) return;
+
+    if (raw is List) {
+      _tableWasListShape = true;
+      _tableIsMatchListShape = false;
+      final normalized = NormalizedTableView.fromRaw(raw);
+      if (normalized != null) {
+        _tableHeaders = List<String>.from(normalized.headers);
+        _tableRowControllers = normalized.rows
+            .map(
+              (r) => r.map((cell) => TextEditingController(text: cell)).toList(),
+            )
+            .toList();
+      }
+      return;
+    }
+
+    if (raw is Map) {
+      _tableWasListShape = false;
+      final rawRows = raw['rows'] ?? raw['data'];
+      if (rawRows is List &&
+          rawRows.isNotEmpty &&
+          rawRows.every(
+            (r) => r is Map && (r.containsKey('left') || r.containsKey('right')),
+          )) {
+        _tableIsMatchListShape = true;
+        final rawHeaders = raw['headers'] ?? raw['columns'];
+        _tableHeaders = rawHeaders is List && rawHeaders.length >= 2
+            ? [
+                rawHeaders[0]?.toString().trim().isNotEmpty == true
+                    ? rawHeaders[0].toString().trim()
+                    : 'List I',
+                rawHeaders[1]?.toString().trim().isNotEmpty == true
+                    ? rawHeaders[1].toString().trim()
+                    : 'List II',
+              ]
+            : ['List I', 'List II'];
+        for (final r in rawRows) {
+          final m = r as Map;
+          _tableMatchRowMeta.add({
+            'label': m['label']?.toString().trim() ?? '',
+            'rightLabel': m['rightLabel']?.toString().trim() ?? '',
+          });
+          _tableRowControllers.add([
+            TextEditingController(text: m['left']?.toString() ?? ''),
+            TextEditingController(text: m['right']?.toString() ?? ''),
+          ]);
+        }
+        return;
+      }
+
+      final normalized = NormalizedTableView.fromRaw(raw);
+      if (normalized != null) {
+        _tableIsMatchListShape = false;
+        _tableHeaders = List<String>.from(normalized.headers);
+        _tableRowControllers = normalized.rows
+            .map(
+              (r) => r.map((cell) => TextEditingController(text: cell)).toList(),
+            )
+            .toList();
+      }
+    }
+  }
+
+  void addTableRow() {
+    _tableDirty = true;
+    if (_tableHeaders.isEmpty) {
+      _tableHeaders = ['List I', 'List II'];
+      _tableIsMatchListShape = true;
+    }
+    if (_tableIsMatchListShape) {
+      const leftLetters = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const rightRomans = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+      final idx = _tableRowControllers.length;
+      _tableMatchRowMeta.add({
+        'label': idx < leftLetters.length ? leftLetters[idx] : '${idx + 1}',
+        'rightLabel': idx < rightRomans.length ? rightRomans[idx] : '${idx + 1}',
+      });
+    }
+    _tableRowControllers.add(
+      List.generate(_tableHeaders.length, (_) => TextEditingController()),
+    );
+  }
+
+  void removeTableRow(int rowIdx) {
+    if (rowIdx < 0 || rowIdx >= _tableRowControllers.length) return;
+    _tableDirty = true;
+    for (final c in _tableRowControllers[rowIdx]) {
+      c.dispose();
+    }
+    _tableRowControllers.removeAt(rowIdx);
+    if (rowIdx < _tableMatchRowMeta.length) {
+      _tableMatchRowMeta.removeAt(rowIdx);
+    }
+  }
+
+  dynamic buildTableData() {
+    if (!_tableDirty) {
+      return cloneTableData(originalTableData);
+    }
+    if (_tableRowControllers.isEmpty) {
+      return null;
+    }
+    if (_tableWasListShape) {
+      if (originalTableData is List &&
+          (originalTableData as List).isNotEmpty &&
+          (originalTableData as List).every((e) => e is Map)) {
+        return _tableRowControllers.map((row) {
+          final map = <String, dynamic>{};
+          for (var c = 0; c < _tableHeaders.length; c++) {
+            map[_tableHeaders[c]] = c < row.length ? row[c].text.trim() : '';
+          }
+          return map;
+        }).toList();
+      }
+      return _tableRowControllers
+          .map((row) => row.map((c) => c.text.trim()).toList())
+          .toList();
+    }
+    if (_tableIsMatchListShape) {
+      final rows = <Map<String, dynamic>>[];
+      for (var i = 0; i < _tableRowControllers.length; i++) {
+        final meta = i < _tableMatchRowMeta.length
+            ? _tableMatchRowMeta[i]
+            : const <String, String>{};
+        rows.add({
+          if ((meta['label'] ?? '').isNotEmpty) 'label': meta['label'],
+          'left': _tableRowControllers[i].isNotEmpty
+              ? _tableRowControllers[i][0].text.trim()
+              : '',
+          if ((meta['rightLabel'] ?? '').isNotEmpty)
+            'rightLabel': meta['rightLabel'],
+          'right': _tableRowControllers[i].length > 1
+              ? _tableRowControllers[i][1].text.trim()
+              : '',
+        });
+      }
+      return {'headers': _tableHeaders, 'rows': rows};
+    }
+    return {
+      'headers': _tableHeaders,
+      'rows': _tableRowControllers
+          .map((row) => row.map((c) => c.text.trim()).toList())
+          .toList(),
+    };
+  }
+
+  static Map<String, Map<String, dynamic>> _copyNormalizedOptionImages(
+    dynamic raw,
+  ) {
+    final normalized = normalizeOptionImagesMap(raw);
+    if (normalized == null) return <String, Map<String, dynamic>>{};
+    final out = <String, Map<String, dynamic>>{};
+    normalized.forEach((k, v) {
+      if (v is Map) out[k] = Map<String, dynamic>.from(v);
+    });
+    return out;
+  }
+
+  factory _ManualQuestionDraft.fromQuestion(AdminMCQQuestion question) {
+    final data = question.questionData ?? const <String, dynamic>{};
+    final dynamic rawList = data['statements'] ?? data['subStatements'];
+    final List<Map<String, String>> structuredSubStatements = [];
+    String formattedList = '';
+    if (rawList is List) {
+      for (var i = 0; i < rawList.length; i++) {
+        final item = rawList[i];
+        if (item is Map) {
+          final label = (item['label']?.toString().trim() ?? '').isNotEmpty
+              ? item['label'].toString().trim()
+              : _romanNumeralFor(i);
+          final txt = item['text']?.toString().trim() ?? '';
+          if (txt.isNotEmpty) {
+            structuredSubStatements.add({'label': label, 'text': txt});
+          }
+        } else {
+          final txt = item.toString().trim();
+          if (txt.isNotEmpty) {
+            structuredSubStatements.add({
+              'label': _romanNumeralFor(i),
+              'text': txt,
+            });
+          }
+        }
+      }
+      formattedList = structuredSubStatements
+          .map((e) => '${e['label']}. ${e['text']}')
+          .join('\n');
+    }
+
+    final cap =
+        (question.imageCaption ??
+                data['imageCaption']?.toString() ??
+                data['image_caption']?.toString() ??
+                '')
+            .trim();
+
+    return _ManualQuestionDraft(
+      questionType: question.questionType,
+      originalQuestionType: question.questionType,
+      question: question.question,
+      options: question.options,
+      optionLabels: question.optionLabels != null
+          ? Map<String, String>.from(question.optionLabels!)
+          : null,
+      optionLabelStyle: question.optionLabelStyle,
+      correctAnswer: question.correctAnswer,
+      imageUrl: question.imageUrl,
+      imageBytes: question.imageBytes,
+      imagePath: question.imagePath,
+      statement1: data['statement1']?.toString() ?? '',
+      statement2: data['statement2']?.toString() ?? '',
+      assertion: data['assertion']?.toString() ?? '',
+      reason: data['reason']?.toString() ?? '',
+      mainStatement: data['mainStatement']?.toString() ?? '',
+      statementsListText: formattedList,
+      initialSubStatements: structuredSubStatements,
+      passage: question.passage ?? data['caseDescription']?.toString() ?? '',
+      patientMeta: data['patientMeta']?.toString() ?? '',
+      imageCaption: cap,
+      explanation: question.explanation ?? '',
+      sourceQuestionId: question.sourceQuestionId ?? '',
+      subject: question.subject ?? '',
+      chapter: question.chapter ?? '',
+      topic: question.topic ?? '',
+      originalQuestionData: question.questionData != null
+          ? Map<String, dynamic>.from(question.questionData!)
+          : null,
+      tableData: question.tableData,
+      optionImages: question.optionImages != null
+          ? Map<String, dynamic>.from(question.optionImages!)
+          : null,
+      initialAttachments: data['attachments'] is List
+          ? List<dynamic>.from(data['attachments'] as List)
+          : null,
+      sourceQuestion: question,
+      questionNumber: question.questionNumber,
+      isFromReviewOrEdit: true,
+      wasApproved: question.approved,
+      needsReview: question.needsReview,
+      reviewReasons: List<String>.from(question.reviewReasons),
+      uncertainFields: List<String>.from(question.uncertainFields),
+      extractionConfidence: question.extractionConfidence,
+      pageNumbers: List<int>.from(question.pageNumbers),
+    );
+  }
+
+  List<Map<String, dynamic>> _buildCleanedAttachments() {
+    final out = <Map<String, dynamic>>[];
+    for (var i = 0; i < attachments.length; i++) {
+      final entry = Map<String, dynamic>.from(attachments[i]);
+      final cap = i < attachmentCaptionControllers.length
+          ? attachmentCaptionControllers[i].text.trim()
+          : (entry['caption']?.toString().trim() ?? '');
+      entry['caption'] = cap;
+      if (mediaEntryHasSource(entry)) {
+        out.add(entry);
+      }
+    }
+    return out;
+  }
+
+  Map<String, dynamic>? _buildCleanedOptionImages() {
+    final out = <String, dynamic>{};
+    for (var i = 0; i < 4; i++) {
+      final letter = String.fromCharCode(65 + i);
+      final raw = optionImages[letter];
+      if (raw == null) continue;
+      final entry = Map<String, dynamic>.from(raw);
+      entry['caption'] = i < optionImageCaptionControllers.length
+          ? optionImageCaptionControllers[i].text.trim()
+          : '';
+      if (mediaEntryHasSource(entry)) {
+        out[letter] = entry;
+      }
+    }
+    return out.isEmpty ? null : out;
+  }
+
+  Map<String, dynamic>? buildQuestionData() {
+    final Map<String, dynamic> base = originalQuestionData != null
+        ? Map<String, dynamic>.from(originalQuestionData!)
+        : <String, dynamic>{};
+    final cap = imageCaptionController.text.trim();
+    if (cap.isNotEmpty) {
+      base['imageCaption'] = cap;
+    } else {
+      base.remove('imageCaption');
+      base.remove('image_caption');
+    }
+
+    final cleanedAttachments = _buildCleanedAttachments();
+    if (cleanedAttachments.isNotEmpty) {
+      base['attachments'] = cleanedAttachments;
+    } else {
+      base.remove('attachments');
+    }
+
+    switch (questionType) {
+      case 'two_statement':
+        base['statement1Label'] =
+            (base['statement1Label']?.toString().trim().isNotEmpty == true)
+            ? base['statement1Label'].toString().trim()
+            : 'Statement I';
+        base['statement1'] = statement1Controller.text.trim();
+        base['statement2Label'] =
+            (base['statement2Label']?.toString().trim().isNotEmpty == true)
+            ? base['statement2Label'].toString().trim()
+            : 'Statement II';
+        base['statement2'] = statement2Controller.text.trim();
+        return base;
+      case 'assertion_reason':
+        base['assertionLabel'] =
+            (base['assertionLabel']?.toString().trim().isNotEmpty == true)
+            ? base['assertionLabel'].toString().trim()
+            : 'Assertion (A)';
+        base['assertion'] = assertionController.text.trim();
+        base['reasonLabel'] =
+            (base['reasonLabel']?.toString().trim().isNotEmpty == true)
+            ? base['reasonLabel'].toString().trim()
+            : 'Reason (R)';
+        base['reason'] = reasonController.text.trim();
+        return base;
+      case 'multiple_statement':
+        base['statements'] = _buildSubStatementMaps();
+        return base;
+      case 'statement_assumption':
+      case 'statement_conclusion':
+      case 'statement_argument':
+        base['mainStatement'] = mainStatementController.text.trim();
+        base['subStatementKind'] = questionType.replaceFirst('statement_', '');
+        base['subStatements'] = _buildSubStatementMaps();
+        return base;
+      case 'clinical_case':
+        final caseText = passageController.text.trim();
+        if (caseText.isNotEmpty) {
+          base['caseDescription'] = caseText;
+        } else {
+          base.remove('caseDescription');
+        }
+        final pMeta = patientMetaController.text.trim();
+        if (pMeta != _initialPatientMetaText) {
+          if (pMeta.isNotEmpty) {
+            base['patientMeta'] = pMeta;
+          } else {
+            base.remove('patientMeta');
+          }
+        }
+        return base.isNotEmpty ? base : null;
+      case 'image_based':
+      case 'standard_mcq':
+      default:
+        return base.isNotEmpty ? base : null;
+    }
+  }
+
+  List<Map<String, String>> _buildSubStatementMaps() {
+    final items = <Map<String, String>>[];
+    for (var i = 0; i < subStatementRows.length; i++) {
+      final text = subStatementRows[i].controller.text.trim();
+      if (text.isEmpty) continue;
+      final label = subStatementRows[i].label.trim().isNotEmpty
+          ? subStatementRows[i].label.trim()
+          : _romanNumeralFor(items.length);
+      items.add({'label': label, 'text': text});
+    }
+    if (items.isNotEmpty) return items;
+    return _parseSubStatementLines(statementsListController.text);
+  }
+
+  static List<Map<String, String>> _parseSubStatementLines(String raw) {
+    final lines = raw
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+    final items = <Map<String, String>>[];
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      final match = RegExp(
+        r'^(X|IX|VIII|VII|VI|IV|V|III|II|I|[A-Za-z]|\d+)[\.\)]\s*(.+)$',
+      ).firstMatch(line);
+      if (match != null) {
+        items.add({
+          'label': match.group(1)!.trim(),
+          'text': match.group(2)!.trim(),
+        });
+      } else {
+        items.add({'label': '${i + 1}', 'text': line});
+      }
+    }
+    return items;
+  }
+
+  AdminMCQQuestion toAdminMcq({
+    required double marks,
+    String? imageUrl,
+    Uint8List? imageBytes,
+    String? imagePath,
+    List<int>? pageNumbers,
+    bool fromEditDialog = false,
+  }) {
+    final qText = questionController.text.trim();
+    final opts = List.generate(
+      4,
+      (i) => (i < activeOptions.length &&
+              activeOptions[i] &&
+              i < optionControllers.length)
+          ? optionControllers[i].text.trim()
+          : '',
+    );
+    final cap = imageCaptionController.text.trim();
+    final expl = explanationController.text.trim();
+    final pass = passageController.text.trim();
+    final qId = sourceQuestionIdController.text.trim();
+    final subj = subjectController.text.trim();
+    final chap = chapterController.text.trim();
+    final top = topicController.text.trim();
+    final missingAns =
+        correctAnswer == null || correctAnswer! < 0 || correctAnswer! >= 4;
+    final incompleteOpts = opts.any((o) => o.isEmpty);
+
+    const dynamicReasons = {
+      'missing_question_text',
+      'incomplete_options',
+      'missing_correct_answer',
+    };
+    final nextReasons = reviewReasons
+        .where((r) => !dynamicReasons.contains(r))
+        .where((r) => missingAns || r != 'ambiguous_correct_answer')
+        .toList();
+    if (qText.isEmpty && !nextReasons.contains('missing_question_text')) {
+      nextReasons.add('missing_question_text');
+    }
+    if (incompleteOpts && !nextReasons.contains('incomplete_options')) {
+      nextReasons.add('incomplete_options');
+    }
+    if (missingAns && !nextReasons.contains('missing_correct_answer')) {
+      nextReasons.add('missing_correct_answer');
+    }
+
+    final nextUncertain = uncertainFields
+        .where((f) => missingAns || f != 'correctOption')
+        .toList();
+
+    final String? finalImageUrl = imageRemoved ? null : (imageUrl ?? this.imageUrl);
+    final Uint8List? finalImageBytes = imageRemoved
+        ? null
+        : (imageBytes ?? this.imageBytes);
+    final String? finalImagePath = imageRemoved ? null : (imagePath ?? this.imagePath);
+    final Map<String, dynamic>? finalOptionImages = _buildCleanedOptionImages();
+
+    final candidate = AdminMCQQuestion(
+      id: sourceQuestion?.id,
+      question: qText,
+      questionType: questionType,
+      questionData: buildQuestionData(),
+      passage: pass.isNotEmpty ? pass : null,
+      tableData: buildTableData(),
+      options: opts,
+      optionLabels: optionLabels != null
+          ? Map<String, String>.from(optionLabels!)
+          : null,
+      optionLabelStyle: optionLabelStyle,
+      correctAnswer: missingAns ? null : correctAnswer,
+      marks: marks,
+      explanation: expl.isNotEmpty ? expl : null,
+      imageUrl: finalImageUrl,
+      imageCaption: cap.isNotEmpty ? cap : null,
+      optionImages: finalOptionImages,
+      imageBytes: finalImageBytes,
+      imagePath: finalImagePath,
+      sourceQuestionId: qId.isNotEmpty ? qId : null,
+      questionNumber: questionNumber,
+      subject: subj.isNotEmpty ? subj : null,
+      chapter: chap.isNotEmpty ? chap : null,
+      topic: top.isNotEmpty ? top : null,
+      pageNumbers: pageNumbers ?? this.pageNumbers,
+      isExtracted: sourceQuestion?.isTrackedExtracted ?? false,
+      extractionSessionId: sourceQuestion?.extractionSessionId,
+      extractedQuestionId: sourceQuestion?.extractedQuestionId,
+      reviewedBy: sourceQuestion?.reviewedBy,
+      reviewedAt: sourceQuestion?.reviewedAt,
+      approvalInvalidated: sourceQuestion?.approvalInvalidated ?? false,
+      needsReview: false,
+      reviewReasons: nextReasons,
+      uncertainFields: nextUncertain,
+      extractionConfidence: extractionConfidence,
+      approved: false,
+    );
+
+    final hasValidationErrors = candidate.validationErrors.isNotEmpty;
+    final bool formatChanged = questionType != originalQuestionType;
+    final bool substantiveChanged =
+        sourceQuestion != null &&
+        candidate.hasSubstantiveChangesComparedTo(sourceQuestion!);
+    final bool formatChangeRequiresReview =
+        formatChanged &&
+        (isFromReviewOrEdit ||
+            fromEditDialog ||
+            (sourceQuestion?.isTrackedExtracted ?? false));
+    final bool nextNeedsReview =
+        nextReasons.isNotEmpty ||
+        hasValidationErrors ||
+        formatChangeRequiresReview ||
+        (needsReview && !wasApproved);
+
+    final bool wasPreviouslyApproved =
+        wasApproved ||
+        (sourceQuestion?.hasServerRecordedApproval ?? false) ||
+        (sourceQuestion?.approvalInvalidated ?? false);
+    final bool invalidatedByEdit =
+        (sourceQuestion?.isTrackedExtracted ?? false) &&
+        (substantiveChanged || formatChanged) &&
+        wasPreviouslyApproved;
+
+    final bool nextApproved;
+    if (nextNeedsReview ||
+        hasValidationErrors ||
+        invalidatedByEdit ||
+        formatChangeRequiresReview) {
+      nextApproved = false;
+    } else if (fromEditDialog) {
+      // Editing uncertain/unapproved question never auto-approves; unchanged
+      // approved question without substantive change retains prior approval.
+      nextApproved =
+          !substantiveChanged && wasApproved && !nextNeedsReview;
+    } else if (isFromReviewOrEdit) {
+      nextApproved =
+          !substantiveChanged && wasApproved && !nextNeedsReview;
+    } else {
+      // Brand new manual question in Step 0 builder
+      nextApproved = !nextNeedsReview && !hasValidationErrors;
+    }
+
+    return candidate.copyWith(
+      needsReview: nextNeedsReview,
+      approved: nextApproved,
+      clearServerReview: !nextApproved || invalidatedByEdit,
+      approvalInvalidated: invalidatedByEdit || candidate.approvalInvalidated,
+    );
+  }
+
+  Future<PlatformFile?> _pickValidatedImageFile(BuildContext context) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp', 'gif'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return null;
+    final picked = result.files.single;
+    final byteLength = picked.bytes?.length ?? picked.size;
+    if (byteLength > ExamApiService.maxExtractionUploadBytes) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Selected image exceeds the 15 MB upload limit.'),
+            backgroundColor: dangerRed,
+          ),
+        );
+      }
+      return null;
+    }
+    return picked;
+  }
+
+  Map<String, dynamic> _pickedFileToMediaEntry(
+    PlatformFile picked, {
+    required String caption,
+  }) {
+    return <String, dynamic>{
+      'caption': caption,
+      if (picked.bytes != null && picked.bytes!.isNotEmpty) '_bytes': picked.bytes!,
+      if (!kIsWeb && picked.path != null && picked.path!.trim().isNotEmpty)
+        '_localPath': picked.path!.trim(),
+      if (picked.name.trim().isNotEmpty) '_fileName': picked.name.trim(),
+    };
+  }
+
+  Future<void> pickImage(BuildContext context, VoidCallback refresh) async {
+    final picked = await _pickValidatedImageFile(context);
+    if (picked == null) return;
+    image = picked;
+    imageBytes = picked.bytes;
+    imageUrl = null;
+    imagePath = kIsWeb ? null : picked.path;
+    imageRemoved = false;
+    // Caption controller text is intentionally preserved across image replacement.
+    refresh();
+  }
+
+  void removeImage(VoidCallback refresh) {
+    image = null;
+    imageBytes = null;
+    imageUrl = null;
+    imagePath = null;
+    imageRemoved = true;
+    refresh();
+  }
+
+  Future<void> pickAttachment(
+    BuildContext context,
+    VoidCallback refresh, {
+    int? replaceIndex,
+  }) async {
+    final picked = await _pickValidatedImageFile(context);
+    if (picked == null) return;
+    if (replaceIndex != null &&
+        replaceIndex >= 0 &&
+        replaceIndex < attachments.length) {
+      final preservedCaption =
+          replaceIndex < attachmentCaptionControllers.length
+          ? attachmentCaptionControllers[replaceIndex].text.trim()
+          : (attachments[replaceIndex]['caption']?.toString().trim() ?? '');
+      attachments[replaceIndex] = _pickedFileToMediaEntry(
+        picked,
+        caption: preservedCaption,
+      );
+    } else {
+      attachments.add(_pickedFileToMediaEntry(picked, caption: ''));
+      attachmentCaptionControllers.add(TextEditingController());
+    }
+    refresh();
+  }
+
+  void removeAttachment(int index, VoidCallback refresh) {
+    if (index < 0 || index >= attachments.length) return;
+    attachments.removeAt(index);
+    if (index < attachmentCaptionControllers.length) {
+      attachmentCaptionControllers.removeAt(index).dispose();
+    }
+    refresh();
+  }
+
+  Future<void> pickOptionImage(
+    BuildContext context,
+    int optionIndex,
+    VoidCallback refresh,
+  ) async {
+    if (optionIndex < 0 || optionIndex >= 4) return;
+    final picked = await _pickValidatedImageFile(context);
+    if (picked == null) return;
+    final letter = String.fromCharCode(65 + optionIndex);
+    final preservedCaption = optionIndex < optionImageCaptionControllers.length
+        ? optionImageCaptionControllers[optionIndex].text.trim()
+        : '';
+    optionImages[letter] = _pickedFileToMediaEntry(
+      picked,
+      caption: preservedCaption,
+    );
+    refresh();
+  }
+
+  void removeOptionImage(int optionIndex, VoidCallback refresh) {
+    if (optionIndex < 0 || optionIndex >= 4) return;
+    final letter = String.fromCharCode(65 + optionIndex);
+    optionImages.remove(letter);
+    if (optionIndex < optionImageCaptionControllers.length) {
+      optionImageCaptionControllers[optionIndex].clear();
+    }
+    refresh();
+  }
+
+  Widget buildImageEditorSection(BuildContext context, VoidCallback refresh) {
+    final hasImage =
+        image != null ||
+        (imageBytes != null && imageBytes!.isNotEmpty) ||
+        (imageUrl != null && imageUrl!.trim().isNotEmpty) ||
+        (!kIsWeb && imagePath != null && imagePath!.trim().isNotEmpty);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (hasImage) ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: GrandMockPage.buildQuestionImageWidget(
+              bytes: image?.bytes ?? imageBytes,
+              url: imageUrl,
+              path: !kIsWeb ? (image?.path ?? imagePath) : null,
+              height: 160,
+              width: double.infinity,
+              fit: BoxFit.contain,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ] else if (questionType == 'image_based') ...[
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFFBEB),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFFF59E0B)),
+            ),
+            child: const Text(
+              'Image / Diagram MCQ requires an image before approval or publishing.',
+              style: TextStyle(fontSize: 12.5, color: Color(0xFFB45309)),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            TextButton.icon(
+              onPressed: () => pickImage(context, refresh),
+              icon: const Icon(Icons.image_outlined, size: 17),
+              label: Text(hasImage ? 'Replace Image' : 'Add Question Image'),
+            ),
+            if (hasImage)
+              TextButton.icon(
+                onPressed: () => removeImage(refresh),
+                icon: const Icon(
+                  Icons.delete_outline,
+                  size: 17,
+                  color: dangerRed,
+                ),
+                label: const Text(
+                  'Remove Image',
+                  style: TextStyle(color: dangerRed),
+                ),
+              ),
+          ],
+        ),
+        if (hasImage ||
+            questionType == 'image_based' ||
+            imageCaptionController.text.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          TextField(
+            controller: imageCaptionController,
+            onChanged: (_) => refresh(),
+            decoration: const InputDecoration(
+              labelText: 'Image Caption (optional)',
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget buildTableEditor(BuildContext context, VoidCallback refresh) {
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              const Text(
+                'Table / Match List Data',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: primaryBlue,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () {
+                  addTableRow();
+                  refresh();
+                },
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('Add Row'),
+              ),
+            ],
+          ),
+          if (_tableRowControllers.isEmpty)
+            const Text(
+              'No table rows attached. Click "Add Row" to add Match List / table entries.',
+              style: TextStyle(fontSize: 12, color: secondaryText),
+            )
+          else
+            for (var rIdx = 0; rIdx < _tableRowControllers.length; rIdx++) ...[
+              const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (
+                    var cIdx = 0;
+                    cIdx < _tableRowControllers[rIdx].length;
+                    cIdx++
+                  ) ...[
+                    if (cIdx > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _tableRowControllers[rIdx][cIdx],
+                        onChanged: (_) => _tableDirty = true,
+                        decoration: InputDecoration(
+                          labelText: cIdx < _tableHeaders.length
+                              ? (_tableIsMatchListShape &&
+                                        rIdx < _tableMatchRowMeta.length
+                                    ? '${_tableHeaders[cIdx]} (${cIdx == 0 ? (_tableMatchRowMeta[rIdx]['label'] ?? '') : (_tableMatchRowMeta[rIdx]['rightLabel'] ?? '')})'
+                                    : _tableHeaders[cIdx])
+                              : 'Col ${cIdx + 1}',
+                          isDense: true,
+                        ),
                       ),
-                      Text(
-                        String.fromCharCode(65 + optionIndex),
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                  IconButton(
+                    onPressed: () {
+                      removeTableRow(rIdx);
+                      refresh();
+                    },
+                    icon: const Icon(Icons.close, size: 18, color: dangerRed),
+                    tooltip: 'Remove table row',
+                  ),
+                ],
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+
+  Widget buildAttachmentsEditor(BuildContext context, VoidCallback refresh) {
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              const Text(
+                'Attachments (Clinical Case / Diagrams)',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: primaryBlue,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => pickAttachment(context, refresh),
+                icon: const Icon(Icons.add_photo_alternate_outlined, size: 16),
+                label: const Text('Add Attachment'),
+              ),
+            ],
+          ),
+          if (attachments.isEmpty)
+            const Text(
+              'No attachments added.',
+              style: TextStyle(fontSize: 12, color: secondaryText),
+            )
+          else
+            for (var i = 0; i < attachments.length; i++) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: GrandMockPage.buildQuestionImageWidget(
+                        bytes: extractMediaBytes(attachments[i]),
+                        url: extractMediaUrl(attachments[i]),
+                        path: extractMediaLocalPath(attachments[i]),
+                        height: 110,
+                        fit: BoxFit.contain,
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: entry.value,
-                          onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(
-                            hintText:
-                                'Option ${String.fromCharCode(65 + optionIndex)}',
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        TextButton.icon(
+                          onPressed: () => pickAttachment(
+                            context,
+                            refresh,
+                            replaceIndex: i,
+                          ),
+                          icon: const Icon(Icons.swap_horiz, size: 15),
+                          label: Text('Replace Attachment ${i + 1}'),
+                        ),
+                        TextButton.icon(
+                          onPressed: () => removeAttachment(i, refresh),
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            size: 15,
+                            color: dangerRed,
+                          ),
+                          label: const Text(
+                            'Remove',
+                            style: TextStyle(color: dangerRed),
                           ),
                         ),
-                      ),
-                      if (draft.optionControllers.length > 2)
-                        IconButton(
-                          onPressed: () {
-                            final controller = draft.optionControllers.removeAt(
-                              optionIndex,
-                            );
-                            controller.dispose();
-                            if (draft.correctAnswer >=
-                                draft.optionControllers.length) {
-                              draft.correctAnswer = 0;
-                            }
-                            setState(() {});
-                          },
-                          icon: const Icon(Icons.close, size: 18),
-                          tooltip: 'Remove option',
+                      ],
+                    ),
+                    if (i < attachmentCaptionControllers.length)
+                      TextField(
+                        controller: attachmentCaptionControllers[i],
+                        onChanged: (_) => refresh(),
+                        decoration: InputDecoration(
+                          labelText: 'Attachment ${i + 1} Caption (optional)',
+                          isDense: true,
                         ),
-                    ],
+                      ),
+                  ],
+                ),
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSubStatementsEditor(
+    BuildContext context,
+    VoidCallback refresh, {
+    required String addButtonLabel,
+    required String itemLabelPrefix,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < subStatementRows.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  margin: const EdgeInsets.only(top: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
                   ),
-                );
-              }).toList(),
+                  decoration: BoxDecoration(
+                    color: primaryBlue.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    subStatementRows[i].label,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: primaryBlue,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: subStatementRows[i].controller,
+                    maxLines: 2,
+                    minLines: 1,
+                    onChanged: (_) => refresh(),
+                    decoration: InputDecoration(
+                      labelText: '$itemLabelPrefix ${subStatementRows[i].label}',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                if (subStatementRows.length > 1)
+                  IconButton(
+                    onPressed: () => removeSubStatementRow(i, refresh),
+                    icon: const Icon(
+                      Icons.close,
+                      size: 18,
+                      color: dangerRed,
+                    ),
+                    tooltip: 'Remove $itemLabelPrefix',
+                  ),
+              ],
             ),
-          ),
+          ],
+          const SizedBox(height: 6),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              onPressed: () => setState(
-                () => draft.optionControllers.add(TextEditingController()),
-              ),
-              icon: const Icon(Icons.add_rounded, size: 17),
-              label: const Text('Add Option'),
+              onPressed: () => addSubStatementRow(refresh),
+              icon: const Icon(Icons.add, size: 16),
+              label: Text(addButtonLabel),
             ),
           ),
         ],
@@ -2306,61 +4108,494 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
     );
   }
 
-  Future<void> _pickImage(_ManualQuestionDraft draft) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
-      withData: true,
-    );
-    if (result != null && result.files.isNotEmpty && mounted) {
-      final picked = result.files.single;
-      setState(() {
-        draft.image = picked;
-        draft.imageBytes = picked.bytes;
-        draft.imageUrl = null;
-      });
+  Widget buildStructuredFormBody(BuildContext context, VoidCallback refresh) {
+    final String subItemLabel;
+    final String addSubLabel;
+    switch (questionType) {
+      case 'statement_assumption':
+        subItemLabel = 'Assumption';
+        addSubLabel = 'Add Assumption';
+        break;
+      case 'statement_conclusion':
+        subItemLabel = 'Conclusion';
+        addSubLabel = 'Add Conclusion';
+        break;
+      case 'statement_argument':
+        subItemLabel = 'Argument';
+        addSubLabel = 'Add Argument';
+        break;
+      default:
+        subItemLabel = 'Statement';
+        addSubLabel = 'Add Statement';
     }
+
+    final bool hasPrimaryImage =
+        image != null ||
+        (imageBytes != null && imageBytes!.isNotEmpty) ||
+        (imageUrl != null && imageUrl!.trim().isNotEmpty) ||
+        (!kIsWeb && imagePath != null && imagePath!.trim().isNotEmpty);
+
+    final questionTextField = TextField(
+      controller: questionController,
+      maxLines: 3,
+      minLines: 2,
+      onChanged: (_) => refresh(),
+      decoration: const InputDecoration(
+        labelText: 'Question',
+        hintText: 'Enter the question title or body',
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DropdownButtonFormField<String>(
+          initialValue: questionType,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Question Format'),
+          items: kSupportedQuestionTypes
+              .map(
+                (t) => DropdownMenuItem<String>(
+                  value: t,
+                  child: Text(questionTypeDisplayLabel(t)),
+                ),
+              )
+              .toList(),
+          onChanged: (val) {
+            if (val != null) {
+              questionType = val;
+              refresh();
+            }
+          },
+        ),
+        const SizedBox(height: 10),
+        if (questionType == 'standard_mcq') ...[
+          buildImageEditorSection(context, refresh),
+          const SizedBox(height: 8),
+          questionTextField,
+        ] else if (questionType == 'two_statement') ...[
+          questionTextField,
+          const SizedBox(height: 10),
+          TextField(
+            controller: statement1Controller,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Statement I'),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: statement2Controller,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Statement II'),
+          ),
+          if (hasPrimaryImage) ...[
+            const SizedBox(height: 8),
+            buildImageEditorSection(context, refresh),
+          ],
+        ] else if (questionType == 'assertion_reason') ...[
+          questionTextField,
+          const SizedBox(height: 10),
+          TextField(
+            controller: assertionController,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Assertion (A)'),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: reasonController,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Reason (R)'),
+          ),
+          if (hasPrimaryImage) ...[
+            const SizedBox(height: 8),
+            buildImageEditorSection(context, refresh),
+          ],
+        ] else if (questionType == 'statement_assumption' ||
+            questionType == 'statement_conclusion' ||
+            questionType == 'statement_argument') ...[
+          questionTextField,
+          const SizedBox(height: 10),
+          TextField(
+            controller: mainStatementController,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Main Statement'),
+          ),
+          _buildSubStatementsEditor(
+            context,
+            refresh,
+            addButtonLabel: addSubLabel,
+            itemLabelPrefix: subItemLabel,
+          ),
+          if (hasPrimaryImage) ...[
+            const SizedBox(height: 8),
+            buildImageEditorSection(context, refresh),
+          ],
+        ] else if (questionType == 'multiple_statement') ...[
+          questionTextField,
+          _buildSubStatementsEditor(
+            context,
+            refresh,
+            addButtonLabel: addSubLabel,
+            itemLabelPrefix: subItemLabel,
+          ),
+          if (hasPrimaryImage) ...[
+            const SizedBox(height: 8),
+            buildImageEditorSection(context, refresh),
+          ],
+        ] else if (questionType == 'clinical_case') ...[
+          TextField(
+            controller: passageController,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Case Description',
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: patientMetaController,
+            decoration: const InputDecoration(
+              labelText: 'Patient Meta (optional)',
+            ),
+          ),
+          buildAttachmentsEditor(context, refresh),
+          const SizedBox(height: 10),
+          questionTextField,
+          if (hasPrimaryImage) ...[
+            const SizedBox(height: 8),
+            buildImageEditorSection(context, refresh),
+          ],
+        ] else if (questionType == 'image_based') ...[
+          buildImageEditorSection(context, refresh),
+          buildAttachmentsEditor(context, refresh),
+          const SizedBox(height: 10),
+          questionTextField,
+        ],
+        if (attachments.isNotEmpty &&
+            questionType != 'clinical_case' &&
+            questionType != 'image_based')
+          buildAttachmentsEditor(context, refresh),
+      ],
+    );
   }
-}
 
-class _ManualQuestionDraft {
-  final TextEditingController questionController;
-  final List<TextEditingController> optionControllers;
-  int correctAnswer;
-  PlatformFile? image;
-  String? imageUrl;
-  Uint8List? imageBytes;
+  Widget buildExplanationField(BuildContext context, VoidCallback refresh) {
+    return TextField(
+      controller: explanationController,
+      maxLines: 2,
+      onChanged: (_) => refresh(),
+      decoration: const InputDecoration(
+        labelText: 'Explanation (optional)',
+      ),
+    );
+  }
 
-  _ManualQuestionDraft({
-    String question = '',
-    List<String>? options,
-    this.correctAnswer = 0,
-    this.imageUrl,
-    this.imageBytes,
-  }) : questionController = TextEditingController(text: question),
-       optionControllers = (options ?? ['', '', '', ''])
-           .map((text) => TextEditingController(text: text))
-           .toList();
+  Widget buildAdditionalDetailsSection(
+    BuildContext context,
+    VoidCallback refresh,
+  ) {
+    return Material(
+      type: MaterialType.transparency,
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(top: 6, bottom: 4),
+        initiallyExpanded: false,
+        title: const Text(
+          'Additional Details & Metadata',
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isNarrow = constraints.maxWidth < 520;
+              final fieldWidth = isNarrow
+                  ? constraints.maxWidth
+                  : (constraints.maxWidth - 8) / 2;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  SizedBox(
+                    width: fieldWidth,
+                    child: TextField(
+                      controller: sourceQuestionIdController,
+                      decoration: const InputDecoration(
+                        labelText: 'Source Q-ID (optional)',
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: fieldWidth,
+                    child: TextField(
+                      controller: topicController,
+                      decoration: const InputDecoration(
+                        labelText: 'Topic (optional)',
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: fieldWidth,
+                    child: TextField(
+                      controller: subjectController,
+                      decoration: const InputDecoration(
+                        labelText: 'Subject (optional)',
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: fieldWidth,
+                    child: TextField(
+                      controller: chapterController,
+                      decoration: const InputDecoration(
+                        labelText: 'Chapter (optional)',
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+          buildTableEditor(context, refresh),
+        ],
+      ),
+      ),
+    );
+  }
 
-  factory _ManualQuestionDraft.fromQuestion(AdminMCQQuestion question) {
-    return _ManualQuestionDraft(
-      question: question.question,
-      options: question.options,
-      correctAnswer: question.correctAnswer,
-      imageUrl: question.imageUrl,
-      imageBytes: question.imageBytes,
+  Widget buildOptionsEditor(BuildContext context, VoidCallback refresh) {
+    final activeCount = activeOptions.where((a) => a).length;
+    final hasInactive = activeOptions.any((a) => !a);
+    return RadioGroup<int?>(
+      groupValue: correctAnswer,
+      onChanged: (value) {
+        correctAnswer = value;
+        if (value != null) {
+          reviewReasons = reviewReasons
+              .where(
+                (r) =>
+                    r != 'missing_correct_answer' &&
+                    r != 'ambiguous_correct_answer',
+              )
+              .toList();
+          uncertainFields = uncertainFields
+              .where((f) => f != 'correctOption')
+              .toList();
+        }
+        refresh();
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var optionIndex = 0;
+              optionIndex < optionControllers.length;
+              optionIndex++)
+            if (optionIndex < activeOptions.length && activeOptions[optionIndex])
+              Builder(
+                builder: (context) {
+                  final letter = String.fromCharCode(65 + optionIndex);
+                  final displayLabel = optionDisplayLabel(optionIndex);
+                  final optImg = optionImages[letter];
+                  final hasOptImage =
+                      optImg != null && mediaEntryHasSource(optImg);
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Radio<int?>(
+                              value: optionIndex,
+                              activeColor: GrandMockPage.primaryBlue,
+                            ),
+                            Text(
+                              displayLabel,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: optionControllers[optionIndex],
+                                onChanged: (_) => refresh(),
+                                decoration: InputDecoration(
+                                  hintText: 'Option $displayLabel',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            IconButton(
+                              onPressed: () =>
+                                  pickOptionImage(context, optionIndex, refresh),
+                              padding: const EdgeInsets.all(4),
+                              constraints: const BoxConstraints(
+                                minWidth: 32,
+                                minHeight: 32,
+                              ),
+                              icon: Icon(
+                                hasOptImage
+                                    ? Icons.image
+                                    : Icons.add_photo_alternate_outlined,
+                                size: 18,
+                                color: GrandMockPage.primaryBlue,
+                              ),
+                              tooltip: hasOptImage
+                                  ? 'Replace Option $displayLabel Image'
+                                  : 'Add Option $displayLabel Image',
+                            ),
+                            if (hasOptImage)
+                              IconButton(
+                                onPressed: () =>
+                                    removeOptionImage(optionIndex, refresh),
+                                padding: const EdgeInsets.all(4),
+                                constraints: const BoxConstraints(
+                                  minWidth: 32,
+                                  minHeight: 32,
+                                ),
+                                icon: const Icon(
+                                  Icons.hide_image_outlined,
+                                  size: 18,
+                                  color: dangerRed,
+                                ),
+                                tooltip: 'Remove Option $displayLabel Image',
+                              ),
+                            if (activeCount > 1)
+                              IconButton(
+                                onPressed: () =>
+                                    removeOptionSlot(optionIndex, refresh),
+                                padding: const EdgeInsets.all(4),
+                                constraints: const BoxConstraints(
+                                  minWidth: 32,
+                                  minHeight: 32,
+                                ),
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  size: 18,
+                                  color: dangerRed,
+                                ),
+                                tooltip: 'Remove Option $displayLabel',
+                              ),
+                          ],
+                        ),
+                        if (hasOptImage)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 48, top: 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: GrandMockPage.buildQuestionImageWidget(
+                                    bytes: extractMediaBytes(optImg),
+                                    url: extractMediaUrl(optImg),
+                                    path: extractMediaLocalPath(optImg),
+                                    width: 150,
+                                    height: 90,
+                                    fit: BoxFit.contain,
+                                  ),
+                                ),
+                                if (optionIndex <
+                                    optionImageCaptionControllers.length)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: TextField(
+                                      controller:
+                                          optionImageCaptionControllers[optionIndex],
+                                      onChanged: (_) => refresh(),
+                                      decoration: InputDecoration(
+                                        labelText:
+                                            'Option $displayLabel Image Caption (optional)',
+                                        isDense: true,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+          if (hasInactive)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => addOptionSlot(refresh),
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('Add Option'),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
   void clear() {
+    questionType = 'standard_mcq';
     questionController.clear();
     for (final controller in optionControllers) {
       controller.clear();
     }
-    correctAnswer = 0;
+    optionLabels = null;
+    optionLabelStyle = null;
+    for (var i = 0; i < activeOptions.length; i++) {
+      activeOptions[i] = true;
+    }
+    statement1Controller.clear();
+    statement2Controller.clear();
+    assertionController.clear();
+    reasonController.clear();
+    mainStatementController.clear();
+    statementsListController.clear();
+    for (final row in subStatementRows) {
+      row.dispose();
+    }
+    subStatementRows
+      ..clear()
+      ..addAll([
+        _SubStatementDraftRow(label: 'I', text: ''),
+        _SubStatementDraftRow(label: 'II', text: ''),
+      ]);
+    passageController.clear();
+    patientMetaController.clear();
+    imageCaptionController.clear();
+    explanationController.clear();
+    sourceQuestionIdController.clear();
+    subjectController.clear();
+    chapterController.clear();
+    topicController.clear();
+    correctAnswer = null;
     image = null;
     imageUrl = null;
     imageBytes = null;
+    imagePath = null;
+    imageRemoved = false;
+    originalQuestionData = null;
+    originalTableData = null;
+    _tableDirty = false;
+    _disposeTableControllers();
+    optionImages.clear();
+    for (final c in optionImageCaptionControllers) {
+      c.clear();
+    }
+    attachments.clear();
+    for (final c in attachmentCaptionControllers) {
+      c.dispose();
+    }
+    attachmentCaptionControllers.clear();
+    questionNumber = null;
+    isFromReviewOrEdit = false;
+    wasApproved = true;
+    needsReview = false;
+    reviewReasons = const [];
+    uncertainFields = const [];
+    extractionConfidence = null;
+    pageNumbers = const [1];
   }
 
   void dispose() {
@@ -2368,6 +4603,114 @@ class _ManualQuestionDraft {
     for (final controller in optionControllers) {
       controller.dispose();
     }
+    for (final controller in optionImageCaptionControllers) {
+      controller.dispose();
+    }
+    for (final controller in attachmentCaptionControllers) {
+      controller.dispose();
+    }
+    for (final row in subStatementRows) {
+      row.dispose();
+    }
+    _disposeTableControllers();
+    statement1Controller.dispose();
+    statement2Controller.dispose();
+    assertionController.dispose();
+    reasonController.dispose();
+    mainStatementController.dispose();
+    statementsListController.dispose();
+    passageController.dispose();
+    patientMetaController.dispose();
+    imageCaptionController.dispose();
+    explanationController.dispose();
+    sourceQuestionIdController.dispose();
+    subjectController.dispose();
+    chapterController.dispose();
+    topicController.dispose();
+  }
+}
+
+class _EditQuestionDialog extends StatefulWidget {
+  final int index;
+  final AdminMCQQuestion question;
+  final ValueChanged<AdminMCQQuestion> onSave;
+
+  const _EditQuestionDialog({
+    required this.index,
+    required this.question,
+    required this.onSave,
+  });
+
+  @override
+  State<_EditQuestionDialog> createState() => _EditQuestionDialogState();
+}
+
+class _EditQuestionDialogState extends State<_EditQuestionDialog> {
+  late final _ManualQuestionDraft _draft;
+
+  @override
+  void initState() {
+    super.initState();
+    _draft = _ManualQuestionDraft.fromQuestion(widget.question);
+  }
+
+  @override
+  void dispose() {
+    _draft.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isNarrow = MediaQuery.of(context).size.width < 520;
+    return AlertDialog(
+      insetPadding: isNarrow
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 16)
+          : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      title: Text('Edit Question ${widget.index + 1}'),
+      content: SizedBox(
+        width: 680,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _draft.buildStructuredFormBody(context, () => setState(() {})),
+              const SizedBox(height: 12),
+              _draft.buildOptionsEditor(context, () => setState(() {})),
+              const SizedBox(height: 8),
+              _draft.buildExplanationField(context, () => setState(() {})),
+              const SizedBox(height: 4),
+              _draft.buildAdditionalDetailsSection(
+                context,
+                () => setState(() {}),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            final updated = _draft.toAdminMcq(
+              marks: widget.question.marks,
+              fromEditDialog: true,
+            );
+            widget.onSave(updated);
+            Navigator.of(context).pop();
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: primaryBlue,
+            foregroundColor: Colors.white,
+          ),
+          child: const Text('Save Changes'),
+        ),
+      ],
+    );
   }
 }
 

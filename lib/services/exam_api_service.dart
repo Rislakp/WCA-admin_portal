@@ -8,6 +8,43 @@ import 'package:homeopathy/core/constants/api_constants.dart';
 import 'package:homeopathy/services/auth_service.dart';
 
 class ExamApiService {
+  static const int maxExtractionUploadBytes = 15 * 1024 * 1024;
+  static const List<String> allowedExtractionExtensions = [
+    'pdf',
+    'docx',
+    'png',
+    'jpg',
+    'jpeg',
+    'webp',
+    'csv',
+    'xlsx',
+    'xls',
+    'txt',
+  ];
+
+  static String extractExtension(PlatformFile pickedFile) {
+    final name = pickedFile.name.trim();
+    final rawExt =
+        pickedFile.extension ??
+        (name.contains('.') ? name.split('.').last : '');
+    return rawExt.toLowerCase().trim();
+  }
+
+  static void validateExtractionFile(PlatformFile pickedFile) {
+    final ext = extractExtension(pickedFile);
+    if (!allowedExtractionExtensions.contains(ext)) {
+      throw Exception(
+        'Unsupported file format: ${ext.isEmpty ? '(unknown)' : '.$ext'}. Allowed formats: PDF, DOCX, Images (PNG, JPG, WEBP), Spreadsheets (CSV, XLSX, XLS), Text (.txt).',
+      );
+    }
+    final byteLength = pickedFile.bytes?.length ?? pickedFile.size;
+    if (byteLength > maxExtractionUploadBytes) {
+      throw Exception(
+        'Selected file exceeds the 15 MB upload limit (${(byteLength / (1024 * 1024)).toStringAsFixed(1)} MB). Please upload a smaller file.',
+      );
+    }
+  }
+
   Future<String?> _getToken() async {
     String? token = await AuthService().getToken();
     if (token == null || token.trim().isEmpty) {
@@ -29,6 +66,7 @@ class ExamApiService {
 
   // Extract MCQs from PDF, Image, or Spreadsheet files with automatic field key fallback
   Future<Map<String, dynamic>> extractMcqs(PlatformFile pickedFile) async {
+    validateExtractionFile(pickedFile);
     final cacheKey = '${pickedFile.name}_${pickedFile.size}';
     if (_inFlightExtractions.containsKey(cacheKey)) {
       debugPrint(
@@ -108,6 +146,13 @@ class ExamApiService {
           );
         case 'xls':
           return MediaType('application', 'vnd.ms-excel');
+        case 'docx':
+          return MediaType(
+            'application',
+            'vnd.openxmlformats-officedocument.wordprocessingml.document',
+          );
+        case 'txt':
+          return MediaType('text', 'plain');
         case 'pdf':
         default:
           return MediaType('application', 'pdf');
@@ -167,7 +212,7 @@ class ExamApiService {
       }
 
       final streamedResponse = await request.send().timeout(
-        const Duration(seconds: 30),
+        const Duration(seconds: 180),
       );
       final response = await http.Response.fromStream(streamedResponse);
 
@@ -243,6 +288,7 @@ class ExamApiService {
     required int durationMinutes,
     required int totalQuestions,
     required List<Map<String, dynamic>> questions,
+    String? extractionSessionId,
     String? courseId,
     List<String>? courseIds,
     String? moduleId,
@@ -311,6 +357,8 @@ class ExamApiService {
       'negativeMarks': normalizedNegativeMark,
       'durationMinutes': durationMinutes,
       'totalQuestions': totalQuestions,
+      if (extractionSessionId != null && extractionSessionId.trim().isNotEmpty)
+        'extractionSessionId': extractionSessionId.trim(),
       'questions': questions,
     };
 
@@ -398,5 +446,153 @@ class ExamApiService {
       debugPrint('Error in saveGrandMock: $e');
       rethrow;
     }
+  }
+
+  /// Calls the backend's dedicated authorized review endpoint:
+  /// `POST /api/exams/:examId/questions/:questionId/review`.
+  ///
+  /// Reviewer identity (`reviewedBy`) and timestamp (`reviewedAt`) are assigned
+  /// exclusively by the backend from the authenticated admin token.
+  Future<Map<String, dynamic>> reviewExamQuestion({
+    required String examId,
+    required String questionId,
+    bool approved = true,
+    Map<String, dynamic>? questionPayload,
+  }) async {
+    final cleanExamId = examId.trim();
+    final cleanQuestionId = questionId.trim();
+    if (cleanExamId.isEmpty || cleanQuestionId.isEmpty) {
+      throw Exception(
+        'Both examId and questionId are required to submit a backend review.',
+      );
+    }
+
+    final token = await _getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception('Please log in first. Your session may have expired.');
+    }
+
+    final url = Uri.parse(
+      '${ApiConstants.exams}/$cleanExamId/questions/$cleanQuestionId/review',
+    );
+    final headers = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
+
+    final bodyMap = <String, dynamic>{
+      ...?questionPayload,
+      'approved': approved,
+    };
+    bodyMap.remove('reviewedBy');
+    bodyMap.remove('reviewedAt');
+
+    final response = await http
+        .post(url, headers: headers, body: json.encode(bodyMap))
+        .timeout(const Duration(seconds: 30));
+
+    Map<String, dynamic> responseData = {};
+    try {
+      if (response.body.isNotEmpty) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          responseData = decoded;
+        }
+      }
+    } catch (_) {}
+
+    if (response.statusCode == 401) {
+      throw Exception(
+        'Authentication required. Session expired or Bearer token missing.',
+      );
+    }
+    if (response.statusCode == 403) {
+      throw Exception('Access forbidden (403). Admin role required to review questions.');
+    }
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      if (responseData['success'] == false) {
+        throw Exception(
+          (responseData['message'] ?? responseData['error'] ?? 'Question review failed')
+              .toString(),
+        );
+      }
+      return responseData;
+    }
+
+    final errorMessage =
+        responseData['message'] ??
+        responseData['error'] ??
+        (response.body.isNotEmpty
+            ? response.body
+            : 'Question review failed (${response.statusCode})');
+    throw Exception(errorMessage.toString());
+  }
+
+  /// Adds a single question to an existing saved exam (`POST /api/exams/:examId/questions`).
+  Future<Map<String, dynamic>> addQuestionToExam({
+    required String examId,
+    required Map<String, dynamic> questionPayload,
+  }) async {
+    final cleanExamId = examId.trim();
+    if (cleanExamId.isEmpty) {
+      throw Exception('A valid exam ID is required to add a question.');
+    }
+    final token = await _getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception('Please log in first. Your session may have expired.');
+    }
+
+    final url = Uri.parse('${ApiConstants.exams}/$cleanExamId/questions');
+    final headers = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
+
+    final bodyMap = Map<String, dynamic>.from(questionPayload)
+      ..remove('_id')
+      ..remove('reviewedBy')
+      ..remove('reviewedAt');
+
+    final response = await http
+        .post(url, headers: headers, body: json.encode(bodyMap))
+        .timeout(const Duration(seconds: 30));
+
+    Map<String, dynamic> responseData = {};
+    try {
+      if (response.body.isNotEmpty) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          responseData = decoded;
+        }
+      }
+    } catch (_) {}
+
+    if (response.statusCode == 401) {
+      throw Exception(
+        'Authentication required. Session expired or Bearer token missing.',
+      );
+    }
+    if (response.statusCode == 403) {
+      throw Exception('Access forbidden (403). Admin permissions required.');
+    }
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      if (responseData['success'] == false) {
+        throw Exception(
+          (responseData['message'] ?? responseData['error'] ?? 'Failed to add question')
+              .toString(),
+        );
+      }
+      return responseData;
+    }
+
+    final errorMessage =
+        responseData['message'] ??
+        responseData['error'] ??
+        (response.body.isNotEmpty
+            ? response.body
+            : 'Failed to add question (${response.statusCode})');
+    throw Exception(errorMessage.toString());
   }
 }
