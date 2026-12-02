@@ -20,7 +20,10 @@ final String _kSampleDataUri =
 Map<String, dynamic> _validQuestionDataFor(String type) {
   switch (type) {
     case 'two_statement':
-      return {'statement1': 'Statement I text', 'statement2': 'Statement II text'};
+      return {
+        'statement1': 'Statement I text',
+        'statement2': 'Statement II text',
+      };
     case 'assertion_reason':
       return {'assertion': 'Assertion A text', 'reason': 'Reason R text'};
     case 'multiple_statement':
@@ -135,354 +138,400 @@ class _FakeExamApiService extends ExamApiService {
 
 void main() {
   group('Structured MCQ Model, Validation & Serialization', () {
-    test('AdminMCQQuestion preserves all 9 question types, Map options, questionNumber & metadata', () {
-      for (final type in kSupportedQuestionTypes) {
+    test(
+      'AdminMCQQuestion preserves all 9 question types, Map options, questionNumber & metadata',
+      () {
+        for (final type in kSupportedQuestionTypes) {
+          final q = AdminMCQQuestion.fromJson({
+            'questionType': type,
+            'questionText': 'Sample prompt for $type',
+            'questionData': _validQuestionDataFor(type),
+            'passage': type == 'clinical_case' ? 'Patient vignette text' : null,
+            'imageUrl': type == 'image_based'
+                ? 'https://cdn.example.com/diagram.png'
+                : null,
+            'sourceQuestionId': 'QID-99',
+            'questionNumber': 42,
+            'subject': 'Organon',
+            'chapter': 'Aphorisms',
+            'topic': 'NTET',
+            'options': {'A': 'Opt A', 'B': 'Opt B', 'C': 'Opt C', 'D': 'Opt D'},
+            'correctOption': 'C',
+          });
+
+          expect(q.questionType, type);
+          expect(q.correctAnswer, 2);
+          expect(q.sourceQuestionId, 'QID-99');
+          expect(q.questionNumber, 42);
+          expect(q.subject, 'Organon');
+          expect(q.chapter, 'Aphorisms');
+          expect(q.topic, 'NTET');
+          expect(q.needsReview, isFalse);
+          expect(q.approved, isTrue);
+          expect(q.validationErrors, isEmpty);
+          expect(q.isReadyToPublish, isTrue);
+
+          final json = q.toJson();
+          expect(json['questionType'], type);
+          expect(json['sourceQuestionId'], 'QID-99');
+          expect(json['questionNumber'], 42);
+          expect(json['topic'], 'NTET');
+          expect(json['correctOption'], 'C');
+          expect(json['options'], isA<Map<String, String>>());
+          expect(json['options'], {
+            'A': 'Opt A',
+            'B': 'Opt B',
+            'C': 'Opt C',
+            'D': 'Opt D',
+          });
+        }
+      },
+    );
+
+    test(
+      'Sparse option map keeps B at index 1 and D at index 3 without shifting',
+      () {
         final q = AdminMCQQuestion.fromJson({
-          'questionType': type,
-          'questionText': 'Sample prompt for $type',
-          'questionData': _validQuestionDataFor(type),
-          'passage': type == 'clinical_case' ? 'Patient vignette text' : null,
-          'imageUrl': type == 'image_based'
-              ? 'https://cdn.example.com/diagram.png'
-              : null,
-          'sourceQuestionId': 'QID-99',
-          'questionNumber': 42,
-          'subject': 'Organon',
-          'chapter': 'Aphorisms',
-          'topic': 'NTET',
-          'options': {'A': 'Opt A', 'B': 'Opt B', 'C': 'Opt C', 'D': 'Opt D'},
-          'correctOption': 'C',
+          'questionText': 'Sparse map test',
+          'options': {'B': 'Second option', 'D': 'Fourth option'},
+          'correctOption': 'D',
         });
 
-        expect(q.questionType, type);
-        expect(q.correctAnswer, 2);
-        expect(q.sourceQuestionId, 'QID-99');
-        expect(q.questionNumber, 42);
-        expect(q.subject, 'Organon');
-        expect(q.chapter, 'Aphorisms');
-        expect(q.topic, 'NTET');
-        expect(q.needsReview, isFalse);
-        expect(q.approved, isTrue);
-        expect(q.validationErrors, isEmpty);
-        expect(q.isReadyToPublish, isTrue);
+        expect(q.options, ['', 'Second option', '', 'Fourth option']);
+        expect(q.correctAnswer, 3);
+        expect(q.hasIncompleteOptions, isTrue);
+        expect(q.needsReview, isTrue);
+        expect(q.reviewReasons, contains('incomplete_options'));
+      },
+    );
 
-        final json = q.toJson();
-        expect(json['questionType'], type);
-        expect(json['sourceQuestionId'], 'QID-99');
-        expect(json['questionNumber'], 42);
-        expect(json['topic'], 'NTET');
-        expect(json['correctOption'], 'C');
-        expect(json['options'], isA<Map<String, String>>());
-        expect(json['options'], {
-          'A': 'Opt A',
-          'B': 'Opt B',
-          'C': 'Opt C',
-          'D': 'Opt D',
-        });
-      }
-    });
-
-    test('Sparse option map keeps B at index 1 and D at index 3 without shifting', () {
-      final q = AdminMCQQuestion.fromJson({
-        'questionText': 'Sparse map test',
-        'options': {'B': 'Second option', 'D': 'Fourth option'},
-        'correctOption': 'D',
-      });
-
-      expect(q.options, ['', 'Second option', '', 'Fourth option']);
-      expect(q.correctAnswer, 3);
-      expect(q.hasIncompleteOptions, isTrue);
-      expect(q.needsReview, isTrue);
-      expect(q.reviewReasons, contains('incomplete_options'));
-    });
-
-    test('Missing correct answer stays null (never guessed as A) and blocks publish', () async {
-      final q = AdminMCQQuestion.fromJson({
-        'questionType': 'two_statement',
-        'questionText': 'Read statements I and II:',
-        'questionData': {
-          'statement1': 'Statement one',
-          'statement2': 'Statement two',
-        },
-        'options': {'A': 'Both true', 'B': 'Both false', 'C': 'Only I', 'D': 'Only II'},
-        'correctOption': null,
-      });
-
-      expect(q.correctAnswer, isNull);
-      expect(q.hasMissingAnswer, isTrue);
-      expect(q.needsReview, isTrue);
-      expect(q.approved, isFalse);
-      expect(q.isReadyToPublish, isFalse);
-      expect(q.reviewReasons, contains('missing_correct_answer'));
-
-      final provider = GrandMockProvider()
-        ..setTitle('NTET Structured Test')
-        ..addQuestion(q);
-
-      await expectLater(
-        provider.publishMockExam(),
-        throwsA(
-          predicate((e) => e.toString().contains('missing a selected correct answer')),
-        ),
-      );
-    });
-
-    test('Both Map and List tableData round-trip on QuestionModel and AdminMCQQuestion', () {
-      final mapTable = {
-        'headers': ['List I', 'List II'],
-        'rows': [
-          {'label': 'A', 'left': 'Hahnemann', 'rightLabel': 'I', 'right': 'Organon'},
-          {'label': 'B', 'left': 'Kent', 'rightLabel': 'II', 'right': 'Repertory'},
-        ],
-      };
-      final listTable = [
-        ['Remedy', 'Source'],
-        ['Apis', 'Honeybee'],
-      ];
-
-      final qMap = QuestionModel.fromJson({
-        'questionType': 'image_based',
-        'questionText': 'Match List I with List II',
-        'imageUrl': _kSampleDataUri,
-        'tableData': mapTable,
-        'options': {'A': '1', 'B': '2', 'C': '3', 'D': '4'},
-        'correctOption': 'A',
-        'questionNumber': 7,
-      });
-      expect(qMap.tableData, isA<Map<String, dynamic>>());
-      expect(qMap.questionNumber, 7);
-      expect(qMap.toJson()['tableData'], isA<Map>());
-
-      final qList = AdminMCQQuestion.fromJson({
-        'questionType': 'standard_mcq',
-        'questionText': 'List table question',
-        'tableData': listTable,
-        'options': {'A': '1', 'B': '2', 'C': '3', 'D': '4'},
-        'correctOption': 'B',
-      });
-      expect(qList.tableData, isA<List>());
-      expect(qList.toJson()['tableData'], listTable);
-    });
-
-    test('loadExamForEdit preserves structured fields on QuestionModel roundtrip', () {
-      final exam = ExamDetailModel.fromJson({
-        '_id': 'EXAM-STRUCT-1',
-        'title': 'Existing Structured Exam',
-        'testType': 'grand_mock',
-        'status': 'Draft',
-        'marksPerQuestion': 2,
-        'durationMinutes': 90,
-        'totalQuestions': 1,
-        'questions': [
-          {
-            '_id': 'Q-1',
-            'questionType': 'assertion_reason',
-            'questionText': 'Examine Assertion and Reason:',
-            'questionData': {
-              'assertionLabel': 'Assertion (A)',
-              'assertion': 'Thuja is antisycotic.',
-              'reasonLabel': 'Reason (R)',
-              'reason': 'Indicated in fig-warts.',
-            },
-            'options': {
-              'A': 'Both true & explains',
-              'B': 'Both true & not explains',
-              'C': 'A true R false',
-              'D': 'A false R true',
-            },
-            'correctOption': 'A',
-            'sourceQuestionId': '2055',
-            'questionNumber': 12,
-            'subject': 'Materia Medica',
-            'topic': 'Polychrests',
+    test(
+      'Missing correct answer stays null (never guessed as A) and blocks publish',
+      () async {
+        final q = AdminMCQQuestion.fromJson({
+          'questionType': 'two_statement',
+          'questionText': 'Read statements I and II:',
+          'questionData': {
+            'statement1': 'Statement one',
+            'statement2': 'Statement two',
           },
-        ],
-      });
+          'options': {
+            'A': 'Both true',
+            'B': 'Both false',
+            'C': 'Only I',
+            'D': 'Only II',
+          },
+          'correctOption': null,
+        });
 
-      final provider = GrandMockProvider()..loadExamForEdit(exam);
-      expect(provider.questions.length, 1);
-      final loaded = provider.questions.first;
-      expect(loaded.questionType, 'assertion_reason');
-      expect(loaded.questionData?['assertion'], 'Thuja is antisycotic.');
-      expect(loaded.questionData?['reason'], 'Indicated in fig-warts.');
-      expect(loaded.sourceQuestionId, '2055');
-      expect(loaded.questionNumber, 12);
-      expect(loaded.subject, 'Materia Medica');
-      expect(loaded.topic, 'Polychrests');
-      expect(loaded.correctAnswer, 0);
-    });
+        expect(q.correctAnswer, isNull);
+        expect(q.hasMissingAnswer, isTrue);
+        expect(q.needsReview, isTrue);
+        expect(q.approved, isFalse);
+        expect(q.isReadyToPublish, isFalse);
+        expect(q.reviewReasons, contains('missing_correct_answer'));
+
+        final provider = GrandMockProvider()
+          ..setTitle('NTET Structured Test')
+          ..addQuestion(q);
+
+        await expectLater(
+          provider.publishMockExam(),
+          throwsA(
+            predicate(
+              (e) => e.toString().contains('missing a selected correct answer'),
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'Both Map and List tableData round-trip on QuestionModel and AdminMCQQuestion',
+      () {
+        final mapTable = {
+          'headers': ['List I', 'List II'],
+          'rows': [
+            {
+              'label': 'A',
+              'left': 'Hahnemann',
+              'rightLabel': 'I',
+              'right': 'Organon',
+            },
+            {
+              'label': 'B',
+              'left': 'Kent',
+              'rightLabel': 'II',
+              'right': 'Repertory',
+            },
+          ],
+        };
+        final listTable = [
+          ['Remedy', 'Source'],
+          ['Apis', 'Honeybee'],
+        ];
+
+        final qMap = QuestionModel.fromJson({
+          'questionType': 'image_based',
+          'questionText': 'Match List I with List II',
+          'imageUrl': _kSampleDataUri,
+          'tableData': mapTable,
+          'options': {'A': '1', 'B': '2', 'C': '3', 'D': '4'},
+          'correctOption': 'A',
+          'questionNumber': 7,
+        });
+        expect(qMap.tableData, isA<Map<String, dynamic>>());
+        expect(qMap.questionNumber, 7);
+        expect(qMap.toJson()['tableData'], isA<Map>());
+
+        final qList = AdminMCQQuestion.fromJson({
+          'questionType': 'standard_mcq',
+          'questionText': 'List table question',
+          'tableData': listTable,
+          'options': {'A': '1', 'B': '2', 'C': '3', 'D': '4'},
+          'correctOption': 'B',
+        });
+        expect(qList.tableData, isA<List>());
+        expect(qList.toJson()['tableData'], listTable);
+      },
+    );
+
+    test(
+      'loadExamForEdit preserves structured fields on QuestionModel roundtrip',
+      () {
+        final exam = ExamDetailModel.fromJson({
+          '_id': 'EXAM-STRUCT-1',
+          'title': 'Existing Structured Exam',
+          'testType': 'grand_mock',
+          'status': 'Draft',
+          'marksPerQuestion': 2,
+          'durationMinutes': 90,
+          'totalQuestions': 1,
+          'questions': [
+            {
+              '_id': 'Q-1',
+              'questionType': 'assertion_reason',
+              'questionText': 'Examine Assertion and Reason:',
+              'questionData': {
+                'assertionLabel': 'Assertion (A)',
+                'assertion': 'Thuja is antisycotic.',
+                'reasonLabel': 'Reason (R)',
+                'reason': 'Indicated in fig-warts.',
+              },
+              'options': {
+                'A': 'Both true & explains',
+                'B': 'Both true & not explains',
+                'C': 'A true R false',
+                'D': 'A false R true',
+              },
+              'correctOption': 'A',
+              'sourceQuestionId': '2055',
+              'questionNumber': 12,
+              'subject': 'Materia Medica',
+              'topic': 'Polychrests',
+            },
+          ],
+        });
+
+        final provider = GrandMockProvider()..loadExamForEdit(exam);
+        expect(provider.questions.length, 1);
+        final loaded = provider.questions.first;
+        expect(loaded.questionType, 'assertion_reason');
+        expect(loaded.questionData?['assertion'], 'Thuja is antisycotic.');
+        expect(loaded.questionData?['reason'], 'Indicated in fig-warts.');
+        expect(loaded.sourceQuestionId, '2055');
+        expect(loaded.questionNumber, 12);
+        expect(loaded.subject, 'Materia Medica');
+        expect(loaded.topic, 'Polychrests');
+        expect(loaded.correctAnswer, 0);
+      },
+    );
   });
 
   group('Image Handling, Publish Validation & Upload Limits', () {
-    test('Base64 data URI decodes and uploads to hosted HTTPS URL on publish; HTTP URLs not re-uploaded', () async {
-      final fakeApi = _FakeExamApiService();
-      var uploadCount = 0;
-      final provider = GrandMockProvider(
-        apiService: fakeApi,
-        imageUploader: ({
-          required Uint8List bytes,
-          required String fileName,
-          required String folder,
-        }) async {
-          uploadCount++;
-          expect(bytes, _kSamplePngBytes);
-          expect(folder, 'grand_mock_questions');
-          return 'https://res.cloudinary.com/demo/image/upload/v1/q_$uploadCount.png';
-        },
-      )..setTitle('Image Upload Verification');
+    test(
+      'Base64 data URI decodes and uploads to hosted HTTPS URL on publish; HTTP URLs not re-uploaded',
+      () async {
+        final fakeApi = _FakeExamApiService();
+        var uploadCount = 0;
+        final provider = GrandMockProvider(
+          apiService: fakeApi,
+          imageUploader:
+              ({
+                required Uint8List bytes,
+                required String fileName,
+                required String folder,
+              }) async {
+                uploadCount++;
+                expect(bytes, _kSamplePngBytes);
+                expect(folder, 'grand_mock_questions');
+                return 'https://res.cloudinary.com/demo/image/upload/v1/q_$uploadCount.png';
+              },
+        )..setTitle('Image Upload Verification');
 
-      final dataUriQ = AdminMCQQuestion.fromJson({
-        'questionType': 'image_based',
-        'questionText': 'Identify the Match List table image:',
-        'imageUrl': _kSampleDataUri,
-        'imageCaption': 'NTET Match List Q1',
-        'options': {'A': 'A-I', 'B': 'A-II', 'C': 'A-III', 'D': 'A-IV'},
-        'correctOption': 'B',
-        'needsReview': false,
-        'approved': true,
-      });
+        final dataUriQ = AdminMCQQuestion.fromJson({
+          'questionType': 'image_based',
+          'questionText': 'Identify the Match List table image:',
+          'imageUrl': _kSampleDataUri,
+          'imageCaption': 'NTET Match List Q1',
+          'options': {'A': 'A-I', 'B': 'A-II', 'C': 'A-III', 'D': 'A-IV'},
+          'correctOption': 'B',
+          'needsReview': false,
+          'approved': true,
+        });
 
-      final httpImageQ = AdminMCQQuestion.fromJson({
-        'questionType': 'image_based',
-        'questionText': 'Hosted diagram question:',
-        'imageUrl': 'https://cdn.whitecoat.academy/diagrams/q2.png',
-        'options': {'A': 'Opt 1', 'B': 'Opt 2', 'C': 'Opt 3', 'D': 'Opt 4'},
-        'correctOption': 'A',
-        'needsReview': false,
-        'approved': true,
-      });
+        final httpImageQ = AdminMCQQuestion.fromJson({
+          'questionType': 'image_based',
+          'questionText': 'Hosted diagram question:',
+          'imageUrl': 'https://cdn.whitecoat.academy/diagrams/q2.png',
+          'options': {'A': 'Opt 1', 'B': 'Opt 2', 'C': 'Opt 3', 'D': 'Opt 4'},
+          'correctOption': 'A',
+          'needsReview': false,
+          'approved': true,
+        });
 
-      provider
-        ..addQuestion(dataUriQ)
-        ..addQuestion(httpImageQ);
+        provider
+          ..addQuestion(dataUriQ)
+          ..addQuestion(httpImageQ);
 
-      await provider.publishMockExam();
+        await provider.publishMockExam();
 
-      expect(uploadCount, 1);
-      expect(fakeApi.lastSavedPayload, isNotNull);
-      final savedQuestions = fakeApi.lastSavedPayload!['questions'] as List;
-      expect(
-        savedQuestions[0]['imageUrl'],
-        'https://res.cloudinary.com/demo/image/upload/v1/q_1.png',
-      );
-      expect(
-        savedQuestions[0]['imageUrl'].toString().startsWith('data:'),
-        isFalse,
-      );
-      expect(
-        savedQuestions[1]['imageUrl'],
-        'https://cdn.whitecoat.academy/diagrams/q2.png',
-      );
-    });
-
-    test('Failed base64 upload preserves original imageUrl and blocks publish', () async {
-      final fakeApi = _FakeExamApiService();
-      final provider = GrandMockProvider(
-        apiService: fakeApi,
-        imageUploader: ({
-          required Uint8List bytes,
-          required String fileName,
-          required String folder,
-        }) async {
-          throw Exception('Cloudinary timeout');
-        },
-      )..setTitle('Failed Upload Preserves Image');
-
-      final q = AdminMCQQuestion.fromJson({
-        'questionType': 'image_based',
-        'questionText': 'Match List Diagram',
-        'imageUrl': _kSampleDataUri,
-        'options': {'A': '1', 'B': '2', 'C': '3', 'D': '4'},
-        'correctOption': 'A',
-        'needsReview': false,
-        'approved': true,
-      });
-      provider.addQuestion(q);
-
-      await expectLater(
-        provider.publishMockExam(),
-        throwsA(predicate((e) => e.toString().contains('Image upload failed'))),
-      );
-      expect(provider.questions.first.imageUrl, _kSampleDataUri);
-      expect(fakeApi.lastSavedPayload, isNull);
-    });
-
-    test('Unapproved, needsReview, incomplete options & invalid structured types block publish', () async {
-      final fakeApi = _FakeExamApiService();
-      final provider = GrandMockProvider(apiService: fakeApi)
-        ..setTitle('Strict Publish Gate');
-
-      // 1. Clean extracted question without manual Approve button -> publishes via backend review
-      final cleanExtracted = AdminMCQQuestion.fromJson({
-        'questionType': 'standard_mcq',
-        'questionText': 'Clean valid stem?',
-        'options': {'A': '1', 'B': '2', 'C': '3', 'D': '4'},
-        'correctOption': 'A',
-        'approved': false,
-        'needsReview': false,
-      });
-      provider.addQuestion(cleanExtracted);
-      await provider.publishMockExam();
-      expect(fakeApi.savedPayloads, hasLength(1));
-      fakeApi.lastSavedPayload = null;
-
-      // 2. needsReview: true -> blocked even if options/answer present
-      provider.setTitle('Strict Publish Gate');
-      provider.questions
-        ..clear()
-        ..add(
-          AdminMCQQuestion.fromJson({
-            'questionType': 'image_based',
-            'questionText': 'Match list garbled OCR',
-            'imageUrl': _kSampleDataUri,
-            'options': {'A': '1', 'B': '2', 'C': '3', 'D': '4'},
-            'correctOption': 'B',
-            'reviewReasons': ['corrupted_table_ocr'],
-            'needsReview': true,
-            'approved': false,
-          }),
+        expect(uploadCount, 1);
+        expect(fakeApi.lastSavedPayload, isNotNull);
+        final savedQuestions = fakeApi.lastSavedPayload!['questions'] as List;
+        expect(
+          savedQuestions[0]['imageUrl'],
+          'https://res.cloudinary.com/demo/image/upload/v1/q_1.png',
         );
-      await expectLater(
-        provider.publishMockExam(),
-        throwsA(predicate((e) => e.toString().contains('flagged for review'))),
-      );
+        expect(
+          savedQuestions[0]['imageUrl'].toString().startsWith('data:'),
+          isFalse,
+        );
+        expect(
+          savedQuestions[1]['imageUrl'],
+          'https://cdn.whitecoat.academy/diagrams/q2.png',
+        );
+      },
+    );
 
-      // 3. assertion_reason missing reason cannot even be approved
-      provider.questions[0] = AdminMCQQuestion(
-        questionType: 'assertion_reason',
-        question: 'Examine:',
-        questionData: {'assertion': 'Only assertion present'},
-        options: ['A', 'B', 'C', 'D'],
-        correctAnswer: 0,
-        marks: 1,
-        approved: false,
-        needsReview: false,
-      );
-      expect(provider.toggleQuestionApproval(0, approved: true), isFalse);
-      expect(provider.questions[0].approved, isFalse);
+    test(
+      'Failed base64 upload preserves original imageUrl and blocks publish',
+      () async {
+        final fakeApi = _FakeExamApiService();
+        final provider = GrandMockProvider(
+          apiService: fakeApi,
+          imageUploader:
+              ({
+                required Uint8List bytes,
+                required String fileName,
+                required String folder,
+              }) async {
+                throw Exception('Cloudinary timeout');
+              },
+        )..setTitle('Failed Upload Preserves Image');
 
-      // 4. Incomplete options block publish
-      provider.questions[0] = AdminMCQQuestion(
-        questionType: 'standard_mcq',
-        question: 'Incomplete options?',
-        options: ['A', '', 'C', 'D'],
-        correctAnswer: 0,
-        marks: 1,
-        approved: true,
-        needsReview: false,
-      );
-      await expectLater(
-        provider.publishMockExam(),
-        throwsA(predicate((e) => e.toString().contains('4 non-empty options'))),
-      );
-      expect(fakeApi.lastSavedPayload, isNull);
-    });
+        final q = AdminMCQQuestion.fromJson({
+          'questionType': 'image_based',
+          'questionText': 'Match List Diagram',
+          'imageUrl': _kSampleDataUri,
+          'options': {'A': '1', 'B': '2', 'C': '3', 'D': '4'},
+          'correctOption': 'A',
+          'needsReview': false,
+          'approved': true,
+        });
+        provider.addQuestion(q);
+
+        await expectLater(
+          provider.publishMockExam(),
+          throwsA(
+            predicate((e) => e.toString().contains('Image upload failed')),
+          ),
+        );
+        expect(provider.questions.first.imageUrl, _kSampleDataUri);
+        expect(fakeApi.lastSavedPayload, isNull);
+      },
+    );
+
+    test(
+      'Unapproved, needsReview, incomplete options & invalid structured types block publish',
+      () async {
+        final fakeApi = _FakeExamApiService();
+        final provider = GrandMockProvider(apiService: fakeApi)
+          ..setTitle('Strict Publish Gate');
+
+        // 1. Clean extracted question without manual Approve button -> publishes via backend review
+        final cleanExtracted = AdminMCQQuestion.fromJson({
+          'questionType': 'standard_mcq',
+          'questionText': 'Clean valid stem?',
+          'options': {'A': '1', 'B': '2', 'C': '3', 'D': '4'},
+          'correctOption': 'A',
+          'approved': false,
+          'needsReview': false,
+        });
+        provider.addQuestion(cleanExtracted);
+        await provider.publishMockExam();
+        expect(fakeApi.savedPayloads, hasLength(1));
+        fakeApi.lastSavedPayload = null;
+
+        // 2. needsReview: true -> blocked even if options/answer present
+        provider.setTitle('Strict Publish Gate');
+        provider.questions
+          ..clear()
+          ..add(
+            AdminMCQQuestion.fromJson({
+              'questionType': 'image_based',
+              'questionText': 'Match list garbled OCR',
+              'imageUrl': _kSampleDataUri,
+              'options': {'A': '1', 'B': '2', 'C': '3', 'D': '4'},
+              'correctOption': 'B',
+              'reviewReasons': ['corrupted_table_ocr'],
+              'needsReview': true,
+              'approved': false,
+            }),
+          );
+        await expectLater(
+          provider.publishMockExam(),
+          throwsA(
+            predicate((e) => e.toString().contains('flagged for review')),
+          ),
+        );
+
+        // 3. assertion_reason missing reason cannot even be approved
+        provider.questions[0] = AdminMCQQuestion(
+          questionType: 'assertion_reason',
+          question: 'Examine:',
+          questionData: {'assertion': 'Only assertion present'},
+          options: ['A', 'B', 'C', 'D'],
+          correctAnswer: 0,
+          marks: 1,
+          approved: false,
+          needsReview: false,
+        );
+        expect(provider.toggleQuestionApproval(0, approved: true), isFalse);
+        expect(provider.questions[0].approved, isFalse);
+
+        // 4. Incomplete options block publish
+        provider.questions[0] = AdminMCQQuestion(
+          questionType: 'standard_mcq',
+          question: 'Incomplete options?',
+          options: ['A', '', 'C', 'D'],
+          correctAnswer: 0,
+          marks: 1,
+          approved: true,
+          needsReview: false,
+        );
+        await expectLater(
+          provider.publishMockExam(),
+          throwsA(
+            predicate((e) => e.toString().contains('4 non-empty options')),
+          ),
+        );
+        expect(fakeApi.lastSavedPayload, isNull);
+      },
+    );
 
     test('Upload validation rejects >15 MB files and accepts DOCX & TXT', () {
-      final oversized = PlatformFile(
-        name: 'huge.pdf',
-        size: 16 * 1024 * 1024,
-      );
+      final oversized = PlatformFile(name: 'huge.pdf', size: 16 * 1024 * 1024);
       expect(
         () => ExamApiService.validateExtractionFile(oversized),
         throwsA(predicate((e) => e.toString().contains('15 MB'))),
@@ -490,55 +539,61 @@ void main() {
 
       final docx = PlatformFile(name: 'paper.docx', size: 1024);
       final txt = PlatformFile(name: 'paper.txt', size: 512);
-      expect(() => ExamApiService.validateExtractionFile(docx), returnsNormally);
+      expect(
+        () => ExamApiService.validateExtractionFile(docx),
+        returnsNormally,
+      );
       expect(() => ExamApiService.validateExtractionFile(txt), returnsNormally);
     });
   });
 
   group('Widget Tests: Preview, Table, Images, Preservation & Review Workflow', () {
-    testWidgets('StructuredQuestionImage handles valid base64 PNG & broken base64; StructuredQuestionContent renders saved exam types', (tester) async {
-      final listTable = [
-        ['Remedy', 'Source'],
-        ['Apis', 'Honeybee'],
-      ];
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: Column(
-                children: [
-                  StructuredQuestionImage(url: _kSampleDataUri, height: 60),
-                  const StructuredQuestionImage(
-                    url: 'data:image/png;base64,!!!not-valid-base64!!!',
-                    height: 60,
-                  ),
-                  StructuredQuestionContent(
-                    questionType: 'clinical_case',
-                    passage: 'Patient vignette text',
-                    questionData: const {
-                      'caseDescription': 'Patient vignette text',
-                      'patientMeta': {'age': 40, 'sex': 'M'},
-                    },
-                    tableData: listTable,
-                  ),
-                ],
+    testWidgets(
+      'StructuredQuestionImage handles valid base64 PNG & broken base64; StructuredQuestionContent renders saved exam types',
+      (tester) async {
+        final listTable = [
+          ['Remedy', 'Source'],
+          ['Apis', 'Honeybee'],
+        ];
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    StructuredQuestionImage(url: _kSampleDataUri, height: 60),
+                    const StructuredQuestionImage(
+                      url: 'data:image/png;base64,!!!not-valid-base64!!!',
+                      height: 60,
+                    ),
+                    StructuredQuestionContent(
+                      questionType: 'clinical_case',
+                      passage: 'Patient vignette text',
+                      questionData: const {
+                        'caseDescription': 'Patient vignette text',
+                        'patientMeta': {'age': 40, 'sex': 'M'},
+                      },
+                      tableData: listTable,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byType(Image), findsOneWidget);
-      expect(
-        find.text('Invalid or corrupted base64 image data URI.'),
-        findsOneWidget,
-      );
-      expect(find.text('Patient vignette text'), findsOneWidget);
-      expect(find.textContaining('age: 40'), findsOneWidget);
-      expect(find.text('Apis'), findsOneWidget);
-      expect(find.text('Honeybee'), findsOneWidget);
-    });
+        expect(find.byType(Image), findsOneWidget);
+        expect(
+          find.text('Invalid or corrupted base64 image data URI.'),
+          findsOneWidget,
+        );
+        expect(find.text('Patient vignette text'), findsOneWidget);
+        expect(find.textContaining('age: 40'), findsOneWidget);
+        expect(find.text('Apis'), findsOneWidget);
+        expect(find.text('Honeybee'), findsOneWidget);
+      },
+    );
 
     testWidgets(
       'Review workflow: selecting option does NOT auto-approve; OCR reasons, confidence & uncertainFields visible; edit preserves metadata & structured fields',
@@ -597,7 +652,10 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.textContaining('hybrid_pdf'), findsOneWidget);
-        expect(find.textContaining('18 noise section(s) ignored'), findsOneWidget);
+        expect(
+          find.textContaining('18 noise section(s) ignored'),
+          findsOneWidget,
+        );
         expect(find.text('Assertion & Reason'), findsOneWidget);
         expect(find.text('Paper Q#41'), findsOneWidget);
         expect(find.text('ID: 2002'), findsOneWidget);
@@ -673,10 +731,18 @@ void main() {
                 'caseDescription': '35yo patient with stitching chest pain',
                 'patientMeta': {'age': 35, 'sex': 'F'},
                 'attachments': [
-                  {'url': 'https://cdn.example.com/xray.png', 'caption': 'Chest XR'},
+                  {
+                    'url': 'https://cdn.example.com/xray.png',
+                    'caption': 'Chest XR',
+                  },
                 ],
               },
-              'options': {'A': 'Bryonia', 'B': 'Pulsatilla', 'C': 'Nux', 'D': 'Apis'},
+              'options': {
+                'A': 'Bryonia',
+                'B': 'Pulsatilla',
+                'C': 'Nux',
+                'D': 'Apis',
+              },
               'correctOption': 'A',
             }),
           )
@@ -691,7 +757,12 @@ void main() {
                   {'label': 'X', 'text': 'ZPD'},
                 ],
               },
-              'options': {'A': 'A & IX', 'B': 'A & X', 'C': 'IX & X', 'D': 'All'},
+              'options': {
+                'A': 'A & IX',
+                'B': 'A & X',
+                'C': 'IX & X',
+                'D': 'All',
+              },
               'correctOption': 'D',
             }),
           )
@@ -709,7 +780,12 @@ void main() {
               'tableData': {
                 'headers': ['List I', 'List II'],
                 'rows': [
-                  {'label': 'A', 'left': 'Organon', 'rightLabel': 'I', 'right': 'Hahnemann'},
+                  {
+                    'label': 'A',
+                    'left': 'Organon',
+                    'rightLabel': 'I',
+                    'right': 'Hahnemann',
+                  },
                 ],
               },
               'options': {'A': 'A-I', 'B': 'A-II', 'C': 'A-III', 'D': 'A-IV'},
@@ -736,11 +812,14 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Save Changes'));
         await tester.pumpAndSettle();
+        expect(provider.questions[0].questionData?['patientMeta'], {
+          'age': 35,
+          'sex': 'F',
+        });
         expect(
-          provider.questions[0].questionData?['patientMeta'],
-          {'age': 35, 'sex': 'F'},
+          provider.questions[0].questionData?['attachments'],
+          hasLength(1),
         );
-        expect(provider.questions[0].questionData?['attachments'], hasLength(1));
 
         // Edit Q2 (multiple_statement): must preserve A, IX, X labels!
         await tester.tap(find.byTooltip('Edit Question').at(1));
@@ -767,11 +846,6 @@ void main() {
         await tester.drag(find.byType(ListView).first, const Offset(0, 300));
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Edit Question').at(2));
-        await tester.pumpAndSettle();
-        await tester.ensureVisible(
-          find.text('Additional Details & Metadata'),
-        );
-        await tester.tap(find.text('Additional Details & Metadata'));
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('Add Row'));
         await tester.tap(find.text('Add Row'));
@@ -814,11 +888,19 @@ void main() {
               'totalExtracted': 1,
               'ignoredNoiseBlocks': 0,
             },
-            'warnings': ['1 extracted question(s) are flagged for admin review.'],
+            'warnings': [
+              '1 extracted question(s) are flagged for admin review.',
+            ],
           };
 
         final provider = GrandMockProvider(apiService: fakeApi)
-          ..setPdf(PlatformFile(name: 'incomplete.pdf', size: 100, bytes: Uint8List(10)));
+          ..setPdf(
+            PlatformFile(
+              name: 'incomplete.pdf',
+              size: 100,
+              bytes: Uint8List(10),
+            ),
+          );
         await provider.extractQuestionsFromPdf();
         provider.setStep(0);
 

@@ -979,10 +979,16 @@ void main() {
           await tester.tap(find.byTooltip('Edit Question'));
           await tester.pumpAndSettle();
 
-          // Format dropdown is visible before format-specific fields; metadata tile is collapsed by default
+          // Additional Details & Metadata section and its 4 metadata fields are removed
           expect(find.text('Question Format'), findsOneWidget);
-          expect(find.text('Additional Details & Metadata'), findsOneWidget);
+          expect(find.text('Additional Details & Metadata'), findsNothing);
           expect(find.text('Source Q-ID (optional)'), findsNothing);
+          expect(find.text('Topic (optional)'), findsNothing);
+          expect(find.text('Subject (optional)'), findsNothing);
+          expect(find.text('Chapter (optional)'), findsNothing);
+          expect(find.text('Explanation (optional)'), findsOneWidget);
+          expect(find.text('Table / Match List Data'), findsOneWidget);
+          expect(find.text('Add Row'), findsOneWidget);
 
           // Dynamic sub-statement row add button
           expect(find.text('Add Assumption'), findsOneWidget);

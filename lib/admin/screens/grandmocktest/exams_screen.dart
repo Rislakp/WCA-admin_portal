@@ -2689,8 +2689,7 @@ class _ManualQuestionCardState extends State<_ManualQuestionCard> {
           draft.buildOptionsEditor(context, () => setState(() {})),
           const SizedBox(height: 8),
           draft.buildExplanationField(context, () => setState(() {})),
-          const SizedBox(height: 4),
-          draft.buildAdditionalDetailsSection(context, () => setState(() {})),
+          draft.buildTableEditor(context, () => setState(() {})),
         ],
       ),
     );
@@ -2727,10 +2726,10 @@ class _ManualQuestionDraft {
   final String _initialPatientMetaText;
   final TextEditingController imageCaptionController;
   final TextEditingController explanationController;
-  final TextEditingController sourceQuestionIdController;
-  final TextEditingController subjectController;
-  final TextEditingController chapterController;
-  final TextEditingController topicController;
+  String? sourceQuestionId;
+  String? subject;
+  String? chapter;
+  String? topic;
   int? correctAnswer;
   PlatformFile? image;
   String? imageUrl;
@@ -2781,10 +2780,10 @@ class _ManualQuestionDraft {
     String patientMeta = '',
     String imageCaption = '',
     String explanation = '',
-    String sourceQuestionId = '',
-    String subject = '',
-    String chapter = '',
-    String topic = '',
+    this.sourceQuestionId,
+    this.subject,
+    this.chapter,
+    this.topic,
     this.originalQuestionData,
     dynamic tableData,
     Map<String, dynamic>? optionImages,
@@ -2852,13 +2851,7 @@ class _ManualQuestionDraft {
        patientMetaController = TextEditingController(text: patientMeta),
        _initialPatientMetaText = patientMeta.trim(),
        imageCaptionController = TextEditingController(text: imageCaption),
-       explanationController = TextEditingController(text: explanation),
-       sourceQuestionIdController = TextEditingController(
-         text: sourceQuestionId,
-       ),
-       subjectController = TextEditingController(text: subject),
-       chapterController = TextEditingController(text: chapter),
-       topicController = TextEditingController(text: topic) {
+       explanationController = TextEditingController(text: explanation) {
     _initTableFromRaw(originalTableData);
   }
 
@@ -3221,10 +3214,10 @@ class _ManualQuestionDraft {
       patientMeta: data['patientMeta']?.toString() ?? '',
       imageCaption: cap,
       explanation: question.explanation ?? '',
-      sourceQuestionId: question.sourceQuestionId ?? '',
-      subject: question.subject ?? '',
-      chapter: question.chapter ?? '',
-      topic: question.topic ?? '',
+      sourceQuestionId: question.sourceQuestionId,
+      subject: question.subject,
+      chapter: question.chapter,
+      topic: question.topic,
       originalQuestionData: question.questionData != null
           ? Map<String, dynamic>.from(question.questionData!)
           : null,
@@ -3415,10 +3408,11 @@ class _ManualQuestionDraft {
     final cap = imageCaptionController.text.trim();
     final expl = explanationController.text.trim();
     final pass = passageController.text.trim();
-    final qId = sourceQuestionIdController.text.trim();
-    final subj = subjectController.text.trim();
-    final chap = chapterController.text.trim();
-    final top = topicController.text.trim();
+    final qId = (sourceQuestionId ?? sourceQuestion?.sourceQuestionId ?? '')
+        .trim();
+    final subj = (subject ?? sourceQuestion?.subject ?? '').trim();
+    final chap = (chapter ?? sourceQuestion?.chapter ?? '').trim();
+    final top = (topic ?? sourceQuestion?.topic ?? '').trim();
     final missingAns =
         correctAnswer == null || correctAnswer! < 0 || correctAnswer! >= 4;
     final incompleteOpts = opts.any((o) => o.isEmpty);
@@ -4189,80 +4183,6 @@ class _ManualQuestionDraft {
     );
   }
 
-  Widget buildAdditionalDetailsSection(
-    BuildContext context,
-    VoidCallback refresh,
-  ) {
-    return Material(
-      type: MaterialType.transparency,
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          childrenPadding: const EdgeInsets.only(top: 6, bottom: 4),
-          initiallyExpanded: false,
-          title: const Text(
-            'Additional Details & Metadata',
-            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
-          ),
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final isNarrow = constraints.maxWidth < 520;
-                final fieldWidth = isNarrow
-                    ? constraints.maxWidth
-                    : (constraints.maxWidth - 8) / 2;
-                return Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    SizedBox(
-                      width: fieldWidth,
-                      child: TextField(
-                        controller: sourceQuestionIdController,
-                        decoration: const InputDecoration(
-                          labelText: 'Source Q-ID (optional)',
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      width: fieldWidth,
-                      child: TextField(
-                        controller: topicController,
-                        decoration: const InputDecoration(
-                          labelText: 'Topic (optional)',
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      width: fieldWidth,
-                      child: TextField(
-                        controller: subjectController,
-                        decoration: const InputDecoration(
-                          labelText: 'Subject (optional)',
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      width: fieldWidth,
-                      child: TextField(
-                        controller: chapterController,
-                        decoration: const InputDecoration(
-                          labelText: 'Chapter (optional)',
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-            buildTableEditor(context, refresh),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget buildOptionsEditor(BuildContext context, VoidCallback refresh) {
     final activeCount = activeOptions.where((a) => a).length;
     final hasInactive = activeOptions.any((a) => !a);
@@ -4469,10 +4389,10 @@ class _ManualQuestionDraft {
     patientMetaController.clear();
     imageCaptionController.clear();
     explanationController.clear();
-    sourceQuestionIdController.clear();
-    subjectController.clear();
-    chapterController.clear();
-    topicController.clear();
+    sourceQuestionId = null;
+    subject = null;
+    chapter = null;
+    topic = null;
     correctAnswer = null;
     image = null;
     imageUrl = null;
@@ -4527,10 +4447,6 @@ class _ManualQuestionDraft {
     patientMetaController.dispose();
     imageCaptionController.dispose();
     explanationController.dispose();
-    sourceQuestionIdController.dispose();
-    subjectController.dispose();
-    chapterController.dispose();
-    topicController.dispose();
   }
 }
 
@@ -4584,11 +4500,7 @@ class _EditQuestionDialogState extends State<_EditQuestionDialog> {
               _draft.buildOptionsEditor(context, () => setState(() {})),
               const SizedBox(height: 8),
               _draft.buildExplanationField(context, () => setState(() {})),
-              const SizedBox(height: 4),
-              _draft.buildAdditionalDetailsSection(
-                context,
-                () => setState(() {}),
-              ),
+              _draft.buildTableEditor(context, () => setState(() {})),
             ],
           ),
         ),
