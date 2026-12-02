@@ -626,8 +626,8 @@ class _GrandMockPageState extends State<GrandMockPage> {
                               try {
                                 final result = await FilePicker.platform.pickFiles(
                                   type: FileType.custom,
-                                  allowedExtensions:
-                                      ExamApiService.allowedExtractionExtensions,
+                                  allowedExtensions: ExamApiService
+                                      .allowedExtractionExtensions,
                                   allowMultiple: false,
                                   withData:
                                       true, // Required for Web & in-memory bytes
@@ -1573,7 +1573,8 @@ class _GrandMockPageState extends State<GrandMockPage> {
     final totalPages = summary?['totalPages'] ?? 1;
     final ignoredNoise = summary?['ignoredNoiseBlocks'] ?? 0;
     final rawBreakdown = summary?['questionTypesBreakdown'];
-    final String detectedFormatsText = rawBreakdown is Map && rawBreakdown.isNotEmpty
+    final String detectedFormatsText =
+        rawBreakdown is Map && rawBreakdown.isNotEmpty
         ? rawBreakdown.entries
               .map(
                 (e) =>
@@ -1587,14 +1588,10 @@ class _GrandMockPageState extends State<GrandMockPage> {
       margin: const EdgeInsets.fromLTRB(20, 12, 20, 4),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: hasPending
-            ? const Color(0xFFFFFBEB)
-            : const Color(0xFFECFDF5),
+        color: hasPending ? const Color(0xFFFFFBEB) : const Color(0xFFECFDF5),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: hasPending
-              ? const Color(0xFFF59E0B)
-              : const Color(0xFF10B981),
+          color: hasPending ? const Color(0xFFF59E0B) : const Color(0xFF10B981),
         ),
       ),
       child: Column(
@@ -1675,9 +1672,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: needsAttention
-              ? const Color(0xFFF59E0B)
-              : theme.dividerColor,
+          color: needsAttention ? const Color(0xFFF59E0B) : theme.dividerColor,
           width: needsAttention ? 1.5 : 1.0,
         ),
         boxShadow: [
@@ -1847,9 +1842,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
                         ),
                       ),
                       if (question.hasServerRecordedApproval)
-                        _metaBadge(
-                          'Verified by ${question.reviewedBy}',
-                        )
+                        _metaBadge('Verified by ${question.reviewedBy}')
                       else if (question.isTrackedExtracted)
                         _metaBadge('Pending Server Review'),
                     ],
@@ -1876,12 +1869,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
                         backgroundColor: dangerRed,
                       ),
                     );
-                    _showEditQuestionDialog(
-                      context,
-                      index,
-                      question,
-                      provider,
-                    );
+                    _showEditQuestionDialog(context, index, question, provider);
                     return;
                   }
                   try {
@@ -2013,15 +2001,6 @@ class _GrandMockPageState extends State<GrandMockPage> {
                 ),
               ),
             ),
-              child: GrandMockPage.buildQuestionImageWidget(
-                bytes: question.imageBytes,
-                url: question.imageUrl,
-                path: question.imagePath,
-                height: 220,
-                width: double.infinity,
-                fit: BoxFit.contain,
-              ),
-            ),
             if (question.imageCaption != null &&
                 question.imageCaption!.trim().isNotEmpty) ...[
               const SizedBox(height: 6),
@@ -2041,7 +2020,9 @@ class _GrandMockPageState extends State<GrandMockPage> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1F242D) : const Color(0xFFF8FAFC),
+                color: isDark
+                    ? const Color(0xFF1F242D)
+                    : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: borderColor),
               ),
@@ -2102,7 +2083,9 @@ class _GrandMockPageState extends State<GrandMockPage> {
                 ),
                 decoration: BoxDecoration(
                   color: isCorrect
-                      ? (isDark ? primaryBlue.withValues(alpha: 0.2) : lightBlue)
+                      ? (isDark
+                            ? primaryBlue.withValues(alpha: 0.2)
+                            : lightBlue)
                       : theme.cardColor,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
@@ -2146,9 +2129,7 @@ class _GrandMockPageState extends State<GrandMockPage> {
                           color: optText.isEmpty
                               ? dangerRed
                               : isCorrect
-                              ? (isDark
-                                    ? const Color(0xFF90CAF9)
-                                    : primaryBlue)
+                              ? (isDark ? const Color(0xFF90CAF9) : primaryBlue)
                               : theme.colorScheme.onSurface,
                           fontWeight: isCorrect
                               ? FontWeight.w600
@@ -2437,7 +2418,9 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
     setState(() {
       _drafts.clear();
       if (provider.questions.isNotEmpty) {
-        _drafts.addAll(provider.questions.map(_ManualQuestionDraft.fromQuestion));
+        _drafts.addAll(
+          provider.questions.map(_ManualQuestionDraft.fromQuestion),
+        );
       } else {
         _drafts.add(_ManualQuestionDraft());
       }
@@ -2733,32 +2716,21 @@ class _ManualQuestionCardState extends State<_ManualQuestionCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bool needsAttention = draft.needsReview || draft.correctAnswer == null;
+    final bool needsAttention =
+        draft.needsReview || draft.correctAnswer == null;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.scaffoldBackgroundColor,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: needsAttention
-              ? const Color(0xFFF59E0B)
-              : theme.dividerColor,
+          color: needsAttention ? const Color(0xFFF59E0B) : theme.dividerColor,
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            children: [
-              Text(
-                'Q${widget.number}',
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: GrandMockPage.primaryBlue,
-                ),
-              ),
-              const Spacer(),
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
@@ -2768,7 +2740,7 @@ class _ManualQuestionCardState extends State<_ManualQuestionCard> {
                   runSpacing: 6,
                   children: [
                     Text(
-                      'Q${index + 1}',
+                      'Q${widget.number}',
                       style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
@@ -2829,32 +2801,6 @@ class _ManualQuestionCardState extends State<_ManualQuestionCard> {
               ),
             ],
           ),
-          if (draft.image != null ||
-              draft.imageBytes != null ||
-              (draft.imageUrl != null && draft.imageUrl!.isNotEmpty)) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                height: 120,
-                width: double.infinity,
-                color: Colors.white,
-                alignment: Alignment.center,
-                child: GrandMockPage.buildQuestionImageWidget(
-                  bytes: draft.image?.bytes ?? draft.imageBytes,
-                  url: draft.imageUrl,
-                  path: !kIsWeb ? draft.image?.path : null,
-                  height: 120,
-                  width: double.infinity,
-                  fit: BoxFit.contain,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: _pickImage,
           const SizedBox(height: 8),
           draft.buildStructuredFormBody(context, () => setState(() {})),
           const SizedBox(height: 12),
@@ -2873,10 +2819,8 @@ class _SubStatementDraftRow {
   String label;
   final TextEditingController controller;
 
-  _SubStatementDraftRow({
-    required this.label,
-    required String text,
-  }) : controller = TextEditingController(text: text);
+  _SubStatementDraftRow({required this.label, required String text})
+    : controller = TextEditingController(text: text);
 
   void dispose() => controller.dispose();
 }
@@ -2992,15 +2936,16 @@ class _ManualQuestionDraft {
        attachments = normalizeAttachmentsList(
          initialAttachments ?? originalQuestionData?['attachments'],
        ).map((e) => Map<String, dynamic>.from(e)).toList(),
-       attachmentCaptionControllers = normalizeAttachmentsList(
-         initialAttachments ?? originalQuestionData?['attachments'],
-       )
-           .map(
-             (e) => TextEditingController(
-               text: e['caption']?.toString() ?? '',
-             ),
-           )
-           .toList(),
+       attachmentCaptionControllers =
+           normalizeAttachmentsList(
+                 initialAttachments ?? originalQuestionData?['attachments'],
+               )
+               .map(
+                 (e) => TextEditingController(
+                   text: e['caption']?.toString() ?? '',
+                 ),
+               )
+               .toList(),
        questionController = TextEditingController(text: question),
        optionControllers = List.generate(
          4,
@@ -3178,7 +3123,8 @@ class _ManualQuestionDraft {
         _tableHeaders = List<String>.from(normalized.headers);
         _tableRowControllers = normalized.rows
             .map(
-              (r) => r.map((cell) => TextEditingController(text: cell)).toList(),
+              (r) =>
+                  r.map((cell) => TextEditingController(text: cell)).toList(),
             )
             .toList();
       }
@@ -3191,7 +3137,8 @@ class _ManualQuestionDraft {
       if (rawRows is List &&
           rawRows.isNotEmpty &&
           rawRows.every(
-            (r) => r is Map && (r.containsKey('left') || r.containsKey('right')),
+            (r) =>
+                r is Map && (r.containsKey('left') || r.containsKey('right')),
           )) {
         _tableIsMatchListShape = true;
         final rawHeaders = raw['headers'] ?? raw['columns'];
@@ -3225,7 +3172,8 @@ class _ManualQuestionDraft {
         _tableHeaders = List<String>.from(normalized.headers);
         _tableRowControllers = normalized.rows
             .map(
-              (r) => r.map((cell) => TextEditingController(text: cell)).toList(),
+              (r) =>
+                  r.map((cell) => TextEditingController(text: cell)).toList(),
             )
             .toList();
       }
@@ -3244,7 +3192,9 @@ class _ManualQuestionDraft {
       final idx = _tableRowControllers.length;
       _tableMatchRowMeta.add({
         'label': idx < leftLetters.length ? leftLetters[idx] : '${idx + 1}',
-        'rightLabel': idx < rightRomans.length ? rightRomans[idx] : '${idx + 1}',
+        'rightLabel': idx < rightRomans.length
+            ? rightRomans[idx]
+            : '${idx + 1}',
       });
     }
     _tableRowControllers.add(
@@ -3573,7 +3523,8 @@ class _ManualQuestionDraft {
     final qText = questionController.text.trim();
     final opts = List.generate(
       4,
-      (i) => (i < activeOptions.length &&
+      (i) =>
+          (i < activeOptions.length &&
               activeOptions[i] &&
               i < optionControllers.length)
           ? optionControllers[i].text.trim()
@@ -3613,11 +3564,15 @@ class _ManualQuestionDraft {
         .where((f) => missingAns || f != 'correctOption')
         .toList();
 
-    final String? finalImageUrl = imageRemoved ? null : (imageUrl ?? this.imageUrl);
+    final String? finalImageUrl = imageRemoved
+        ? null
+        : (imageUrl ?? this.imageUrl);
     final Uint8List? finalImageBytes = imageRemoved
         ? null
         : (imageBytes ?? this.imageBytes);
-    final String? finalImagePath = imageRemoved ? null : (imagePath ?? this.imagePath);
+    final String? finalImagePath = imageRemoved
+        ? null
+        : (imagePath ?? this.imagePath);
     final Map<String, dynamic>? finalOptionImages = _buildCleanedOptionImages();
 
     final candidate = AdminMCQQuestion(
@@ -3693,11 +3648,9 @@ class _ManualQuestionDraft {
     } else if (fromEditDialog) {
       // Editing uncertain/unapproved question never auto-approves; unchanged
       // approved question without substantive change retains prior approval.
-      nextApproved =
-          !substantiveChanged && wasApproved && !nextNeedsReview;
+      nextApproved = !substantiveChanged && wasApproved && !nextNeedsReview;
     } else if (isFromReviewOrEdit) {
-      nextApproved =
-          !substantiveChanged && wasApproved && !nextNeedsReview;
+      nextApproved = !substantiveChanged && wasApproved && !nextNeedsReview;
     } else {
       // Brand new manual question in Step 0 builder
       nextApproved = !nextNeedsReview && !hasValidationErrors;
@@ -3740,7 +3693,8 @@ class _ManualQuestionDraft {
   }) {
     return <String, dynamic>{
       'caption': caption,
-      if (picked.bytes != null && picked.bytes!.isNotEmpty) '_bytes': picked.bytes!,
+      if (picked.bytes != null && picked.bytes!.isNotEmpty)
+        '_bytes': picked.bytes!,
       if (!kIsWeb && picked.path != null && picked.path!.trim().isNotEmpty)
         '_localPath': picked.path!.trim(),
       if (picked.name.trim().isNotEmpty) '_fileName': picked.name.trim(),
@@ -3899,69 +3853,9 @@ class _ManualQuestionDraft {
             imageCaptionController.text.isNotEmpty) ...[
           const SizedBox(height: 6),
           TextField(
-            controller: draft.questionController,
-            minLines: 3,
-            maxLines: null,
-            keyboardType: TextInputType.multiline,
             controller: imageCaptionController,
             onChanged: (_) => refresh(),
             decoration: const InputDecoration(
-              labelText: 'Question',
-              hintText: 'Enter the question title or body',
-            ),
-          ),
-          const SizedBox(height: 12),
-          RadioGroup<int>(
-            groupValue: draft.correctAnswer,
-            onChanged: (value) =>
-                setState(() => draft.correctAnswer = value ?? 0),
-            child: Column(
-              children: draft.optionControllers.asMap().entries.map((entry) {
-                final optionIndex = entry.key;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: [
-                      Radio<int>(
-                        value: optionIndex,
-                        activeColor: GrandMockPage.primaryBlue,
-                      ),
-                      Text(
-                        String.fromCharCode(65 + optionIndex),
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: entry.value,
-                          decoration: InputDecoration(
-                            hintText:
-                                'Option ${String.fromCharCode(65 + optionIndex)}',
-                          ),
-                        ),
-                      ),
-                      if (draft.optionControllers.length > 2)
-                        IconButton(
-                          onPressed: () {
-                            final controller = draft.optionControllers.removeAt(
-                              optionIndex,
-                            );
-                            controller.dispose();
-                            if (draft.correctAnswer >=
-                                draft.optionControllers.length) {
-                              draft.correctAnswer = 0;
-                            }
-                            setState(() {});
-                          },
-                          icon: const Icon(Icons.close, size: 18),
-                          tooltip: 'Remove option',
-                        ),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
               labelText: 'Image Caption (optional)',
             ),
           ),
@@ -4122,11 +4016,8 @@ class _ManualQuestionDraft {
                       runSpacing: 4,
                       children: [
                         TextButton.icon(
-                          onPressed: () => pickAttachment(
-                            context,
-                            refresh,
-                            replaceIndex: i,
-                          ),
+                          onPressed: () =>
+                              pickAttachment(context, refresh, replaceIndex: i),
                           icon: const Icon(Icons.swap_horiz, size: 15),
                           label: Text('Replace Attachment ${i + 1}'),
                         ),
@@ -4211,7 +4102,8 @@ class _ManualQuestionDraft {
                     minLines: 1,
                     onChanged: (_) => refresh(),
                     decoration: InputDecoration(
-                      labelText: '$itemLabelPrefix ${subStatementRows[i].label}',
+                      labelText:
+                          '$itemLabelPrefix ${subStatementRows[i].label}',
                       isDense: true,
                     ),
                   ),
@@ -4219,11 +4111,7 @@ class _ManualQuestionDraft {
                 if (subStatementRows.length > 1)
                   IconButton(
                     onPressed: () => removeSubStatementRow(i, refresh),
-                    icon: const Icon(
-                      Icons.close,
-                      size: 18,
-                      color: dangerRed,
-                    ),
+                    icon: const Icon(Icons.close, size: 18, color: dangerRed),
                     tooltip: 'Remove $itemLabelPrefix',
                   ),
               ],
@@ -4243,11 +4131,6 @@ class _ManualQuestionDraft {
     );
   }
 
-  Future<void> _pickImage() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
-      withData: true,
   Widget buildStructuredFormBody(BuildContext context, VoidCallback refresh) {
     final String subItemLabel;
     final String addSubLabel;
@@ -4385,9 +4268,7 @@ class _ManualQuestionDraft {
           TextField(
             controller: passageController,
             maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Case Description',
-            ),
+            decoration: const InputDecoration(labelText: 'Case Description'),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -4422,9 +4303,7 @@ class _ManualQuestionDraft {
       controller: explanationController,
       maxLines: 2,
       onChanged: (_) => refresh(),
-      decoration: const InputDecoration(
-        labelText: 'Explanation (optional)',
-      ),
+      decoration: const InputDecoration(labelText: 'Explanation (optional)'),
     );
   }
 
@@ -4437,70 +4316,67 @@ class _ManualQuestionDraft {
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.only(top: 6, bottom: 4),
-        initiallyExpanded: false,
-        title: const Text(
-          'Additional Details & Metadata',
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(top: 6, bottom: 4),
+          initiallyExpanded: false,
+          title: const Text(
+            'Additional Details & Metadata',
+            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
           ),
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final isNarrow = constraints.maxWidth < 520;
+                final fieldWidth = isNarrow
+                    ? constraints.maxWidth
+                    : (constraints.maxWidth - 8) / 2;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    SizedBox(
+                      width: fieldWidth,
+                      child: TextField(
+                        controller: sourceQuestionIdController,
+                        decoration: const InputDecoration(
+                          labelText: 'Source Q-ID (optional)',
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: fieldWidth,
+                      child: TextField(
+                        controller: topicController,
+                        decoration: const InputDecoration(
+                          labelText: 'Topic (optional)',
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: fieldWidth,
+                      child: TextField(
+                        controller: subjectController,
+                        decoration: const InputDecoration(
+                          labelText: 'Subject (optional)',
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: fieldWidth,
+                      child: TextField(
+                        controller: chapterController,
+                        decoration: const InputDecoration(
+                          labelText: 'Chapter (optional)',
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            buildTableEditor(context, refresh),
+          ],
         ),
-        children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isNarrow = constraints.maxWidth < 520;
-              final fieldWidth = isNarrow
-                  ? constraints.maxWidth
-                  : (constraints.maxWidth - 8) / 2;
-              return Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  SizedBox(
-                    width: fieldWidth,
-                    child: TextField(
-                      controller: sourceQuestionIdController,
-                      decoration: const InputDecoration(
-                        labelText: 'Source Q-ID (optional)',
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: fieldWidth,
-                    child: TextField(
-                      controller: topicController,
-                      decoration: const InputDecoration(
-                        labelText: 'Topic (optional)',
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: fieldWidth,
-                    child: TextField(
-                      controller: subjectController,
-                      decoration: const InputDecoration(
-                        labelText: 'Subject (optional)',
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: fieldWidth,
-                    child: TextField(
-                      controller: chapterController,
-                      decoration: const InputDecoration(
-                        labelText: 'Chapter (optional)',
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-          buildTableEditor(context, refresh),
-        ],
-      ),
       ),
     );
   }
@@ -4529,10 +4405,13 @@ class _ManualQuestionDraft {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (var optionIndex = 0;
-              optionIndex < optionControllers.length;
-              optionIndex++)
-            if (optionIndex < activeOptions.length && activeOptions[optionIndex])
+          for (
+            var optionIndex = 0;
+            optionIndex < optionControllers.length;
+            optionIndex++
+          )
+            if (optionIndex < activeOptions.length &&
+                activeOptions[optionIndex])
               Builder(
                 builder: (context) {
                   final letter = String.fromCharCode(65 + optionIndex);
@@ -4569,8 +4448,11 @@ class _ManualQuestionDraft {
                             ),
                             const SizedBox(width: 4),
                             IconButton(
-                              onPressed: () =>
-                                  pickOptionImage(context, optionIndex, refresh),
+                              onPressed: () => pickOptionImage(
+                                context,
+                                optionIndex,
+                                refresh,
+                              ),
                               padding: const EdgeInsets.all(4),
                               constraints: const BoxConstraints(
                                 minWidth: 32,
