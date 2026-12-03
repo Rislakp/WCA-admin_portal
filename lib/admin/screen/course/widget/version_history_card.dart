@@ -1,12 +1,14 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../../../models/course_management_model.dart';
 
 class VersionHistoryCard extends StatelessWidget {
   final List<VersionHistoryItem> history;
+  final String? errorMessage;
 
   const VersionHistoryCard({
     super.key,
     required this.history,
+    this.errorMessage,
   });
 
   @override
@@ -40,10 +42,18 @@ class VersionHistoryCard extends StatelessWidget {
           if (history.isEmpty)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 20),
-              child: const Center(
+              child: Center(
                 child: Text(
-                  'No recent updates.',
-                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
+                  errorMessage == null
+                      ? 'No recent updates.'
+                      : 'Unable to load course history: $errorMessage',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: errorMessage == null
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFFB91C1C),
+                    fontSize: 14,
+                  ),
                 ),
               ),
             )
@@ -66,10 +76,14 @@ class VersionHistoryCard extends StatelessWidget {
                             width: 10,
                             height: 10,
                             decoration: BoxDecoration(
-                              color: index == 0 ? Colors.teal : const Color(0xFFCBD5E1),
+                              color: index == 0
+                                  ? Colors.teal
+                                  : const Color(0xFFCBD5E1),
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: index == 0 ? Colors.teal.withOpacity(0.2) : Colors.transparent,
+                                color: index == 0
+                                    ? Colors.teal.withOpacity(0.2)
+                                    : Colors.transparent,
                                 width: 4,
                               ),
                             ),
@@ -103,7 +117,9 @@ class VersionHistoryCard extends StatelessWidget {
                               Row(
                                 children: [
                                   Text(
-                                    item.author,
+                                    item.author.isNotEmpty
+                                        ? item.author
+                                        : 'Author unavailable',
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
@@ -120,7 +136,9 @@ class VersionHistoryCard extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    item.timestamp,
+                                    item.timestamp.isNotEmpty
+                                        ? item.timestamp
+                                        : 'Timestamp unavailable',
                                     style: const TextStyle(
                                       fontSize: 12,
                                       color: Color(0xFF94A3B8),
@@ -142,4 +160,3 @@ class VersionHistoryCard extends StatelessWidget {
     );
   }
 }
-

@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../models/admin_data_models.dart';
 import '../../models/admin_menu_item.dart';
+import '../../providers/drawer_provider.dart';
 import '../../theme/admin_colors.dart';
 import '../../widgets/common/admin_breadcrumbs.dart';
 import '../../widgets/common/admin_stat_card.dart';
 import '../../widgets/common/shimmer_loading_widgets.dart';
 import '../../widgets/common/app_shimmer.dart';
 import '../../service/dashboard_service.dart';
+import '../activity_history/models/activity_log_model.dart';
+import '../activity_history/widgets/activity_log_card.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -20,7 +24,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   String? _errorMessage;
   Map<String, dynamic>? statsData;
   List<dynamic> activities = [];
-  bool _showAllActivities = false;
 
   @override
   void initState() {
@@ -56,34 +59,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
-  String _timeAgo(String? dateString) {
-    if (dateString == null) return '';
+  void _openFullHistory() {
     try {
-      final date = DateTime.parse(dateString);
-      final difference = DateTime.now().difference(date);
-      if (difference.inDays > 8) {
-        return '${date.day}/${date.month}/${date.year}';
-      } else if ((difference.inDays / 7).floor() >= 1) {
-        return '1 week ago';
-      } else if (difference.inDays >= 2) {
-        return '${difference.inDays} days ago';
-      } else if (difference.inDays >= 1) {
-        return '1 day ago';
-      } else if (difference.inHours >= 2) {
-        return '${difference.inHours} hours ago';
-      } else if (difference.inHours >= 1) {
-        return '1 hour ago';
-      } else if (difference.inMinutes >= 2) {
-        return '${difference.inMinutes} mins ago';
-      } else if (difference.inMinutes >= 1) {
-        return '1 min ago';
-      } else if (difference.inSeconds >= 3) {
-        return '${difference.inSeconds} seconds ago';
-      } else {
-        return 'Just now';
-      }
-    } catch (e) {
-      return '';
+      context.read<DrawerProvider>().selectMenu(AdminMenuItem.activityHistory);
+    } catch (_) {
+      Navigator.pushNamed(context, '/admin/history');
     }
   }
 
@@ -285,6 +265,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     Wrap(
                       alignment: WrapAlignment.spaceBetween,
                       crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
                       children: [
                         Text(
                           'Recent Platform Activities',
@@ -292,14 +274,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        TextButton(
-                          onPressed: () {
-                            setState(() {
-                              _showAllActivities = !_showAllActivities;
-                            });
-                          },
-                          child: Text(
-                            _showAllActivities ? 'Show Less' : 'View All',
+                        TextButton.icon(
+                          onPressed: _openFullHistory,
+                          icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                          label: const Text('View All History'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFF8B1538),
                           ),
                         ),
                       ],
@@ -313,34 +293,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         child: Text('No recent activities found.'),
                       )
                     else
-                      ...(_showAllActivities ? activities : activities.take(3))
-                          .map((act) {
-                            final type =
-                                act['type']?.toString().toLowerCase() ?? '';
-                            IconData icon = Icons.notifications_rounded;
-                            Color color = AppColors.primary;
-
-                            if (type == 'student') {
-                              icon = Icons.person_add_rounded;
-                              color = AppColors.primary;
-                            } else if (type == 'webinar') {
-                              icon = Icons.live_tv_rounded;
-                              color = AppColors.info;
-                            } else if (type == 'payment') {
-                              icon = Icons.payments_rounded;
-                              color = AppColors.warning;
-                            } else if (type == 'exam') {
-                              icon = Icons.assignment_turned_in_rounded;
-                              color = AppColors.primaryDark;
-                            }
-
+                      ...activities
+                          .whereType<Map>()
+                          .map((raw) => ActivityLogModel.fromJson(Map<String, dynamic>.from(raw)))
+                          .take(5)
+                          .map((entry) {
+                            final style = resolveActivityStyle(entry);
                             return _buildActivityTile(
                               context,
-                              act['title']?.toString() ?? 'Unknown Activity',
-                              act['description']?.toString() ?? '',
-                              _timeAgo(act['createdAt']?.toString()),
-                              icon,
-                              color,
+                              entry.title,
+                              entry.description,
+                              entry.actorName,
+                              entry.relativeTime(),
+                              entry.formattedISTDateTime,
+                              style.icon,
+                              style.color,
                             );
                           }),
                   ],
@@ -468,7 +435,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     BuildContext context,
     String title,
     String desc,
-    String time,
+    String actorName,
+    String relativeTime,
+    String formattedIst,
     IconData icon,
     Color color,
   ) {
@@ -486,7 +455,27 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 350;
+        final isNarrow = constraints.maxWidth < 400;
+        final timeWidget = Column(
+          crossAxisAlignment:
+              isNarrow ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+          children: [
+            Text(
+              relativeTime,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF8B1538),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              formattedIst,
+              style: TextStyle(fontSize: 11.5, color: mutedTextColor),
+            ),
+          ],
+        );
+
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
@@ -505,13 +494,41 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                        color: primaryTextColor,
-                      ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          title,
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: primaryTextColor,
+                          ),
+                        ),
+                        if (actorName.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFFF3F4F6),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              actorName,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: secondaryTextColor,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -520,20 +537,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     ),
                     if (isNarrow) ...[
                       const SizedBox(height: 6),
-                      Text(
-                        time,
-                        style: TextStyle(fontSize: 12, color: mutedTextColor),
-                      ),
+                      timeWidget,
                     ],
                   ],
                 ),
               ),
               if (!isNarrow) ...[
-                const SizedBox(width: 8),
-                Text(
-                  time,
-                  style: TextStyle(fontSize: 13, color: mutedTextColor),
-                ),
+                const SizedBox(width: 12),
+                timeWidget,
               ],
             ],
           ),

@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'models/admin_menu_item.dart';
 import 'providers/drawer_provider.dart';
 import 'screens/dashboard/dashboard_screen.dart';
+import 'screens/activity_history/activity_history_screen.dart';
 import 'screens/grandmocktest/exams_screen.dart';
 import 'widgets/common/admin_header.dart';
 import 'widgets/drawer/app_drawer.dart';
@@ -125,6 +126,8 @@ class AdminShellLayout extends StatelessWidget {
         return const TestHistoryScreen();
       case AdminMenuItem.subscriptions:
         return const SubscriptionPlansScreen();
+      case AdminMenuItem.activityHistory:
+        return const ActivityHistoryScreen();
 
       // Unani
       case AdminMenuItem.unaniExams:

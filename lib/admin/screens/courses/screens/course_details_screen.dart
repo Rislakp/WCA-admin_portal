@@ -146,6 +146,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                     const SizedBox(height: 24),
                                     VersionHistoryCard(
                                       history: provider.versionHistory,
+                                      errorMessage:
+                                          provider.versionHistoryErrorMessage,
                                     ),
                                     const SizedBox(height: 24),
                                     QuickActionsCard(
@@ -204,6 +206,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                               const SizedBox(height: 24),
                               VersionHistoryCard(
                                 history: provider.versionHistory,
+                                errorMessage:
+                                    provider.versionHistoryErrorMessage,
                               ),
                               const SizedBox(height: 24),
                               QuickActionsCard(

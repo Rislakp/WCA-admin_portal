@@ -25,6 +25,7 @@ import 'screens/faculty/provider/faculty_provider.dart';
 import 'screens/unani/exams/provider/unani_exam_provider.dart';
 import 'screens/unani/rank/provider/unani_rank_provider.dart';
 import 'screens/unani/reviews/provider/unani_review_provider.dart';
+import 'screens/activity_history/provider/activity_history_provider.dart';
 import 'screens/courses/widgets/word_preview_screen.dart';
 
 class WhiteCoatAdminPortal extends StatelessWidget {
@@ -49,6 +50,7 @@ class WhiteCoatAdminPortal extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => UnaniExamProvider()),
         ChangeNotifierProvider(create: (_) => UnaniRankProvider()),
         ChangeNotifierProvider(create: (_) => UnaniReviewProvider()),
+        ChangeNotifierProvider(create: (_) => ActivityHistoryProvider()),
       ],
 
       child: Consumer<ThemeProvider>(
@@ -73,6 +75,18 @@ class WhiteCoatAdminPortal extends StatelessWidget {
                 fallback: AdminLoginScreen(),
                 child: AdminShellLayout(),
               ),
+              '/admin/history': (context) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  context.read<DrawerProvider>().selectMenu(
+                    AdminMenuItem.activityHistory,
+                  );
+                });
+                return const RoleGuard(
+                  requiredRole: 'admin',
+                  fallback: AdminLoginScreen(),
+                  child: AdminShellLayout(),
+                );
+              },
               '/students': (context) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   context.read<DrawerProvider>().selectMenu(

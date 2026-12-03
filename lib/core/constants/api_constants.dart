@@ -32,6 +32,7 @@ class ApiConstants {
   static String get adminLogin => '$baseUrl/admin/auth/login';
   static String get adminDashboardStats => '$_apiBaseUrl/admin/dashboard-stats';
   static String get adminActivities => '$_apiBaseUrl/admin/activities';
+  static String get adminHistory => '$_apiBaseUrl/admin/history';
   static String get register => '$baseUrl/auth/register';
   static String get me => '$baseUrl/auth/me';
 
@@ -111,6 +112,8 @@ class ApiConstants {
   static String studentById(String id) => '$baseUrl/v1/students/$id';
   static String adminStudentById(String id) =>
       '$_apiBaseUrl/admin/students/$id';
+  static String adminStudentResults(String id) =>
+      '$_apiBaseUrl/admin/students/${id.trim()}/results';
   static String adminStudentAvatar(String id) =>
       '$_apiBaseUrl/admin/students/${id.trim()}/avatar';
   static String adminStudentApprove(String id) =>

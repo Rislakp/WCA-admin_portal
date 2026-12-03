@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/models/course_management_model.dart';
+import 'package:homeopathy/admin/screens/activity_history/models/activity_log_model.dart';
+import 'package:homeopathy/admin/screens/activity_history/service/activity_history_service.dart';
 import 'package:homeopathy/admin/service/course/course_api_service.dart';
 import 'package:homeopathy/models/course_enrollment_count.dart';
 
@@ -130,6 +132,7 @@ class CourseManagementNotifier extends ChangeNotifier {
 
   CourseDetailModel? selectedCourseData;
   List<VersionHistoryItem> versionHistory = [];
+  String? versionHistoryErrorMessage;
   bool isLoading = false;
   String? errorMessage;
 
@@ -182,6 +185,8 @@ class CourseManagementNotifier extends ChangeNotifier {
 
   Future<void> fetchCourseDetails(String courseId) async {
     isLoading = true;
+    versionHistory = [];
+    versionHistoryErrorMessage = null;
     notifyListeners();
 
     try {
@@ -262,7 +267,10 @@ class CourseManagementNotifier extends ChangeNotifier {
         modules: modules,
       );
 
-      versionHistory = [];
+      versionHistory = await _fetchCourseAuditHistory(
+        courseId: courseId,
+        courseTitle: selectedCourseData?.title ?? '',
+      );
     } catch (e) {
       debugPrint('Error fetching details: $e');
       selectedCourseData = CourseDetailModel(
@@ -319,6 +327,78 @@ class CourseManagementNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<List<VersionHistoryItem>> _fetchCourseAuditHistory({
+    required String courseId,
+    required String courseTitle,
+  }) async {
+    try {
+      final query = courseTitle.trim().isNotEmpty
+          ? courseTitle.trim()
+          : courseId.trim();
+      final service = ActivityHistoryService();
+      final items = <ActivityLogModel>[];
+      var pageNumber = 1;
+      var totalPages = 1;
+      do {
+        final page = await service.fetchHistory(
+          tab: HistoryTab.admin,
+          type: 'course',
+          search: query,
+          page: pageNumber,
+          limit: 100,
+        );
+        items.addAll(page.items);
+        totalPages = page.pagination.totalPages;
+        if (pageNumber < totalPages && page.items.isEmpty) {
+          throw StateError(
+            'The course audit API reported another page but returned no records.',
+          );
+        }
+        pageNumber++;
+      } while (pageNumber <= totalPages);
+
+      final targetId = courseId.trim().toLowerCase();
+      final targetTitle = courseTitle.trim().toLowerCase();
+      final filtered = items.where((entry) {
+        final metaId = (entry.metadata['courseId'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
+        final metaName =
+            (entry.metadata['courseName'] ??
+                    entry.metadata['courseTitle'] ??
+                    '')
+                .toString()
+                .trim()
+                .toLowerCase();
+        if (targetId.isNotEmpty && metaId == targetId) return true;
+        if (targetTitle.isNotEmpty && metaName == targetTitle) return true;
+        return false;
+      }).toList();
+
+      versionHistoryErrorMessage = null;
+      return filtered.map((entry) {
+        final ts = !entry.hasTimestamp
+            ? ''
+            : (entry.formattedDateIST.trim().isNotEmpty
+                  ? entry.formattedDateIST.trim()
+                  : entry.formattedISTDateTime);
+        return VersionHistoryItem(
+          id: entry.id,
+          action: entry.description.trim().isNotEmpty
+              ? entry.description.trim()
+              : entry.title,
+          author: entry.hasActorName ? entry.actorName.trim() : '',
+          timestamp: ts,
+        );
+      }).toList();
+    } catch (e) {
+      debugPrint('Could not load course audit history: $e');
+      versionHistoryErrorMessage = e.toString().replaceFirst('Exception: ', '');
+      return const [];
+    }
+  }
+
   void addLesson(String moduleId, LessonDetailModel lesson) {
     if (selectedCourseData == null) return;
     final updatedModules = selectedCourseData!.modules.map((m) {
@@ -342,15 +422,6 @@ class CourseManagementNotifier extends ChangeNotifier {
       status: selectedCourseData!.status,
       isBestseller: selectedCourseData!.isBestseller,
       modules: updatedModules,
-    );
-    versionHistory.insert(
-      0,
-      VersionHistoryItem(
-        id: 'V-${DateTime.now().millisecondsSinceEpoch}',
-        action: 'Added lesson "${lesson.title}"',
-        author: 'Dr. Renu Sharma',
-        timestamp: 'Just now',
-      ),
     );
     notifyListeners();
   }
@@ -390,15 +461,6 @@ class CourseManagementNotifier extends ChangeNotifier {
       status: selectedCourseData!.status,
       isBestseller: selectedCourseData!.isBestseller,
       modules: updatedModules,
-    );
-    versionHistory.insert(
-      0,
-      VersionHistoryItem(
-        id: 'V-${DateTime.now().millisecondsSinceEpoch}',
-        action: 'Deleted a lesson from module',
-        author: 'Dr. Renu Sharma',
-        timestamp: 'Just now',
-      ),
     );
     notifyListeners();
   }

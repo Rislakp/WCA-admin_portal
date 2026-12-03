@@ -122,88 +122,99 @@ class ExamService {
         ? ApiConstants.grandMock
         : ApiConstants.exams;
 
-    Uri url = Uri.parse(targetEndpoint);
+    final queryParams = <String, String>{};
     if (isCourseQuery) {
-      url = url.replace(queryParameters: {'testType': 'course_test'});
+      queryParams['testType'] = 'course_test';
     } else if (isGrandMockQuery) {
-      url = url.replace(queryParameters: {'testType': 'grand_mock'});
+      queryParams['testType'] = 'grand_mock';
     }
 
     final Map<String, String> headers = await _getAuthHeaders();
 
     if (!headers.containsKey('Authorization')) {
-      debugPrint(
-        '[ExamService] No auth token available. Returning empty list. User may need to log in.',
-      );
-      return [];
+      throw Exception('Please log in first. Your session may have expired.');
     }
 
     try {
-      final response = await http.get(url, headers: headers).timeout(_timeout);
+      final results = <ExamSummaryModel>[];
+      var page = 1;
+      var totalPages = 1;
+      while (page <= totalPages) {
+        final url = Uri.parse(targetEndpoint).replace(
+          queryParameters: {...queryParams, 'page': '$page', 'limit': '100'},
+        );
+        final clientGet = client?.get ?? http.get;
+        final response = await clientGet(
+          url,
+          headers: headers,
+        ).timeout(_timeout);
 
-      Map<String, dynamic> responseData = {};
-      if (response.body.isNotEmpty) {
-        try {
+        Map<String, dynamic> responseData = {};
+        if (response.body.isNotEmpty) {
           final decoded = json.decode(response.body);
           if (decoded is Map<String, dynamic>) {
             responseData = decoded;
+          } else if (response.statusCode == 200) {
+            throw const FormatException(
+              'Unexpected exam catalog response format.',
+            );
           }
-        } catch (e) {
-          debugPrint('JSON decode error in getGrandMockExams: $e');
         }
-      }
 
-      if (response.statusCode == 401) {
-        throw Exception(
-          'Authentication required. Session expired or Bearer token missing. Please log in again.',
-        );
-      }
-
-      if (response.statusCode == 403) {
-        throw Exception('Access forbidden (403). Admin permissions required.');
-      }
-
-      if (response.statusCode == 200) {
-        final bool isSuccess = responseData['success'] == true;
-        if (isSuccess && responseData['data'] is List) {
-          final List<dynamic> dataList = responseData['data'] as List<dynamic>;
-          return dataList
-              .map(
-                (item) =>
-                    ExamSummaryModel.fromJson(item as Map<String, dynamic>),
-              )
-              .toList();
-        } else if (responseData['data'] is List) {
-          final List<dynamic> dataList = responseData['data'] as List<dynamic>;
-          return dataList
-              .map(
-                (item) =>
-                    ExamSummaryModel.fromJson(item as Map<String, dynamic>),
-              )
-              .toList();
-        } else {
-          final String errorMessage =
-              responseData['message'] as String? ??
-              'Failed to fetch Grand Mock exams.';
-          throw Exception(errorMessage);
+        if (response.statusCode == 401) {
+          throw Exception(
+            'Authentication required. Session expired or Bearer token missing. Please log in again.',
+          );
         }
-      } else {
-        final status = response.statusCode;
-        final String fallbackMsg = status == 502
-            ? 'Backend service is temporarily unavailable (502 Bad Gateway). The server may be restarting. Please retry in a moment.'
-            : status == 503
-            ? 'Backend service is temporarily unavailable (503 Service Unavailable). Please retry shortly.'
-            : status == 504
-            ? 'Gateway timeout (504). The backend server took too long to respond. Please retry.'
-            : status == 429
-            ? 'Too many requests (429). Please retry in a moment.'
-            : 'Failed to fetch Grand Mock exams (Status: $status).';
-        final String errorMessage =
+        if (response.statusCode == 403) {
+          throw Exception(
+            'Access forbidden (403). Admin permissions required.',
+          );
+        }
+        if (response.statusCode != 200) {
+          final status = response.statusCode;
+          final fallbackMsg = status == 502
+              ? 'Backend service is temporarily unavailable (502 Bad Gateway). The server may be restarting. Please retry in a moment.'
+              : status == 503
+              ? 'Backend service is temporarily unavailable (503 Service Unavailable). Please retry shortly.'
+              : status == 504
+              ? 'Gateway timeout (504). The backend server took too long to respond. Please retry.'
+              : status == 429
+              ? 'Too many requests (429). Please retry in a moment.'
+              : 'Failed to fetch Grand Mock exams (Status: $status).';
+          throw Exception(
             responseData['message'] as String? ??
-            responseData['error'] as String? ??
-            fallbackMsg;
-        throw Exception(errorMessage);
+                responseData['error'] as String? ??
+                fallbackMsg,
+          );
+        }
+
+        final rawExams = responseData['data'] ?? responseData['exams'];
+        if (rawExams is! List) {
+          throw Exception(
+            responseData['message'] as String? ??
+                'Failed to fetch Grand Mock exams.',
+          );
+        }
+        results.addAll(
+          rawExams.whereType<Map>().map(
+            (item) =>
+                ExamSummaryModel.fromJson(Map<String, dynamic>.from(item)),
+          ),
+        );
+
+        final pagination = responseData['pagination'];
+        totalPages = pagination is Map
+            ? int.tryParse('${pagination['totalPages'] ?? 1}') ?? 1
+            : 1;
+        if (page < totalPages && rawExams.isEmpty) {
+          throw StateError(
+            'The exam catalog reported another page but returned no exams.',
+          );
+        }
+        page++;
       }
+      return results;
     } on SocketException {
       throw Exception(
         'Unable to connect to the server. Please check your internet connection.',
@@ -330,7 +341,8 @@ class ExamService {
             if (examObj is Map) {
               examTitle = examObj['title']?.toString();
               examTestType =
-                  examObj['testType']?.toString() ?? examObj['type']?.toString();
+                  examObj['testType']?.toString() ??
+                  examObj['type']?.toString();
               examStatus = examObj['status']?.toString();
               totalQuestions ??= _parseSafeInt(
                 examObj['totalQuestions'] ?? examObj['total_questions'],
