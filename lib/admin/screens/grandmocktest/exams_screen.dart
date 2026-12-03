@@ -2548,65 +2548,6 @@ class _ManualQuestionBuilderState extends State<_ManualQuestionBuilder> {
               ],
             ),
           ),
-        if (provider.isParsing)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-            color: GrandMockPage.primaryBlue.withValues(alpha: 0.06),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: GrandMockPage.primaryBlue,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        (provider.extractionProgressMessage ?? '')
-                                .trim()
-                                .isNotEmpty
-                            ? provider.extractionProgressMessage!
-                            : 'Extracting questions...',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: GrandMockPage.primaryBlue,
-                        ),
-                      ),
-                    ),
-                    if (provider.extractionProgressPercent > 0)
-                      Text(
-                        '${provider.extractionProgressPercent}%',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: GrandMockPage.primaryBlue,
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                LinearProgressIndicator(
-                  value: provider.extractionProgressPercent > 0
-                      ? (provider.extractionProgressPercent / 100.0).clamp(
-                          0.0,
-                          1.0,
-                        )
-                      : null,
-                  minHeight: 4,
-                  borderRadius: BorderRadius.circular(4),
-                  color: GrandMockPage.primaryBlue,
-                ),
-              ],
-            ),
-          ),
         Expanded(child: _buildEditor(context)),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),

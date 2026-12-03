@@ -485,5 +485,102 @@ void main() {
         ApiConstants.resetBaseUrl();
       },
     );
+
+    testWidgets(
+      'Single loading/progress section is shown during active HTTP 202 polling (no duplicate loading banner)',
+      (tester) async {
+        const jobId = '036dfc9c-38db-4673-a5bc-00bd0c39367e';
+        final pollCompleter = Completer<void>();
+        final polledUrls = <String>[];
+
+        final client = MockClient((request) async {
+          if (request.method == 'POST') {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'async': true,
+                'jobId': jobId,
+                'status': 'queued',
+              }),
+              202,
+            );
+          }
+          polledUrls.add(request.url.toString());
+          await pollCompleter.future;
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'jobId': jobId,
+              'status': 'completed',
+              'progress': {
+                'stage': 'completed',
+                'percent': 100,
+                'message': 'Completed',
+              },
+              'extractionSessionId': 'SESS-SINGLE-LOADER',
+              'questions': [
+                {
+                  'extractedQuestionId': 'EQ-1',
+                  'questionNumber': 1,
+                  'questionType': 'standard_mcq',
+                  'questionText': 'Single loader Q1?',
+                  'options': {'A': '1', 'B': '2', 'C': '3', 'D': '4'},
+                  'correctOption': 'A',
+                },
+              ],
+            }),
+            200,
+          );
+        });
+
+        final api = ExamApiService(
+          httpClient: client,
+          tokenProvider: () async => 'test-token',
+          pollInterval: Duration.zero,
+        );
+        final provider = GrandMockProvider(apiService: api)
+          ..setTitle('Single Loader Paper')
+          ..setPdf(makePdfFile(name: 'single_loader.pdf', size: 2048));
+
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ChangeNotifierProvider<GrandMockProvider>.value(
+              value: provider,
+              child: const GrandMockPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final future = provider.extractQuestionsFromPdf();
+        await tester.pump();
+
+        expect(provider.isParsing, isTrue);
+        // Exactly ONE LinearProgressIndicator and ONE progress text widget (never duplicated)
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        expect(
+          find.text('Queued for background extraction...'),
+          findsOneWidget,
+        );
+        expect(find.text('Importing...'), findsOneWidget);
+
+        pollCompleter.complete();
+        await future;
+        await tester.pumpAndSettle();
+
+        expect(provider.isParsing, isFalse);
+        expect(polledUrls, [
+          'https://api.whitecoat.academy/api/exams/extract-jobs/$jobId',
+        ]);
+        expect(polledUrls.any((u) => u.contains('/api/api/')), isFalse);
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        expect(find.text('Single loader Q1?'), findsOneWidget);
+      },
+    );
   });
 }
