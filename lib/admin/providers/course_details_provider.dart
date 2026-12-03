@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/models/course_details_model.dart';
+import 'package:homeopathy/admin/screens/activity_history/models/activity_log_model.dart';
+import 'package:homeopathy/admin/screens/activity_history/service/activity_history_service.dart';
 
 class CourseDetailsProvider extends ChangeNotifier {
   bool _isLoading = false;
@@ -98,22 +100,31 @@ class CourseDetailsProvider extends ChangeNotifier {
         modules: modules,
       );
 
-      _versionHistory = [
-        const VersionHistory(
-          id: 'V-001',
-          action:
-              'Replaced lesson video for "Understanding the Law of Similars"',
-          author: 'Dr. Renu Sharma',
-          timestamp: '2 hours ago',
-        ),
-        const VersionHistory(
-          id: 'V-002',
-          action:
-              'Updated lesson description and metadata for Module 1 overview',
-          author: 'Admin Support',
-          timestamp: '1 day ago',
-        ),
-      ];
+      try {
+        final auditPage = await ActivityHistoryService().fetchHistory(
+          tab: HistoryTab.admin,
+          type: 'course',
+          search: courseId,
+          limit: 20,
+        );
+        _versionHistory = auditPage.items.map((entry) {
+          final ts = entry.formattedDateIST.trim().isNotEmpty
+              ? entry.formattedDateIST.trim()
+              : entry.formattedISTDateTime;
+          return VersionHistory(
+            id: entry.id,
+            action: entry.description.trim().isNotEmpty
+                ? entry.description.trim()
+                : entry.title,
+            author: entry.actorName.trim().isNotEmpty
+                ? entry.actorName.trim()
+                : 'Admin',
+            timestamp: ts,
+          );
+        }).toList();
+      } catch (_) {
+        _versionHistory = [];
+      }
     } catch (e) {
       debugPrint('Error fetching course details: $e');
     } finally {
@@ -151,16 +162,6 @@ class CourseDetailsProvider extends ChangeNotifier {
     try {
       await Future.delayed(const Duration(milliseconds: 400));
       _courseData = _courseData!.copyWith(status: status);
-
-      _versionHistory.insert(
-        0,
-        VersionHistory(
-          id: 'V-${DateTime.now().millisecondsSinceEpoch}',
-          action: 'Changed course status to "$status"',
-          author: 'Super Admin',
-          timestamp: 'Just now',
-        ),
-      );
     } catch (e) {
       debugPrint('Error updating status: $e');
     } finally {
@@ -188,16 +189,6 @@ class CourseDetailsProvider extends ChangeNotifier {
       }).toList();
 
       _courseData = _courseData!.copyWith(modules: updatedModules);
-
-      _versionHistory.insert(
-        0,
-        VersionHistory(
-          id: 'V-${DateTime.now().millisecondsSinceEpoch}',
-          action: 'Added lesson "${lesson.title}" to module',
-          author: 'Dr. Renu Sharma',
-          timestamp: 'Just now',
-        ),
-      );
     } catch (e) {
       debugPrint('Error adding lesson: $e');
     } finally {
@@ -237,16 +228,6 @@ class CourseDetailsProvider extends ChangeNotifier {
       }).toList();
 
       _courseData = _courseData!.copyWith(modules: updatedModules);
-
-      _versionHistory.insert(
-        0,
-        VersionHistory(
-          id: 'V-${DateTime.now().millisecondsSinceEpoch}',
-          action: 'Deleted a lesson from module',
-          author: 'Dr. Renu Sharma',
-          timestamp: 'Just now',
-        ),
-      );
     } catch (e) {
       debugPrint('Error deleting lesson: $e');
     } finally {

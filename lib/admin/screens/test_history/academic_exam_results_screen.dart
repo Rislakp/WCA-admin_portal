@@ -169,12 +169,14 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
           limit: 100,
           search: search,
         );
-        allResults.addAll(response.data.where(
-          (result) =>
-              result.examId == null ||
-              result.examId!.trim().isEmpty ||
-              result.examId!.trim() == widget.exam.id.trim(),
-        ));
+        allResults.addAll(
+          response.data.where(
+            (result) =>
+                result.examId == null ||
+                result.examId!.trim().isEmpty ||
+                result.examId!.trim() == widget.exam.id.trim(),
+          ),
+        );
         totalPages = response.pagination.totalPages;
         page++;
       } while (page <= totalPages);
@@ -204,14 +206,17 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
         'Status',
         'Latest Submitted Date',
       ];
-      summarySheet.appendRow(summaryHeaders.map(xlsx.TextCellValue.new).toList());
+      summarySheet.appendRow(
+        summaryHeaders.map(xlsx.TextCellValue.new).toList(),
+      );
       for (var column = 0; column < summaryHeaders.length; column++) {
         summarySheet
-            .cell(xlsx.CellIndex.indexByColumnRow(
-              columnIndex: column,
-              rowIndex: 0,
-            ))
-            .cellStyle = xlsx.CellStyle(bold: true);
+            .cell(
+              xlsx.CellIndex.indexByColumnRow(columnIndex: column, rowIndex: 0),
+            )
+            .cellStyle = xlsx.CellStyle(
+          bold: true,
+        );
       }
 
       for (final group in allGroups) {
@@ -248,14 +253,17 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
         'Status',
         'Submitted Date',
       ];
-      detailsSheet.appendRow(detailsHeaders.map(xlsx.TextCellValue.new).toList());
+      detailsSheet.appendRow(
+        detailsHeaders.map(xlsx.TextCellValue.new).toList(),
+      );
       for (var column = 0; column < detailsHeaders.length; column++) {
         detailsSheet
-            .cell(xlsx.CellIndex.indexByColumnRow(
-              columnIndex: column,
-              rowIndex: 0,
-            ))
-            .cellStyle = xlsx.CellStyle(bold: true);
+            .cell(
+              xlsx.CellIndex.indexByColumnRow(columnIndex: column, rowIndex: 0),
+            )
+            .cellStyle = xlsx.CellStyle(
+          bold: true,
+        );
       }
 
       for (final group in allGroups) {
@@ -265,7 +273,9 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
           detailsSheet.appendRow([
             xlsx.TextCellValue(_examTitle ?? widget.exam.title),
             xlsx.TextCellValue(group.studentName ?? attempt.studentName ?? '—'),
-            xlsx.TextCellValue(group.studentEmail ?? attempt.studentEmail ?? '—'),
+            xlsx.TextCellValue(
+              group.studentEmail ?? attempt.studentEmail ?? '—',
+            ),
             xlsx.TextCellValue('Attempt $attNum'),
             xlsx.TextCellValue(_scoreText(attempt)),
             xlsx.TextCellValue(_percentageText(attempt)),
@@ -337,10 +347,12 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
 
   void _showExportMessage(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(message),
-      backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
+      ),
+    );
   }
 
   @override
@@ -403,13 +415,17 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                           : _buildResultTable(colorScheme),
                     ),
             ),
-            if (!_isLoading && _errorMessage == null && _studentGroups.isNotEmpty)
+            if (!_isLoading &&
+                _errorMessage == null &&
+                _studentGroups.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: AdminPagination(
                   currentPage: _currentPage,
                   totalPages: _totalPages,
-                  totalRows: _totalPages <= 1 ? _studentGroups.length : _totalResults,
+                  totalRows: _totalPages <= 1
+                      ? _studentGroups.length
+                      : _totalResults,
                   rowsPerPage: _pageSize,
                   onPageChanged: (page) => _loadResults(page: page),
                   onRowsPerPageChanged: (limit) =>
@@ -444,7 +460,10 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                 color: colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(Icons.assessment_outlined, color: colorScheme.primary),
+              child: Icon(
+                Icons.assessment_outlined,
+                color: colorScheme.primary,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -462,8 +481,8 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                     (_examTitle != null && _examTitle!.isNotEmpty)
                         ? _examTitle!
                         : (widget.exam.title.isEmpty
-                            ? 'Untitled Exam'
-                            : widget.exam.title),
+                              ? 'Untitled Exam'
+                              : widget.exam.title),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -499,12 +518,7 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
             'Total Questions',
             questions.toString(),
           ),
-          _summaryCard(
-            theme,
-            colorScheme,
-            'Duration',
-            '$duration mins',
-          ),
+          _summaryCard(theme, colorScheme, 'Duration', '$duration mins'),
         ];
         if (constraints.maxWidth >= 760) {
           return Row(
@@ -535,33 +549,32 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
     ColorScheme colorScheme,
     String label,
     String value,
-  ) =>
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: colorScheme.outlineVariant),
+  ) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    decoration: BoxDecoration(
+      color: colorScheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: colorScheme.outlineVariant),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: colorScheme.onSurfaceVariant,
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
         ),
-      );
+      ],
+    ),
+  );
 
   Widget _buildResultsToolbar(ThemeData theme, ColorScheme colorScheme) =>
       Padding(
@@ -710,7 +723,9 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
     ),
   );
 
-  ({int count, bool isPreview}) _getAttemptInfo(AcademicExamResultModel result) {
+  ({int count, bool isPreview}) _getAttemptInfo(
+    AcademicExamResultModel result,
+  ) {
     final data = result.data;
     final potentialKeys = [
       'attemptNumber',
@@ -764,16 +779,11 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
     return info.isPreview ? '${info.count} (Preview)' : '${info.count}';
   }
 
-
-
   int _resolveAttemptNumber(
     AcademicExamResultModel attempt,
     int index,
     List<AcademicExamResultModel> allAttempts,
   ) {
-    if (allAttempts.length > 1) {
-      return index + 1;
-    }
     return attempt.parsedAttemptNumber ?? (index + 1);
   }
 
@@ -812,7 +822,9 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                   ),
                   child: Theme(
                     data: Theme.of(context).copyWith(
-                      dividerColor: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                      dividerColor: colorScheme.outlineVariant.withValues(
+                        alpha: 0.4,
+                      ),
                     ),
                     child: DataTable(
                       headingRowColor: WidgetStateProperty.all(
@@ -825,7 +837,9 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                       dataRowMaxHeight: 58,
                       border: TableBorder(
                         horizontalInside: BorderSide(
-                          color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.35,
+                          ),
                           width: 1,
                         ),
                       ),
@@ -847,7 +861,10 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                           .map(
                             (group) => DataRow(
                               cells: columns
-                                  .map((column) => _groupCell(group, column, colorScheme))
+                                  .map(
+                                    (column) =>
+                                        _groupCell(group, column, colorScheme),
+                                  )
                                   .toList(),
                             ),
                           )
@@ -867,14 +884,28 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
     bool any(bool Function(AcademicExamResultModel) hasValue) =>
         _studentGroups.any((g) => hasValue(g.latestAttempt));
     return [
-      if (_studentGroups.any((g) => (g.studentName ?? g.latestAttempt.studentName) != null))
-        _GroupColumn('Student', (g) => g.studentName ?? g.latestAttempt.studentName),
-      if (_studentGroups.any((g) => (g.studentEmail ?? g.latestAttempt.studentEmail) != null))
-        _GroupColumn('Email', (g) => g.studentEmail ?? g.latestAttempt.studentEmail),
+      if (_studentGroups.any(
+        (g) => (g.studentName ?? g.latestAttempt.studentName) != null,
+      ))
+        _GroupColumn(
+          'Student',
+          (g) => g.studentName ?? g.latestAttempt.studentName,
+        ),
+      if (_studentGroups.any(
+        (g) => (g.studentEmail ?? g.latestAttempt.studentEmail) != null,
+      ))
+        _GroupColumn(
+          'Email',
+          (g) => g.studentEmail ?? g.latestAttempt.studentEmail,
+        ),
       if (any((r) => r.score != null))
         _GroupColumn('Score', (g) => g.latestAttempt.score),
       if (any((r) => r.percentage != null))
-        _GroupColumn('Percentage', (g) => g.latestAttempt.percentage, suffix: '%'),
+        _GroupColumn(
+          'Percentage',
+          (g) => g.latestAttempt.percentage,
+          suffix: '%',
+        ),
       if (any((r) => r.correct != null))
         _GroupColumn('Correct', (g) => g.latestAttempt.correct),
       if (any((r) => r.wrong != null))
@@ -885,7 +916,9 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
       if (any((r) => r.submittedAt != null))
         _GroupColumn(
           'Submitted Date',
-          (g) => g.latestAttempt.formattedSubmittedDate ?? g.latestAttempt.submittedAt,
+          (g) =>
+              g.latestAttempt.formattedSubmittedDate ??
+              g.latestAttempt.submittedAt,
         ),
       const _GroupColumn('Action', null, isAction: true),
     ];
@@ -950,7 +983,8 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
       itemBuilder: (context, index) {
         final group = groups[index];
         final latest = group.latestAttempt;
-        final title = group.studentName ??
+        final title =
+            group.studentName ??
             group.studentEmail ??
             latest.studentName ??
             latest.studentEmail ??
@@ -968,8 +1002,12 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(title, style: Theme.of(context).textTheme.titleMedium),
-                          if (group.studentEmail != null && group.studentName != null) ...[
+                          Text(
+                            title,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          if (group.studentEmail != null &&
+                              group.studentName != null) ...[
                             const SizedBox(height: 4),
                             Text(group.studentEmail!),
                           ],
@@ -978,7 +1016,10 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                     ),
                     if (group.attemptCount > 1)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: colorScheme.secondaryContainer,
                           borderRadius: BorderRadius.circular(6),
@@ -1052,17 +1093,15 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
     ),
   );
 
-
-
   void _showStudentDetails(StudentExamGroup group) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final totalAttempts = group.attemptCount;
-    final studentName = group.studentName ??
+    final studentName =
+        group.studentName ??
         group.latestAttempt.studentName ??
         'Student Result';
-    final studentEmail = group.studentEmail ??
-        group.latestAttempt.studentEmail;
+    final studentEmail = group.studentEmail ?? group.latestAttempt.studentEmail;
 
     showDialog<void>(
       context: context,
@@ -1143,7 +1182,9 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                         ),
                       ),
                       child: Text(
-                        totalAttempts == 1 ? '1 Attempt' : '$totalAttempts Attempts',
+                        totalAttempts == 1
+                            ? '1 Attempt'
+                            : '$totalAttempts Attempts',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -1194,10 +1235,7 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        Expanded(
-                          flex: 3,
-                          child: Text(detail.value.toString()),
-                        ),
+                        Expanded(flex: 3, child: Text(detail.value.toString())),
                       ],
                     ),
                   ),
@@ -1216,7 +1254,9 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
     );
   }
 
-  List<({String label, Object value})> _buildRecordDetails(StudentExamGroup group) {
+  List<({String label, Object value})> _buildRecordDetails(
+    StudentExamGroup group,
+  ) {
     final details = <({String label, Object value})>[];
     final bestScore = group.bestScore;
     for (final detail in group.latestAttempt.availableDetails) {
@@ -1415,49 +1455,48 @@ class _AcademicExamResultsDialogState extends State<AcademicExamResultsDialog> {
     String value, {
     String? subtitle,
     Color? accentColor,
-  }) =>
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: colorScheme.surface,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+  }) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    decoration: BoxDecoration(
+      color: colorScheme.surface,
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(
+        color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+      ),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: colorScheme.onSurfaceVariant,
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        const SizedBox(height: 2),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
           children: [
             Text(
-              label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
+              value,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: accentColor,
               ),
             ),
-            const SizedBox(height: 2),
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 6,
-              children: [
-                Text(
-                  value,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: accentColor,
-                  ),
+            if (subtitle != null)
+              Text(
+                subtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
                 ),
-                if (subtitle != null)
-                  Text(
-                    subtitle,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-              ],
-            ),
+              ),
           ],
         ),
-      );
+      ],
+    ),
+  );
 }
 
 class _GroupColumn {
@@ -1473,5 +1512,3 @@ class _GroupColumn {
     this.isAction = false,
   });
 }
-
-

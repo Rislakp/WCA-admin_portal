@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:homeopathy/admin/screens/activity_history/models/activity_log_model.dart';
+import 'package:homeopathy/admin/screens/activity_history/service/activity_history_service.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/models/course_model.dart';
@@ -61,25 +63,109 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 
   // Version history state
   final List<Map<String, dynamic>> _versionHistory = [];
+  String? _versionHistoryErrorMessage;
+
+  Future<void> _fetchCourseVersionHistory() async {
+    if (mounted) {
+      setState(() => _versionHistoryErrorMessage = null);
+    }
+    try {
+      final courseTitle = widget.course.title.trim();
+      final courseId = widget.course.id.trim();
+      final query = courseTitle.isNotEmpty ? courseTitle : courseId;
+      final service = ActivityHistoryService();
+      final auditItems = <ActivityLogModel>[];
+      var pageNumber = 1;
+      var totalPages = 1;
+      do {
+        final page = await service.fetchHistory(
+          tab: HistoryTab.admin,
+          type: 'course',
+          search: query,
+          page: pageNumber,
+          limit: 100,
+        );
+        auditItems.addAll(page.items);
+        totalPages = page.pagination.totalPages;
+        if (pageNumber < totalPages && page.items.isEmpty) {
+          throw StateError(
+            'The course audit API reported another page but returned no records.',
+          );
+        }
+        pageNumber++;
+      } while (pageNumber <= totalPages);
+
+      final targetId = courseId.toLowerCase();
+      final targetTitle = courseTitle.toLowerCase();
+      final filtered = auditItems.where((entry) {
+        final metaId = (entry.metadata['courseId'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
+        final metaName =
+            (entry.metadata['courseName'] ??
+                    entry.metadata['courseTitle'] ??
+                    '')
+                .toString()
+                .trim()
+                .toLowerCase();
+        if (targetId.isNotEmpty && metaId == targetId) return true;
+        if (targetTitle.isNotEmpty && metaName == targetTitle) return true;
+        return false;
+      }).toList();
+
+      if (!mounted) return;
+      setState(() {
+        _versionHistory
+          ..clear()
+          ..addAll(
+            filtered.map((entry) {
+              final act = entry.actionType.toLowerCase();
+              final icon = act.contains('delete')
+                  ? Icons.delete_outline_rounded
+                  : (act.contains('create') || act.contains('add')
+                        ? Icons.add_circle_outline_rounded
+                        : Icons.history_rounded);
+              final ts = !entry.hasTimestamp
+                  ? 'Timestamp unavailable'
+                  : (entry.formattedDateIST.trim().isNotEmpty
+                        ? entry.formattedDateIST.trim()
+                        : entry.formattedISTDateTime);
+              return {
+                'action': entry.description.trim().isNotEmpty
+                    ? entry.description.trim()
+                    : entry.title,
+                'icon': icon,
+                'time': ts,
+                'author':
+                    entry.hasActorName && entry.actorName.trim().isNotEmpty
+                    ? entry.actorName.trim()
+                    : null,
+              };
+            }),
+          );
+      });
+    } catch (e) {
+      debugPrint('Could not fetch course audit history: $e');
+      if (mounted) {
+        setState(() {
+          _versionHistory.clear();
+          _versionHistoryErrorMessage = e.toString().replaceFirst(
+            'Exception: ',
+            '',
+          );
+        });
+      }
+    }
+  }
 
   void _addVersionLog({
     required String action,
     required IconData icon,
-    String? time,
-    String? author,
   }) {
-    if (!mounted) return;
-    setState(() {
-      _versionHistory.insert(0, {
-        'action': action,
-        'icon': icon,
-        'time': time ?? 'Just now',
-        'author': author ?? 'Super Admin',
-      });
-      if (_versionHistory.length > 25) {
-        _versionHistory.removeRange(25, _versionHistory.length);
-      }
-    });
+    // Refresh authoritative server-recorded course audit history rather than
+    // inserting synthetic client-only author names or timestamps.
+    _fetchCourseVersionHistory();
   }
 
   @override
@@ -90,12 +176,14 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         : 'Published';
     _fetchModules();
     _fetchCourseDemoVideos();
+    _fetchCourseVersionHistory();
   }
 
   @override
   void didUpdateWidget(covariant CourseDetailsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.course.status != oldWidget.course.status && widget.course.status.isNotEmpty) {
+    if (widget.course.status != oldWidget.course.status &&
+        widget.course.status.isNotEmpty) {
       _currentStatus = widget.course.status;
     }
     final oldCourseId = oldWidget.course.id.isNotEmpty
@@ -161,7 +249,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     }
     try {
       try {
-        final freshCourse = await CourseApiService().getCourseById(widget.course.id);
+        final freshCourse = await CourseApiService().getCourseById(
+          widget.course.id,
+        );
         if (mounted && freshCourse.status.isNotEmpty) {
           setState(() {
             _currentStatus = freshCourse.status;
@@ -287,8 +377,17 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                   [],
               'attachments':
                   map['attachments'] ?? existingLesson?['attachments'] ?? [],
-              's3Key': (map['s3Key'] ?? map['videoS3Key'] ?? existingLesson?['s3Key'] ?? '').toString(),
-              'storageProvider': (map['storageProvider'] ?? existingLesson?['storageProvider'] ?? '').toString(),
+              's3Key':
+                  (map['s3Key'] ??
+                          map['videoS3Key'] ??
+                          existingLesson?['s3Key'] ??
+                          '')
+                      .toString(),
+              'storageProvider':
+                  (map['storageProvider'] ??
+                          existingLesson?['storageProvider'] ??
+                          '')
+                      .toString(),
               'icon': Icons.play_circle_fill_rounded,
               'color': const Color(0xFF10B981),
               'bgColor': const Color(0xFFDCFCE7),
@@ -310,37 +409,6 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       }
       if (mounted) {
         _modules = loadedModules;
-        if (_versionHistory.isEmpty) {
-          int totalLessons = 0;
-          for (var m in loadedModules) {
-            if (m['lessons'] is List) {
-              totalLessons += (m['lessons'] as List).length;
-            }
-          }
-          _versionHistory.addAll([
-            {
-              'action':
-                  'Curriculum loaded: ${loadedModules.length} module(s), $totalLessons lesson(s)',
-              'icon': Icons.account_tree_outlined,
-              'time': 'Just now',
-              'author': 'System',
-            },
-            {
-              'action': 'Course initialized with status "$_currentStatus"',
-              'icon': Icons.verified_outlined,
-              'time': 'Recent',
-              'author': widget.course.instructor.isNotEmpty
-                  ? widget.course.instructor
-                  : 'Super Admin',
-            },
-            {
-              'action': 'Initial course setup (${widget.course.title})',
-              'icon': Icons.auto_stories_outlined,
-              'time': 'Initial release',
-              'author': 'Super Admin',
-            },
-          ]);
-        }
       }
     } catch (e) {
       debugPrint('Error loading modules: $e');
@@ -613,108 +681,114 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                   spacing: 8,
                                   runSpacing: 8,
                                   children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        (_currentStatus.toLowerCase() ==
-                                            'published')
-                                        ? Colors.green.shade600
-                                        : Colors.amber.shade700,
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        (_currentStatus.toLowerCase() ==
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            (_currentStatus.toLowerCase() ==
                                                 'published')
-                                            ? Icons.check_circle_rounded
-                                            : Icons.edit_note_rounded,
-                                        size: 13,
-                                        color: Colors.white,
+                                            ? Colors.green.shade600
+                                            : Colors.amber.shade700,
+                                        borderRadius: BorderRadius.circular(20),
                                       ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        _currentStatus.toUpperCase(),
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (narrow)
-                                  SizedBox(width: constraints.maxWidth),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.3,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            (_currentStatus.toLowerCase() ==
+                                                    'published')
+                                                ? Icons.check_circle_rounded
+                                                : Icons.edit_note_rounded,
+                                            size: 13,
+                                            color: Colors.white,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            _currentStatus.toUpperCase(),
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        (_currentStatus.toLowerCase() ==
-                                                'published')
-                                            ? "Student Portal: Live"
-                                            : "Student Portal: Hidden",
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
+                                    if (narrow)
+                                      SizedBox(width: constraints.maxWidth),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.2,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                          border: Border.all(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.3,
+                                            ),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              (_currentStatus.toLowerCase() ==
+                                                      'published')
+                                                  ? "Student Portal: Live"
+                                                  : "Student Portal: Hidden",
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            _isTogglingPublish
+                                                ? const SizedBox(
+                                                    width: 16,
+                                                    height: 16,
+                                                    child: CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      valueColor:
+                                                          AlwaysStoppedAnimation<
+                                                            Color
+                                                          >(Colors.white),
+                                                    ),
+                                                  )
+                                                : Switch(
+                                                    value:
+                                                        _currentStatus
+                                                            .toLowerCase() ==
+                                                        'published',
+                                                    activeThumbColor:
+                                                        Colors.white,
+                                                    activeTrackColor:
+                                                        Colors.green.shade400,
+                                                    inactiveThumbColor:
+                                                        Colors.white,
+                                                    inactiveTrackColor:
+                                                        Colors.white38,
+                                                    materialTapTargetSize:
+                                                        MaterialTapTargetSize
+                                                            .shrinkWrap,
+                                                    onChanged: (val) =>
+                                                        _handleTogglePublishStatus(),
+                                                  ),
+                                          ],
                                         ),
                                       ),
-                                      const SizedBox(width: 8),
-                                      _isTogglingPublish
-                                          ? const SizedBox(
-                                              width: 16,
-                                              height: 16,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                valueColor:
-                                                    AlwaysStoppedAnimation<
-                                                      Color
-                                                    >(Colors.white),
-                                              ),
-                                            )
-                                          : Switch(
-                                              value:
-                                                  _currentStatus
-                                                      .toLowerCase() ==
-                                                  'published',
-                                              activeThumbColor: Colors.white,
-                                              activeTrackColor:
-                                                  Colors.green.shade400,
-                                              inactiveThumbColor: Colors.white,
-                                              inactiveTrackColor:
-                                                  Colors.white38,
-                                              materialTapTargetSize:
-                                                  MaterialTapTargetSize
-                                                      .shrinkWrap,
-                                              onChanged: (val) =>
-                                                  _handleTogglePublishStatus(),
-                                            ),
-                                    ],
-                                  ),
-                                ),
-                                  ),
+                                    ),
                                   ],
                                 );
                               },
@@ -762,14 +836,18 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                     _buildMetaPill(
                       Icons.currency_rupee_rounded,
                       'Price',
-                      course.price > 0 ? '₹${course.price.toStringAsFixed(0)}' : 'Free',
+                      course.price > 0
+                          ? '₹${course.price.toStringAsFixed(0)}'
+                          : 'Free',
                       minWidth: isNarrow ? (cardWidth / 2 - 24) : 110,
                     ),
                     if (!isMobile)
                       Builder(
                         builder: (context) {
                           final provider = context.watch<CourseProvider>();
-                          final count = provider.getKnownEnrollmentCount(course.id);
+                          final count = provider.getKnownEnrollmentCount(
+                            course.id,
+                          );
                           final value = provider.isLoadingEnrollmentCounts
                               ? 'Loading…'
                               : provider.enrollmentCountError != null
@@ -1779,7 +1857,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       final courseId = widget.course.id.isNotEmpty
           ? widget.course.id
           : widget.course.courseId;
-      if (DocumentViewerUtils.isWordDocument(file.fileName, mimeType: mimeType) ||
+      if (DocumentViewerUtils.isWordDocument(
+            file.fileName,
+            mimeType: mimeType,
+          ) ||
           DocumentViewerUtils.isWordDocument(file.url, mimeType: mimeType)) {
         WordPreviewDialog.show(
           context,
@@ -1788,18 +1869,30 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           fileName: file.fileName,
           mimeType: mimeType,
           downloadUrl: getDownloadUrl(file.url),
-          isLegacyDoc: DocumentViewerUtils.isLegacyDoc(file.fileName, mimeType: mimeType) ||
+          isLegacyDoc:
+              DocumentViewerUtils.isLegacyDoc(
+                file.fileName,
+                mimeType: mimeType,
+              ) ||
               DocumentViewerUtils.isLegacyDoc(file.url, mimeType: mimeType),
           s3Key: refKey,
           courseId: courseId,
           refreshUrl: (refKey != null && refKey.isNotEmpty)
-              ? () => CourseApiService().getS3MediaAccessUrl(refKey, courseId: courseId)
+              ? () => CourseApiService().getS3MediaAccessUrl(
+                  refKey,
+                  courseId: courseId,
+                )
               : null,
           tabHandler: tab,
         );
         return;
       }
-      final isPdf = DocumentViewerUtils.isPdf(file.fileName, mimeType: mimeType, url: file.url) ||
+      final isPdf =
+          DocumentViewerUtils.isPdf(
+            file.fileName,
+            mimeType: mimeType,
+            url: file.url,
+          ) ||
           DocumentViewerUtils.isPdf(title, mimeType: mimeType);
       if (isPdf) {
         PDFPreviewScreen.show(
@@ -1839,16 +1932,15 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     String resourceType = 'raw',
     String publicId = '',
     WebTabHandler? tabHandler,
-  }) =>
-      _previewCourseDocument(
-        context,
-        reference,
-        title: title,
-        mimeType: mimeType,
-        resourceType: resourceType,
-        publicId: publicId,
-        tabHandler: tabHandler,
-      );
+  }) => _previewCourseDocument(
+    context,
+    reference,
+    title: title,
+    mimeType: mimeType,
+    resourceType: resourceType,
+    publicId: publicId,
+    tabHandler: tabHandler,
+  );
 
   Future<void> _downloadCourseDocument(
     BuildContext context,
@@ -1922,21 +2014,27 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       for (var vp in lesson['videoParts']) {
         if (vp is Map) {
           final unnested = (vp['_doc'] is Map)
-              ? (Map<String, dynamic>.from(vp['_doc'] as Map)..addAll(Map<String, dynamic>.from(vp)))
+              ? (Map<String, dynamic>.from(vp['_doc'] as Map)
+                  ..addAll(Map<String, dynamic>.from(vp)))
               : Map<String, dynamic>.from(vp);
-          final s3Key = (unnested['s3Key'] ?? unnested['key'])?.toString().trim();
-          final rawUrl = (unnested['url'] ??
-                  unnested['secure_url'] ??
-                  unnested['secureUrl'] ??
-                  unnested['videoUrl'] ??
-                  unnested['fileUrl'] ??
-                  unnested['path'] ??
-                  '')
-              .toString()
+          final s3Key = (unnested['s3Key'] ?? unnested['key'])
+              ?.toString()
               .trim();
-          final isMeeting = DocumentViewerUtils.isMeetingUrl(rawUrl) ||
+          final rawUrl =
+              (unnested['url'] ??
+                      unnested['secure_url'] ??
+                      unnested['secureUrl'] ??
+                      unnested['videoUrl'] ??
+                      unnested['fileUrl'] ??
+                      unnested['path'] ??
+                      '')
+                  .toString()
+                  .trim();
+          final isMeeting =
+              DocumentViewerUtils.isMeetingUrl(rawUrl) ||
               (meetingUrl.isNotEmpty && rawUrl == meetingUrl);
-          final hasValidMedia = (s3Key != null && s3Key.isNotEmpty) ||
+          final hasValidMedia =
+              (s3Key != null && s3Key.isNotEmpty) ||
               (rawUrl.isNotEmpty && !isMeeting);
           if (!hasValidMedia) continue;
 
@@ -1962,12 +2060,18 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       }
     }
     if (videoParts.isEmpty) {
-      final s3Key = (lesson['s3Key'] ?? lesson['videoS3Key'])?.toString().trim();
+      final s3Key = (lesson['s3Key'] ?? lesson['videoS3Key'])
+          ?.toString()
+          .trim();
       final hasS3Key = s3Key != null && s3Key.isNotEmpty;
-      final videoCandidate = mediaUrlOrPath.isNotEmpty ? mediaUrlOrPath : fileOrLink;
-      final isMeeting = DocumentViewerUtils.isMeetingUrl(videoCandidate) ||
+      final videoCandidate = mediaUrlOrPath.isNotEmpty
+          ? mediaUrlOrPath
+          : fileOrLink;
+      final isMeeting =
+          DocumentViewerUtils.isMeetingUrl(videoCandidate) ||
           (meetingUrl.isNotEmpty && videoCandidate == meetingUrl);
-      final hasVideoUrl = videoCandidate.isNotEmpty &&
+      final hasVideoUrl =
+          videoCandidate.isNotEmpty &&
           !isMeeting &&
           (DocumentViewerUtils.extractS3VideoKey(videoCandidate) != null ||
               videoCandidate.toLowerCase().contains('.mp4') ||
@@ -2033,9 +2137,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       '')
                   .toString()
                   .trim();
-          final isMeeting = DocumentViewerUtils.isMeetingUrl(url) ||
+          final isMeeting =
+              DocumentViewerUtils.isMeetingUrl(url) ||
               (meetingUrl.isNotEmpty && url == meetingUrl);
-          final hasValid = (s3Key != null && s3Key.isNotEmpty) ||
+          final hasValid =
+              (s3Key != null && s3Key.isNotEmpty) ||
               pubId.isNotEmpty ||
               (url.isNotEmpty && !isMeeting);
           if (!hasValid) continue;
@@ -2088,9 +2194,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       '')
                   .toString()
                   .trim();
-          final isMeeting = DocumentViewerUtils.isMeetingUrl(url) ||
+          final isMeeting =
+              DocumentViewerUtils.isMeetingUrl(url) ||
               (meetingUrl.isNotEmpty && url == meetingUrl);
-          final hasValid = (s3Key != null && s3Key.isNotEmpty) ||
+          final hasValid =
+              (s3Key != null && s3Key.isNotEmpty) ||
               pubId.isNotEmpty ||
               (url.isNotEmpty && !isMeeting);
           if (!hasValid) continue;
@@ -2104,9 +2212,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             final pPublicId = (p['public_id'] ?? p['publicId'] ?? '')
                 .toString();
             if (url.isNotEmpty && pUrl.isNotEmpty && url == pUrl) return true;
-            if (pubId.isNotEmpty &&
-                pPublicId.isNotEmpty &&
-                pubId == pPublicId)
+            if (pubId.isNotEmpty && pPublicId.isNotEmpty && pubId == pPublicId)
               return true;
             return false;
           });
@@ -2154,9 +2260,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       '')
                   .toString()
                   .trim();
-          final isMeeting = DocumentViewerUtils.isMeetingUrl(url) ||
+          final isMeeting =
+              DocumentViewerUtils.isMeetingUrl(url) ||
               (meetingUrl.isNotEmpty && url == meetingUrl);
-          final hasValid = (s3Key != null && s3Key.isNotEmpty) ||
+          final hasValid =
+              (s3Key != null && s3Key.isNotEmpty) ||
               pubId.isNotEmpty ||
               (url.isNotEmpty && !isMeeting);
           if (!hasValid) continue;
@@ -2169,9 +2277,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             final pPublicId = (p['public_id'] ?? p['publicId'] ?? '')
                 .toString();
             if (url.isNotEmpty && pUrl.isNotEmpty && url == pUrl) return true;
-            if (pubId.isNotEmpty &&
-                pPublicId.isNotEmpty &&
-                pubId == pPublicId)
+            if (pubId.isNotEmpty && pPublicId.isNotEmpty && pubId == pPublicId)
               return true;
             return false;
           });
@@ -2181,9 +2287,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             final aPublicId = (a['public_id'] ?? a['publicId'] ?? '')
                 .toString();
             if (url.isNotEmpty && aUrl.isNotEmpty && url == aUrl) return true;
-            if (pubId.isNotEmpty &&
-                aPublicId.isNotEmpty &&
-                pubId == aPublicId)
+            if (pubId.isNotEmpty && aPublicId.isNotEmpty && pubId == aPublicId)
               return true;
             return false;
           });
@@ -2214,7 +2318,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         !isVideoOrLive &&
         meetingUrl.isEmpty) {
       final docCandidate = fileOrLink.isNotEmpty ? fileOrLink : mediaUrlOrPath;
-      final isMeeting = DocumentViewerUtils.isMeetingUrl(docCandidate) ||
+      final isMeeting =
+          DocumentViewerUtils.isMeetingUrl(docCandidate) ||
           (meetingUrl.isNotEmpty && docCandidate == meetingUrl);
       if (docCandidate.isNotEmpty && !isMeeting) {
         pdfNotes.add({
@@ -2473,11 +2578,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                   resourceType: resType,
                   publicId: publicId,
                 );
-                Future<void> downloadPdf() => _downloadCourseDocument(
-                  context,
-                  pdf,
-                  title: titleStr,
-                );
+                Future<void> downloadPdf() =>
+                    _downloadCourseDocument(context, pdf, title: titleStr);
 
                 return Container(
                   padding: const EdgeInsets.symmetric(
@@ -2713,11 +2815,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                   resourceType: resType,
                   publicId: publicId,
                 );
-                Future<void> downloadAttachment() => _downloadCourseDocument(
-                  context,
-                  att,
-                  title: titleStr,
-                );
+                Future<void> downloadAttachment() =>
+                    _downloadCourseDocument(context, att, title: titleStr);
 
                 return Container(
                   padding: const EdgeInsets.symmetric(
@@ -2966,7 +3065,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 20),
                     child: Column(
-                      children: const [
+                      children: [
                         Icon(
                           Icons.history_toggle_off_rounded,
                           size: 32,
@@ -2974,9 +3073,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                         ),
                         SizedBox(height: 8),
                         Text(
-                          'No recent activity',
+                          _versionHistoryErrorMessage ?? 'No recent activity',
                           style: TextStyle(
-                            color: AppColors.textMuted,
+                            color: _versionHistoryErrorMessage == null
+                                ? AppColors.textMuted
+                                : AppColors.danger,
                             fontSize: 13,
                           ),
                         ),
@@ -3334,8 +3435,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           GestureDetector(
             onTap: () {
               if (demo.videoUrl.isNotEmpty) {
-                final initialDur =
-                    MediaDurationFormatter.parseDuration(demo.duration)?.inSeconds;
+                final initialDur = MediaDurationFormatter.parseDuration(
+                  demo.duration,
+                )?.inSeconds;
                 VideoPlayerModal.show(
                   context,
                   videoUrl: demo.resolvedVideoUrl,
@@ -3462,8 +3564,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                   child: OutlinedButton.icon(
                     onPressed: () {
                       if (demo.videoUrl.isNotEmpty) {
-                        final initialDur =
-                            MediaDurationFormatter.parseDuration(demo.duration)?.inSeconds;
+                        final initialDur = MediaDurationFormatter.parseDuration(
+                          demo.duration,
+                        )?.inSeconds;
                         VideoPlayerModal.show(
                           context,
                           videoUrl: demo.resolvedVideoUrl,
@@ -3701,13 +3804,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         title:
             (reference['title'] ?? reference['name'] ?? '$lessonTitle - Notes')
                 .toString(),
-        mimeType:
-            (reference['mimetype'] ?? reference['mimeType'] ?? '').toString(),
+        mimeType: (reference['mimetype'] ?? reference['mimeType'] ?? '')
+            .toString(),
         resourceType:
             (reference['resource_type'] ?? reference['resourceType'] ?? 'raw')
                 .toString(),
-        publicId:
-            (reference['public_id'] ?? reference['publicId'] ?? '').toString(),
+        publicId: (reference['public_id'] ?? reference['publicId'] ?? '')
+            .toString(),
       );
       return;
     }
@@ -3726,13 +3829,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                     reference['name'] ??
                     '$lessonTitle - Attachment')
                 .toString(),
-        mimeType:
-            (reference['mimetype'] ?? reference['mimeType'] ?? '').toString(),
+        mimeType: (reference['mimetype'] ?? reference['mimeType'] ?? '')
+            .toString(),
         resourceType:
             (reference['resource_type'] ?? reference['resourceType'] ?? 'raw')
                 .toString(),
-        publicId:
-            (reference['public_id'] ?? reference['publicId'] ?? '').toString(),
+        publicId: (reference['public_id'] ?? reference['publicId'] ?? '')
+            .toString(),
       );
       return;
     }
@@ -3754,13 +3857,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                     reference['name'] ??
                     '$lessonTitle - Assignment')
                 .toString(),
-        mimeType:
-            (reference['mimetype'] ?? reference['mimeType'] ?? '').toString(),
+        mimeType: (reference['mimetype'] ?? reference['mimeType'] ?? '')
+            .toString(),
         resourceType:
             (reference['resource_type'] ?? reference['resourceType'] ?? 'raw')
                 .toString(),
-        publicId:
-            (reference['public_id'] ?? reference['publicId'] ?? '').toString(),
+        publicId: (reference['public_id'] ?? reference['publicId'] ?? '')
+            .toString(),
       );
       return;
     }
@@ -3778,9 +3881,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                 '')
             .toString()
             .trim();
-    final primaryUrl = directDocUrl.isNotEmpty
-        ? directDocUrl
-        : directMediaUrl;
+    final primaryUrl = directDocUrl.isNotEmpty ? directDocUrl : directMediaUrl;
 
     if (primaryUrl.isNotEmpty) {
       final isVideo =
@@ -3793,12 +3894,14 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               .contains('video');
 
       if (isVideo) {
-        final rawDur = lesson['durationInSeconds'] ??
+        final rawDur =
+            lesson['durationInSeconds'] ??
             lesson['duration'] ??
             lesson['durationSeconds'] ??
             lesson['durationOrPages'];
-        final initialDur =
-            MediaDurationFormatter.parseDuration(rawDur)?.inSeconds;
+        final initialDur = MediaDurationFormatter.parseDuration(
+          rawDur,
+        )?.inSeconds;
         VideoPlayerModal.show(
           context,
           videoUrl: primaryUrl,
@@ -3836,19 +3939,20 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             '$lessonTitle - Video';
         final rawDur = firstVp is Map
             ? (firstVp['durationInSeconds'] ??
-                firstVp['duration'] ??
-                firstVp['durationSeconds'] ??
-                firstVp['durationOrPages'] ??
-                lesson['durationInSeconds'] ??
-                lesson['duration'] ??
-                lesson['durationSeconds'] ??
-                lesson['durationOrPages'])
+                  firstVp['duration'] ??
+                  firstVp['durationSeconds'] ??
+                  firstVp['durationOrPages'] ??
+                  lesson['durationInSeconds'] ??
+                  lesson['duration'] ??
+                  lesson['durationSeconds'] ??
+                  lesson['durationOrPages'])
             : (lesson['durationInSeconds'] ??
-                lesson['duration'] ??
-                lesson['durationSeconds'] ??
-                lesson['durationOrPages']);
-        final initialDur =
-            MediaDurationFormatter.parseDuration(rawDur)?.inSeconds;
+                  lesson['duration'] ??
+                  lesson['durationSeconds'] ??
+                  lesson['durationOrPages']);
+        final initialDur = MediaDurationFormatter.parseDuration(
+          rawDur,
+        )?.inSeconds;
         VideoPlayerModal.show(
           context,
           videoUrl: vpUrl.isNotEmpty ? vpUrl : (s3Key ?? ''),
@@ -3902,10 +4006,14 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             .toString()
             .trim();
     final mediaCandidate =
-        (lesson['mediaUrlOrPath'] ?? lesson['fileOrLink'] ?? lesson['url'] ?? '')
+        (lesson['mediaUrlOrPath'] ??
+                lesson['fileOrLink'] ??
+                lesson['url'] ??
+                '')
             .toString()
             .trim();
-    if (meetingUrl.isEmpty && DocumentViewerUtils.isMeetingUrl(mediaCandidate)) {
+    if (meetingUrl.isEmpty &&
+        DocumentViewerUtils.isMeetingUrl(mediaCandidate)) {
       meetingUrl = mediaCandidate;
     }
 
@@ -3914,7 +4022,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       for (var vp in (lesson['videoParts'] as List)) {
         if (vp is Map) {
           final vpMap = Map<String, dynamic>.from(vp);
-          if (!DocumentViewerUtils.hasValidResourceContent(vpMap, meetingUrl: meetingUrl)) {
+          if (!DocumentViewerUtils.hasValidResourceContent(
+            vpMap,
+            meetingUrl: meetingUrl,
+          )) {
             continue;
           }
           final model = VideoPartModel.fromJson(vpMap);
@@ -3936,7 +4047,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       for (var p in rawPdfList) {
         if (p is Map) {
           final pMap = Map<String, dynamic>.from(p);
-          if (!DocumentViewerUtils.hasValidResourceContent(pMap, meetingUrl: meetingUrl)) {
+          if (!DocumentViewerUtils.hasValidResourceContent(
+            pMap,
+            meetingUrl: meetingUrl,
+          )) {
             continue;
           }
           pdfs.add(pMap);
@@ -3947,7 +4061,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       for (var a in (lesson['attachments'] as List)) {
         if (a is Map) {
           final aMap = Map<String, dynamic>.from(a);
-          if (!DocumentViewerUtils.hasValidResourceContent(aMap, meetingUrl: meetingUrl)) {
+          if (!DocumentViewerUtils.hasValidResourceContent(
+            aMap,
+            meetingUrl: meetingUrl,
+          )) {
             continue;
           }
           pdfs.add(aMap);
@@ -3963,7 +4080,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       for (var af in rawAssList) {
         if (af is Map) {
           final afMap = Map<String, dynamic>.from(af);
-          if (!DocumentViewerUtils.hasValidResourceContent(afMap, meetingUrl: meetingUrl)) {
+          if (!DocumentViewerUtils.hasValidResourceContent(
+            afMap,
+            meetingUrl: meetingUrl,
+          )) {
             continue;
           }
           assignments.add(afMap);
@@ -4016,21 +4136,47 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       for (var vp in (lesson['videoParts'] as List)) {
         if (vp is Map) {
           final unnested = (vp['_doc'] is Map)
-              ? (Map<String, dynamic>.from(vp['_doc'] as Map)..addAll(Map<String, dynamic>.from(vp)))
+              ? (Map<String, dynamic>.from(vp['_doc'] as Map)
+                  ..addAll(Map<String, dynamic>.from(vp)))
               : Map<String, dynamic>.from(vp);
-          final name = (unnested['title'] ?? unnested['name'] ?? unnested['fileName'] ?? unnested['url'] ?? 'Video').toString();
+          final name =
+              (unnested['title'] ??
+                      unnested['name'] ??
+                      unnested['fileName'] ??
+                      unnested['url'] ??
+                      'Video')
+                  .toString();
           final s3Key = (unnested['s3Key'] ?? unnested['key'])?.toString();
-          final secUrl = (unnested['secure_url'] ?? unnested['secureUrl'] ?? unnested['url'])?.toString();
-          final pubId = (unnested['public_id'] ?? unnested['publicId'])?.toString();
-          if (secUrl != null && DocumentViewerUtils.isMeetingUrl(secUrl)) continue;
-          if (s3Key != null && s3Key.isNotEmpty && !DocumentViewerUtils.isValidVideoS3Key(s3Key)) continue;
-          final size = int.tryParse((unnested['size'] ?? unnested['fileSize'] ?? unnested['bytes'] ?? 0).toString()) ?? 0;
+          final secUrl =
+              (unnested['secure_url'] ??
+                      unnested['secureUrl'] ??
+                      unnested['url'])
+                  ?.toString();
+          final pubId = (unnested['public_id'] ?? unnested['publicId'])
+              ?.toString();
+          if (secUrl != null && DocumentViewerUtils.isMeetingUrl(secUrl))
+            continue;
+          if (s3Key != null &&
+              s3Key.isNotEmpty &&
+              !DocumentViewerUtils.isValidVideoS3Key(s3Key))
+            continue;
+          final size =
+              int.tryParse(
+                (unnested['size'] ??
+                        unnested['fileSize'] ??
+                        unnested['bytes'] ??
+                        0)
+                    .toString(),
+              ) ??
+              0;
           final s3Meta = (s3Key != null && s3Key.isNotEmpty)
               ? {
                   'storageProvider': 's3',
                   's3Key': s3Key,
-                  if (unnested['fileName'] != null) 'fileName': unnested['fileName'],
-                  if (unnested['contentType'] != null) 'contentType': unnested['contentType'],
+                  if (unnested['fileName'] != null)
+                    'fileName': unnested['fileName'],
+                  if (unnested['contentType'] != null)
+                    'contentType': unnested['contentType'],
                   if (size > 0) 'size': size,
                   if (size > 0) 'fileSize': size,
                 }
@@ -4047,7 +4193,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               isUploaded: true,
             ),
           );
-        } else if (vp is String && vp.isNotEmpty && !DocumentViewerUtils.isMeetingUrl(vp) && DocumentViewerUtils.isMediaOrRecordingUrl(vp)) {
+        } else if (vp is String &&
+            vp.isNotEmpty &&
+            !DocumentViewerUtils.isMeetingUrl(vp) &&
+            DocumentViewerUtils.isMediaOrRecordingUrl(vp)) {
           existingAttachments.add(
             LessonAttachmentItem(
               name: vp,
@@ -4063,15 +4212,21 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     }
 
     // Fallback: If no video parts were found, but lesson has top-level s3Key
-    if (existingAttachments.where((a) => a.category.contains('Video')).isEmpty) {
-      final lessonS3 =
-          (lesson['s3Key'] ?? lesson['videoS3Key'])?.toString().trim();
-      if (lessonS3 != null && lessonS3.isNotEmpty && DocumentViewerUtils.isValidVideoS3Key(lessonS3)) {
-        final name = (lesson['title'] ??
-                lesson['lessonTitle'] ??
-                lesson['name'] ??
-                'Part 1: Main Video')
-            .toString();
+    if (existingAttachments
+        .where((a) => a.category.contains('Video'))
+        .isEmpty) {
+      final lessonS3 = (lesson['s3Key'] ?? lesson['videoS3Key'])
+          ?.toString()
+          .trim();
+      if (lessonS3 != null &&
+          lessonS3.isNotEmpty &&
+          DocumentViewerUtils.isValidVideoS3Key(lessonS3)) {
+        final name =
+            (lesson['title'] ??
+                    lesson['lessonTitle'] ??
+                    lesson['name'] ??
+                    'Part 1: Main Video')
+                .toString();
         existingAttachments.add(
           LessonAttachmentItem(
             name: name,
@@ -4094,19 +4249,40 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       for (var pdf in rawPdfs) {
         if (pdf is Map) {
           final unnested = (pdf['_doc'] is Map)
-              ? (Map<String, dynamic>.from(pdf['_doc'] as Map)..addAll(Map<String, dynamic>.from(pdf)))
+              ? (Map<String, dynamic>.from(pdf['_doc'] as Map)
+                  ..addAll(Map<String, dynamic>.from(pdf)))
               : Map<String, dynamic>.from(pdf);
-          final name = (unnested['name'] ?? unnested['title'] ?? unnested['url'] ?? 'PDF Notes').toString();
+          final name =
+              (unnested['name'] ??
+                      unnested['title'] ??
+                      unnested['url'] ??
+                      'PDF Notes')
+                  .toString();
           final s3Key = (unnested['s3Key'] ?? unnested['key'])?.toString();
-          final secUrl = (unnested['secure_url'] ?? unnested['secureUrl'] ?? unnested['url'])?.toString();
-          final pubId = (unnested['public_id'] ?? unnested['publicId'])?.toString();
-          final size = int.tryParse((unnested['size'] ?? unnested['fileSize'] ?? unnested['bytes'] ?? 0).toString()) ?? 0;
+          final secUrl =
+              (unnested['secure_url'] ??
+                      unnested['secureUrl'] ??
+                      unnested['url'])
+                  ?.toString();
+          final pubId = (unnested['public_id'] ?? unnested['publicId'])
+              ?.toString();
+          final size =
+              int.tryParse(
+                (unnested['size'] ??
+                        unnested['fileSize'] ??
+                        unnested['bytes'] ??
+                        0)
+                    .toString(),
+              ) ??
+              0;
           final s3Meta = (s3Key != null && s3Key.isNotEmpty)
               ? {
                   'storageProvider': 's3',
                   's3Key': s3Key,
-                  if (unnested['fileName'] != null) 'fileName': unnested['fileName'],
-                  if (unnested['contentType'] != null) 'contentType': unnested['contentType'],
+                  if (unnested['fileName'] != null)
+                    'fileName': unnested['fileName'],
+                  if (unnested['contentType'] != null)
+                    'contentType': unnested['contentType'],
                   if (size > 0) 'size': size,
                   if (size > 0) 'fileSize': size,
                 }
@@ -4142,19 +4318,40 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       for (var asgn in rawAssignments) {
         if (asgn is Map) {
           final unnested = (asgn['_doc'] is Map)
-              ? (Map<String, dynamic>.from(asgn['_doc'] as Map)..addAll(Map<String, dynamic>.from(asgn)))
+              ? (Map<String, dynamic>.from(asgn['_doc'] as Map)
+                  ..addAll(Map<String, dynamic>.from(asgn)))
               : Map<String, dynamic>.from(asgn);
-          final name = (unnested['name'] ?? unnested['title'] ?? unnested['url'] ?? 'Assignment').toString();
+          final name =
+              (unnested['name'] ??
+                      unnested['title'] ??
+                      unnested['url'] ??
+                      'Assignment')
+                  .toString();
           final s3Key = (unnested['s3Key'] ?? unnested['key'])?.toString();
-          final secUrl = (unnested['secure_url'] ?? unnested['secureUrl'] ?? unnested['url'])?.toString();
-          final pubId = (unnested['public_id'] ?? unnested['publicId'])?.toString();
-          final size = int.tryParse((unnested['size'] ?? unnested['fileSize'] ?? unnested['bytes'] ?? 0).toString()) ?? 0;
+          final secUrl =
+              (unnested['secure_url'] ??
+                      unnested['secureUrl'] ??
+                      unnested['url'])
+                  ?.toString();
+          final pubId = (unnested['public_id'] ?? unnested['publicId'])
+              ?.toString();
+          final size =
+              int.tryParse(
+                (unnested['size'] ??
+                        unnested['fileSize'] ??
+                        unnested['bytes'] ??
+                        0)
+                    .toString(),
+              ) ??
+              0;
           final s3Meta = (s3Key != null && s3Key.isNotEmpty)
               ? {
                   'storageProvider': 's3',
                   's3Key': s3Key,
-                  if (unnested['fileName'] != null) 'fileName': unnested['fileName'],
-                  if (unnested['contentType'] != null) 'contentType': unnested['contentType'],
+                  if (unnested['fileName'] != null)
+                    'fileName': unnested['fileName'],
+                  if (unnested['contentType'] != null)
+                    'contentType': unnested['contentType'],
                   if (size > 0) 'size': size,
                   if (size > 0) 'fileSize': size,
                 }
@@ -4203,12 +4400,15 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           return !DocumentViewerUtils.isMeetingUrl(raw) ? raw : '';
         }(),
         initialMeetingUrl: () {
-          final raw = (lesson['meetingUrl'] ??
-                  lesson['liveLink'] ??
-                  lesson['meetingLink'] ??
-                  '')
-              .toString().trim();
-          return (DocumentViewerUtils.isMeetingUrl(raw) && !DocumentViewerUtils.isMediaOrRecordingUrl(raw))
+          final raw =
+              (lesson['meetingUrl'] ??
+                      lesson['liveLink'] ??
+                      lesson['meetingLink'] ??
+                      '')
+                  .toString()
+                  .trim();
+          return (DocumentViewerUtils.isMeetingUrl(raw) &&
+                  !DocumentViewerUtils.isMediaOrRecordingUrl(raw))
               ? raw
               : '';
         }(),

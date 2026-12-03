@@ -33,6 +33,11 @@ enum AdminMenuItem {
     'Subscription Plans',
     Icons.card_membership_rounded,
   ),
+  activityHistory(
+    AdminMenuSection.overview,
+    'Activity History',
+    Icons.manage_history_rounded,
+  ),
 
   // UNANI
   unaniExams(AdminMenuSection.unani, 'Exams', Icons.assignment_outlined),
