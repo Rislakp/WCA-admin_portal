@@ -342,9 +342,7 @@ class ExamApiService {
     required String token,
     void Function(String status, int percent, String message)? onProgress,
   }) async {
-    final statusUrl = Uri.parse(
-      '${ApiConstants.baseUrl}/api/exams/extract-jobs/$jobId',
-    );
+    final statusUrl = Uri.parse(ApiConstants.extractJobStatus(jobId));
     final client = _httpClient ?? http.Client();
     final ownsClient = _httpClient == null;
     int consecutiveErrors = 0;

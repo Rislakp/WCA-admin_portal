@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 
 import 'package:homeopathy/admin/screens/grandmocktest/exams_screen.dart';
 import 'package:homeopathy/admin/screens/grandmocktest/provider/test_provider.dart';
+import 'package:homeopathy/core/constants/api_constants.dart';
 import 'package:homeopathy/services/exam_api_service.dart';
 
 void main() {
@@ -92,6 +93,11 @@ void main() {
 
           if (request.method == 'GET' &&
               request.url.path == '/api/exams/extract-jobs/$jobId') {
+            expect(
+              request.url.toString(),
+              'https://api.whitecoat.academy/api/exams/extract-jobs/$jobId',
+            );
+            expect(request.url.toString().contains('/api/api/'), isFalse);
             expect(request.headers['Authorization'], 'Bearer test-token');
             pollCount++;
             if (pollCount == 1) {
@@ -454,6 +460,29 @@ void main() {
         expect(find.text('Async Section 1 Clean Q'), findsOneWidget);
         expect(find.text('Async Section 1 Review Q'), findsOneWidget);
         expect(find.text('Select Answer'), findsOneWidget);
+      },
+    );
+
+    test(
+      'Canonical ApiConstants.extractJobStatus never emits /api/api/ for production or baseUrl variants',
+      () {
+        const jobId = '457f10f5-1f00-4d03-836a-c24a9a501753';
+        ApiConstants.resetBaseUrl();
+        final prodUrl = ApiConstants.extractJobStatus(jobId);
+        expect(
+          prodUrl,
+          'https://api.whitecoat.academy/api/exams/extract-jobs/$jobId',
+        );
+        expect(prodUrl.contains('/api/api/'), isFalse);
+
+        ApiConstants.setBaseUrl('https://api.whitecoat.academy');
+        final noSuffixUrl = ApiConstants.extractJobStatus(jobId);
+        expect(
+          noSuffixUrl,
+          'https://api.whitecoat.academy/api/exams/extract-jobs/$jobId',
+        );
+        expect(noSuffixUrl.contains('/api/api/'), isFalse);
+        ApiConstants.resetBaseUrl();
       },
     );
   });
