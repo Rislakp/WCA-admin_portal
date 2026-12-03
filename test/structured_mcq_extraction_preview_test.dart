@@ -63,6 +63,13 @@ class _FakeExamApiService extends ExamApiService {
   }
 
   @override
+  Future<Map<String, dynamic>> extractMcqsWithProgress(
+    PlatformFile pickedFile, {
+    void Function(String status, int percent, String message)? onProgress,
+  }) =>
+      extractMcqs(pickedFile);
+
+  @override
   Future<Map<String, dynamic>> saveGrandMock({
     required String title,
     String status = 'Published',

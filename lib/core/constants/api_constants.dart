@@ -83,6 +83,8 @@ class ApiConstants {
   static String subscriptionById(String id) => '$baseUrl/subscriptions/$id';
 
   static String get extractMcqs => '$baseUrl/exams/extract-mcqs';
+  static String extractJobStatus(String jobId) =>
+      '$_apiBaseUrl/exams/extract-jobs/${jobId.trim()}';
   static String get grandMock => '$baseUrl/exams/grand-mock';
   static String get exams => '$baseUrl/exams';
   static String adminExamResults(String examId) =>

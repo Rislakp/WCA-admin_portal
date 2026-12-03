@@ -8,6 +8,18 @@ import 'package:homeopathy/core/constants/api_constants.dart';
 import 'package:homeopathy/services/auth_service.dart';
 
 class ExamApiService {
+  ExamApiService({
+    this.httpClient,
+    this.tokenProvider,
+    this.pollInterval = const Duration(seconds: 2),
+    this.maxPollAttempts = 150,
+  });
+
+  final http.Client? httpClient;
+  final Future<String?> Function()? tokenProvider;
+  final Duration pollInterval;
+  final int maxPollAttempts;
+
   static const int maxExtractionUploadBytes = 15 * 1024 * 1024;
   static const List<String> allowedExtractionExtensions = [
     'pdf',
@@ -46,6 +58,13 @@ class ExamApiService {
   }
 
   Future<String?> _getToken() async {
+    if (tokenProvider != null) {
+      final provided = await tokenProvider!();
+      if (provided != null && provided.trim().isNotEmpty) {
+        return provided.trim();
+      }
+      return null;
+    }
     String? token = await AuthService().getToken();
     if (token == null || token.trim().isEmpty) {
       try {
@@ -65,7 +84,13 @@ class ExamApiService {
       {};
 
   // Extract MCQs from PDF, Image, or Spreadsheet files with automatic field key fallback
-  Future<Map<String, dynamic>> extractMcqs(PlatformFile pickedFile) async {
+  Future<Map<String, dynamic>> extractMcqs(PlatformFile pickedFile) =>
+      extractMcqsWithProgress(pickedFile);
+
+  Future<Map<String, dynamic>> extractMcqsWithProgress(
+    PlatformFile pickedFile, {
+    void Function(String status, int percent, String message)? onProgress,
+  }) async {
     validateExtractionFile(pickedFile);
     final cacheKey = '${pickedFile.name}_${pickedFile.size}';
     if (_inFlightExtractions.containsKey(cacheKey)) {
@@ -75,7 +100,7 @@ class ExamApiService {
       return _inFlightExtractions[cacheKey]!;
     }
 
-    final future = _extractMcqsInternal(pickedFile);
+    final future = _extractMcqsInternal(pickedFile, onProgress: onProgress);
     _inFlightExtractions[cacheKey] = future;
     return future.whenComplete(() {
       _inFlightExtractions.remove(cacheKey);
@@ -83,14 +108,19 @@ class ExamApiService {
   }
 
   Future<Map<String, dynamic>> _extractMcqsInternal(
-    PlatformFile pickedFile,
-  ) async {
+    PlatformFile pickedFile, {
+    void Function(String status, int percent, String message)? onProgress,
+  }) async {
     final candidateKeys = ['document', 'file', 'questionFile'];
     String? lastErrorMsg;
 
     for (final fieldKey in candidateKeys) {
       try {
-        return await _uploadWithKey(pickedFile, fieldKey);
+        return await _uploadWithKey(
+          pickedFile,
+          fieldKey,
+          onProgress: onProgress,
+        );
       } catch (e) {
         lastErrorMsg = e.toString().replaceFirst('Exception: ', '');
         if (lastErrorMsg.toLowerCase().contains('unexpected field')) {
@@ -108,8 +138,9 @@ class ExamApiService {
 
   Future<Map<String, dynamic>> _uploadWithKey(
     PlatformFile pickedFile,
-    String fileFieldName,
-  ) async {
+    String fileFieldName, {
+    void Function(String status, int percent, String message)? onProgress,
+  }) async {
     final url = Uri.parse(ApiConstants.extractMcqs);
     debugPrint('API URL (POST Multipart): $url');
 
@@ -211,9 +242,11 @@ class ExamApiService {
         throw Exception('Neither file path nor file bytes are available.');
       }
 
-      final streamedResponse = await request.send().timeout(
-        const Duration(seconds: 180),
-      );
+      final streamedResponse =
+          await (httpClient != null
+                  ? httpClient!.send(request)
+                  : request.send())
+              .timeout(const Duration(seconds: 180));
       final response = await http.Response.fromStream(streamedResponse);
 
       debugPrint('STATUS (POST Multipart): ${streamedResponse.statusCode}');
@@ -239,6 +272,32 @@ class ExamApiService {
 
       if (streamedResponse.statusCode == 403) {
         throw Exception('Access forbidden (403). Admin permissions required.');
+      }
+
+      if (streamedResponse.statusCode == 202) {
+        final rawJobId = responseData['jobId']?.toString().trim() ?? '';
+        if (responseData['success'] != false && rawJobId.isNotEmpty) {
+          final progress = responseData['progress'] is Map
+              ? responseData['progress'] as Map
+              : const {};
+          final initialPercent =
+              int.tryParse((progress['percent'] ?? '5').toString()) ?? 5;
+          final initialMsg =
+              (progress['message'] ?? 'Queued for background extraction...')
+                  .toString();
+          onProgress?.call('queued', initialPercent, initialMsg);
+          return await _pollExtractionJob(
+            jobId: rawJobId,
+            token: token,
+            onProgress: onProgress,
+          );
+        }
+        throw Exception(
+          (responseData['message'] ??
+                  responseData['error'] ??
+                  'Background extraction job did not return a valid jobId.')
+              .toString(),
+        );
       }
 
       if (streamedResponse.statusCode == 200 ||
@@ -274,6 +333,88 @@ class ExamApiService {
     } catch (e) {
       debugPrint('Error in _uploadWithKey ($fileFieldName): $e');
       rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> _pollExtractionJob({
+    required String jobId,
+    required String token,
+    void Function(String status, int percent, String message)? onProgress,
+  }) async {
+    final statusUrl = Uri.parse(ApiConstants.extractJobStatus(jobId));
+    final client = httpClient ?? http.Client();
+    final ownsClient = httpClient == null;
+    int consecutiveErrors = 0;
+
+    try {
+      for (int attempt = 0; attempt < maxPollAttempts; attempt++) {
+        if (pollInterval > Duration.zero) {
+          await Future.delayed(pollInterval);
+        }
+        late final http.Response res;
+        try {
+          res = await client
+              .get(
+                statusUrl,
+                headers: {
+                  'Accept': 'application/json',
+                  'Authorization': 'Bearer $token',
+                },
+              )
+              .timeout(const Duration(seconds: 20));
+          consecutiveErrors = 0;
+        } catch (e) {
+          consecutiveErrors++;
+          if (consecutiveErrors >= 3) {
+            throw Exception(
+              'Network error while polling extraction status: $e',
+            );
+          }
+          continue;
+        }
+
+        if (res.statusCode == 401) {
+          throw Exception('Session expired while polling extraction status.');
+        }
+        if (res.statusCode == 403 || res.statusCode == 404) {
+          throw Exception('Extraction job unavailable (${res.statusCode}).');
+        }
+        if (res.statusCode != 200) {
+          consecutiveErrors++;
+          if (consecutiveErrors >= 3) {
+            throw Exception(
+              'Extraction status check failed (${res.statusCode}).',
+            );
+          }
+          continue;
+        }
+
+        final data = json.decode(res.body);
+        if (data is! Map<String, dynamic>) continue;
+        final status = (data['status'] ?? '').toString().toLowerCase();
+        final progress = data['progress'] is Map
+            ? data['progress'] as Map
+            : const {};
+        final percent =
+            int.tryParse((progress['percent'] ?? '0').toString()) ?? 0;
+        final msg = (progress['message'] ?? 'Processing document...')
+            .toString();
+        onProgress?.call(status, percent, msg);
+
+        if (status == 'completed') {
+          return data;
+        }
+        if (status == 'failed') {
+          throw Exception((data['error'] ?? msg).toString());
+        }
+      }
+      throw Exception(
+        'Extraction timed out while waiting for background job completion.',
+      );
+    } finally {
+      if (ownsClient) {
+        client.close();
+      }
     }
   }
 
@@ -508,12 +649,16 @@ class ExamApiService {
       );
     }
     if (response.statusCode == 403) {
-      throw Exception('Access forbidden (403). Admin role required to review questions.');
+      throw Exception(
+        'Access forbidden (403). Admin role required to review questions.',
+      );
     }
     if (response.statusCode == 200 || response.statusCode == 201) {
       if (responseData['success'] == false) {
         throw Exception(
-          (responseData['message'] ?? responseData['error'] ?? 'Question review failed')
+          (responseData['message'] ??
+                  responseData['error'] ??
+                  'Question review failed')
               .toString(),
         );
       }
@@ -580,7 +725,9 @@ class ExamApiService {
     if (response.statusCode == 200 || response.statusCode == 201) {
       if (responseData['success'] == false) {
         throw Exception(
-          (responseData['message'] ?? responseData['error'] ?? 'Failed to add question')
+          (responseData['message'] ??
+                  responseData['error'] ??
+                  'Failed to add question')
               .toString(),
         );
       }

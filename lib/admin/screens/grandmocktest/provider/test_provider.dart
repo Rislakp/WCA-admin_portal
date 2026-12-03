@@ -902,6 +902,8 @@ class GrandMockProvider extends ChangeNotifier {
 
   PlatformFile? selectedPdf;
   String? lastExtractionError;
+  int extractionProgressPercent = 0;
+  String? extractionProgressMessage;
   String? extractionSessionId;
   Map<String, dynamic>? extractionSummary;
   List<String> extractionWarnings = [];
@@ -1540,10 +1542,19 @@ class GrandMockProvider extends ChangeNotifier {
 
     isParsing = true;
     lastExtractionError = null;
+    extractionProgressPercent = 0;
+    extractionProgressMessage = 'Uploading document...';
     notifyListeners();
 
     try {
-      final response = await _apiService.extractMcqs(selectedPdf!);
+      final response = await _apiService.extractMcqsWithProgress(
+        selectedPdf!,
+        onProgress: (status, percent, message) {
+          extractionProgressPercent = percent;
+          extractionProgressMessage = message;
+          notifyListeners();
+        },
+      );
       final dynamic rawQuestions = response['questions'] ?? response['data'];
       final List<dynamic> extractedList = (rawQuestions is List)
           ? rawQuestions
