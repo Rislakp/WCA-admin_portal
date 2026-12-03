@@ -9,14 +9,15 @@ import 'package:homeopathy/services/auth_service.dart';
 
 class ExamApiService {
   ExamApiService({
-    this.httpClient,
-    this.tokenProvider,
+    http.Client? httpClient,
+    Future<String?> Function()? tokenProvider,
     this.pollInterval = const Duration(seconds: 2),
     this.maxPollAttempts = 150,
-  });
+  }) : _httpClient = httpClient,
+       _tokenProvider = tokenProvider;
 
-  final http.Client? httpClient;
-  final Future<String?> Function()? tokenProvider;
+  final http.Client? _httpClient;
+  final Future<String?> Function()? _tokenProvider;
   final Duration pollInterval;
   final int maxPollAttempts;
 
@@ -58,8 +59,8 @@ class ExamApiService {
   }
 
   Future<String?> _getToken() async {
-    if (tokenProvider != null) {
-      final provided = await tokenProvider!();
+    if (_tokenProvider != null) {
+      final provided = await _tokenProvider();
       if (provided != null && provided.trim().isNotEmpty) {
         return provided.trim();
       }
@@ -243,8 +244,8 @@ class ExamApiService {
       }
 
       final streamedResponse =
-          await (httpClient != null
-                  ? httpClient!.send(request)
+          await (_httpClient != null
+                  ? _httpClient.send(request)
                   : request.send())
               .timeout(const Duration(seconds: 180));
       final response = await http.Response.fromStream(streamedResponse);
@@ -341,9 +342,11 @@ class ExamApiService {
     required String token,
     void Function(String status, int percent, String message)? onProgress,
   }) async {
-    final statusUrl = Uri.parse(ApiConstants.extractJobStatus(jobId));
-    final client = httpClient ?? http.Client();
-    final ownsClient = httpClient == null;
+    final statusUrl = Uri.parse(
+      '${ApiConstants.baseUrl}/api/exams/extract-jobs/$jobId',
+    );
+    final client = _httpClient ?? http.Client();
+    final ownsClient = _httpClient == null;
     int consecutiveErrors = 0;
 
     try {
