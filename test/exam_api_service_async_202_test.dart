@@ -582,5 +582,72 @@ void main() {
         expect(find.text('Single loader Q1?'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'Single upload progress section (Uploading document...) is shown during HTTP 200 synchronous extraction',
+      (tester) async {
+        final uploadCompleter = Completer<void>();
+
+        final client = MockClient((request) async {
+          await uploadCompleter.future;
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'extractionSessionId': 'SESS-SYNC-SINGLE',
+              'questions': [
+                {
+                  'extractedQuestionId': 'EQ-S1',
+                  'questionNumber': 1,
+                  'questionType': 'standard_mcq',
+                  'questionText': 'Sync single loader Q1?',
+                  'options': {'A': '1', 'B': '2', 'C': '3', 'D': '4'},
+                  'correctOption': 'A',
+                },
+              ],
+            }),
+            200,
+          );
+        });
+
+        final api = ExamApiService(
+          httpClient: client,
+          tokenProvider: () async => 'test-token',
+        );
+        final provider = GrandMockProvider(apiService: api)
+          ..setTitle('Sync Single Loader Paper')
+          ..setPdf(makePdfFile(name: 'sync_single_loader.pdf', size: 1024));
+
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ChangeNotifierProvider<GrandMockProvider>.value(
+              value: provider,
+              child: const GrandMockPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final future = provider.extractQuestionsFromPdf();
+        await tester.pump();
+
+        expect(provider.isParsing, isTrue);
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        expect(find.text('Uploading document...'), findsOneWidget);
+        expect(find.text('Importing...'), findsOneWidget);
+
+        uploadCompleter.complete();
+        await future;
+        await tester.pumpAndSettle();
+
+        expect(provider.isParsing, isFalse);
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        expect(find.text('Sync single loader Q1?'), findsOneWidget);
+      },
+    );
   });
 }
