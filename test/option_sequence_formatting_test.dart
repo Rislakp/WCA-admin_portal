@@ -1,0 +1,56 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:homeopathy/models/exam_detail_model.dart';
+import 'package:homeopathy/models/test_question_model.dart';
+
+void main() {
+  test('formatOptionSequence formats sequences and preserves normal text + idempotency', () {
+    expect(formatOptionSequence('ABCD'), 'A, B, C, D');
+    expect(formatOptionSequence('D,C,B A'), 'D, C, B, A');
+    expect(formatOptionSequence('ABDC'), 'A, B, D, C');
+    expect(formatOptionSequence('C,ABD'), 'C, A, B, D');
+    expect(formatOptionSequence('A B C D'), 'A, B, C, D');
+    expect(formatOptionSequence('D,E;A;B,C'), 'D, E, A, B, C');
+    expect(formatOptionSequence('AB,C,D.E'), 'A, B, C, D, E');
+    expect(formatOptionSequence('A.B.C.D'), 'A, B, C, D');
+    expect(formatOptionSequence('A;B;C;D'), 'A, B, C, D');
+    expect(formatOptionSequence('E, D, C, B, A'), 'E, D, C, B, A');
+    expect(formatOptionSequence('DNA'), 'DNA');
+    expect(formatOptionSequence('USA'), 'USA');
+    expect(formatOptionSequence('HTML'), 'HTML');
+    expect(formatOptionSequence('Vitamin D'), 'Vitamin D');
+    expect(formatOptionSequence('Kerala'), 'Kerala');
+    expect(formatOptionSequence('Answer A'), 'Answer A');
+    expect(formatOptionSequence('AB'), 'AB');
+    expect(formatOptionSequence('AB', isSequenceContext: true), 'A, B');
+    expect(formatOptionSequence('Option 1'), 'Option 1');
+    expect(formatOptionSequence('All of the above'), 'All of the above');
+    expect(formatOptionSequence(formatOptionSequence('ABCD')), 'A, B, C, D');
+  });
+
+  test('QuestionModel and TestQuestionModel normalize sequence options on load/save roundtrip', () {
+    final qm = QuestionModel.fromJson({
+      'questionText': 'Match items:',
+      'options': {'A': 'ABCD', 'B': 'D,C,B A', 'C': 'ABDC', 'D': 'C,ABD'},
+      'correctOption': 'B',
+    });
+    expect(qm.options['A'], 'A, B, C, D');
+    expect(qm.options['B'], 'D, C, B, A');
+    expect(qm.options['C'], 'A, B, D, C');
+    expect(qm.options['D'], 'C, A, B, D');
+    expect(qm.correctOption, 'B');
+
+    final reloaded = QuestionModel.fromJson(qm.toJson());
+    expect(reloaded.options, qm.options);
+
+    final tqm = TestQuestionModel.fromJson({
+      '_id': 'q1',
+      'question': 'Match items:',
+      'options': {'A': 'ABCD', 'B': 'D,C,B A', 'C': 'ABDC', 'D': 'C,ABD'},
+      'correctAnswer': 'B',
+    });
+    expect(tqm.optionA, 'A, B, C, D');
+    expect(tqm.optionB, 'D, C, B, A');
+    expect(tqm.optionC, 'A, B, D, C');
+    expect(tqm.optionD, 'C, A, B, D');
+  });
+}

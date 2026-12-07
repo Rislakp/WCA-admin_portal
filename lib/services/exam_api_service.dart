@@ -6,18 +6,26 @@ import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:homeopathy/core/constants/api_constants.dart';
 import 'package:homeopathy/services/auth_service.dart';
+import 'package:homeopathy/services/exam_browser_upload_transport.dart';
 
 class ExamApiService {
   ExamApiService({
     http.Client? httpClient,
     Future<String?> Function()? tokenProvider,
+    BrowserMultipartUploadTransport? browserUploadTransport,
+    bool? useBrowserUploadTransport,
     this.pollInterval = const Duration(seconds: 2),
     this.maxPollAttempts = 150,
   }) : _httpClient = httpClient,
-       _tokenProvider = tokenProvider;
+       _tokenProvider = tokenProvider,
+       _browserUploadTransport =
+           browserUploadTransport ?? createBrowserMultipartUploadTransport(),
+       _useBrowserUploadTransport = useBrowserUploadTransport ?? kIsWeb;
 
   final http.Client? _httpClient;
   final Future<String?> Function()? _tokenProvider;
+  final BrowserMultipartUploadTransport? _browserUploadTransport;
+  final bool _useBrowserUploadTransport;
   final Duration pollInterval;
   final int maxPollAttempts;
 
@@ -243,20 +251,101 @@ class ExamApiService {
         throw Exception('Neither file path nor file bytes are available.');
       }
 
-      final streamedResponse =
-          await (_httpClient != null
-                  ? _httpClient.send(request)
-                  : request.send())
-              .timeout(const Duration(seconds: 180));
-      final response = await http.Response.fromStream(streamedResponse);
+      final bool useBrowserUploadProgress =
+          _useBrowserUploadTransport &&
+          onProgress != null &&
+          _browserUploadTransport != null;
+      int statusCode;
+      String responseBody;
 
-      debugPrint('STATUS (POST Multipart): ${streamedResponse.statusCode}');
-      debugPrint('RAW RESPONSE (POST Multipart): ${response.body}');
+      if (useBrowserUploadProgress) {
+        final browserTransport = _browserUploadTransport;
+        final browserBytes = bytes;
+        if (browserBytes == null) {
+          throw Exception('File bytes are not available for browser upload.');
+        }
+        final browserResponse = await browserTransport.send(
+          BrowserMultipartUploadRequest(
+            url: url,
+            headers: request.headers,
+            fieldName: fileFieldName,
+            bytes: browserBytes,
+            fileName: fullFileName,
+            contentType: mediaType.mimeType,
+          ),
+          onProgress: (progress) {
+            if (progress.total <= 0) return;
+            final percent = ((progress.loaded / progress.total) * 100)
+                .round()
+                .clamp(0, 100)
+                .toInt();
+            onProgress(
+              'uploading',
+              progress.isComplete ? 100 : percent,
+              progress.isComplete
+                  ? 'Upload complete. Starting extraction...'
+                  : 'Uploading document ($percent%)...',
+            );
+          },
+        );
+        statusCode = browserResponse.statusCode;
+        responseBody = browserResponse.body;
+      } else {
+        final http.BaseRequest outgoingRequest;
+        if (onProgress != null) {
+          final totalBytes = request.contentLength;
+          final byteStream = request.finalize();
+          final streamed = http.StreamedRequest('POST', url);
+          streamed.headers.addAll(request.headers);
+          streamed.contentLength = totalBytes;
+          int sentBytes = 0;
+          int lastPct = -1;
+          onProgress('uploading', 0, 'Uploading document...');
+          byteStream.listen(
+            (chunk) {
+              sentBytes += chunk.length;
+              streamed.sink.add(chunk);
+              if (totalBytes > 0) {
+                final pct = ((sentBytes / totalBytes) * 99)
+                    .floor()
+                    .clamp(0, 99)
+                    .toInt();
+                if (pct > lastPct) {
+                  lastPct = pct;
+                  onProgress('uploading', pct, 'Uploading document ($pct%)...');
+                }
+              }
+            },
+            onDone: () => streamed.sink.close(),
+            onError: (e, st) => streamed.sink.addError(e, st),
+            cancelOnError: true,
+          );
+          outgoingRequest = streamed;
+        } else {
+          outgoingRequest = request;
+        }
+
+        final client = _httpClient ?? http.Client();
+        final ownsClient = _httpClient == null;
+        try {
+          final streamedResponse = await client
+              .send(outgoingRequest)
+              .timeout(const Duration(seconds: 180));
+          final response = await http.Response.fromStream(streamedResponse);
+          statusCode = streamedResponse.statusCode;
+          responseBody = response.body;
+        } finally {
+          if (ownsClient) client.close();
+        }
+      }
+
+      debugPrint('STATUS (POST Multipart): $statusCode');
+      debugPrint('RAW RESPONSE (POST Multipart): $responseBody');
 
       Map<String, dynamic> responseData = {};
       try {
-        if (response.body.isNotEmpty) {
-          final decoded = json.decode(response.body);
+        if (responseBody.isNotEmpty) {
+          final decoded = json.decode(responseBody);
           if (decoded is Map<String, dynamic>) {
             responseData = decoded;
           }
@@ -265,17 +354,17 @@ class ExamApiService {
         debugPrint('Error decoding response JSON: $e');
       }
 
-      if (streamedResponse.statusCode == 401) {
+      if (statusCode == 401) {
         throw Exception(
           'Authentication required. Session expired or Bearer token missing. Please log in again.',
         );
       }
 
-      if (streamedResponse.statusCode == 403) {
+      if (statusCode == 403) {
         throw Exception('Access forbidden (403). Admin permissions required.');
       }
 
-      if (streamedResponse.statusCode == 202) {
+      if (statusCode == 202) {
         final rawJobId = responseData['jobId']?.toString().trim() ?? '';
         if (responseData['success'] != false && rawJobId.isNotEmpty) {
           final progress = responseData['progress'] is Map
@@ -301,8 +390,7 @@ class ExamApiService {
         );
       }
 
-      if (streamedResponse.statusCode == 200 ||
-          streamedResponse.statusCode == 201) {
+      if (statusCode == 200 || statusCode == 201) {
         if (responseData['success'] == true ||
             responseData.containsKey('questions') ||
             responseData.containsKey('data')) {
@@ -320,15 +408,15 @@ class ExamApiService {
             responseData['message'] ??
             responseData['error'] ??
             responseData['details'] ??
-            (response.body.isNotEmpty
-                ? response.body
-                : (streamedResponse.statusCode == 502
+            (responseBody.isNotEmpty
+                ? responseBody
+                : (statusCode == 502
                       ? 'Backend service is temporarily unavailable (502 Bad Gateway). Please retry in a moment.'
-                      : streamedResponse.statusCode == 503
+                      : statusCode == 503
                       ? 'Backend service is temporarily unavailable (503 Service Unavailable). Please retry shortly.'
-                      : streamedResponse.statusCode == 504
+                      : statusCode == 504
                       ? 'Gateway timeout (504). Please retry.'
-                      : 'Extraction Failed (${streamedResponse.statusCode})'));
+                      : 'Extraction Failed ($statusCode)'));
         throw Exception(errorMessage.toString());
       }
     } catch (e) {
