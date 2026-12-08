@@ -964,5 +964,146 @@ void main() {
         expect(unaniGrandMockEntry.examActivityKind, ExamActivityKind.grandMock);
       },
     );
+
+    test(
+      'adminHistoryTypeOptions exposes edit and delete filters alongside Course Test & Grand Mock',
+      () {
+        expect(
+          adminHistoryTypeOptions.any(
+            (o) => o.value == 'exam_updated' && o.label == 'Exam Updated',
+          ),
+          isTrue,
+        );
+        expect(
+          adminHistoryTypeOptions.any(
+            (o) => o.value == 'exam_deleted' && o.label == 'Exam Deleted',
+          ),
+          isTrue,
+        );
+        expect(
+          adminHistoryTypeOptions.any((o) => o.value == 'updated'),
+          isTrue,
+        );
+        expect(
+          adminHistoryTypeOptions.any((o) => o.value == 'deleted'),
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets(
+      'Admin History renders Edited and Deleted exam badges and deleted item metadata clearly',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1280, 960);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final client = MockClient((http.Request request) async {
+          if (request.url.queryParameters['tab'] == 'admin') {
+            return http.Response(
+              json.encode({
+                'success': true,
+                'data': [
+                  {
+                    'id': 'adm-edit-1',
+                    'actorType': 'admin',
+                    'actorId': 'adm-1',
+                    'actorName': 'Dr. Admin',
+                    'actorEmail': 'admin@whitecoat.academy',
+                    'actionType': 'exam_updated',
+                    'category': 'exam',
+                    'title': 'Exam updated',
+                    'description':
+                        'Updated Course Test "Materia Medica Test 1" (title)',
+                    'metadata': {
+                      'examId': 'ex-1',
+                      'examTitle': 'Materia Medica Test 1',
+                      'testType': 'course_test',
+                      'courseName': 'BHMS 1',
+                      'updatedFields': ['title'],
+                    },
+                    'timestamp': '2026-12-01T10:15:00.000Z',
+                  },
+                  {
+                    'id': 'adm-del-1',
+                    'actorType': 'admin',
+                    'actorId': 'adm-1',
+                    'actorName': 'Dr. Admin',
+                    'actorEmail': 'admin@whitecoat.academy',
+                    'actionType': 'exam_deleted',
+                    'category': 'exam',
+                    'title': 'Exam deleted',
+                    'description':
+                        'Deleted Grand Mock Test "Old Mock Exam 2025"',
+                    'metadata': {
+                      'examId': 'ex-2',
+                      'examTitle': 'Old Mock Exam 2025',
+                      'deletedTitle': 'Old Mock Exam 2025',
+                      'deletedType': 'Grand Mock Test',
+                      'testType': 'grand_mock',
+                    },
+                    'timestamp': '2026-12-01T10:00:00.000Z',
+                  },
+                ],
+                'pagination': {
+                  'page': 1,
+                  'limit': 20,
+                  'total': 2,
+                  'totalPages': 1,
+                  'hasMore': false,
+                },
+              }),
+              200,
+            );
+          }
+          return http.Response(
+            json.encode({
+              'success': true,
+              'data': const [],
+              'pagination': {
+                'page': 1,
+                'limit': 20,
+                'total': 0,
+                'totalPages': 1,
+                'hasMore': false,
+              },
+            }),
+            200,
+          );
+        });
+
+        final service = ActivityHistoryService(
+          client: client,
+          tokenResolver: () async => 'test-admin-jwt',
+        );
+        final provider = ActivityHistoryProvider(service: service);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ActivityHistoryProvider>.value(
+            value: provider,
+            child: const MaterialApp(
+              home: Scaffold(body: ActivityHistoryScreen()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Admin History'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Exam updated'), findsOneWidget);
+        expect(find.text('Exam deleted'), findsOneWidget);
+        expect(find.text('Edited'), findsOneWidget);
+        expect(find.text('Deleted'), findsOneWidget);
+        expect(find.text('Course Test'), findsOneWidget);
+        expect(find.text('Grand Mock Test'), findsOneWidget);
+        expect(find.text('Updated Fields: title'), findsOneWidget);
+        expect(
+          find.text('Deleted (Grand Mock Test): Old Mock Exam 2025'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

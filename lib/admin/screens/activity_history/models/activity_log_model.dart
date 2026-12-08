@@ -178,6 +178,35 @@ class ActivityLogModel {
   String? get resolvedExamTypeLabel =>
       isExamEvent ? examActivityKind.label : null;
 
+  /// Returns a concise admin operation label ('Edited', 'Deleted', 'Published',
+  /// 'Created') when the entry reflects an admin CRUD/publish action.
+  String? get adminOperationLabel {
+    if (isStudent) return null;
+    final explicit = (metadata['actionLabel'] ?? '').toString().trim();
+    if (explicit.isNotEmpty && explicit.toLowerCase() != 'null') {
+      final low = explicit.toLowerCase();
+      if (low.contains('delete')) return 'Deleted';
+      if (low.contains('update') || low.contains('edit')) return 'Edited';
+      if (low.contains('publish')) return 'Published';
+      if (low.contains('create') || low.contains('add')) return 'Created';
+    }
+    final act = actionType.toLowerCase().trim();
+    final t = title.toLowerCase().trim();
+    if (act.endsWith('_deleted') || act.contains('deleted') || t.contains('deleted')) {
+      return 'Deleted';
+    }
+    if (act.endsWith('_updated') || act.contains('updated') || t.contains('updated')) {
+      return 'Edited';
+    }
+    if (act.endsWith('_published') || act.contains('published') || t.contains('published')) {
+      return 'Published';
+    }
+    if (act.endsWith('_created') || act.contains('created') || t.contains('added') || t.contains('created')) {
+      return 'Created';
+    }
+    return null;
+  }
+
   /// Converts [timestamp] deterministically to IST (UTC+05:30).
   DateTime get timestampIST =>
       timestamp.toUtc().add(const Duration(hours: 5, minutes: 30));
@@ -367,6 +396,10 @@ const List<HistoryTypeOption> adminHistoryTypeOptions = [
   HistoryTypeOption('course', 'Courses & Lessons'),
   HistoryTypeOption('course_test', 'Course Test'),
   HistoryTypeOption('grand_mock', 'Grand Mock Test'),
+  HistoryTypeOption('exam_updated', 'Exam Updated'),
+  HistoryTypeOption('exam_deleted', 'Exam Deleted'),
+  HistoryTypeOption('updated', 'All Edited Actions'),
+  HistoryTypeOption('deleted', 'All Deleted Actions'),
   HistoryTypeOption('student', 'Students'),
   HistoryTypeOption('faculty', 'Faculty'),
   HistoryTypeOption('subscription', 'Subscriptions'),
