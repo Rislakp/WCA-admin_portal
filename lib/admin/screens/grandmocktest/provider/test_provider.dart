@@ -1591,6 +1591,16 @@ class GrandMockProvider extends ChangeNotifier {
         rawMap.remove('reviewedBy');
         rawMap.remove('reviewedAt');
 
+        if (rawMap['options'] is Map) {
+          final optsStr = (rawMap['options'] as Map).map(
+            (k, v) => MapEntry(k.toString(), v?.toString() ?? ''),
+          );
+          rawMap['options'] = normalizeOptionMapSequences(
+            optsStr,
+            questionType: rawMap['questionType']?.toString(),
+          );
+        }
+
         final mcq = MCQQuestion.fromJson(
           rawMap,
           defaultMarks: marksPerQuestion,

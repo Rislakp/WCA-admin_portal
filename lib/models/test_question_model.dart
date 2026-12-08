@@ -1,3 +1,5 @@
+import 'package:homeopathy/models/exam_detail_model.dart';
+
 class TestQuestionModel {
   final String id;
   final String question;
@@ -197,6 +199,17 @@ class TestQuestionModel {
         return <String>[];
       }).toList();
     }
+
+    final normOpts = normalizeOptionMapSequences({
+      'A': optA,
+      'B': optB,
+      'C': optC,
+      'D': optD,
+    });
+    optA = normOpts['A'] ?? optA;
+    optB = normOpts['B'] ?? optB;
+    optC = normOpts['C'] ?? optC;
+    optD = normOpts['D'] ?? optD;
 
     return TestQuestionModel(
       id: id.isNotEmpty ? id : DateTime.now().millisecondsSinceEpoch.toString(),

@@ -19,6 +19,78 @@ dynamic cloneTableData(dynamic raw) {
   return null;
 }
 
+String formatOptionSequence(String raw, {bool isSequenceContext = false}) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return trimmed;
+  if (!RegExp(r'^[A-Z,.;\-\s]+$').hasMatch(trimmed)) return trimmed;
+
+  final hasSeparator = RegExp(r'[,.;\-\s]').hasMatch(trimmed);
+  if (hasSeparator) {
+    final tokens = trimmed.split(RegExp(r'[,.;\-\s]+')).where((t) => t.isNotEmpty).toList();
+    if (tokens.isEmpty) return trimmed;
+    final expanded = <String>[];
+    for (final tok in tokens) {
+      if (tok.length == 1) {
+        expanded.add(tok);
+      } else if (tok.length <= 5 && RegExp(r'^[A-F]+$').hasMatch(tok)) {
+        expanded.addAll(tok.split(''));
+      } else {
+        return trimmed;
+      }
+    }
+    if (expanded.length < 2 || expanded.length > 6) return trimmed;
+    if (expanded.toSet().length != expanded.length) return trimmed;
+    if (!isSequenceContext && expanded.length == 2 && !expanded.every((c) => 'ABCDEF'.contains(c))) {
+      return trimmed;
+    }
+    return expanded.join(', ');
+  }
+
+  if (!RegExp(r'^[A-Z]{2,6}$').hasMatch(trimmed)) return trimmed;
+  final chars = trimmed.split('');
+  if (chars.toSet().length != chars.length) return trimmed;
+  if (chars.length == 2) {
+    return (isSequenceContext && RegExp(r'^[A-F]{2}$').hasMatch(trimmed))
+        ? chars.join(', ')
+        : trimmed;
+  }
+  final isOptionLabelPerm =
+      (chars.length == 4 && chars.every((c) => 'ABCD'.contains(c))) ||
+      (chars.length == 5 && chars.every((c) => 'ABCDE'.contains(c)));
+  if (isSequenceContext || isOptionLabelPerm) {
+    return chars.join(', ');
+  }
+  return trimmed;
+}
+
+Map<String, String> normalizeOptionMapSequences(
+  Map<String, String> options, {
+  String? questionType,
+}) {
+  final values = ['A', 'B', 'C', 'D'].map((k) => (options[k] ?? '').trim()).toList();
+  final sepSeqCount = values
+      .where((v) =>
+          RegExp(r'^[A-Z](?:[,.;\-\s]+[A-Z]){1,5}$').hasMatch(v) ||
+          RegExp(r'^[A-F]+(?:[,.;\-\s]+[A-F]+){1,5}$').hasMatch(v))
+      .length;
+  final compactPermCount = values
+      .where((v) => RegExp(r'^[ABCD]{4}$').hasMatch(v) && v.split('').toSet().length == 4)
+      .length;
+  final isSeqCtx = sepSeqCount >= 1 ||
+      compactPermCount >= 2 ||
+      questionType == 'multiple_statement' ||
+      questionType == 'match_list';
+
+  final out = Map<String, String>.from(options);
+  for (final k in ['A', 'B', 'C', 'D']) {
+    final val = out[k];
+    if (val != null) {
+      out[k] = formatOptionSequence(val, isSequenceContext: isSeqCtx);
+    }
+  }
+  return out;
+}
+
 /// Model representing a single question with its options and correct answer.
 class QuestionModel {
   final String? id;
@@ -114,6 +186,11 @@ class QuestionModel {
         parsedOptions[letters[i]] = text;
       }
     }
+
+    parsedOptions = normalizeOptionMapSequences(
+      parsedOptions,
+      questionType: json['questionType']?.toString(),
+    );
 
     String parsedCorrect = '';
     final dynamic rawCorrect =
