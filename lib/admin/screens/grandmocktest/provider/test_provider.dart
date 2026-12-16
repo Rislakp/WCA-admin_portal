@@ -1342,6 +1342,43 @@ class GrandMockProvider extends ChangeNotifier {
         .toList();
   }
 
+  static const Set<String> _hardReviewReasons = {
+    'missing_correct_answer',
+    'ambiguous_correct_answer',
+    'incomplete_options',
+    'missing_question_text',
+    'corrupted_table_ocr',
+    'corrupted_option_tokens',
+    'ambiguous_question_structure',
+  };
+
+  static String _humanizeReviewReason(String reason) {
+    switch (reason.trim().toLowerCase()) {
+      case 'missing_correct_answer':
+        return 'Missing answer';
+      case 'ambiguous_correct_answer':
+        return 'Ambiguous answer';
+      case 'incomplete_options':
+        return 'Incomplete options';
+      case 'missing_question_text':
+        return 'Missing question text';
+      case 'low_ocr_confidence':
+        return 'Low OCR confidence';
+      case 'ocr_option_prefix_recovered':
+        return 'OCR option prefix recovered';
+      case 'corrupted_table_ocr':
+        return 'Corrupted table OCR';
+      case 'corrupted_option_tokens':
+        return 'Corrupted option tokens';
+      case 'ambiguous_question_structure':
+        return 'Ambiguous structure';
+      case 'unusual_ocr_characters':
+        return 'Unusual OCR characters';
+      default:
+        return reason.replaceAll('_', ' ');
+    }
+  }
+
   /// Separates hard structural errors (missing options/text/answer) from
   /// soft extraction review flags (`flagged for review`).
   /// Draft saves only block on hard structural errors.
@@ -1351,10 +1388,17 @@ class GrandMockProvider extends ChangeNotifier {
       final q = questions[i];
       final hard = q.validationErrors;
       final soft = !isDraft && q.needsReview;
-      final reasons = <String>[
+      final formattedReviewReasons = q.reviewReasons
+          .map(_humanizeReviewReason)
+          .where((r) => r.trim().isNotEmpty)
+          .toList();
+      final reasons = <String>{
         ...hard,
-        if (soft) 'flagged for review',
-      ].toSet().toList();
+        if (soft && formattedReviewReasons.isNotEmpty)
+          'flagged for review (${formattedReviewReasons.join(', ')})'
+        else if (soft)
+          'flagged for review',
+      }.toList();
       if (reasons.isNotEmpty) {
         entries.add(
           PublishIssueEntry(
@@ -1370,13 +1414,17 @@ class GrandMockProvider extends ChangeNotifier {
     return entries;
   }
 
-  /// Confirms and clears soft `needsReview` flags for questions that have
-  /// no hard structural validation errors, without bypassing missing fields.
+  /// Confirms and clears soft `needsReview` flags ONLY for questions that
+  /// have no hard structural validation errors and no unresolved content/OCR
+  /// corruption reasons (missing answer, incomplete options, corrupted table).
   int confirmAllCleanReviewFlags() {
     int count = 0;
     for (var i = 0; i < questions.length; i++) {
       final q = questions[i];
-      if (q.needsReview && q.validationErrors.isEmpty) {
+      final hasHardReviewReason = q.reviewReasons.any(
+        (r) => _hardReviewReasons.contains(r.trim().toLowerCase()),
+      );
+      if (q.needsReview && q.validationErrors.isEmpty && !hasHardReviewReason) {
         questions[i] = q.copyWith(
           needsReview: false,
           approved: true,
@@ -1741,8 +1789,7 @@ class GrandMockProvider extends ChangeNotifier {
       );
     }
 
-    final isDraft = status.trim().toLowerCase() == 'draft';
-    final blockingIssues = getBlockingPublishIssues(isDraft: isDraft);
+    final blockingIssues = getBlockingPublishIssues();
     if (blockingIssues.isNotEmpty) {
       final preview = blockingIssues.take(5).join('; ');
       final suffix = blockingIssues.length > 5

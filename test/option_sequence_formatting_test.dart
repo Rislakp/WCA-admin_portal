@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:homeopathy/admin/screens/grandmocktest/provider/test_provider.dart';
 import 'package:homeopathy/models/exam_detail_model.dart';
 import 'package:homeopathy/models/test_question_model.dart';
 
@@ -74,5 +75,46 @@ void main() {
     expect(tqm.optionB, 'D, C, B, A');
     expect(tqm.optionC, 'A, B, D, C');
     expect(tqm.optionD, 'C, A, B, D');
+  });
+
+  test('confirmAllCleanReviewFlags clears soft OCR flags only and preserves hard issues', () {
+    final provider = GrandMockProvider();
+    provider.questions.addAll([
+      AdminMCQQuestion.fromJson({
+        'questionText': 'Soft OCR question?',
+        'options': {'A': '1', 'B': '2', 'C': '3', 'D': '4'},
+        'correctOption': 'B',
+        'needsReview': true,
+        'reviewReasons': ['low_ocr_confidence'],
+      }),
+      AdminMCQQuestion.fromJson({
+        'questionText': 'Corrupted table question?',
+        'options': {'A': '1', 'B': '2', 'C': '3', 'D': '4'},
+        'correctOption': 'A',
+        'needsReview': true,
+        'reviewReasons': ['corrupted_table_ocr'],
+      }),
+      AdminMCQQuestion.fromJson({
+        'questionText': 'Missing option question?',
+        'options': {'A': '1', 'B': '2', 'C': '', 'D': '4'},
+        'correctOption': 'A',
+        'needsReview': true,
+        'reviewReasons': ['incomplete_options'],
+      }),
+    ]);
+
+    final draftEntries = provider.getBlockingIssueEntries(isDraft: true);
+    expect(draftEntries.length, 1);
+    expect(draftEntries.first.questionNumber, 3);
+
+    final publishEntriesBefore = provider.getBlockingIssueEntries(isDraft: false);
+    expect(publishEntriesBefore[0].description, contains('Low OCR confidence'));
+    expect(publishEntriesBefore[1].description, contains('Corrupted table OCR'));
+
+    final cleared = provider.confirmAllCleanReviewFlags();
+    expect(cleared, 1);
+    expect(provider.questions[0].needsReview, false);
+    expect(provider.questions[1].needsReview, true);
+    expect(provider.questions[2].needsReview, true);
   });
 }
