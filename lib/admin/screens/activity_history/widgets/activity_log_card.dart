@@ -241,6 +241,8 @@ class ActivityLogCard extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (entry.adminOperationLabel != null)
+                          _buildOperationBadge(entry.adminOperationLabel!),
                         InkWell(
                           onTap: entry.isStudent ? onInspectStudent : null,
                           borderRadius: BorderRadius.circular(999),
@@ -327,16 +329,51 @@ class ActivityLogCard extends StatelessWidget {
     );
   }
 
+  Widget _buildOperationBadge(String label) {
+    final color = switch (label) {
+      'Deleted' => const Color(0xFFDC2626),
+      'Edited' => const Color(0xFFD97706),
+      'Published' => const Color(0xFF15803D),
+      _ => const Color(0xFF0284C7),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+    );
+  }
+
   List<String> _extractMetadataChips(ActivityLogModel entry) {
     final chips = <String>[];
     final m = entry.metadata;
     final courseName =
         (m['courseTitle'] ?? m['courseName'])?.toString().trim() ?? '';
-    final moduleTitle = m['moduleTitle']?.toString().trim() ?? '';
+    final moduleTitle =
+        (m['moduleTitle'] ?? m['moduleName'])?.toString().trim() ?? '';
     final lessonTitle = m['lessonTitle']?.toString().trim() ?? '';
     final itemTitle =
         (m['itemTitle'] ?? m['contentTitle'])?.toString().trim() ?? '';
     final examTitle = m['examTitle']?.toString().trim() ?? '';
+    final deletedTitle = m['deletedTitle']?.toString().trim() ?? '';
+    final deletedType = m['deletedType']?.toString().trim() ?? '';
+    final updatedFieldsRaw = m['updatedFields'];
+    final updatedFields = updatedFieldsRaw is List
+        ? updatedFieldsRaw
+            .map((e) => e?.toString().trim() ?? '')
+            .where((e) => e.isNotEmpty)
+            .toList()
+        : const <String>[];
     final score = m['score'];
     final totalMarks = m['totalMarks'];
     final percentage = m['percentage'];
@@ -352,6 +389,18 @@ class ActivityLogCard extends StatelessWidget {
       chips.add('Item: $itemTitle');
     }
     if (examTitle.isNotEmpty) chips.add('Exam: $examTitle');
+    if (deletedTitle.isNotEmpty) {
+      chips.add(
+        deletedType.isNotEmpty
+            ? 'Deleted ($deletedType): $deletedTitle'
+            : 'Deleted: $deletedTitle',
+      );
+    } else if (deletedType.isNotEmpty) {
+      chips.add('Deleted Type: $deletedType');
+    }
+    if (updatedFields.isNotEmpty) {
+      chips.add('Updated Fields: ${updatedFields.join(', ')}');
+    }
     if (score != null && totalMarks != null) {
       chips.add('Score: $score / $totalMarks');
     } else if (percentage != null) {
