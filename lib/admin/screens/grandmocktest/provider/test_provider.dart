@@ -7,6 +7,22 @@ import 'package:homeopathy/services/exam_api_service.dart';
 import 'package:homeopathy/services/exam_service.dart';
 import 'package:homeopathy/models/exam_detail_model.dart';
 
+class PublishIssueEntry {
+  final int questionIndex;
+  final int questionNumber;
+  final List<String> hardErrors;
+  final bool isSoftFlagged;
+  final String description;
+
+  const PublishIssueEntry({
+    required this.questionIndex,
+    required this.questionNumber,
+    required this.hardErrors,
+    required this.isSoftFlagged,
+    required this.description,
+  });
+}
+
 const List<String> kSupportedQuestionTypes = [
   'standard_mcq',
   'two_statement',
@@ -1320,15 +1336,61 @@ class GrandMockProvider extends ChangeNotifier {
       .length;
 
   /// Returns per-question blocking descriptions preventing publication.
-  List<String> getBlockingPublishIssues() {
-    final issues = <String>[];
+  List<String> getBlockingPublishIssues({bool isDraft = false}) {
+    return getBlockingIssueEntries(isDraft: isDraft)
+        .map((e) => e.description)
+        .toList();
+  }
+
+  /// Separates hard structural errors (missing options/text/answer) from
+  /// soft extraction review flags (`flagged for review`).
+  /// Draft saves only block on hard structural errors.
+  List<PublishIssueEntry> getBlockingIssueEntries({bool isDraft = false}) {
+    final entries = <PublishIssueEntry>[];
     for (var i = 0; i < questions.length; i++) {
-      final reasons = questions[i].publishBlockReasons;
+      final q = questions[i];
+      final hard = q.validationErrors;
+      final soft = !isDraft && q.needsReview;
+      final reasons = <String>[
+        ...hard,
+        if (soft) 'flagged for review',
+      ].toSet().toList();
       if (reasons.isNotEmpty) {
-        issues.add('Q${i + 1}: ${reasons.join(', ')}');
+        entries.add(
+          PublishIssueEntry(
+            questionIndex: i,
+            questionNumber: i + 1,
+            hardErrors: hard,
+            isSoftFlagged: soft,
+            description: 'Q${i + 1}: ${reasons.join(', ')}',
+          ),
+        );
       }
     }
-    return issues;
+    return entries;
+  }
+
+  /// Confirms and clears soft `needsReview` flags for questions that have
+  /// no hard structural validation errors, without bypassing missing fields.
+  int confirmAllCleanReviewFlags() {
+    int count = 0;
+    for (var i = 0; i < questions.length; i++) {
+      final q = questions[i];
+      if (q.needsReview && q.validationErrors.isEmpty) {
+        questions[i] = q.copyWith(
+          needsReview: false,
+          approved: true,
+          reviewReasons: const [],
+          uncertainFields: const [],
+        );
+        count++;
+      }
+    }
+    if (count > 0) {
+      questionsRevision++;
+      notifyListeners();
+    }
+    return count;
   }
 
   // -----------------------------
@@ -1679,7 +1741,8 @@ class GrandMockProvider extends ChangeNotifier {
       );
     }
 
-    final blockingIssues = getBlockingPublishIssues();
+    final isDraft = status.trim().toLowerCase() == 'draft';
+    final blockingIssues = getBlockingPublishIssues(isDraft: isDraft);
     if (blockingIssues.isNotEmpty) {
       final preview = blockingIssues.take(5).join('; ');
       final suffix = blockingIssues.length > 5

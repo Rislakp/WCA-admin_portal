@@ -1442,17 +1442,25 @@ class _GrandMockPageState extends State<GrandMockPage> {
                               );
                               return;
                             }
-                            final blockingIssues = provider
-                                .getBlockingPublishIssues();
-                            if (blockingIssues.isNotEmpty) {
+                            final isDraftSave =
+                                saveStatus.trim().toLowerCase() == 'draft';
+                            final blockingEntries = provider
+                                .getBlockingIssueEntries(isDraft: isDraftSave);
+                            if (blockingEntries.isNotEmpty) {
+                              final hasSoftOnly = blockingEntries.any(
+                                (e) =>
+                                    e.hardErrors.isEmpty && e.isSoftFlagged,
+                              );
                               await showDialog<void>(
                                 context: context,
                                 builder: (dialogCtx) => AlertDialog(
-                                  title: const Text(
-                                    'Fix Invalid Questions Before Publishing',
+                                  title: Text(
+                                    isDraftSave
+                                        ? 'Fix Required Question Fields Before Saving Draft'
+                                        : 'Fix Invalid Questions Before Publishing',
                                   ),
                                   content: SizedBox(
-                                    width: 520,
+                                    width: 540,
                                     child: SingleChildScrollView(
                                       child: Column(
                                         mainAxisSize: MainAxisSize.min,
@@ -1460,22 +1468,82 @@ class _GrandMockPageState extends State<GrandMockPage> {
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            '${blockingIssues.length} question(s) have unresolved issues that must be fixed before saving/publishing:',
+                                            '${blockingEntries.length} question(s) need attention. Click any question below to jump directly to it:',
                                             style: const TextStyle(
                                               fontWeight: FontWeight.w600,
                                             ),
                                           ),
                                           const SizedBox(height: 10),
-                                          for (final issue in blockingIssues)
-                                            Padding(
-                                              padding: const EdgeInsets.only(
-                                                bottom: 6,
-                                              ),
-                                              child: Text(
-                                                '• $issue',
-                                                style: const TextStyle(
-                                                  fontSize: 13.5,
-                                                  color: dangerRed,
+                                          for (final entry in blockingEntries)
+                                            InkWell(
+                                              onTap: () {
+                                                Navigator.of(dialogCtx).pop();
+                                                provider.setStep(1);
+                                                if (entry.questionIndex >= 0 &&
+                                                    entry.questionIndex <
+                                                        provider
+                                                            .questions.length) {
+                                                  _showEditQuestionDialog(
+                                                    context,
+                                                    entry.questionIndex,
+                                                    provider.questions[
+                                                        entry.questionIndex],
+                                                    provider,
+                                                  );
+                                                }
+                                              },
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  vertical: 6,
+                                                  horizontal: 6,
+                                                ),
+                                                child: Row(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Icon(
+                                                      entry.hardErrors
+                                                              .isNotEmpty
+                                                          ? Icons
+                                                              .error_outline_rounded
+                                                          : Icons
+                                                              .flag_outlined,
+                                                      size: 17,
+                                                      color: entry.hardErrors
+                                                              .isNotEmpty
+                                                          ? dangerRed
+                                                          : const Color(
+                                                              0xFFB45309),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Expanded(
+                                                      child: Text(
+                                                        entry.description,
+                                                        style: TextStyle(
+                                                          fontSize: 13.5,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color: entry.hardErrors
+                                                                  .isNotEmpty
+                                                              ? dangerRed
+                                                              : const Color(
+                                                                  0xFF92400E),
+                                                          decoration:
+                                                              TextDecoration
+                                                                  .underline,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const Icon(
+                                                      Icons
+                                                          .open_in_new_rounded,
+                                                      size: 15,
+                                                      color: primaryBlue,
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
                                             ),
@@ -1484,9 +1552,33 @@ class _GrandMockPageState extends State<GrandMockPage> {
                                     ),
                                   ),
                                   actions: [
+                                    if (hasSoftOnly)
+                                      TextButton(
+                                        onPressed: () {
+                                          final cleared = provider
+                                              .confirmAllCleanReviewFlags();
+                                          Navigator.of(dialogCtx).pop();
+                                          if (context.mounted && cleared > 0) {
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  'Confirmed $cleared reviewed question(s).',
+                                                ),
+                                                backgroundColor: successGreen,
+                                              ),
+                                            );
+                                          }
+                                        },
+                                        child: const Text(
+                                          'Confirm Clean Review Flags',
+                                        ),
+                                      ),
                                     ElevatedButton(
-                                      onPressed: () =>
-                                          Navigator.of(dialogCtx).pop(),
+                                      onPressed: () {
+                                        Navigator.of(dialogCtx).pop();
+                                        provider.setStep(1);
+                                      },
                                       style: ElevatedButton.styleFrom(
                                         backgroundColor: primaryBlue,
                                         foregroundColor: Colors.white,

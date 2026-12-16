@@ -27,6 +27,20 @@ void main() {
     expect(formatOptionSequence(formatOptionSequence('ABCD')), 'A, B, C, D');
   });
 
+  test('formatMatchPairOption fixes OCR-garbled match pairs and preserves normal text', () {
+    expect(formatMatchPairOption('A-I B-II, C-III, D-IV'), 'A-I, B-II, C-III, D-IV');
+    expect(formatMatchPairOption('A-I, B-II,C-III D-IV'), 'A-I, B-II, C-III, D-IV');
+    expect(formatMatchPairOption('A–I; B–II; C–III; D–IV'), 'A-I, B-II, C-III, D-IV');
+    expect(formatMatchPairOption('A:I, B:II, C:III, D:IV'), 'A-I, B-II, C-III, D-IV');
+    expect(formatMatchPairOption('AJ B-I,C-II D-IV'), 'A-I, B-I, C-II, D-IV');
+    expect(formatMatchPairOption('AAI BIII, CIV, D-I'), 'A-I, B-III, C-IV, D-I');
+    expect(formatMatchPairOption('AAI BIII CI, D-IV'), 'A-I, B-III, C-I, D-IV');
+    expect(formatMatchPairOption('A-IV,B-II, C-II, D-I'), 'A-IV, B-II, C-II, D-I');
+    expect(formatMatchPairOption('Vitamin D'), 'Vitamin D');
+    expect(formatMatchPairOption('Stage I'), 'Stage I');
+    expect(formatMatchPairOption(formatMatchPairOption('AAI BIII, CIV, D-I')), 'A-I, B-III, C-IV, D-I');
+  });
+
   test('QuestionModel and TestQuestionModel normalize sequence options on load/save roundtrip', () {
     final qm = QuestionModel.fromJson({
       'questionText': 'Match items:',

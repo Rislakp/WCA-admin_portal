@@ -19,6 +19,44 @@ dynamic cloneTableData(dynamic raw) {
   return null;
 }
 
+String formatMatchPairOption(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return trimmed;
+  if (!RegExp(r'^[A-FIVJ,.;:\-\u2013\u2014\s]+$', caseSensitive: false).hasMatch(trimmed)) {
+    return trimmed;
+  }
+
+  final normalizedText = trimmed
+      .replaceAllMapped(
+        RegExp(r'\bAA(I{1,3}|IV|VI?)\b', caseSensitive: false),
+        (m) => 'A-${m.group(1)}',
+      )
+      .replaceAll(RegExp(r'\bA[-:\u2013\u2014]?J\b', caseSensitive: false), 'A-I')
+      .replaceAllMapped(
+        RegExp(r'([A-F])\s*[-:\u2013\u2014]?\s*(I{1,3}|IV|VI?)\b', caseSensitive: false),
+        (m) => '${m.group(1)}-${m.group(2)}',
+      );
+  final chunks = normalizedText
+      .split(RegExp(r'[,.;\s]+'))
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty)
+      .toList();
+
+  final pairs = <String>[];
+  for (final chunk in chunks) {
+    final m = RegExp(
+      r'^([A-F])\s*-?\s*(I{1,3}|IV|VI?)$',
+      caseSensitive: false,
+    ).firstMatch(chunk);
+    if (m == null) return trimmed;
+    pairs.add('${m.group(1)!.toUpperCase()}-${m.group(2)!.toUpperCase()}');
+  }
+
+  final distinctKeys = pairs.map((p) => p.split('-').first).toSet();
+  if (pairs.length < 3 || distinctKeys.length < 3) return trimmed;
+  return pairs.join(', ');
+}
+
 String formatOptionSequence(String raw, {bool isSequenceContext = false}) {
   final trimmed = raw.trim();
   if (trimmed.isEmpty) return trimmed;
@@ -85,7 +123,10 @@ Map<String, String> normalizeOptionMapSequences(
   for (final k in ['A', 'B', 'C', 'D']) {
     final val = out[k];
     if (val != null) {
-      out[k] = formatOptionSequence(val, isSequenceContext: isSeqCtx);
+      final matchFormatted = formatMatchPairOption(val);
+      out[k] = matchFormatted != val
+          ? matchFormatted
+          : formatOptionSequence(val, isSequenceContext: isSeqCtx);
     }
   }
   return out;
