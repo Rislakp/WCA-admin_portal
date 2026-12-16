@@ -22,39 +22,91 @@ dynamic cloneTableData(dynamic raw) {
 String formatMatchPairOption(String raw) {
   final trimmed = raw.trim();
   if (trimmed.isEmpty) return trimmed;
-  if (!RegExp(r'^[A-FIVJ,.;:\-\u2013\u2014\s]+$', caseSensitive: false).hasMatch(trimmed)) {
+  if (!RegExp(r'^[A-FIVJL1,.;:\-\u2013\u2014\s]+$', caseSensitive: false)
+      .hasMatch(trimmed)) {
     return trimmed;
   }
 
-  final normalizedText = trimmed
-      .replaceAllMapped(
-        RegExp(r'\bAA(I{1,3}|IV|VI?)\b', caseSensitive: false),
-        (m) => 'A-${m.group(1)}',
-      )
-      .replaceAll(RegExp(r'\bA[-:\u2013\u2014]?J\b', caseSensitive: false), 'A-I')
-      .replaceAllMapped(
-        RegExp(r'([A-F])\s*[-:\u2013\u2014]?\s*(I{1,3}|IV|VI?)\b', caseSensitive: false),
-        (m) => '${m.group(1)}-${m.group(2)}',
-      );
-  final chunks = normalizedText
+  final chunks = trimmed
       .split(RegExp(r'[,.;\s]+'))
       .map((s) => s.trim())
       .where((s) => s.isNotEmpty)
       .toList();
+  if (chunks.length < 3) return trimmed;
 
-  final pairs = <String>[];
-  for (final chunk in chunks) {
+  final parsed = <Map<String, dynamic>>[];
+  final usedRomans = <String>{};
+
+  for (var chunk in chunks) {
+    chunk = chunk.replaceAll(RegExp(r'[\u2013\u2014:]'), '-');
+    chunk = chunk.replaceFirstMapped(
+      RegExp(r'^AA(I{1,3}|IV|VI?)$', caseSensitive: false),
+      (m) => 'A-${m.group(1)}',
+    );
+    chunk = chunk.replaceFirst(
+      RegExp(r'^A-?(?:JL|J)$', caseSensitive: false),
+      'A-I',
+    );
+
+    if (RegExp(r'^[A-F]$', caseSensitive: false).hasMatch(chunk)) {
+      parsed.add({
+        'key': chunk.toUpperCase(),
+        'roman': null,
+        'ambiguousIL': false,
+      });
+      continue;
+    }
+
     final m = RegExp(
-      r'^([A-F])\s*-?\s*(I{1,3}|IV|VI?)$',
+      r'^([A-F])\s*-?\s*([IVJL1]{1,4})$',
       caseSensitive: false,
     ).firstMatch(chunk);
     if (m == null) return trimmed;
-    pairs.add('${m.group(1)!.toUpperCase()}-${m.group(2)!.toUpperCase()}');
+    final key = m.group(1)!.toUpperCase();
+    var rawRom = m.group(2)!.toUpperCase();
+
+    if (rawRom == '1IV') {
+      rawRom = 'IV';
+    } else {
+      rawRom = rawRom.replaceAll('1', 'I').replaceAll('J', 'I');
+    }
+
+    final isAmbiguousIL = rawRom == 'IL';
+    if (isAmbiguousIL) {
+      rawRom = 'II';
+    } else {
+      rawRom = rawRom.replaceAll('L', 'I');
+    }
+
+    if (!RegExp(r'^(?:I{1,3}|IV|VI?)$').hasMatch(rawRom)) return trimmed;
+    usedRomans.add(rawRom);
+    parsed.add({'key': key, 'roman': rawRom, 'ambiguousIL': isAmbiguousIL});
   }
 
-  final distinctKeys = pairs.map((p) => p.split('-').first).toSet();
-  if (pairs.length < 3 || distinctKeys.length < 3) return trimmed;
-  return pairs.join(', ');
+  final romanPairCount = parsed.where((p) => p['roman'] != null).length;
+  if (romanPairCount < 2) return trimmed;
+
+  for (final item in parsed) {
+    if (item['ambiguousIL'] == true &&
+        usedRomans.contains('II') &&
+        !usedRomans.contains('III')) {
+      final otherHasII = parsed.any((p) => p != item && p['roman'] == 'II');
+      if (otherHasII) {
+        item['roman'] = 'III';
+        usedRomans.add('III');
+      }
+    }
+    if (item['roman'] == null) {
+      item['roman'] = !usedRomans.contains('I')
+          ? 'I'
+          : (!usedRomans.contains('III') ? 'III' : 'I');
+      usedRomans.add(item['roman'] as String);
+    }
+  }
+
+  final distinctKeys = parsed.map((p) => p['key']).toSet();
+  if (parsed.length < 3 || distinctKeys.length < 3) return trimmed;
+  return parsed.map((p) => '${p['key']}-${p['roman']}').join(', ');
 }
 
 String formatOptionSequence(String raw, {bool isSequenceContext = false}) {
