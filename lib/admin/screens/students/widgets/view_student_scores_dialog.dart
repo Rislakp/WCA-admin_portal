@@ -5,14 +5,24 @@ import 'package:provider/provider.dart';
 import '../../../../services/student_api_service.dart';
 import '../model/student_model.dart';
 import '../provider/student_provider.dart';
+import '../utils/student_details_pdf_exporter.dart';
 import 'student_row.dart';
 
 /// Modal dialog that displays a student's attended exam performance and scores.
 class ViewStudentScoresDialog extends StatefulWidget {
   final StudentModel student;
   final StudentProvider? studentProvider;
+  final bool loadDetailsOnInit;
+  final Future<void> Function(StudentModel student, String courseNames)?
+      onExport;
 
-  const ViewStudentScoresDialog({super.key, required this.student, this.studentProvider});
+  const ViewStudentScoresDialog({
+    super.key,
+    required this.student,
+    this.studentProvider,
+    this.loadDetailsOnInit = true,
+    this.onExport,
+  });
 
   /// Helper to show this dialog with appropriate responsive sizing
   static Future<void> show(
@@ -40,12 +50,61 @@ class ViewStudentScoresDialog extends StatefulWidget {
 class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
   late StudentModel _student;
   bool _isLoadingDetails = false;
+  bool _isExporting = false;
 
   @override
   void initState() {
     super.initState();
     _student = widget.student;
-    _loadFullDetails();
+    if (widget.loadDetailsOnInit) {
+      _loadFullDetails();
+    }
+  }
+
+  Future<void> _handleExport(String courseNames) async {
+    if (_isExporting) return;
+    setState(() => _isExporting = true);
+    try {
+      if (widget.onExport != null) {
+        await widget.onExport!(_student, courseNames);
+      } else {
+        final message = await StudentDetailsPdfExporter.exportStudentDetailsPdf(
+          student: _student,
+          courseNames: courseNames,
+        );
+        if (!mounted) return;
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        messenger?.clearSnackBars();
+        messenger?.showSnackBar(
+          SnackBar(
+            content: Text(
+              message,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            backgroundColor: const Color(0xFF10B981),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      messenger?.clearSnackBars();
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Unable to export PDF: ${error.toString().replaceFirst('Exception: ', '')}',
+          ),
+          backgroundColor: const Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isExporting = false);
+      }
+    }
   }
 
   Future<void> _loadFullDetails() async {
@@ -78,6 +137,7 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
         (student.course.trim().isEmpty ? '—' : student.course.trim());
     final avatarColor = StudentRow.getAvatarBgColor(student.name);
     final exams = student.attendedExams;
+    final examGroups = StudentDetailsPdfExporter.groupExamAttempts(exams);
     final screenWidth = MediaQuery.of(context).size.width;
     final isSmallScreen = screenWidth < 500;
 
@@ -199,12 +259,12 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
                   ? _buildEmptyState()
                   : ListView.separated(
                       shrinkWrap: true,
-                      itemCount: exams.length,
+                      itemCount: examGroups.length,
                       separatorBuilder: (context, index) =>
                           const SizedBox(height: 12),
                       itemBuilder: (context, index) {
-                        final exam = exams[index];
-                        return _buildExamCard(exam, isSmallScreen);
+                        final group = examGroups[index];
+                        return _buildExamGroupCard(group, isSmallScreen);
                       },
                     ),
             ),
@@ -213,27 +273,68 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
             const Divider(height: 1, color: Color(0xFFE5E7EB)),
             const SizedBox(height: 16),
 
-            // Footer / Close Button
+            // Footer / Export & Close Buttons
             Align(
               alignment: Alignment.centerRight,
-              child: ElevatedButton(
-                onPressed: () => Navigator.of(context).pop(),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 12,
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: (_isLoadingDetails || _isExporting)
+                        ? null
+                        : () => _handleExport(courseNames),
+                    icon: _isExporting
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                AppColors.primary,
+                              ),
+                            ),
+                          )
+                        : const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                    label: Text(
+                      _isExporting ? 'Exporting...' : 'Export',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primary,
+                      side: BorderSide(
+                        color: AppColors.primary.withValues(alpha: 0.45),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                  ElevatedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      elevation: 0,
+                    ),
+                    child: const Text(
+                      'Close',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                   ),
-                  elevation: 0,
-                ),
-                child: const Text(
-                  'Close',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
+                ],
               ),
             ),
           ],
@@ -324,12 +425,14 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
             color: Color(0xFF4B5563),
           ),
         ),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: statusColor ?? const Color(0xFF111827),
+        Flexible(
+          child: Text(
+            value,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: statusColor ?? const Color(0xFF111827),
+            ),
           ),
         ),
       ],
@@ -409,33 +512,11 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
     );
   }
 
-  /// Individual Exam performance card
-  Widget _buildExamCard(ExamScore exam, bool isSmallScreen) {
-    final isPassed = exam.status.toLowerCase() == 'passed';
-    final statusColor = isPassed
-        ? const Color(0xFF10B981)
-        : const Color(0xFFEF4444);
-    final statusBgColor = isPassed
-        ? const Color(0xFFECFDF5)
-        : const Color(0xFFFEF2F2);
-
-    // --- Negative Marking Calculation ---
-    const int negativePenaltyPerWrongAnswer = 1;
-    // Derive marksPerQuestion from score/correct when possible, else default to 1
-    final int marksPerQuestion = (exam.totalCorrect > 0)
-        ? (exam.score / exam.totalCorrect).round().clamp(1, 10)
-        : 1;
-    final int earnedMarks = exam.totalCorrect * marksPerQuestion;
-    final int totalNegativeMarks =
-        exam.totalWrong * negativePenaltyPerWrongAnswer;
-    int finalScoreInt = earnedMarks - totalNegativeMarks;
-    if (finalScoreInt < 0) finalScoreInt = 0;
-    final double adjustedPct = exam.totalMarks > 0
-        ? ((finalScoreInt / exam.totalMarks) * 100).clamp(0.0, 100.0)
-        : 0.0;
-    // --- End Negative Marking Calculation ---
-
-    final pctProgress = (adjustedPct / 100).clamp(0.0, 1.0);
+  /// Grouped exam card showing chronological attempts for a single exam
+  Widget _buildExamGroupCard(ExamAttemptGroup group, bool isSmallScreen) {
+    final attemptCountLabel =
+        '${group.totalAttempts} ${group.totalAttempts == 1 ? 'Attempt' : 'Attempts'}';
+    final showLatestBadge = group.totalAttempts > 1;
 
     return Container(
       padding: EdgeInsets.all(isSmallScreen ? 12 : 16),
@@ -454,30 +535,156 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top Row: Title + Status Chip
+          // Group Header: Exam Title + Total Attempts Pill
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Text(
+                  group.title,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Text(
+                  attemptCountLabel,
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          for (int i = 0; i < group.attempts.length; i++) ...[
+            if (i > 0) const SizedBox(height: 10),
+            _buildAttemptEntryCard(
+              group.attempts[i],
+              showLatestBadge: showLatestBadge,
+              isSmallScreen: isSmallScreen,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Individual chronological attempt inside a grouped exam card
+  Widget _buildAttemptEntryCard(
+    ExamAttemptEntry entry, {
+    required bool showLatestBadge,
+    required bool isSmallScreen,
+  }) {
+    final exam = entry.exam;
+    final isPassed = exam.status.toLowerCase() == 'passed';
+    final statusColor = isPassed
+        ? const Color(0xFF10B981)
+        : const Color(0xFFEF4444);
+    final statusBgColor = isPassed
+        ? const Color(0xFFECFDF5)
+        : const Color(0xFFFEF2F2);
+
+    final computed = ComputedStudentExamMetrics.fromExam(exam);
+    final int totalNegativeMarks = computed.totalNegativeMarks;
+    final int finalScoreInt = computed.finalScoreInt;
+    final double adjustedPct = computed.adjustedPercentage;
+
+    final pctProgress = (adjustedPct / 100).clamp(0.0, 1.0);
+    final highlightLatest = showLatestBadge && entry.isLatest;
+
+    return Container(
+      padding: EdgeInsets.all(isSmallScreen ? 10 : 12),
+      decoration: BoxDecoration(
+        color: highlightLatest
+            ? AppColors.primary.withValues(alpha: 0.03)
+            : const Color(0xFFF9FAFB),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: highlightLatest
+              ? AppColors.primary.withValues(alpha: 0.25)
+              : const Color(0xFFE5E7EB),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Top Row: Attempt Badge + Latest Badge + Timestamp + Status Chip
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
-                      exam.title,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF111827),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: highlightLatest
+                            ? AppColors.primary.withValues(alpha: 0.12)
+                            : const Color(0xFFE5E7EB),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'Attempt ${entry.attemptNumber}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: highlightLatest
+                              ? AppColors.primary
+                              : const Color(0xFF374151),
+                        ),
                       ),
                     ),
-                    if (exam.submittedAt != null) ...[
-                      const SizedBox(height: 4),
+                    if (highlightLatest)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFDBEAFE),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'Latest',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1D4ED8),
+                          ),
+                        ),
+                      ),
+                    if (exam.submittedAt != null)
                       Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(
                             Icons.schedule,
-                            size: 12,
-                            color: Color(0xFF9CA3AF),
+                            size: 13,
+                            color: Color(0xFF6B7280),
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -486,12 +693,11 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
                             ).format(exam.submittedAt!.toLocal()),
                             style: const TextStyle(
                               fontSize: 13,
-                              color: Color(0xFF9CA3AF),
+                              color: Color(0xFF6B7280),
                             ),
                           ),
                         ],
                       ),
-                    ],
                   ],
                 ),
               ),
@@ -533,7 +739,7 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
             ],
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
           // Score and Percentage Display
           Row(

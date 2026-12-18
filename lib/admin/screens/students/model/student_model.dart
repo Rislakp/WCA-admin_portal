@@ -129,6 +129,7 @@ class ExamScore {
   final double percentage;
   final String status;
   final DateTime? submittedAt;
+  final int? attemptNumber;
 
   const ExamScore({
     this.examId = '',
@@ -141,6 +142,7 @@ class ExamScore {
     this.percentage = 0.0,
     required this.status,
     this.submittedAt,
+    this.attemptNumber,
   });
 
   factory ExamScore.fromJson(Map<String, dynamic> json) {
@@ -169,6 +171,15 @@ class ExamScore {
     final dateStr = json['submitted_at'] ?? json['submittedAt'] ?? json['date'];
     if (dateStr != null) {
       parsedDate = DateTime.tryParse(dateStr.toString());
+    }
+
+    int? parsedAttemptNumber;
+    final rawAttemptNum = json['attempt_number'] ?? json['attemptNumber'];
+    if (rawAttemptNum is num && rawAttemptNum.toInt() > 0) {
+      parsedAttemptNumber = rawAttemptNum.toInt();
+    } else if (rawAttemptNum != null) {
+      final parsed = int.tryParse(rawAttemptNum.toString());
+      if (parsed != null && parsed > 0) parsedAttemptNumber = parsed;
     }
 
     return ExamScore(
@@ -206,6 +217,7 @@ class ExamScore {
       status:
           json['status']?.toString() ?? (calcPct >= 50 ? 'Passed' : 'Failed'),
       submittedAt: parsedDate,
+      attemptNumber: parsedAttemptNumber,
     );
   }
 
@@ -221,6 +233,7 @@ class ExamScore {
       'percentage': percentage,
       'status': status,
       if (submittedAt != null) 'submitted_at': submittedAt!.toIso8601String(),
+      if (attemptNumber != null) 'attempt_number': attemptNumber,
     };
   }
 
@@ -235,6 +248,7 @@ class ExamScore {
     double? percentage,
     String? status,
     DateTime? submittedAt,
+    int? attemptNumber,
   }) {
     return ExamScore(
       examId: examId ?? this.examId,
@@ -247,6 +261,7 @@ class ExamScore {
       percentage: percentage ?? this.percentage,
       status: status ?? this.status,
       submittedAt: submittedAt ?? this.submittedAt,
+      attemptNumber: attemptNumber ?? this.attemptNumber,
     );
   }
 }
