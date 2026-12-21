@@ -11,6 +11,7 @@ import '../models/course_model.dart';
 import '../models/course_enrollment_count.dart';
 import '../models/demo_video_model.dart';
 import '../models/live_record_model.dart';
+import '../models/pagination_meta.dart';
 import '../models/pdf_note_model.dart';
 import '../models/resource_model.dart';
 import '../models/video_part_model.dart';
@@ -29,9 +30,25 @@ class CourseApiException implements Exception {
   String toString() => message;
 }
 
+/// Paginated result for [CourseApiService.getCoursesPaginated].
+class CoursePaginatedResult {
+  final List<CourseModel> courses;
+  final PaginationMeta pagination;
+  final int? publishedCount;
+
+  const CoursePaginatedResult({
+    required this.courses,
+    required this.pagination,
+    this.publishedCount,
+  });
+}
+
 /// Centralized API Service for Course, Module, Lesson, Demo Video, and Live Recording management.
 class CourseApiService {
   static const Duration _timeout = Duration(seconds: 20);
+  final http.Client? _injectedClient;
+
+  CourseApiService({http.Client? client}) : _injectedClient = client;
 
   static String get _baseUrl => ApiConstants.courses;
 
@@ -992,16 +1009,43 @@ class CourseApiService {
     }
   }
 
-  // GET: Fetch all courses GET /api/courses
-  Future<List<CourseModel>> getCourses() async {
-    if (_inFlightCourses != null) {
+  // GET: Fetch courses GET /api/courses (defaults to all=true for legacy list callers)
+  Future<List<CourseModel>> getCourses({
+    int? page,
+    int? limit,
+    String? search,
+    String? status,
+    String? category,
+    bool? all,
+  }) async {
+    final useAll = all ?? (page == null && limit == null);
+    final isDefaultCall =
+        _injectedClient == null &&
+        useAll &&
+        search == null &&
+        status == null &&
+        category == null;
+
+    if (isDefaultCall && _inFlightCourses != null) {
       debugPrint(
         '[CourseApiService] Deduplicating in-flight getCourses request',
       );
       return _inFlightCourses!;
     }
 
-    final future = _getCoursesInternal();
+    final future = getCoursesPaginated(
+      page: page ?? 1,
+      limit: limit ?? 20,
+      search: search,
+      status: status,
+      category: category,
+      all: useAll,
+    ).then((res) => res.courses);
+
+    if (!isDefaultCall) {
+      return future;
+    }
+
     _inFlightCourses = future;
     try {
       final result = await future;
@@ -1011,23 +1055,58 @@ class CourseApiService {
     }
   }
 
-  Future<List<CourseModel>> _getCoursesInternal() async {
-    final url = Uri.parse(
-      _baseUrl,
-    ).replace(queryParameters: {'page': '1', 'limit': '20'});
+  // GET: Fetch paginated courses with metadata GET /api/courses
+  Future<CoursePaginatedResult> getCoursesPaginated({
+    int page = 1,
+    int limit = 20,
+    String? search,
+    String? status,
+    String? category,
+    bool all = false,
+  }) async {
+    final queryParameters = <String, String>{};
+    if (all) {
+      queryParameters['all'] = 'true';
+    } else {
+      queryParameters['page'] = '$page';
+      queryParameters['limit'] = '$limit';
+    }
+    if (search != null && search.trim().isNotEmpty) {
+      queryParameters['search'] = search.trim();
+    }
+    if (status != null &&
+        status.trim().isNotEmpty &&
+        status.toLowerCase() != 'all') {
+      queryParameters['status'] = status.trim();
+    }
+    if (category != null &&
+        category.trim().isNotEmpty &&
+        category != 'All Categories' &&
+        category.toLowerCase() != 'all') {
+      queryParameters['category'] = category.trim();
+    }
+
+    final url = Uri.parse(_baseUrl).replace(queryParameters: queryParameters);
     final headers = await _getAuthHeaders();
     _logRequest('GET', url.toString(), headers: headers);
 
     try {
-      final response = await http.get(url, headers: headers).timeout(_timeout);
+      final client = _injectedClient;
+      final response = client != null
+          ? await client.get(url, headers: headers).timeout(_timeout)
+          : await http.get(url, headers: headers).timeout(_timeout);
       _logResponse('GET', url.toString(), response.statusCode, response.body);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final dynamic decoded = json.decode(response.body);
         List<dynamic> rawList = [];
+        dynamic paginationJson;
+        int? fallbackTotal;
+        int? publishedCount;
 
         if (decoded is List) {
           rawList = decoded;
+          fallbackTotal = decoded.length;
         } else if (decoded is Map<String, dynamic>) {
           if (decoded['data'] is List) {
             rawList = decoded['data'];
@@ -1038,12 +1117,45 @@ class CourseApiService {
                 ? decoded['data']
                 : [decoded['data']];
           }
+
+          paginationJson = decoded['pagination'] ?? decoded;
+          if (decoded['total'] is int) {
+            fallbackTotal = decoded['total'] as int;
+          } else if (decoded['total'] != null) {
+            fallbackTotal = int.tryParse(decoded['total'].toString());
+          }
+
+          final rawPublished =
+              decoded['publishedCount'] ??
+              (decoded['summary'] is Map
+                  ? decoded['summary']['publishedCount']
+                  : null);
+          if (rawPublished is int) {
+            publishedCount = rawPublished;
+          } else if (rawPublished != null) {
+            publishedCount = int.tryParse(rawPublished.toString());
+          }
         }
 
-        return rawList
+        final parsedCourses = rawList
             .whereType<Map<String, dynamic>>()
             .map((item) => CourseModel.fromJson(item))
             .toList();
+
+        final effectiveFallbackTotal = fallbackTotal ?? parsedCourses.length;
+        final pagination = PaginationMeta.fromJson(
+          paginationJson,
+          defaultLimit: all
+              ? (effectiveFallbackTotal > 0 ? effectiveFallbackTotal : 1)
+              : limit,
+          fallbackTotal: effectiveFallbackTotal,
+        );
+
+        return CoursePaginatedResult(
+          courses: parsedCourses,
+          pagination: pagination,
+          publishedCount: publishedCount,
+        );
       } else {
         final errorMessage = _extractErrorMessage(
           response,
@@ -1056,7 +1168,7 @@ class CourseApiService {
         'The server is taking too long to respond. The backend may be starting up — please wait a moment and retry.',
       );
     } catch (e) {
-      debugPrint('[CourseApiService] Error in getCourses: $e');
+      debugPrint('[CourseApiService] Error in getCoursesPaginated: $e');
       rethrow;
     }
   }

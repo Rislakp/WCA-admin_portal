@@ -4,6 +4,7 @@ import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/models/course_model.dart';
 import '../../widgets/common/shimmer_loading_widgets.dart';
+import '../../widgets/common/admin_pagination.dart';
 import 'package:provider/provider.dart';
 import 'provider/course_provider.dart';
 import 'widgets/add_edit_course_dialog.dart';
@@ -177,6 +178,11 @@ class _AdminCourseManagementScreenState
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (provider.isLoading)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 12),
+                            child: LinearProgressIndicator(minHeight: 3),
+                          ),
                         if (provider.errorMessage != null) ...[
                           _buildErrorBanner(provider),
                           const SizedBox(height: 16),
@@ -184,6 +190,11 @@ class _AdminCourseManagementScreenState
                         _isGridView
                             ? _buildCourseGrid(context, provider)
                             : _buildCourseTable(context, provider, isMobile),
+                        if (provider.totalCourses > 0 ||
+                            provider.courses.isNotEmpty) ...[
+                          const SizedBox(height: 16),
+                          _buildPaginationFooter(context, provider),
+                        ],
                       ],
                     ),
             ],
@@ -193,9 +204,80 @@ class _AdminCourseManagementScreenState
     );
   }
 
+  Widget _buildPaginationFooter(
+    BuildContext context,
+    CourseProvider provider,
+  ) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = isDark
+        ? (theme.cardTheme.color ?? theme.colorScheme.surface)
+        : Colors.white;
+
+    if (provider.showAll) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: theme.dividerColor),
+        ),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            Text(
+              'Showing all ${provider.courses.length} of ${provider.totalCourses} courses',
+              style: AppTextStyles.bodyMedium.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: provider.isLoading
+                  ? null
+                  : () => provider.setShowAll(false),
+              icon: const Icon(Icons.view_agenda_outlined, size: 18),
+              label: const Text('Paginate'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AdminPagination(
+          currentPage: provider.currentPage,
+          totalPages: provider.totalPages > 0 ? provider.totalPages : 1,
+          totalRows: provider.totalCourses,
+          rowsPerPage: provider.pageSize,
+          onPageChanged: (page) => provider.setPage(page),
+          onRowsPerPageChanged: (size) => provider.setPageSize(size),
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: provider.isLoading
+                ? null
+                : () => provider.setShowAll(true),
+            icon: const Icon(Icons.unfold_more_rounded, size: 18),
+            label: Text('Load all (${provider.totalCourses})'),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildStatsRow(List<CourseModel> courses) {
-    final totalCourses = courses.length;
     final courseProvider = context.watch<CourseProvider>();
+    final totalCourses =
+        courseProvider.totalCourses > 0 || courses.isEmpty
+            ? courseProvider.totalCourses
+            : courses.length;
     final allCountsKnown = courses.every(
       (course) => courseProvider.getKnownEnrollmentCount(course.id) != null,
     );
@@ -209,9 +291,7 @@ class _AdminCourseManagementScreenState
     final totalStudentsLabel =
         totalStudents?.toString() ??
         (courseProvider.isLoadingEnrollmentCounts ? 'Loading…' : 'Unavailable');
-    final publishedCount = courses
-        .where((c) => c.status.toLowerCase() == 'published')
-        .length;
+    final publishedCount = courseProvider.publishedCount;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -448,7 +528,7 @@ class _AdminCourseManagementScreenState
                       : 'Switch to Grid View',
                 ),
                 IconButton(
-                  onPressed: () => provider.fetchCourses(),
+                  onPressed: () => provider.fetchCourses(forceRefresh: true),
                   icon: const Icon(
                     Icons.refresh_rounded,
                     color: AppColors.primary,

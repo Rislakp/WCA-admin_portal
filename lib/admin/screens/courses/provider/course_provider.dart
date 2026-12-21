@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../../service/course/course_api_service.dart';
 
 class CourseProvider extends ChangeNotifier {
-  final CourseApiService _apiService = CourseApiService();
+  final CourseApiService _apiService;
+
+  CourseProvider({CourseApiService? apiService})
+    : _apiService = apiService ?? CourseApiService();
 
   bool _isDisposed = false;
+  Timer? _searchDebounce;
 
   List<CourseModel> _allCourses = [];
   List<CourseModel> _filteredCourses = [];
@@ -18,6 +24,14 @@ class CourseProvider extends ChangeNotifier {
   bool _isFetchingSingle = false;
   String? _errorMessage;
 
+  // Pagination States
+  int _currentPage = 1;
+  int _pageSize = 20;
+  bool _showAll = false;
+  int _totalCourses = 0;
+  int _totalPages = 1;
+  int? _publishedCount;
+
   // Filter and Search States
   String _searchQuery = '';
   String _selectedCategory = 'All Categories';
@@ -25,6 +39,7 @@ class CourseProvider extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    _searchDebounce?.cancel();
     super.dispose();
   }
 
@@ -44,6 +59,16 @@ class CourseProvider extends ChangeNotifier {
   List<CourseModel> get allCourses => _allCourses;
   String get searchQuery => _searchQuery;
   String get selectedCategory => _selectedCategory;
+  int get currentPage => _currentPage;
+  int get pageSize => _pageSize;
+  bool get showAll => _showAll;
+  int get totalCourses => _totalCourses;
+  int get totalPages => _totalPages;
+  bool get hasPreviousPage => !_showAll && _currentPage > 1;
+  bool get hasNextPage => !_showAll && _currentPage < _totalPages;
+  int get publishedCount =>
+      _publishedCount ??
+      _allCourses.where((c) => c.status.toLowerCase() == 'published').length;
 
   int getEnrollmentCount(String courseId) => _enrollmentCounts[courseId] ?? 0;
   int? getKnownEnrollmentCount(String courseId) => _enrollmentCounts[courseId];
@@ -79,33 +104,54 @@ class CourseProvider extends ChangeNotifier {
   Future<void>? _inFlightFetchCourses;
 
   // ==========================================
-  // Fetch all courses (GET)
+  // Fetch courses (GET, paginated or all)
   // ==========================================
-  Future<void> fetchCourses({bool forceRefresh = false}) {
+  Future<void> fetchCourses({
+    bool forceRefresh = false,
+    int? page,
+    int? limit,
+    bool? showAll,
+  }) {
     if (_isDisposed) return Future.value();
-    if (!forceRefresh && _allCourses.isNotEmpty) {
+    final hasExplicitParams = page != null || limit != null || showAll != null;
+    if (page != null) _currentPage = page < 1 ? 1 : page;
+    if (limit != null) _pageSize = limit < 1 ? 20 : limit;
+    if (showAll != null) _showAll = showAll;
+
+    if (!forceRefresh && !hasExplicitParams && _allCourses.isNotEmpty) {
       return Future.value();
     }
-    if (_inFlightFetchCourses != null) {
+    if (_inFlightFetchCourses != null && !hasExplicitParams && !forceRefresh) {
       return _inFlightFetchCourses!;
     }
-    _inFlightFetchCourses = _fetchCoursesInternal(forceRefresh: forceRefresh)
-        .whenComplete(() {
-          _inFlightFetchCourses = null;
-        });
+    _inFlightFetchCourses = _fetchCoursesInternal().whenComplete(() {
+      _inFlightFetchCourses = null;
+    });
     return _inFlightFetchCourses!;
   }
 
-  Future<void> _fetchCoursesInternal({bool forceRefresh = false}) async {
+  Future<void> _fetchCoursesInternal() async {
     _isLoading = true;
     _errorMessage = null;
     _safeNotifyListeners();
 
     try {
       final countsFuture = refreshEnrollmentCounts();
-      final courses = await _apiService.getCourses();
+      final result = await _apiService.getCoursesPaginated(
+        page: _currentPage,
+        limit: _pageSize,
+        search: _searchQuery,
+        category: _selectedCategory == 'All Categories'
+            ? null
+            : _selectedCategory,
+        all: _showAll,
+      );
       if (_isDisposed) return;
-      _allCourses = courses;
+      _allCourses = result.courses;
+      _totalCourses = result.pagination.total;
+      _totalPages = result.pagination.totalPages;
+      _currentPage = result.pagination.page;
+      _publishedCount = result.publishedCount;
       _applyFilters();
       _errorMessage = null;
       await countsFuture;
@@ -121,6 +167,37 @@ class CourseProvider extends ChangeNotifier {
     }
 
     // Courses render immediately with their enrolled student counts.
+  }
+
+  Future<void> setPage(int page) {
+    final target = page.clamp(1, _totalPages > 0 ? _totalPages : 1);
+    if (target == _currentPage && !_showAll && _allCourses.isNotEmpty) {
+      return Future.value();
+    }
+    return fetchCourses(forceRefresh: true, page: target, showAll: false);
+  }
+
+  Future<void> nextPage() {
+    if (!hasNextPage) return Future.value();
+    return setPage(_currentPage + 1);
+  }
+
+  Future<void> previousPage() {
+    if (!hasPreviousPage) return Future.value();
+    return setPage(_currentPage - 1);
+  }
+
+  Future<void> setPageSize(int size) {
+    return fetchCourses(
+      forceRefresh: true,
+      page: 1,
+      limit: size,
+      showAll: false,
+    );
+  }
+
+  Future<void> setShowAll(bool value) {
+    return fetchCourses(forceRefresh: true, page: 1, showAll: value);
   }
 
   Future<void> refreshEnrollmentCounts() async {
@@ -171,6 +248,11 @@ class CourseProvider extends ChangeNotifier {
       );
       if (_isDisposed) return;
       _allCourses.insert(0, response);
+      _totalCourses = _totalCourses + 1;
+      if (response.status.toLowerCase() == 'published' &&
+          _publishedCount != null) {
+        _publishedCount = _publishedCount! + 1;
+      }
       _applyFilters();
     } catch (e) {
       if (_isDisposed) return;
@@ -267,7 +349,16 @@ class CourseProvider extends ChangeNotifier {
       final success = await _apiService.deleteCourse(id);
       if (_isDisposed) return;
       if (success) {
+        final removed = _allCourses.where((c) => c.id == id).toList();
         _allCourses.removeWhere((c) => c.id == id);
+        if (_totalCourses > 0) {
+          _totalCourses = _totalCourses - 1;
+        }
+        if (_publishedCount != null &&
+            removed.any((c) => c.status.toLowerCase() == 'published') &&
+            _publishedCount! > 0) {
+          _publishedCount = _publishedCount! - 1;
+        }
         _applyFilters();
       }
     } catch (e) {
@@ -287,21 +378,34 @@ class CourseProvider extends ChangeNotifier {
   // ==========================================
   void searchCourses(String query) {
     _searchQuery = query;
+    _currentPage = 1;
     _applyFilters();
     _safeNotifyListeners();
+
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (!_isDisposed) {
+        fetchCourses(forceRefresh: true, page: 1);
+      }
+    });
   }
 
   void filterCategory(String category) {
     _selectedCategory = category;
+    _currentPage = 1;
     _applyFilters();
     _safeNotifyListeners();
+    fetchCourses(forceRefresh: true, page: 1);
   }
 
   void clearFilters() {
+    _searchDebounce?.cancel();
     _searchQuery = '';
     _selectedCategory = 'All Categories';
+    _currentPage = 1;
     _applyFilters();
     _safeNotifyListeners();
+    fetchCourses(forceRefresh: true, page: 1);
   }
 
   void _applyFilters() {
