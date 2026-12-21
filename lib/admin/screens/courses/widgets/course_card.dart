@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/admin/screens/courses/model/course_model.dart';
 import 'package:homeopathy/widgets/delete_course_dialog.dart';
+import 'package:homeopathy/widgets/course_adaptive_banner.dart';
 import '../provider/course_provider.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:intl/intl.dart';
@@ -93,37 +94,45 @@ class CourseCard extends StatelessWidget {
   }
 
   Widget _buildBannerImage(CourseModel course) {
+    final Widget fallbackContainer = AspectRatio(
+      aspectRatio: 4 / 3,
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              Color(0xFF881337), // Rich Maroon
+              Color(0xFF4C0519), // Deep Dark Maroon
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: _buildFallbackBanner(course),
+      ),
+    );
+
     final String? rawBanner =
         course.bannerUrl ?? course.thumbnail ?? course.courseBanner;
     if (rawBanner == null || rawBanner.trim().isEmpty) {
-      return _buildFallbackBanner(course);
+      return fallbackContainer;
     }
 
-    final String bannerImage = resolveUrl(rawBanner);
+    final String bannerImage = resolveUrl(rawBanner.trim());
+    if (bannerImage.isEmpty) {
+      return fallbackContainer;
+    }
 
-    return Image.network(
-      bannerImage,
-      fit: BoxFit.cover,
-      width: double.infinity,
-      height: double.infinity,
-      loadingBuilder: (context, child, loadingProgress) {
-        if (loadingProgress == null) return child;
-        return Container(
-          color: const Color(0xFF881337),
-          child: const Center(
-            child: SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.white70),
-              ),
-            ),
-          ),
-        );
-      },
-      errorBuilder: (context, error, stackTrace) =>
-          _buildFallbackBanner(course),
+    return CourseAdaptiveBanner(
+      imageUrl: bannerImage,
+      fallback: fallbackContainer,
+      aspectRatio: 4 / 3,
+      backgroundGradient: const LinearGradient(
+        colors: [Color(0xFFF8FAFC), Color(0xFFF1F5F9)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      bottomBorderColor: AppColors.border.withValues(alpha: 0.8),
+      loadingIndicatorColor: AppColors.primary,
     );
   }
 
@@ -164,30 +173,16 @@ class CourseCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Maroon Header Banner Area (Height 140)
-          Stack(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final hasBoundedHeight = constraints.hasBoundedHeight;
+          final Widget topBanner = Stack(
             children: [
-              Container(
-                height: 140,
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(19),
-                    topRight: Radius.circular(19),
-                  ),
-                  gradient: LinearGradient(
-                    colors: [
-                      Color(0xFF881337), // Rich Maroon
-                      Color(0xFF4C0519), // Deep Dark Maroon
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+              ClipRRect(
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(19),
+                  topRight: Radius.circular(19),
                 ),
-                clipBehavior: Clip.antiAlias,
                 child: _buildBannerImage(course),
               ),
 
@@ -312,15 +307,16 @@ class CourseCard extends StatelessWidget {
                 ),
               ),
             ],
-          ),
+          );
 
-          // Details Body Section
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+          final Widget detailsBody = Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              mainAxisSize: hasBoundedHeight
+                  ? MainAxisSize.max
+                  : MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                   if (course.category.isNotEmpty) ...[
                     Text(
                       course.category.toUpperCase(),
@@ -376,7 +372,10 @@ class CourseCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const Spacer(),
+                  if (hasBoundedHeight)
+                    const Spacer()
+                  else
+                    const SizedBox(height: 12),
                   // Enrolled Student Count Row
                   MouseRegion(
                     cursor: SystemMouseCursors.click,
@@ -517,9 +516,17 @@ class CourseCard extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
-          ),
-        ],
+            );
+
+          return Column(
+            mainAxisSize: hasBoundedHeight ? MainAxisSize.max : MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              topBanner,
+              if (hasBoundedHeight) Expanded(child: detailsBody) else detailsBody,
+            ],
+          );
+        },
       ),
     );
   }
