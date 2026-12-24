@@ -596,6 +596,77 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     );
   }
 
+  Widget _buildCourseBannerFallbackIcon() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.2),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: const Icon(
+        Icons.school_rounded,
+        color: Colors.white,
+        size: 32,
+      ),
+    );
+  }
+
+  Widget _buildCourseBannerThumbnail(
+    String? bannerUrl, {
+    required bool hasBannerImage,
+    required bool isMobile,
+  }) {
+    if (!hasBannerImage || bannerUrl == null || bannerUrl.isEmpty) {
+      return _buildCourseBannerFallbackIcon();
+    }
+
+    final double thumbWidth = isMobile ? 80 : 112;
+    final double fallbackIconSize = isMobile ? 24 : 30;
+
+    return Container(
+      width: thumbWidth,
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.2),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.35),
+          width: 1.5,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Image.network(
+          bannerUrl,
+          key: const Key('course_banner_slot_image'),
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          loadingBuilder: (context, child, loadingProgress) {
+            if (loadingProgress == null) return child;
+            return const Center(
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white70),
+                ),
+              ),
+            );
+          },
+          errorBuilder: (context, error, stackTrace) => Center(
+            child: Icon(
+              Icons.school_rounded,
+              color: Colors.white,
+              size: fallbackIconSize,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   // Course Overview Banner Card
   Widget _buildCourseBannerCard(CourseModel course, bool isMobile) {
     final rawBanner =
@@ -655,17 +726,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                   ),
                   child: Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(
-                          Icons.school_rounded,
-                          color: Colors.white,
-                          size: 32,
-                        ),
+                      _buildCourseBannerThumbnail(
+                        bannerUrl,
+                        hasBannerImage: hasBannerImage,
+                        isMobile: isMobile,
                       ),
                       const SizedBox(width: 16),
                       Expanded(

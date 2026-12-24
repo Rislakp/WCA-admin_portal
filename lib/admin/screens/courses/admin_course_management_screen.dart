@@ -3,6 +3,7 @@ import 'package:homeopathy/utils/document_viewer_utils.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
 import 'package:homeopathy/models/course_model.dart';
+import 'package:homeopathy/widgets/course_adaptive_banner.dart';
 import '../../widgets/common/shimmer_loading_widgets.dart';
 import '../../widgets/common/admin_pagination.dart';
 import 'package:provider/provider.dart';
@@ -728,15 +729,24 @@ class _AdminCourseManagementScreenState
           crossAxisCount = 3; // Large Desktop
         }
 
+        const double spacing = 16.0;
+        final double itemWidth = crossAxisCount == 1
+            ? width
+            : ((width - (crossAxisCount - 1) * spacing) / crossAxisCount)
+                .floorToDouble();
+        // Keep every card identical in height with a 4:3 image area
+        // (height = itemWidth * 0.75) plus a fixed metadata/action footer.
+        final double mainAxisExtent = (itemWidth * 0.75) + 172.0;
+
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           padding: const EdgeInsets.only(bottom: 24),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,
-            crossAxisSpacing: 16,
-            mainAxisSpacing: 16,
-            mainAxisExtent: 330,
+            crossAxisSpacing: spacing,
+            mainAxisSpacing: spacing,
+            mainAxisExtent: mainAxisExtent,
           ),
           itemCount: courses.length,
           itemBuilder: (context, index) {
@@ -774,37 +784,32 @@ class _AdminCourseManagementScreenState
           // Top Banner Area
           Stack(
             children: [
-              Container(
-                height: 150,
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [AppColors.primary, AppColors.primaryDark],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: () {
+              // Top Banner Area (adapts to uploaded image's natural aspect ratio)
+              Builder(
+                builder: (context) {
                   final String? rawBanner =
                       course.bannerUrl ??
                       course.thumbnail ??
                       course.courseBanner;
-                  if (rawBanner == null || rawBanner.trim().isEmpty) {
-                    return Center(
-                      child: Icon(
-                        Icons.workspace_premium_rounded,
-                        size: 46,
-                        color: AppColors.textOnPrimary.withValues(alpha: 0.85),
-                      ),
-                    );
-                  }
-                  final String bannerImage = resolveUrl(rawBanner);
+                  final bool hasBanner =
+                      rawBanner != null && rawBanner.trim().isNotEmpty;
+                  final String bannerImage = hasBanner
+                      ? resolveUrl(rawBanner.trim())
+                      : '';
+                  final bool showBannerImage =
+                      hasBanner && bannerImage.isNotEmpty;
+                  final bool isDark =
+                      Theme.of(context).brightness == Brightness.dark;
 
-                  return Image.network(
-                    bannerImage,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Center(
+                  final Widget fallbackBanner = Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [AppColors.primary, AppColors.primaryDark],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                    ),
+                    child: Center(
                       child: Icon(
                         Icons.workspace_premium_rounded,
                         size: 46,
@@ -812,7 +817,32 @@ class _AdminCourseManagementScreenState
                       ),
                     ),
                   );
-                }(),
+
+                  if (!showBannerImage) {
+                    return AspectRatio(
+                      aspectRatio: 4 / 3,
+                      child: fallbackBanner,
+                    );
+                  }
+
+                  return CourseAdaptiveBanner(
+                    imageUrl: bannerImage,
+                    fallback: fallbackBanner,
+                    aspectRatio: 4 / 3,
+                    backgroundGradient: LinearGradient(
+                      colors: isDark
+                          ? [
+                              Colors.white.withValues(alpha: 0.06),
+                              Colors.white.withValues(alpha: 0.03),
+                            ]
+                          : const [Color(0xFFF8FAFC), Color(0xFFF1F5F9)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    bottomBorderColor: Theme.of(context).dividerColor,
+                    loadingIndicatorColor: AppColors.primary,
+                  );
+                },
               ),
               // Status Badge (Top Left) with 1-click toggle
               Positioned(
@@ -946,12 +976,12 @@ class _AdminCourseManagementScreenState
           ),
 
           // Content Area
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 Text(
                   course.title,
                   maxLines: 1,
@@ -1025,61 +1055,69 @@ class _AdminCourseManagementScreenState
                         ],
                       ),
                     ),
-                    const Spacer(),
-                    MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: GestureDetector(
-                        onTap: () async {
-                          final courseProvider = context.read<CourseProvider>();
-                          if (courseProvider.enrollmentCountError != null) {
-                            await courseProvider.refreshEnrollmentCounts();
-                            return;
-                          }
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const StudentsScreen(),
-                            ),
-                          );
-                          if (context.mounted) {
-                            await courseProvider.refreshEnrollmentCounts();
-                          }
-                        },
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.people_outline_rounded,
-                              size: 14,
-                              color: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.color
-                                  ?.withValues(alpha: 0.7),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              _enrollmentCountLabel(
-                                context.watch<CourseProvider>(),
-                                course.id,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          onTap: () async {
+                            final courseProvider = context
+                                .read<CourseProvider>();
+                            if (courseProvider.enrollmentCountError != null) {
+                              await courseProvider.refreshEnrollmentCounts();
+                              return;
+                            }
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const StudentsScreen(),
                               ),
-                              style: AppTextStyles.caption.copyWith(
+                            );
+                            if (context.mounted) {
+                              await courseProvider.refreshEnrollmentCounts();
+                            }
+                          },
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Icon(
+                                Icons.people_outline_rounded,
+                                size: 14,
                                 color: Theme.of(context)
                                     .textTheme
                                     .bodyMedium
                                     ?.color
                                     ?.withValues(alpha: 0.7),
-                                fontWeight: FontWeight.w600,
-                                fontSize: 11,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  _enrollmentCountLabel(
+                                    context.watch<CourseProvider>(),
+                                    course.id,
+                                  ),
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.color
+                                        ?.withValues(alpha: 0.7),
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 11,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ],
                 ),
+                const Spacer(),
                 const SizedBox(height: 8),
                 Divider(height: 1, color: Theme.of(context).dividerColor),
                 const SizedBox(height: 6),
@@ -1145,7 +1183,8 @@ class _AdminCourseManagementScreenState
                     ),
                   ],
                 ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
