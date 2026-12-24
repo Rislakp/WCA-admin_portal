@@ -481,8 +481,14 @@ class UnaniExamProvider extends ChangeNotifier {
   UnaniExamProvider({
     UnaniExamService? service,
     bool autoLoad = true,
-    this._imageUploader,
-  }) : _unaniExamService = service ?? UnaniExamService() {
+    Future<String> Function({
+      required Uint8List bytes,
+      required String fileName,
+      String folder,
+    })?
+    imageUploader,
+  }) : _unaniExamService = service ?? UnaniExamService(),
+       _imageUploader = imageUploader {
     if (autoLoad) {
       loadUnaniExams();
     }

@@ -351,11 +351,8 @@ class UnaniMcqPreview extends StatelessWidget {
                     );
                   }
 
-                  return Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12,
-                    runSpacing: 12,
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [backBtn, publishBtn],
                   );
                 },
