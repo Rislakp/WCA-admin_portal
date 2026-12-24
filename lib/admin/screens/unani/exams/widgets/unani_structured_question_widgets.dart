@@ -1,0 +1,826 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+
+const Color unaniStructuredPrimaryColor = Color(0xFF5F0515);
+const Color unaniStructuredLightBg = Color(0xFFF9EAEB);
+
+const List<String> unaniCanonicalQuestionTypes = <String>[
+  'standard_mcq',
+  'two_statement',
+  'assertion_reason',
+  'multiple_statement',
+  'statement_assumption',
+  'statement_conclusion',
+  'statement_argument',
+  'clinical_case',
+  'image_based',
+];
+
+const Map<String, String> unaniQuestionTypeLabels = <String, String>{
+  'standard_mcq': 'Standard MCQ',
+  'two_statement': 'Two Statement',
+  'assertion_reason': 'Assertion & Reason',
+  'multiple_statement': 'Multiple Statement',
+  'statement_assumption': 'Statement & Assumption',
+  'statement_conclusion': 'Statement & Conclusion',
+  'statement_argument': 'Statement & Argument',
+  'clinical_case': 'Clinical Case',
+  'image_based': 'Image Based',
+};
+
+const Map<String, String> _unaniTypeAliases = <String, String>{
+  'standard_mcq': 'standard_mcq',
+  'standard': 'standard_mcq',
+  'mcq': 'standard_mcq',
+  'single_choice': 'standard_mcq',
+  'two_statement': 'two_statement',
+  'two_statements': 'two_statement',
+  'statement_i_ii': 'two_statement',
+  'two_statement_evaluation': 'two_statement',
+  'assertion_reason': 'assertion_reason',
+  'assertion_and_reason': 'assertion_reason',
+  'multiple_statement': 'multiple_statement',
+  'multiple_statements': 'multiple_statement',
+  'multiple_statement_selection': 'multiple_statement',
+  'statement_assumption': 'statement_assumption',
+  'statement_and_assumption': 'statement_assumption',
+  'statement_assumptions': 'statement_assumption',
+  'statement_conclusion': 'statement_conclusion',
+  'statement_and_conclusion': 'statement_conclusion',
+  'statement_conclusions': 'statement_conclusion',
+  'statement_argument': 'statement_argument',
+  'statement_and_argument': 'statement_argument',
+  'statement_arguments': 'statement_argument',
+  'clinical_case': 'clinical_case',
+  'clinical_case_based': 'clinical_case',
+  'case_based': 'clinical_case',
+  'image_based': 'image_based',
+  'image': 'image_based',
+  'image_mcq': 'image_based',
+};
+
+String normalizeUnaniQuestionType(String? rawType) {
+  if (rawType == null || rawType.trim().isEmpty) {
+    return 'standard_mcq';
+  }
+  final key = rawType
+      .trim()
+      .toLowerCase()
+      .replaceAll('&', 'and')
+      .replaceAll(RegExp(r'[\s-]+'), '_')
+      .replaceAll(RegExp(r'[^a-z0-9_]'), '');
+  return _unaniTypeAliases[key] ?? 'standard_mcq';
+}
+
+String unaniQuestionTypeDisplayLabel(String? rawType) {
+  final normalized = normalizeUnaniQuestionType(rawType);
+  return unaniQuestionTypeLabels[normalized] ?? 'Standard MCQ';
+}
+
+bool isUnaniDataImageUri(String? url) {
+  if (url == null) return false;
+  return url.trim().toLowerCase().startsWith('data:image/');
+}
+
+Uint8List? decodeUnaniDataImageBytes(String? rawUrl) {
+  if (rawUrl == null) return null;
+  final trimmed = rawUrl.trim();
+  if (!trimmed.toLowerCase().startsWith('data:image/')) return null;
+  final commaIndex = trimmed.indexOf(',');
+  if (commaIndex == -1 || commaIndex + 1 >= trimmed.length) return null;
+  try {
+    final encoded = trimmed.substring(commaIndex + 1).replaceAll(RegExp(r'\s+'), '');
+    return base64Decode(encoded);
+  } catch (_) {
+    return null;
+  }
+}
+
+class UnaniQuestionImageView extends StatelessWidget {
+  final Uint8List? bytes;
+  final String? url;
+  final double maxHeight;
+  final BoxFit fit;
+
+  const UnaniQuestionImageView({
+    super.key,
+    this.bytes,
+    this.url,
+    this.maxHeight = 200,
+    this.fit = BoxFit.contain,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveBytes = bytes ?? decodeUnaniDataImageBytes(url);
+    if (effectiveBytes != null && effectiveBytes.isNotEmpty) {
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: Image.memory(
+          effectiveBytes,
+          width: double.infinity,
+          fit: fit,
+          errorBuilder: (_, _, _) => _buildErrorBox(context),
+        ),
+      );
+    }
+
+    final trimmed = url?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    if (isUnaniDataImageUri(trimmed)) {
+      return _buildErrorBox(context, message: 'Invalid embedded image data');
+    }
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: Image.network(
+        trimmed,
+        width: double.infinity,
+        fit: fit,
+        errorBuilder: (_, _, _) => _buildErrorBox(context),
+      ),
+    );
+  }
+
+  Widget _buildErrorBox(
+    BuildContext context, {
+    String message = 'Unable to load image preview',
+  }) {
+    final theme = Theme.of(context);
+    return Container(
+      height: 84,
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.broken_image_outlined,
+            size: 20,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              message,
+              style: TextStyle(
+                fontSize: 12,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class UnaniQuestionTypeBadge extends StatelessWidget {
+  final String questionType;
+
+  const UnaniQuestionTypeBadge({super.key, required this.questionType});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: isDark
+            ? unaniStructuredPrimaryColor.withValues(alpha: 0.35)
+            : unaniStructuredLightBg,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: unaniStructuredPrimaryColor.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Text(
+        unaniQuestionTypeDisplayLabel(questionType),
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: isDark
+              ? const Color(0xFFFCA5A5)
+              : unaniStructuredPrimaryColor,
+        ),
+      ),
+    );
+  }
+}
+
+class UnaniStructuredQuestionBody extends StatelessWidget {
+  final String questionType;
+  final Map<String, dynamic>? questionData;
+  final String? passage;
+  final dynamic tableData;
+  final String? imageCaption;
+
+  const UnaniStructuredQuestionBody({
+    super.key,
+    required this.questionType,
+    this.questionData,
+    this.passage,
+    this.tableData,
+    this.imageCaption,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final normalizedType = normalizeUnaniQuestionType(questionType);
+    final data = questionData ?? const <String, dynamic>{};
+    final widgets = <Widget>[];
+
+    if (passage != null && passage!.trim().isNotEmpty) {
+      widgets.add(_buildInfoBlock(context, 'Passage', passage!.trim()));
+    }
+
+    switch (normalizedType) {
+      case 'two_statement':
+        final s1 = (data['statement1'] ?? data['statementI'] ?? '').toString().trim();
+        final s2 = (data['statement2'] ?? data['statementII'] ?? '').toString().trim();
+        if (s1.isNotEmpty) {
+          widgets.add(_buildInfoBlock(context, 'Statement I', s1));
+        }
+        if (s2.isNotEmpty) {
+          widgets.add(_buildInfoBlock(context, 'Statement II', s2));
+        }
+        break;
+      case 'assertion_reason':
+        final assertion = (data['assertion'] ?? '').toString().trim();
+        final reason = (data['reason'] ?? '').toString().trim();
+        if (assertion.isNotEmpty) {
+          widgets.add(_buildInfoBlock(context, 'Assertion (A)', assertion));
+        }
+        if (reason.isNotEmpty) {
+          widgets.add(_buildInfoBlock(context, 'Reason (R)', reason));
+        }
+        break;
+      case 'multiple_statement':
+        final statements = _extractSubList(data['statements'], defaultPrefix: 'Statement');
+        for (final entry in statements) {
+          widgets.add(_buildInfoBlock(context, entry.$1, entry.$2));
+        }
+        break;
+      case 'statement_assumption':
+      case 'statement_conclusion':
+      case 'statement_argument':
+        final mainStmt = (data['mainStatement'] ?? data['statement'] ?? '').toString().trim();
+        if (mainStmt.isNotEmpty) {
+          widgets.add(_buildInfoBlock(context, 'Statement', mainStmt));
+        }
+        final listKey = normalizedType == 'statement_assumption'
+            ? 'assumptions'
+            : (normalizedType == 'statement_conclusion'
+                  ? 'conclusions'
+                  : 'arguments');
+        final prefix = normalizedType == 'statement_assumption'
+            ? 'Assumption'
+            : (normalizedType == 'statement_conclusion'
+                  ? 'Conclusion'
+                  : 'Argument');
+        final items = _extractSubList(
+          data[listKey] ?? data['statements'],
+          defaultPrefix: prefix,
+        );
+        for (final entry in items) {
+          widgets.add(_buildInfoBlock(context, entry.$1, entry.$2));
+        }
+        break;
+      case 'clinical_case':
+        final caseDesc = (data['caseDescription'] ?? '').toString().trim();
+        if (caseDesc.isNotEmpty) {
+          widgets.add(_buildInfoBlock(context, 'Case Description', caseDesc));
+        }
+        if (data['patientMeta'] is Map && (data['patientMeta'] as Map).isNotEmpty) {
+          final metaText = (data['patientMeta'] as Map).entries
+              .where((e) => e.value != null && e.value.toString().trim().isNotEmpty)
+              .map((e) => '${e.key}: ${e.value}')
+              .join(' • ');
+          if (metaText.isNotEmpty) {
+            widgets.add(_buildInfoBlock(context, 'Patient Metadata', metaText));
+          }
+        }
+        break;
+      case 'image_based':
+        break;
+      case 'standard_mcq':
+      default:
+        break;
+    }
+
+    if (imageCaption != null && imageCaption!.trim().isNotEmpty) {
+      widgets.add(_buildInfoBlock(context, 'Image Caption', imageCaption!.trim()));
+    }
+
+    if (data['attachments'] is List && (data['attachments'] as List).isNotEmpty) {
+      final attachments = (data['attachments'] as List).whereType<Map>().toList();
+      for (int i = 0; i < attachments.length; i++) {
+        final att = attachments[i];
+        final attUrl = (att['url'] ?? att['imageUrl'] ?? '').toString().trim();
+        final attCaption = (att['caption'] ?? '').toString().trim();
+        if (attUrl.isNotEmpty) {
+          widgets.add(
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: UnaniQuestionImageView(url: attUrl, maxHeight: 160),
+                  ),
+                  if (attCaption.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      attCaption,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        }
+      }
+    }
+
+    if (tableData != null) {
+      final tableWidget = _buildTablePreview(context, tableData);
+      if (tableWidget != null) {
+        widgets.add(tableWidget);
+      }
+    }
+
+    if (widgets.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: widgets
+          .map((w) => Padding(padding: const EdgeInsets.only(top: 8), child: w))
+          .toList(),
+    );
+  }
+
+  List<(String, String)> _extractSubList(
+    dynamic rawList, {
+    required String defaultPrefix,
+  }) {
+    if (rawList is! List) return const [];
+    final out = <(String, String)>[];
+    for (int i = 0; i < rawList.length; i++) {
+      final item = rawList[i];
+      if (item is Map) {
+        final label = (item['label'] ?? '$defaultPrefix ${i + 1}').toString().trim();
+        final text = (item['text'] ?? item['value'] ?? '').toString().trim();
+        if (text.isNotEmpty) {
+          out.add((label, text));
+        }
+      } else if (item != null && item.toString().trim().isNotEmpty) {
+        out.add(('$defaultPrefix ${i + 1}', item.toString().trim()));
+      }
+    }
+    return out;
+  }
+
+  Widget _buildInfoBlock(BuildContext context, String label, String value) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: unaniStructuredPrimaryColor,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget? _buildTablePreview(BuildContext context, dynamic rawTable) {
+    List<List<String>> rows = [];
+    if (rawTable is Map) {
+      final headers = (rawTable['headers'] is List)
+          ? (rawTable['headers'] as List).map((e) => e.toString()).toList()
+          : <String>[];
+      final rawRows = (rawTable['rows'] is List) ? rawTable['rows'] as List : const [];
+      if (headers.isNotEmpty) rows.add(headers);
+      for (final r in rawRows) {
+        if (r is List) {
+          rows.add(r.map((e) => e.toString()).toList());
+        }
+      }
+    } else if (rawTable is List) {
+      for (final r in rawTable) {
+        if (r is List) {
+          rows.add(r.map((e) => e.toString()).toList());
+        }
+      }
+    }
+    if (rows.isEmpty) return null;
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Table(
+        defaultColumnWidth: const IntrinsicColumnWidth(),
+        border: TableBorder.all(color: Theme.of(context).dividerColor),
+        children: rows
+            .map(
+              (r) => TableRow(
+                children: r
+                    .map(
+                      (cell) => Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        child: Text(cell, style: const TextStyle(fontSize: 12.5)),
+                      ),
+                    )
+                    .toList(),
+              ),
+            )
+            .toList(),
+      ),
+    );
+  }
+}
+
+
+/// Reusable format-specific structured fields editor for Unani questions.
+/// Mutates [questionData] safely while preserving unrelated keys across format switches.
+class UnaniStructuredFieldsEditor extends StatefulWidget {
+  final String questionType;
+  final Map<String, dynamic> questionData;
+  final TextEditingController? passageController;
+  final TextEditingController? imageCaptionController;
+  final VoidCallback? onChanged;
+
+  const UnaniStructuredFieldsEditor({
+    super.key,
+    required this.questionType,
+    required this.questionData,
+    this.passageController,
+    this.imageCaptionController,
+    this.onChanged,
+  });
+
+  @override
+  State<UnaniStructuredFieldsEditor> createState() =>
+      _UnaniStructuredFieldsEditorState();
+}
+
+class _UnaniStructuredFieldsEditorState
+    extends State<UnaniStructuredFieldsEditor> {
+  final Map<String, TextEditingController> _controllers = {};
+
+  TextEditingController _ctrlFor(String key, [String initial = '']) {
+    return _controllers.putIfAbsent(
+      key,
+      () => TextEditingController(text: initial),
+    );
+  }
+
+  @override
+  void dispose() {
+    for (final c in _controllers.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  String _readString(String key, [String? altKey]) {
+    final val = widget.questionData[key] ??
+        (altKey != null ? widget.questionData[altKey] : null);
+    return val?.toString() ?? '';
+  }
+
+  List<Map<String, dynamic>> _ensureSubList(
+    String key,
+    String prefix, {
+    int minItems = 2,
+  }) {
+    final raw = widget.questionData[key];
+    final list = <Map<String, dynamic>>[];
+    if (raw is List) {
+      for (int i = 0; i < raw.length; i++) {
+        final item = raw[i];
+        if (item is Map) {
+          list.add({
+            'label': (item['label'] ?? '$prefix ${i + 1}').toString(),
+            'text': (item['text'] ?? item['value'] ?? '').toString(),
+          });
+        } else if (item != null) {
+          list.add({
+            'label': '$prefix ${i + 1}',
+            'text': item.toString(),
+          });
+        }
+      }
+    }
+    while (list.length < minItems) {
+      list.add({
+        'label': '$prefix ${list.length + 1}',
+        'text': '',
+      });
+    }
+    widget.questionData[key] = list;
+    return list;
+  }
+
+  Widget _buildTextField({
+    required String fieldKey,
+    required String label,
+    required String hint,
+    required String initialValue,
+    required ValueChanged<String> onChanged,
+    int minLines = 1,
+  }) {
+    final ctrl = _ctrlFor(fieldKey, initialValue);
+    if (ctrl.text != initialValue && !ctrl.selection.isValid) {
+      ctrl.text = initialValue;
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: ctrl,
+        minLines: minLines,
+        maxLines: null,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          isDense: true,
+        ),
+        onChanged: (val) {
+          onChanged(val);
+          widget.onChanged?.call();
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final type = normalizeUnaniQuestionType(widget.questionType);
+    final children = <Widget>[];
+
+    if (widget.passageController != null) {
+      children.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: TextField(
+            controller: widget.passageController,
+            minLines: 2,
+            maxLines: null,
+            decoration: const InputDecoration(
+              labelText: 'Passage / Context (Optional)',
+              hintText: 'Shared passage or context if applicable',
+              isDense: true,
+            ),
+            onChanged: (_) => widget.onChanged?.call(),
+          ),
+        ),
+      );
+    }
+
+    switch (type) {
+      case 'two_statement':
+        children.add(
+          _buildTextField(
+            fieldKey: 'two_statement_1',
+            label: 'Statement I',
+            hint: 'Enter Statement I',
+            initialValue: _readString('statement1', 'statementI'),
+            minLines: 2,
+            onChanged: (val) => widget.questionData['statement1'] = val,
+          ),
+        );
+        children.add(
+          _buildTextField(
+            fieldKey: 'two_statement_2',
+            label: 'Statement II',
+            hint: 'Enter Statement II',
+            initialValue: _readString('statement2', 'statementII'),
+            minLines: 2,
+            onChanged: (val) => widget.questionData['statement2'] = val,
+          ),
+        );
+        break;
+
+      case 'assertion_reason':
+        children.add(
+          _buildTextField(
+            fieldKey: 'ar_assertion',
+            label: 'Assertion (A)',
+            hint: 'Enter Assertion (A)',
+            initialValue: _readString('assertion'),
+            minLines: 2,
+            onChanged: (val) => widget.questionData['assertion'] = val,
+          ),
+        );
+        children.add(
+          _buildTextField(
+            fieldKey: 'ar_reason',
+            label: 'Reason (R)',
+            hint: 'Enter Reason (R)',
+            initialValue: _readString('reason'),
+            minLines: 2,
+            onChanged: (val) => widget.questionData['reason'] = val,
+          ),
+        );
+        break;
+
+      case 'multiple_statement':
+        final list = _ensureSubList('statements', 'Statement');
+        children.add(_buildDynamicListSection('Statements', 'statements', 'Statement', list));
+        break;
+
+      case 'statement_assumption':
+      case 'statement_conclusion':
+      case 'statement_argument':
+        final listKey = type == 'statement_assumption'
+            ? 'assumptions'
+            : (type == 'statement_conclusion' ? 'conclusions' : 'arguments');
+        final prefix = type == 'statement_assumption'
+            ? 'Assumption'
+            : (type == 'statement_conclusion' ? 'Conclusion' : 'Argument');
+        children.add(
+          _buildTextField(
+            fieldKey: '${type}_main',
+            label: 'Main Statement',
+            hint: 'Enter main statement',
+            initialValue: _readString('mainStatement', 'statement'),
+            minLines: 2,
+            onChanged: (val) => widget.questionData['mainStatement'] = val,
+          ),
+        );
+        final list = _ensureSubList(listKey, prefix);
+        children.add(_buildDynamicListSection('${prefix}s', listKey, prefix, list));
+        break;
+
+      case 'clinical_case':
+        children.add(
+          _buildTextField(
+            fieldKey: 'clinical_case_desc',
+            label: 'Case Description',
+            hint: 'Enter clinical case details',
+            initialValue: _readString('caseDescription'),
+            minLines: 3,
+            onChanged: (val) => widget.questionData['caseDescription'] = val,
+          ),
+        );
+        final patientMeta = widget.questionData['patientMeta'] is Map
+            ? Map<String, dynamic>.from(widget.questionData['patientMeta'] as Map)
+            : <String, dynamic>{};
+        children.add(
+          Row(
+            children: [
+              Expanded(
+                child: _buildTextField(
+                  fieldKey: 'clinical_age',
+                  label: 'Age (Optional)',
+                  hint: 'e.g. 42 yrs',
+                  initialValue: (patientMeta['age'] ?? '').toString(),
+                  onChanged: (val) {
+                    patientMeta['age'] = val;
+                    widget.questionData['patientMeta'] = patientMeta;
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _buildTextField(
+                  fieldKey: 'clinical_gender',
+                  label: 'Gender (Optional)',
+                  hint: 'e.g. Female',
+                  initialValue: (patientMeta['gender'] ?? '').toString(),
+                  onChanged: (val) {
+                    patientMeta['gender'] = val;
+                    widget.questionData['patientMeta'] = patientMeta;
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+        break;
+
+      case 'image_based':
+        if (widget.imageCaptionController != null) {
+          children.add(
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: TextField(
+                controller: widget.imageCaptionController,
+                decoration: const InputDecoration(
+                  labelText: 'Image Caption (Optional)',
+                  hintText: 'Enter caption or figure label',
+                  isDense: true,
+                ),
+                onChanged: (_) => widget.onChanged?.call(),
+              ),
+            ),
+          );
+        }
+        break;
+
+      case 'standard_mcq':
+      default:
+        break;
+    }
+
+    if (children.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
+  }
+
+  Widget _buildDynamicListSection(
+    String title,
+    String listKey,
+    String prefix,
+    List<Map<String, dynamic>> items,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (int i = 0; i < items.length; i++)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _buildTextField(
+                  fieldKey: '${listKey}_$i',
+                  label: (items[i]['label'] ?? '$prefix ${i + 1}').toString(),
+                  hint: 'Enter $prefix ${i + 1}',
+                  initialValue: (items[i]['text'] ?? '').toString(),
+                  onChanged: (val) {
+                    items[i]['text'] = val;
+                    widget.questionData[listKey] = items;
+                  },
+                ),
+              ),
+              if (items.length > 2)
+                IconButton(
+                  icon: const Icon(Icons.close, size: 18),
+                  tooltip: 'Remove $prefix',
+                  onPressed: () {
+                    setState(() {
+                      items.removeAt(i);
+                      _controllers.remove('${listKey}_$i')?.dispose();
+                      widget.questionData[listKey] = items;
+                    });
+                    widget.onChanged?.call();
+                  },
+                ),
+            ],
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () {
+              setState(() {
+                items.add({
+                  'label': '$prefix ${items.length + 1}',
+                  'text': '',
+                });
+                widget.questionData[listKey] = items;
+              });
+              widget.onChanged?.call();
+            },
+            icon: const Icon(Icons.add_rounded, size: 16),
+            label: Text('Add $prefix'),
+          ),
+        ),
+      ],
+    );
+  }
+}

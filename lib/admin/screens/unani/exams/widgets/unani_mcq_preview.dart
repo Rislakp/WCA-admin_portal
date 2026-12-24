@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../provider/unani_exam_provider.dart';
+import 'unani_structured_question_widgets.dart';
 
 const Color unaniPrimaryColor = Color(0xFF5F0515);
 const Color unaniDarkText = Color(0xFF111827);
@@ -350,8 +351,11 @@ class UnaniMcqPreview extends StatelessWidget {
                     );
                   }
 
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  return Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 12,
                     children: [backBtn, publishBtn],
                   );
                 },
@@ -416,14 +420,21 @@ class UnaniMcqPreview extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  question.question,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.onSurface,
-                    height: 1.35,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    UnaniQuestionTypeBadge(questionType: question.questionType),
+                    const SizedBox(height: 6),
+                    Text(
+                      question.question,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurface,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               IconButton(
@@ -462,6 +473,14 @@ class UnaniMcqPreview extends StatelessWidget {
             ),
           ],
 
+          UnaniStructuredQuestionBody(
+            questionType: question.questionType,
+            questionData: question.questionData,
+            passage: question.passage,
+            tableData: question.tableData,
+            imageCaption: question.imageCaption,
+          ),
+
           const SizedBox(height: 16),
 
           // Options List
@@ -469,6 +488,10 @@ class UnaniMcqPreview extends StatelessWidget {
             final int optIdx = entry.key;
             final String optText = entry.value;
             final bool isCorrect = optIdx == question.correctAnswer;
+            final String canonicalKey = String.fromCharCode(65 + optIdx);
+            final String displayLabel =
+                question.optionLabels?[canonicalKey] ?? canonicalKey;
+            final String? optImageUrl = question.optionImages?[canonicalKey];
 
             return Container(
               width: double.infinity,
@@ -501,7 +524,7 @@ class UnaniMcqPreview extends StatelessWidget {
                                 : const Color(0xFFF1F5F9)),
                     ),
                     child: Text(
-                      String.fromCharCode(65 + optIdx),
+                      displayLabel,
                       style: TextStyle(
                         color: isCorrect
                             ? Colors.white
@@ -516,19 +539,34 @@ class UnaniMcqPreview extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      optText.isNotEmpty ? optText : '—',
-                      style: TextStyle(
-                        color: isCorrect
-                            ? (isDark
-                                  ? const Color(0xFF90CAF9)
-                                  : unaniPrimaryColor)
-                            : theme.colorScheme.onSurface,
-                        fontWeight: isCorrect
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                        fontSize: 16,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          optText.isNotEmpty ? optText : '—',
+                          style: TextStyle(
+                            color: isCorrect
+                                ? (isDark
+                                      ? const Color(0xFF90CAF9)
+                                      : unaniPrimaryColor)
+                                : theme.colorScheme.onSurface,
+                            fontWeight: isCorrect
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            fontSize: 16,
+                          ),
+                        ),
+                        if (optImageUrl != null && optImageUrl.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: UnaniQuestionImageView(
+                              url: optImageUrl,
+                              maxHeight: 110,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                   if (isCorrect)
@@ -621,25 +659,12 @@ class UnaniMcqPreview extends StatelessWidget {
   }
 
   Widget _buildQuestionImage({Uint8List? bytes, String? url}) {
-    if (bytes != null && bytes.isNotEmpty) {
-      return Image.memory(
-        bytes,
-        height: 220,
-        width: double.infinity,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-      );
-    }
-    if (url != null && url.trim().isNotEmpty) {
-      return Image.network(
-        url.trim(),
-        height: 220,
-        width: double.infinity,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-      );
-    }
-    return const SizedBox.shrink();
+    return UnaniQuestionImageView(
+      bytes: bytes,
+      url: url,
+      maxHeight: 220,
+      fit: BoxFit.cover,
+    );
   }
 
   void _confirmDelete(
@@ -710,16 +735,25 @@ class UnaniMcqPreview extends StatelessWidget {
     int index,
   ) {
     final qController = TextEditingController(text: question.question);
+    final passageController = TextEditingController(text: question.passage ?? '');
+    final imageCaptionController = TextEditingController(
+      text: question.imageCaption ?? '',
+    );
     final explController = TextEditingController(
       text: question.explanation ?? '',
     );
     final optControllers = question.options
+        .take(4)
         .map((opt) => TextEditingController(text: opt))
         .toList();
     while (optControllers.length < 4) {
       optControllers.add(TextEditingController());
     }
-    int selectedCorrect = question.correctAnswer;
+    int selectedCorrect = question.correctAnswer.clamp(0, 3);
+    String selectedType = normalizeUnaniQuestionType(question.questionType);
+    final Map<String, dynamic> editedQuestionData = question.questionData != null
+        ? Map<String, dynamic>.from(question.questionData!)
+        : <String, dynamic>{};
     String? currentImageUrl = question.imageUrl;
     Uint8List? currentImageBytes = question.imageBytes;
     PlatformFile? pickedImage;
@@ -820,12 +854,40 @@ class UnaniMcqPreview extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedType,
+                      decoration: const InputDecoration(
+                        labelText: 'Question Format',
+                        isDense: true,
+                      ),
+                      items: unaniCanonicalQuestionTypes
+                          .map(
+                            (t) => DropdownMenuItem<String>(
+                              value: t,
+                              child: Text(unaniQuestionTypeDisplayLabel(t)),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setModalState(() => selectedType = val);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: qController,
                       maxLines: 3,
                       decoration: const InputDecoration(
                         labelText: 'Question Statement',
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    UnaniStructuredFieldsEditor(
+                      questionType: selectedType,
+                      questionData: editedQuestionData,
+                      passageController: passageController,
+                      imageCaptionController: imageCaptionController,
                     ),
                     const SizedBox(height: 16),
                     const Text(
@@ -897,8 +959,20 @@ class UnaniMcqPreview extends StatelessWidget {
                         ElevatedButton(
                           onPressed: () async {
                             final updatedQ = question.copyWith(
+                              questionType: selectedType,
                               question: qController.text.trim(),
+                              questionData: editedQuestionData.isNotEmpty
+                                  ? editedQuestionData
+                                  : null,
+                              passage: passageController.text.trim().isNotEmpty
+                                  ? passageController.text.trim()
+                                  : null,
+                              imageCaption:
+                                  imageCaptionController.text.trim().isNotEmpty
+                                  ? imageCaptionController.text.trim()
+                                  : null,
                               options: optControllers
+                                  .take(4)
                                   .map((c) => c.text.trim())
                                   .toList(),
                               correctAnswer: selectedCorrect,

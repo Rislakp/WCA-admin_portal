@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/widgets/common/app_shimmer.dart';
 import 'package:intl/intl.dart';
 import '../../../../service/unani_exam_service.dart';
+import '../../exams/widgets/unani_structured_question_widgets.dart';
 import '../models/unani_test_detail_model.dart';
 import '../models/unani_test_history_model.dart';
 
@@ -426,67 +427,17 @@ class _UnaniViewTestDialogState extends State<UnaniViewTestDialog> {
                                             borderRadius: BorderRadius.circular(
                                               8,
                                             ),
-                                            child: Image.network(
-                                              q.imageUrl!.trim(),
-                                              fit: BoxFit.contain,
-                                              loadingBuilder:
-                                                  (
-                                                    context,
-                                                    child,
-                                                    loadingProgress,
-                                                  ) {
-                                                    if (loadingProgress ==
-                                                        null) {
-                                                      return child;
-                                                    }
-                                                    return Container(
-                                                      height: 140,
-                                                      alignment:
-                                                          Alignment.center,
-                                                      child:
-                                                          const CircularProgressIndicator(
-                                                            strokeWidth: 2,
-                                                            color:
-                                                                unaniPrimaryColor,
-                                                          ),
-                                                    );
-                                                  },
-                                              errorBuilder: (context, error, stackTrace) {
-                                                return Container(
-                                                  height: 80,
-                                                  alignment: Alignment.center,
-                                                  padding: const EdgeInsets.all(
-                                                    8,
-                                                  ),
-                                                  child: Row(
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment
-                                                            .center,
-                                                    children: [
-                                                      Icon(
-                                                        Icons
-                                                            .broken_image_outlined,
-                                                        size: 20,
-                                                        color: colorScheme
-                                                            .onSurfaceVariant,
-                                                      ),
-                                                      const SizedBox(width: 8),
-                                                      Text(
-                                                        'Unable to load question image',
-                                                        style: TextStyle(
-                                                          fontSize: 12,
-                                                          color: colorScheme
-                                                              .onSurfaceVariant,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                );
-                                              },
+                                            child: UnaniQuestionImageView(
+                                              url: q.imageUrl!.trim(),
+                                              maxHeight: 220,
                                             ),
                                           ),
                                         ),
                                       ],
+                                      UnaniQuestionTypeBadge(
+                                        questionType: q.questionType,
+                                      ),
+                                      const SizedBox(height: 6),
                                       Text(
                                         'Q${index + 1}. ${q.questionText}',
                                         style: const TextStyle(
@@ -494,21 +445,48 @@ class _UnaniViewTestDialogState extends State<UnaniViewTestDialog> {
                                           fontSize: 13.5,
                                         ),
                                       ),
+                                      UnaniStructuredQuestionBody(
+                                        questionType: q.questionType,
+                                        questionData: q.questionData,
+                                        passage: q.passage,
+                                        tableData: q.tableData,
+                                        imageCaption: q.imageCaption,
+                                      ),
                                       if (q.options.isNotEmpty) ...[
                                         const SizedBox(height: 8),
-                                        ...q.options.map((opt) {
+                                        ...q.options.asMap().entries.map((entry) {
+                                          final opt = entry.value;
+                                          final canonical = String.fromCharCode(
+                                            65 + entry.key,
+                                          );
+                                          final optImg =
+                                              q.optionImages?[canonical];
                                           return Padding(
                                             padding: const EdgeInsets.only(
                                               left: 12,
                                               bottom: 4,
                                             ),
-                                            child: Text(
-                                              '• ${opt.displayText}',
-                                              style: TextStyle(
-                                                fontSize: 12.5,
-                                                color: colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  '• ${opt.displayText}',
+                                                  style: TextStyle(
+                                                    fontSize: 12.5,
+                                                    color: colorScheme
+                                                        .onSurfaceVariant,
+                                                  ),
+                                                ),
+                                                if (optImg != null &&
+                                                    optImg.isNotEmpty) ...[
+                                                  const SizedBox(height: 4),
+                                                  UnaniQuestionImageView(
+                                                    url: optImg,
+                                                    maxHeight: 90,
+                                                  ),
+                                                ],
+                                              ],
                                             ),
                                           );
                                         }),

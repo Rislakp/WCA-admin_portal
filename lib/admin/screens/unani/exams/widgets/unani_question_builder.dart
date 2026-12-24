@@ -1,8 +1,10 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:homeopathy/admin/service/unani_exam_service.dart';
 import 'package:provider/provider.dart';
 import '../provider/unani_exam_provider.dart';
+import 'unani_structured_question_widgets.dart';
 
 const Color unaniPrimaryColor = Color(0xFF5F0515);
 const Color unaniDangerRed = Color(0xFFEF4444);
@@ -93,20 +95,24 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: const [
-          'pdf',
-          'png',
-          'jpg',
-          'jpeg',
-          'webp',
-          'csv',
-          'xlsx',
-          'xls',
-        ],
+        allowedExtensions: UnaniExamService.supportedExtractionExtensions,
         withData: true,
       );
       if (result == null || result.files.isEmpty || !mounted) return;
-      provider.setPdf(result.files.single);
+      final picked = result.files.single;
+      final sizeBytes = picked.bytes?.length ?? picked.size;
+      if (sizeBytes > UnaniExamService.maxUploadBytes) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'File exceeds the 15 MB upload limit. Please compress or split the document.',
+            ),
+            backgroundColor: unaniDangerRed,
+          ),
+        );
+        return;
+      }
+      provider.setPdf(picked);
       setState(() => _isImporting = true);
       await provider.extractQuestionsFromPdf();
       if (!mounted) return;
@@ -186,14 +192,29 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
       parsedQuestions.add(
         UnaniMCQQuestion(
           id: draft.id,
+          questionNumber: draft.questionNumber,
+          questionType: draft.questionType,
           question: questionText,
-          options: options,
-          correctAnswer: draft.correctAnswer,
+          questionData: draft.questionData.isNotEmpty
+              ? Map<String, dynamic>.from(draft.questionData)
+              : null,
+          passage: draft.passageController.text.trim().isNotEmpty
+              ? draft.passageController.text.trim()
+              : null,
+          tableData: draft.tableData,
+          options: options.take(4).toList(),
+          correctAnswer: draft.correctAnswer.clamp(0, 3),
           marks: provider.marksPerQuestion,
           explanation: draft.explanationController.text.trim().isNotEmpty
               ? draft.explanationController.text.trim()
               : null,
           imageUrl: draft.imageUrl,
+          imageCaption: draft.imageCaptionController.text.trim().isNotEmpty
+              ? draft.imageCaptionController.text.trim()
+              : null,
+          optionImages: draft.optionImages,
+          optionLabels: draft.optionLabels,
+          optionLabelStyle: draft.optionLabelStyle,
           imageBytes: draft.image?.bytes ?? draft.imageBytes,
           imagePath: kIsWeb ? null : draft.image?.path,
         ),
@@ -413,6 +434,26 @@ class _UnaniQuestionCardState extends State<_UnaniQuestionCard> {
               ],
             ],
           ),
+          DropdownButtonFormField<String>(
+            initialValue: draft.questionType,
+            decoration: const InputDecoration(
+              labelText: 'Question Format',
+              isDense: true,
+            ),
+            items: unaniCanonicalQuestionTypes
+                .map(
+                  (type) => DropdownMenuItem<String>(
+                    value: type,
+                    child: Text(unaniQuestionTypeDisplayLabel(type)),
+                  ),
+                )
+                .toList(),
+            onChanged: (val) {
+              if (val == null) return;
+              setState(() => draft.questionType = val);
+            },
+          ),
+          const SizedBox(height: 12),
           TextField(
             controller: draft.questionController,
             minLines: 3,
@@ -424,6 +465,13 @@ class _UnaniQuestionCardState extends State<_UnaniQuestionCard> {
             ),
           ),
           const SizedBox(height: 12),
+          UnaniStructuredFieldsEditor(
+            questionType: draft.questionType,
+            questionData: draft.questionData,
+            passageController: draft.passageController,
+            imageCaptionController: draft.imageCaptionController,
+          ),
+          const SizedBox(height: 8),
           Column(
             children: draft.optionControllers.asMap().entries.map((entry) {
               final optionIndex = entry.key;
@@ -486,16 +534,17 @@ class _UnaniQuestionCardState extends State<_UnaniQuestionCard> {
               );
             }).toList(),
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => setState(
-                () => draft.optionControllers.add(TextEditingController()),
+          if (draft.optionControllers.length < 4)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => setState(
+                  () => draft.optionControllers.add(TextEditingController()),
+                ),
+                icon: const Icon(Icons.add_rounded, size: 17),
+                label: const Text('Add Option'),
               ),
-              icon: const Icon(Icons.add_rounded, size: 17),
-              label: const Text('Add Option'),
             ),
-          ),
           const SizedBox(height: 12),
           TextField(
             controller: draft.explanationController,
@@ -515,25 +564,12 @@ class _UnaniQuestionCardState extends State<_UnaniQuestionCard> {
     String? url,
     double height = 120,
   }) {
-    if (bytes != null && bytes.isNotEmpty) {
-      return Image.memory(
-        bytes,
-        height: height,
-        width: double.infinity,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-      );
-    }
-    if (url != null && url.trim().isNotEmpty) {
-      return Image.network(
-        url.trim(),
-        height: height,
-        width: double.infinity,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-      );
-    }
-    return const SizedBox.shrink();
+    return UnaniQuestionImageView(
+      bytes: bytes,
+      url: url,
+      maxHeight: height,
+      fit: BoxFit.cover,
+    );
   }
 
   Future<void> _pickImage() async {
@@ -555,9 +591,18 @@ class _UnaniQuestionCardState extends State<_UnaniQuestionCard> {
 
 class _UnaniQuestionDraft {
   String? id;
+  int? questionNumber;
+  String questionType;
+  final Map<String, dynamic> questionData;
   final TextEditingController questionController;
+  final TextEditingController passageController;
+  final TextEditingController imageCaptionController;
   final List<TextEditingController> optionControllers;
   final TextEditingController explanationController;
+  dynamic tableData;
+  Map<String, String>? optionImages;
+  Map<String, String>? optionLabels;
+  String? optionLabelStyle;
   int correctAnswer;
   PlatformFile? image;
   String? imageUrl;
@@ -565,24 +610,52 @@ class _UnaniQuestionDraft {
 
   _UnaniQuestionDraft({
     this.id,
+    this.questionNumber,
+    String questionType = 'standard_mcq',
+    Map<String, dynamic>? questionData,
     String question = '',
+    String passage = '',
+    String imageCaption = '',
     List<String>? options,
     String explanation = '',
+    this.tableData,
+    this.optionImages,
+    this.optionLabels,
+    this.optionLabelStyle,
     this.correctAnswer = 0,
     this.imageUrl,
     this.imageBytes,
-  }) : questionController = TextEditingController(text: question),
-       optionControllers = (options ?? ['', '', '', ''])
+  }) : questionType = normalizeUnaniQuestionType(questionType),
+       questionData = questionData != null
+           ? Map<String, dynamic>.from(questionData)
+           : <String, dynamic>{},
+       questionController = TextEditingController(text: question),
+       passageController = TextEditingController(text: passage),
+       imageCaptionController = TextEditingController(text: imageCaption),
+       optionControllers = ((options ?? ['', '', '', '']).take(4).toList())
            .map((text) => TextEditingController(text: text))
            .toList(),
-       explanationController = TextEditingController(text: explanation);
+       explanationController = TextEditingController(text: explanation) {
+    while (optionControllers.length < 4) {
+      optionControllers.add(TextEditingController());
+    }
+  }
 
   factory _UnaniQuestionDraft.fromQuestion(UnaniMCQQuestion question) {
     return _UnaniQuestionDraft(
       id: question.id,
+      questionNumber: question.questionNumber,
+      questionType: question.questionType,
+      questionData: question.questionData,
       question: question.question,
+      passage: question.passage ?? '',
+      imageCaption: question.imageCaption ?? '',
       options: question.options,
       explanation: question.explanation ?? '',
+      tableData: question.tableData,
+      optionImages: question.optionImages,
+      optionLabels: question.optionLabels,
+      optionLabelStyle: question.optionLabelStyle,
       correctAnswer: question.correctAnswer,
       imageUrl: question.imageUrl,
       imageBytes: question.imageBytes,
@@ -591,11 +664,20 @@ class _UnaniQuestionDraft {
 
   void clear() {
     id = null;
+    questionNumber = null;
+    questionType = 'standard_mcq';
+    questionData.clear();
     questionController.clear();
+    passageController.clear();
+    imageCaptionController.clear();
     for (final controller in optionControllers) {
       controller.clear();
     }
     explanationController.clear();
+    tableData = null;
+    optionImages = null;
+    optionLabels = null;
+    optionLabelStyle = null;
     correctAnswer = 0;
     image = null;
     imageUrl = null;
@@ -604,6 +686,8 @@ class _UnaniQuestionDraft {
 
   void dispose() {
     questionController.dispose();
+    passageController.dispose();
+    imageCaptionController.dispose();
     for (final controller in optionControllers) {
       controller.dispose();
     }

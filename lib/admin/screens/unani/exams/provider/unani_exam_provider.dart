@@ -3,64 +3,122 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:homeopathy/admin/service/unani_exam_service.dart';
 import 'package:homeopathy/services/cloudinary_upload_service.dart';
-import 'package:homeopathy/services/exam_api_service.dart';
+import '../widgets/unani_structured_question_widgets.dart';
 
 class UnaniMCQQuestion {
   String? id;
+  int? questionNumber;
+  String questionType;
   String question;
+  Map<String, dynamic>? questionData;
   String? passage;
+  dynamic tableData;
   List<String> options;
-  int correctAnswer; // Index: 0 for A, 1 for B, 2 for C, 3 for D, etc.
+  int correctAnswer; // Index: 0 for A, 1 for B, 2 for C, 3 for D
   double marks;
   String? explanation;
   String? imageUrl;
+  String? imageCaption;
+  Map<String, String>? optionImages;
+  Map<String, String>? optionLabels;
+  String? optionLabelStyle;
   Uint8List? imageBytes;
   String? imagePath;
 
   UnaniMCQQuestion({
     this.id,
+    this.questionNumber,
+    String questionType = 'standard_mcq',
     required this.question,
+    this.questionData,
     this.passage,
+    this.tableData,
     required this.options,
     required this.correctAnswer,
     required this.marks,
     this.explanation,
     this.imageUrl,
+    this.imageCaption,
+    this.optionImages,
+    this.optionLabels,
+    this.optionLabelStyle,
     this.imageBytes,
     this.imagePath,
-  });
+  }) : questionType = normalizeUnaniQuestionType(questionType);
+
+  static Map<String, dynamic>? _cloneMap(dynamic raw) {
+    if (raw is! Map) return null;
+    final out = <String, dynamic>{};
+    raw.forEach((k, v) {
+      final key = k.toString();
+      if (v is Map) {
+        out[key] = _cloneMap(v);
+      } else if (v is List) {
+        out[key] = v
+            .map((e) => e is Map ? _cloneMap(e) : e)
+            .toList();
+      } else {
+        out[key] = v;
+      }
+    });
+    return out;
+  }
+
+  static Map<String, String>? _parseStringMap(dynamic raw) {
+    if (raw is! Map || raw.isEmpty) return null;
+    final out = <String, String>{};
+    raw.forEach((k, v) {
+      if (v != null && v.toString().trim().isNotEmpty) {
+        out[k.toString().trim().toUpperCase()] = v.toString().trim();
+      }
+    });
+    return out.isEmpty ? null : out;
+  }
 
   factory UnaniMCQQuestion.fromJson(
     Map<String, dynamic> json, {
     double defaultMarks = 4.0,
   }) {
     final idVal = (json['id'] ?? json['_id'])?.toString();
+    final qNum = json['questionNumber'] is int
+        ? json['questionNumber'] as int
+        : int.tryParse(json['questionNumber']?.toString() ?? '');
+    final qType = normalizeUnaniQuestionType(
+      json['questionType']?.toString() ?? json['type']?.toString(),
+    );
     final qText =
         (json['questionText'] ?? json['question'] ?? json['title'] ?? '')
             .toString()
             .trim();
     final pass = json['passage']?.toString().trim();
+    final qData = _cloneMap(json['questionData']);
+    final tblData = json['tableData'];
 
-    List<String> parsedOptions = [];
+    final List<String> parsedOptions = ['', '', '', ''];
     final dynamic rawOpts = json['options'];
 
     if (rawOpts is Map) {
-      final sortedKeys = rawOpts.keys.toList()
-        ..sort((a, b) => a.toString().compareTo(b.toString()));
-      parsedOptions = sortedKeys
-          .map((k) => rawOpts[k]?.toString().trim() ?? '')
-          .toList();
+      const canonicalKeys = ['A', 'B', 'C', 'D'];
+      final normalizedMap = <String, String>{};
+      rawOpts.forEach((k, v) {
+        final key = k.toString().trim().toUpperCase();
+        final text = (v is Map && v.containsKey('text'))
+            ? (v['text']?.toString().trim() ?? '')
+            : (v?.toString().trim() ?? '');
+        normalizedMap[key] = text;
+      });
+      for (int i = 0; i < canonicalKeys.length; i++) {
+        parsedOptions[i] = normalizedMap[canonicalKeys[i]] ?? '';
+      }
     } else if (rawOpts is List) {
-      parsedOptions = rawOpts.map((item) {
+      for (int i = 0; i < rawOpts.length && i < 4; i++) {
+        final item = rawOpts[i];
         if (item is Map && item.containsKey('text')) {
-          return item['text']?.toString().trim() ?? '';
+          parsedOptions[i] = item['text']?.toString().trim() ?? '';
+        } else {
+          parsedOptions[i] = item?.toString().trim() ?? '';
         }
-        return item?.toString().trim() ?? '';
-      }).toList();
-    }
-
-    while (parsedOptions.length < 4) {
-      parsedOptions.add('');
+      }
     }
 
     final dynamic rawCorrect =
@@ -68,7 +126,7 @@ class UnaniMCQQuestion {
     int correctIndex = 0;
 
     if (rawCorrect is int) {
-      correctIndex = rawCorrect;
+      correctIndex = rawCorrect.clamp(0, 3);
     } else {
       final correctStr = rawCorrect.toString().trim().toUpperCase();
       if (correctStr == 'A' || correctStr == '0' || correctStr == 'OPTION A') {
@@ -87,7 +145,7 @@ class UnaniMCQQuestion {
         correctIndex = 3;
       } else if (correctStr.length == 1 &&
           correctStr.codeUnitAt(0) >= 65 &&
-          correctStr.codeUnitAt(0) <= 90) {
+          correctStr.codeUnitAt(0) <= 68) {
         correctIndex = correctStr.codeUnitAt(0) - 65;
       }
     }
@@ -104,40 +162,68 @@ class UnaniMCQQuestion {
     final imgUrl = (json['imageUrl'] ?? json['image_url'] ?? json['image'])
         ?.toString()
         .trim();
+    final imgCaption = json['imageCaption']?.toString().trim();
+    final optImages = _parseStringMap(json['optionImages']);
+    final optLabels = _parseStringMap(json['optionLabels']);
+    final optLabelStyle = json['optionLabelStyle']?.toString().trim();
 
     return UnaniMCQQuestion(
       id: idVal,
+      questionNumber: qNum,
+      questionType: qType,
       question: qText,
+      questionData: qData,
       passage: pass,
+      tableData: tblData,
       options: parsedOptions,
       correctAnswer: correctIndex,
       marks: marksVal,
       explanation: expl,
       imageUrl: imgUrl,
+      imageCaption: imgCaption,
+      optionImages: optImages,
+      optionLabels: optLabels,
+      optionLabelStyle: (optLabelStyle != null && optLabelStyle.isNotEmpty)
+          ? optLabelStyle
+          : null,
     );
   }
 
   /// Converts question into the API payload format required by POST /api/unani-exams
   Map<String, dynamic> toApiJson() {
     final Map<String, String> optsMap = {};
-    for (int i = 0; i < options.length; i++) {
+    final maxOpts = options.length < 4 ? options.length : 4;
+    for (int i = 0; i < maxOpts; i++) {
       final key = String.fromCharCode(65 + i);
       optsMap[key] = options[i].trim();
     }
 
     final charCode =
-        65 + (correctAnswer >= 0 && correctAnswer < 26 ? correctAnswer : 0);
+        65 + (correctAnswer >= 0 && correctAnswer < 4 ? correctAnswer : 0);
     final correctOptStr = String.fromCharCode(charCode);
 
     return {
       if (id != null && id!.trim().isNotEmpty) 'id': id!.trim(),
+      if (questionNumber != null) 'questionNumber': questionNumber,
+      'questionType': normalizeUnaniQuestionType(questionType),
       'questionText': question.trim(),
+      if (questionData != null && questionData!.isNotEmpty)
+        'questionData': _cloneMap(questionData),
       'passage': (passage != null && passage!.trim().isNotEmpty)
           ? passage!.trim()
           : null,
+      if (tableData != null) 'tableData': tableData,
       'imageUrl': (imageUrl != null && imageUrl!.trim().isNotEmpty)
           ? imageUrl!.trim()
           : null,
+      if (imageCaption != null && imageCaption!.trim().isNotEmpty)
+        'imageCaption': imageCaption!.trim(),
+      if (optionImages != null && optionImages!.isNotEmpty)
+        'optionImages': Map<String, String>.from(optionImages!),
+      if (optionLabels != null && optionLabels!.isNotEmpty)
+        'optionLabels': Map<String, String>.from(optionLabels!),
+      if (optionLabelStyle != null && optionLabelStyle!.trim().isNotEmpty)
+        'optionLabelStyle': optionLabelStyle!.trim(),
       'options': optsMap,
       'correctOption': correctOptStr,
       'explanation': (explanation != null && explanation!.trim().isNotEmpty)
@@ -149,12 +235,24 @@ class UnaniMCQQuestion {
   Map<String, dynamic> toJson() {
     return {
       if (id != null) 'id': id,
+      if (questionNumber != null) 'questionNumber': questionNumber,
+      'questionType': normalizeUnaniQuestionType(questionType),
       'questionText': question,
+      if (questionData != null) 'questionData': _cloneMap(questionData),
       'options': options,
       'correctOption': correctAnswer,
       'marks': marks,
       if (imageUrl != null && imageUrl!.trim().isNotEmpty)
         'imageUrl': imageUrl!.trim(),
+      if (imageCaption != null && imageCaption!.trim().isNotEmpty)
+        'imageCaption': imageCaption!.trim(),
+      if (optionImages != null && optionImages!.isNotEmpty)
+        'optionImages': Map<String, String>.from(optionImages!),
+      if (optionLabels != null && optionLabels!.isNotEmpty)
+        'optionLabels': Map<String, String>.from(optionLabels!),
+      if (optionLabelStyle != null && optionLabelStyle!.trim().isNotEmpty)
+        'optionLabelStyle': optionLabelStyle!.trim(),
+      if (tableData != null) 'tableData': tableData,
       if (explanation != null) 'explanation': explanation,
       if (passage != null) 'passage': passage,
     };
@@ -162,20 +260,34 @@ class UnaniMCQQuestion {
 
   UnaniMCQQuestion copyWith({
     String? id,
+    int? questionNumber,
+    String? questionType,
     String? question,
+    Map<String, dynamic>? questionData,
     String? passage,
+    dynamic tableData,
     List<String>? options,
     int? correctAnswer,
     double? marks,
     String? explanation,
     String? imageUrl,
+    String? imageCaption,
+    Map<String, String>? optionImages,
+    Map<String, String>? optionLabels,
+    String? optionLabelStyle,
     Uint8List? imageBytes,
     String? imagePath,
   }) {
     return UnaniMCQQuestion(
       id: id ?? this.id,
+      questionNumber: questionNumber ?? this.questionNumber,
+      questionType: questionType ?? this.questionType,
       question: question ?? this.question,
+      questionData: questionData != null
+          ? _cloneMap(questionData)
+          : _cloneMap(this.questionData),
       passage: passage ?? this.passage,
+      tableData: tableData ?? this.tableData,
       options: options != null
           ? List<String>.from(options)
           : List<String>.from(this.options),
@@ -183,6 +295,18 @@ class UnaniMCQQuestion {
       marks: marks ?? this.marks,
       explanation: explanation ?? this.explanation,
       imageUrl: imageUrl ?? this.imageUrl,
+      imageCaption: imageCaption ?? this.imageCaption,
+      optionImages: optionImages != null
+          ? Map<String, String>.from(optionImages)
+          : (this.optionImages != null
+                ? Map<String, String>.from(this.optionImages!)
+                : null),
+      optionLabels: optionLabels != null
+          ? Map<String, String>.from(optionLabels)
+          : (this.optionLabels != null
+                ? Map<String, String>.from(this.optionLabels!)
+                : null),
+      optionLabelStyle: optionLabelStyle ?? this.optionLabelStyle,
       imageBytes: imageBytes ?? this.imageBytes,
       imagePath: imagePath ?? this.imagePath,
     );
@@ -298,8 +422,12 @@ class UnaniExamModel {
 }
 
 class UnaniExamProvider extends ChangeNotifier {
-  final UnaniExamService _unaniExamService = UnaniExamService();
-  final ExamApiService _examApiService = ExamApiService();
+  final UnaniExamService _unaniExamService;
+  final Future<String> Function({
+    required Uint8List bytes,
+    required String fileName,
+    String folder,
+  })? _imageUploader;
 
   int _currentStep = 0;
   final String _testType = 'grand_mock';
@@ -317,6 +445,7 @@ class UnaniExamProvider extends ChangeNotifier {
   bool _isPublishing = false;
   bool _isLoadingExams = false;
   String? _lastExtractionError;
+  String? _extractionProgressMessage;
   String? _publishError;
   String? _loadExamsError;
 
@@ -340,6 +469,7 @@ class UnaniExamProvider extends ChangeNotifier {
   bool get isPublishing => _isPublishing;
   bool get isLoadingExams => _isLoadingExams;
   String? get lastExtractionError => _lastExtractionError;
+  String? get extractionProgressMessage => _extractionProgressMessage;
   String? get publishError => _publishError;
   String? get loadExamsError => _loadExamsError;
 
@@ -348,8 +478,14 @@ class UnaniExamProvider extends ChangeNotifier {
 
   String get testTypeDisplayName => 'Unani Grand Mock Test';
 
-  UnaniExamProvider() {
-    loadUnaniExams();
+  UnaniExamProvider({
+    UnaniExamService? service,
+    bool autoLoad = true,
+    this._imageUploader,
+  }) : _unaniExamService = service ?? UnaniExamService() {
+    if (autoLoad) {
+      loadUnaniExams();
+    }
   }
 
   // Setters & Actions
@@ -430,7 +566,7 @@ class UnaniExamProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Extracts MCQs using the backend extract-mcqs endpoint.
+  /// Extracts MCQs using the Unani-owned extraction endpoint (supports HTTP 200 & 202 polling).
   /// No static fallback questions are injected — all data must come from the API.
   Future<void> extractQuestionsFromPdf() async {
     if (_selectedPdf == null) {
@@ -439,10 +575,17 @@ class UnaniExamProvider extends ChangeNotifier {
 
     _isParsing = true;
     _lastExtractionError = null;
+    _extractionProgressMessage = 'Uploading Unani question paper...';
     notifyListeners();
 
     try {
-      final response = await _examApiService.extractMcqs(_selectedPdf!);
+      final response = await _unaniExamService.extractUnaniMcqs(
+        _selectedPdf!,
+        onProgress: (msg) {
+          _extractionProgressMessage = msg;
+          notifyListeners();
+        },
+      );
       final dynamic rawQuestions = response['questions'] ?? response['data'];
       final List<dynamic> extractedList = (rawQuestions is List)
           ? rawQuestions
@@ -468,7 +611,7 @@ class UnaniExamProvider extends ChangeNotifier {
 
       _numberOfQuestions = _questions.length;
     } catch (e) {
-      debugPrint('[UnaniExamProvider] extractMcqs error: $e');
+      debugPrint('[UnaniExamProvider] extractUnaniMcqs error: $e');
       _questions.clear();
       _numberOfQuestions = 0;
       _lastExtractionError =
@@ -476,6 +619,7 @@ class UnaniExamProvider extends ChangeNotifier {
           'Please check your file and try again.';
     } finally {
       _isParsing = false;
+      _extractionProgressMessage = null;
       notifyListeners();
     }
   }
@@ -532,27 +676,116 @@ class UnaniExamProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // 1. Upload any pending question images
+      Future<String> uploadBytes(Uint8List bytes, String fileName) {
+        if (_imageUploader != null) {
+          return _imageUploader(
+            bytes: bytes,
+            fileName: fileName,
+            folder: 'unani_exam_questions',
+          );
+        }
+        return CloudinaryUploadService.uploadQuestionImage(
+          bytes: bytes,
+          fileName: fileName,
+          folder: 'unani_exam_questions',
+        );
+      }
+
+      // 1. Upload any pending primary, option, or attachment images
       for (var i = 0; i < _questions.length; i++) {
         final q = _questions[i];
-        if (q.imageUrl == null || q.imageUrl!.trim().isEmpty) {
-          if (q.imageBytes != null && q.imageBytes!.isNotEmpty) {
-            try {
-              final uploadedUrl =
-                  await CloudinaryUploadService.uploadQuestionImage(
-                    bytes: q.imageBytes!,
-                    fileName: 'unani_q_${i + 1}.png',
-                    folder: 'unani_exam_questions',
-                  );
-              if (uploadedUrl.isNotEmpty) {
-                _questions[i].imageUrl = uploadedUrl;
-              }
-            } catch (imgErr) {
-              debugPrint(
-                '[UnaniExamProvider] Image upload warning for Q${i + 1}: $imgErr',
+
+        // 1a. Primary image (bytes or data:image/... URI)
+        final rawPrimaryBytes =
+            (q.imageBytes != null && q.imageBytes!.isNotEmpty)
+            ? q.imageBytes
+            : decodeUnaniDataImageBytes(q.imageUrl);
+        if (rawPrimaryBytes != null && rawPrimaryBytes.isNotEmpty) {
+          final isNewOrEmbedded =
+              q.imageUrl == null ||
+              q.imageUrl!.trim().isEmpty ||
+              isUnaniDataImageUri(q.imageUrl);
+          if (isNewOrEmbedded) {
+            final uploadedUrl = await uploadBytes(
+              rawPrimaryBytes,
+              'unani_q_${i + 1}.png',
+            );
+            if (uploadedUrl.trim().isEmpty) {
+              throw UnaniExamServiceException(
+                'Image upload returned an empty URL for Question ${i + 1}.',
               );
             }
+            q.imageUrl = uploadedUrl.trim();
+            q.imageBytes = null;
           }
+        } else if (isUnaniDataImageUri(q.imageUrl)) {
+          throw UnaniExamServiceException(
+            'Question ${i + 1} has invalid embedded image data.',
+          );
+        }
+
+        // 1b. Option images (data:image/... URIs)
+        if (q.optionImages != null && q.optionImages!.isNotEmpty) {
+          final updatedOptionImages = Map<String, String>.from(q.optionImages!);
+          for (final entry in q.optionImages!.entries) {
+            if (isUnaniDataImageUri(entry.value)) {
+              final optBytes = decodeUnaniDataImageBytes(entry.value);
+              if (optBytes == null || optBytes.isEmpty) {
+                throw UnaniExamServiceException(
+                  'Question ${i + 1} option ${entry.key} has invalid image data.',
+                );
+              }
+              final uploadedOptUrl = await uploadBytes(
+                optBytes,
+                'unani_q_${i + 1}_opt_${entry.key}.png',
+              );
+              if (uploadedOptUrl.trim().isEmpty) {
+                throw UnaniExamServiceException(
+                  'Option ${entry.key} image upload failed for Question ${i + 1}.',
+                );
+              }
+              updatedOptionImages[entry.key] = uploadedOptUrl.trim();
+            }
+          }
+          q.optionImages = updatedOptionImages;
+        }
+
+        // 1c. questionData.attachments (data:image/... URIs)
+        final rawAtts = q.questionData?['attachments'];
+        if (rawAtts is List && rawAtts.isNotEmpty) {
+          final updatedAtts = <Map<String, dynamic>>[];
+          for (int aIdx = 0; aIdx < rawAtts.length; aIdx++) {
+            final att = rawAtts[aIdx];
+            if (att is! Map) continue;
+            final attMap = Map<String, dynamic>.from(att);
+            final attUrl = (attMap['url'] ?? attMap['imageUrl'] ?? '').toString();
+            if (isUnaniDataImageUri(attUrl)) {
+              final attBytes = decodeUnaniDataImageBytes(attUrl);
+              if (attBytes == null || attBytes.isEmpty) {
+                throw UnaniExamServiceException(
+                  'Question ${i + 1} attachment ${aIdx + 1} has invalid image data.',
+                );
+              }
+              final uploadedAttUrl = await uploadBytes(
+                attBytes,
+                'unani_q_${i + 1}_att_${aIdx + 1}.png',
+              );
+              if (uploadedAttUrl.trim().isEmpty) {
+                throw UnaniExamServiceException(
+                  'Attachment ${aIdx + 1} upload failed for Question ${i + 1}.',
+                );
+              }
+              attMap['url'] = uploadedAttUrl.trim();
+              if (attMap.containsKey('imageUrl')) {
+                attMap['imageUrl'] = uploadedAttUrl.trim();
+              }
+            }
+            updatedAtts.add(attMap);
+          }
+          q.questionData = {
+            ...?q.questionData,
+            'attachments': updatedAtts,
+          };
         }
       }
 

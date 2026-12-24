@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:homeopathy/core/constants/api_constants.dart';
 import 'package:homeopathy/services/auth_service.dart';
@@ -28,7 +30,44 @@ class UnaniExamServiceException implements Exception {
 
 class UnaniExamService {
   static const Duration _timeout = Duration(seconds: 50);
+  static const int maxUploadBytes = 15 * 1024 * 1024;
+  static const List<String> supportedExtractionExtensions = <String>[
+    'pdf',
+    'docx',
+    'txt',
+    'png',
+    'jpg',
+    'jpeg',
+    'webp',
+    'csv',
+    'xlsx',
+    'xls',
+  ];
   static String? _authTokenOverride;
+
+  final http.Client? _injectedClient;
+
+  UnaniExamService({http.Client? client}) : _injectedClient = client;
+
+  Future<http.Response> _get(Uri url, Map<String, String> headers) {
+    final client = _injectedClient;
+    final future = client != null
+        ? client.get(url, headers: headers)
+        : http.get(url, headers: headers);
+    return future.timeout(_timeout);
+  }
+
+  Future<http.Response> _post(
+    Uri url,
+    Map<String, String> headers,
+    Object body,
+  ) {
+    final client = _injectedClient;
+    final future = client != null
+        ? client.post(url, headers: headers, body: body)
+        : http.post(url, headers: headers, body: body);
+    return future.timeout(_timeout);
+  }
 
   /// Optional override for testing or manual token provisioning
   static void setAuthToken(String? token) {
@@ -134,15 +173,31 @@ class UnaniExamService {
   }
 
   /// GET /api/unani-exams
-  /// Fetches all Unani exams (Grand Mock Tests) for courseId: "unani".
-  Future<List<Map<String, dynamic>>> getUnaniExams() async {
-    final Uri url = Uri.parse(ApiConstants.unaniExams).replace(
-      queryParameters: {'page': '1', 'limit': '20'},
-    );
+  /// Fetches Unani exams (Grand Mock Tests) for courseId: "unani".
+  Future<List<Map<String, dynamic>>> getUnaniExams({
+    int page = 1,
+    int limit = 20,
+    bool all = false,
+    String? search,
+  }) async {
+    final queryParams = <String, String>{};
+    if (all) {
+      queryParams['all'] = 'true';
+    } else {
+      queryParams['page'] = '$page';
+      queryParams['limit'] = '$limit';
+    }
+    if (search != null && search.trim().isNotEmpty) {
+      queryParams['search'] = search.trim();
+    }
+
+    final Uri url = Uri.parse(
+      ApiConstants.unaniExams,
+    ).replace(queryParameters: queryParams);
 
     try {
       final headers = await _getAuthHeaders();
-      final response = await http.get(url, headers: headers).timeout(_timeout);
+      final response = await _get(url, headers);
       _logNetwork('GET', url, response.statusCode, response.body);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -212,6 +267,190 @@ class UnaniExamService {
     }
   }
 
+  /// POST /api/exams/extract-mcqs (Unani-owned extraction with HTTP 200 & 202 polling).
+  Future<Map<String, dynamic>> extractUnaniMcqs(
+    PlatformFile file, {
+    void Function(String)? onProgress,
+    Duration pollInterval = const Duration(seconds: 3),
+    int maxPollAttempts = 120,
+  }) async {
+    final fileName = file.name.trim().isNotEmpty ? file.name.trim() : 'unani_paper.pdf';
+    final ext = fileName.contains('.') ? fileName.split('.').last.toLowerCase() : '';
+    if (!supportedExtractionExtensions.contains(ext)) {
+      throw UnaniExamServiceException(
+        'Unsupported file type ".$ext". Supported formats: ${supportedExtractionExtensions.join(', ')}.',
+      );
+    }
+
+    final bytes = file.bytes;
+    final fileSize = bytes?.length ?? file.size;
+    if (fileSize > maxUploadBytes) {
+      throw const UnaniExamServiceException(
+        'File exceeds the 15 MB upload limit. Please compress or split the document.',
+      );
+    }
+
+    final url = Uri.parse(ApiConstants.extractMcqs);
+    final headers = await _getAuthHeaders();
+    headers.remove('Content-Type');
+
+    final request = http.MultipartRequest('POST', url);
+    request.headers.addAll(headers);
+    request.fields['courseId'] = 'unani';
+
+    final mediaType = _resolveMediaType(ext);
+    if (bytes != null && bytes.isNotEmpty) {
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          bytes,
+          filename: fileName,
+          contentType: mediaType,
+        ),
+      );
+    } else if (!kIsWeb && file.path != null && file.path!.isNotEmpty) {
+      request.files.add(
+        await http.MultipartFile.fromPath(
+          'file',
+          file.path!,
+          filename: fileName,
+          contentType: mediaType,
+        ),
+      );
+    } else {
+      throw const UnaniExamServiceException(
+        'Selected file has no readable content.',
+      );
+    }
+
+    onProgress?.call('Uploading Unani question paper...');
+
+    final http.StreamedResponse streamed;
+    if (_injectedClient != null) {
+      streamed = await _injectedClient.send(request).timeout(const Duration(seconds: 120));
+    } else {
+      streamed = await request.send().timeout(const Duration(seconds: 120));
+    }
+    final response = await http.Response.fromStream(streamed);
+    _logNetwork('POST', url, response.statusCode, response.body);
+
+    dynamic decoded;
+    try {
+      decoded = json.decode(response.body);
+    } catch (_) {
+      decoded = null;
+    }
+
+    if (response.statusCode == 202 &&
+        decoded is Map<String, dynamic> &&
+        decoded['success'] == true &&
+        decoded['jobId'] != null &&
+        decoded['jobId'].toString().trim().isNotEmpty) {
+      final jobId = decoded['jobId'].toString().trim();
+      onProgress?.call('Document queued. Extracting Unani questions...');
+      return _pollUnaniExtractionJob(
+        jobId,
+        onProgress: onProgress,
+        pollInterval: pollInterval,
+        maxPollAttempts: maxPollAttempts,
+      );
+    }
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      if (decoded is List) {
+        return {'success': true, 'questions': decoded};
+      }
+      return {'success': true, 'questions': const []};
+    }
+
+    _handleHttpError(response, 'extract Unani questions');
+    return {};
+  }
+
+  Future<Map<String, dynamic>> _pollUnaniExtractionJob(
+    String jobId, {
+    void Function(String)? onProgress,
+    Duration pollInterval = const Duration(seconds: 3),
+    int maxPollAttempts = 120,
+  }) async {
+    final pollUrl = Uri.parse(ApiConstants.extractJobStatus(jobId));
+    for (int attempt = 1; attempt <= maxPollAttempts; attempt++) {
+      if (attempt > 1) {
+        await Future<void>.delayed(pollInterval);
+      }
+      final headers = await _getAuthHeaders();
+      final response = await _get(pollUrl, headers);
+      _logNetwork('GET', pollUrl, response.statusCode, response.body);
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          final status = (decoded['status'] ?? decoded['state'] ?? '')
+              .toString()
+              .toLowerCase();
+          final progressMsg = decoded['message']?.toString();
+          if (progressMsg != null && progressMsg.trim().isNotEmpty) {
+            onProgress?.call(progressMsg.trim());
+          }
+          if (status == 'completed' || status == 'done' || status == 'success') {
+            final result = decoded['result'];
+            if (result is Map<String, dynamic>) {
+              return result;
+            }
+            return decoded;
+          }
+          if (status == 'failed' || status == 'error') {
+            throw UnaniExamServiceException(
+              (decoded['error'] ?? decoded['message'] ?? 'Extraction job failed.')
+                  .toString(),
+              statusCode: 500,
+              responseData: decoded,
+            );
+          }
+        }
+      } else if (response.statusCode >= 400 && response.statusCode < 500) {
+        _handleHttpError(response, 'poll Unani extraction job');
+      }
+    }
+    throw const UnaniExamServiceException(
+      'Extraction timed out while waiting for server processing.',
+    );
+  }
+
+  MediaType _resolveMediaType(String ext) {
+    switch (ext) {
+      case 'pdf':
+        return MediaType('application', 'pdf');
+      case 'docx':
+        return MediaType(
+          'application',
+          'vnd.openxmlformats-officedocument.wordprocessingml.document',
+        );
+      case 'txt':
+        return MediaType('text', 'plain');
+      case 'csv':
+        return MediaType('text', 'csv');
+      case 'xlsx':
+        return MediaType(
+          'application',
+          'vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        );
+      case 'xls':
+        return MediaType('application', 'vnd.ms-excel');
+      case 'png':
+        return MediaType('image', 'png');
+      case 'webp':
+        return MediaType('image', 'webp');
+      case 'jpg':
+      case 'jpeg':
+      default:
+        return MediaType('image', 'jpeg');
+    }
+  }
+
   /// POST /api/unani-exams
   /// Creates a new Unani Exam with questions.
   /// Always forces courseId: "unani" and examType: "grand_mock_test".
@@ -227,9 +466,7 @@ class UnaniExamService {
     try {
       final headers = await _getAuthHeaders();
       final bodyStr = json.encode(payload);
-      final response = await http
-          .post(url, headers: headers, body: bodyStr)
-          .timeout(_timeout);
+      final response = await _post(url, headers, bodyStr);
       _logNetwork('POST', url, response.statusCode, response.body);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
