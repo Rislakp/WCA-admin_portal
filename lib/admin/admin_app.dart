@@ -17,6 +17,7 @@ import 'package:provider/provider.dart';
 
 import 'models/admin_menu_item.dart';
 import 'providers/admin_data_provider.dart';
+import 'providers/admin_notification_provider.dart';
 import 'providers/drawer_provider.dart';
 import 'providers/theme_provider.dart';
 import 'theme/admin_theme.dart';
@@ -51,6 +52,7 @@ class WhiteCoatAdminPortal extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => UnaniRankProvider()),
         ChangeNotifierProvider(create: (_) => UnaniReviewProvider()),
         ChangeNotifierProvider(create: (_) => ActivityHistoryProvider()),
+        ChangeNotifierProvider(create: (_) => AdminNotificationProvider()),
       ],
 
       child: Consumer<ThemeProvider>(

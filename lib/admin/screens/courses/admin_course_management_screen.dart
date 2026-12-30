@@ -536,7 +536,7 @@ class _AdminCourseManagementScreenState
                   ),
                   tooltip: 'Refresh Courses List',
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
 
                 // Single "+ Add Course" Button (Right-aligned on Desktop)
                 ElevatedButton.icon(
@@ -688,21 +688,29 @@ class _AdminCourseManagementScreenState
               ),
               const SizedBox(height: 10),
 
-              // Single "+ Add Course" Button (Full-width on Mobile)
-              ElevatedButton.icon(
-                onPressed: () => _openAddCourseDialog(context),
-                icon: const Icon(Icons.add_rounded, size: 20),
-                label: const Text(
-                  'Add Course',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.textOnPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  elevation: 2,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+              // Mobile Action Row: Primary "+ Add Course"
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () => _openAddCourseDialog(context),
+                  icon: const Icon(Icons.add_rounded, size: 20),
+                  label: const Text(
+                    'Add Course',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: AppColors.textOnPrimary,
+                    minimumSize: const Size(0, 44),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
@@ -736,7 +744,7 @@ class _AdminCourseManagementScreenState
                 .floorToDouble();
         // Keep every card identical in height with a 4:3 image area
         // (height = itemWidth * 0.75) plus a fixed metadata/action footer.
-        final double mainAxisExtent = (itemWidth * 0.75) + 172.0;
+        final double mainAxisExtent = (itemWidth * 0.75) + 188.0;
 
         return GridView.builder(
           shrinkWrap: true,
@@ -1025,34 +1033,39 @@ class _AdminCourseManagementScreenState
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.warningBg,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.schedule_rounded,
-                            size: 12,
-                            color: AppColors.warningText,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            course.duration,
-                            style: AppTextStyles.caption.copyWith(
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.warningBg,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.schedule_rounded,
+                              size: 12,
                               color: AppColors.warningText,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 11,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                course.duration,
+                                style: AppTextStyles.caption.copyWith(
+                                  color: AppColors.warningText,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 11,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -1136,6 +1149,8 @@ class _AdminCourseManagementScreenState
                           side: BorderSide(
                             color: Theme.of(context).dividerColor,
                           ),
+                          minimumSize: const Size(0, 44),
+                          tapTargetSize: MaterialTapTargetSize.padded,
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           textStyle: AppTextStyles.caption.copyWith(
                             fontWeight: FontWeight.w700,
@@ -1157,6 +1172,8 @@ class _AdminCourseManagementScreenState
                           side: const BorderSide(
                             color: AppColors.primaryBorder,
                           ),
+                          minimumSize: const Size(0, 44),
+                          tapTargetSize: MaterialTapTargetSize.padded,
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           textStyle: AppTextStyles.caption.copyWith(
                             fontWeight: FontWeight.w700,

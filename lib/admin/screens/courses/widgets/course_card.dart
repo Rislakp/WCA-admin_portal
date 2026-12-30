@@ -362,12 +362,16 @@ class CourseCard extends StatelessWidget {
                         color: AppColors.textLight,
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        displayDuration,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
+                      Flexible(
+                        child: Text(
+                          displayDuration,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
@@ -442,6 +446,8 @@ class CourseCard extends StatelessWidget {
                           style: OutlinedButton.styleFrom(
                             foregroundColor: const Color(0xFF1E293B),
                             side: const BorderSide(color: Color(0xFFCBD5E1)),
+                            minimumSize: const Size(0, 44),
+                            tapTargetSize: MaterialTapTargetSize.padded,
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),
@@ -474,6 +480,8 @@ class CourseCard extends StatelessWidget {
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.primary,
                             side: const BorderSide(color: AppColors.primary),
+                            minimumSize: const Size(0, 44),
+                            tapTargetSize: MaterialTapTargetSize.padded,
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),

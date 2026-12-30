@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:homeopathy/admin/providers/admin_notification_provider.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
+import 'package:provider/provider.dart';
 import '../../screens/notifications/notification_screen.dart';
+import '../../screens/students/subscription/subscription_ui_models.dart';
 
 class AdminHeader extends StatelessWidget {
   final String title;
@@ -122,15 +125,40 @@ class AdminHeader extends StatelessWidget {
 
 
           // Notifications
-          IconButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const NotificationScreen()),
+          Builder(
+            builder: (context) {
+              AdminNotificationProvider? notifProvider;
+              try {
+                notifProvider = Provider.of<AdminNotificationProvider>(context);
+              } on ProviderNotFoundException {
+                notifProvider = null;
+              }
+
+              if (notifProvider != null) {
+                final np = notifProvider;
+                if (!np.hasLoaded && !np.isLoading && np.errorMessage == null) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    np.ensureLoaded();
+                  });
+                }
+                return _buildNotificationBellButton(
+                  context: context,
+                  unread: np.unreadCount,
+                  iconColor: secondaryTextColor,
+                );
+              }
+
+              return AnimatedBuilder(
+                animation: SubscriptionUiStore.instance,
+                builder: (context, _) {
+                  return _buildNotificationBellButton(
+                    context: context,
+                    unread: SubscriptionUiStore.instance.unreadNotificationCount,
+                    iconColor: secondaryTextColor,
+                  );
+                },
               );
             },
-            tooltip: 'Notifications',
-            icon: Icon(Icons.notifications_none_rounded, color: secondaryTextColor, size: 20),
           ),
 
           const SizedBox(width: 8),
@@ -193,6 +221,60 @@ class AdminHeader extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildNotificationBellButton({
+    required BuildContext context,
+    required int unread,
+    required Color iconColor,
+  }) {
+    final String badgeText = unread > 99 ? '99+' : '$unread';
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        IconButton(
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const NotificationScreen(),
+              ),
+            );
+          },
+          tooltip: 'Notifications',
+          icon: Icon(
+            Icons.notifications_none_rounded,
+            color: iconColor,
+            size: 20,
+          ),
+        ),
+        if (unread > 0)
+          Positioned(
+            right: 6,
+            top: 6,
+            child: IgnorePointer(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 5,
+                  vertical: 1.5,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  badgeText,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

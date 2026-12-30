@@ -120,6 +120,7 @@ class ApiConstants {
       '$_apiBaseUrl/admin/students/${id.trim()}/approve';
   static String adminStudentReject(String id) =>
       '$_apiBaseUrl/admin/students/${id.trim()}/reject';
+  static String get adminQueryStudents => '$_apiBaseUrl/admin/queries/students';
   static String get adminStudentsExport => '$_apiBaseUrl/admin/students/export';
 
   /// Unani Exam Endpoints
@@ -158,4 +159,34 @@ class ApiConstants {
       '$baseUrl/admin/unani/reviews/${id.trim()}';
   static String adminUnaniReviewStatus(String id) =>
       '$baseUrl/admin/unani/reviews/${id.trim()}/status';
+
+  /// Course Publish & Module/Lesson Access / Drip Schedule Endpoints
+  /// (All `/api/admin/...` routes also support `/api/v1/admin/...` aliases)
+  static String adminCoursePublish(String courseId) =>
+      '$_apiBaseUrl/admin/courses/${Uri.encodeComponent(courseId.trim())}/publish';
+  static String adminModuleAccess(String courseId, String moduleId) =>
+      '$_apiBaseUrl/admin/courses/${Uri.encodeComponent(courseId.trim())}/modules/${Uri.encodeComponent(moduleId.trim())}/access';
+  static String adminLessonAccess(
+    String courseId,
+    String moduleId,
+    String lessonId,
+  ) =>
+      '$_apiBaseUrl/admin/courses/${Uri.encodeComponent(courseId.trim())}/modules/${Uri.encodeComponent(moduleId.trim())}/lessons/${Uri.encodeComponent(lessonId.trim())}/access';
+
+  /// Student Subscription Sync & Renewal Endpoints
+  static String studentSubscription(String studentId) =>
+      '$_apiBaseUrl/students/${Uri.encodeComponent(studentId.trim())}/subscription';
+  static String studentSubscriptionRenew(String studentId) =>
+      '$_apiBaseUrl/students/${Uri.encodeComponent(studentId.trim())}/subscription/renew';
+  static String studentSubscriptionHistory(String studentId) =>
+      '$_apiBaseUrl/students/${Uri.encodeComponent(studentId.trim())}/subscription/history';
+
+  /// Admin Subscription Notification Endpoints
+  static String get adminNotifications => '$_apiBaseUrl/admin/notifications';
+  static String adminNotificationRead(String notificationId) =>
+      '$_apiBaseUrl/admin/notifications/${Uri.encodeComponent(notificationId.trim())}/read';
+  static String get adminNotificationsReadAll =>
+      '$_apiBaseUrl/admin/notifications/read-all';
+  static String adminSubscriptionSendReminder(String studentId) =>
+      '$_apiBaseUrl/admin/subscriptions/${Uri.encodeComponent(studentId.trim())}/send-reminder';
 }

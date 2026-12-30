@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../model/student_model.dart';
-import 'status_chip.dart';
+import '../subscription/subscription_ui_models.dart';
 import 'action_buttons.dart';
 import 'package:provider/provider.dart';
 import '../provider/student_provider.dart';
@@ -76,6 +76,8 @@ class StudentRow {
         : const Color(0xFF374151);
 
     final displayCourse = context.watch<StudentProvider>().displayCoursesFor(student);
+    final subUi = SubscriptionUiStore.instance.resolveForStudent(student);
+    final approvalStatus = SubscriptionUiStore.studentApprovalStatus(student);
 
     return DataRow(
       cells: [
@@ -208,26 +210,79 @@ class StudentRow {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        // Subscription
+        // Subscription Plan
         DataCell(
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: badgeBg,
-              borderRadius: BorderRadius.circular(6),
+              color: (subUi.plan == 'None' || subUi.plan == 'No Plan')
+                  ? badgeBg
+                  : const Color(0xFFF9EAEB),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: (subUi.plan == 'None' || subUi.plan == 'No Plan')
+                    ? const Color(0xFFE5E7EB)
+                    : const Color(0xFFE0B3B9),
+              ),
             ),
             child: Text(
-              student.subscription,
+              subUi.plan,
               style: TextStyle(
-                color: badgeTextColor,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
+                color: (subUi.plan == 'None' || subUi.plan == 'No Plan')
+                    ? badgeTextColor
+                    : const Color(0xFF5F0515),
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
         ),
-        // Status
-        DataCell(StatusChip(status: student.status)),
+        // Starting Date
+        DataCell(
+          Text(
+            SubscriptionDateHelper.formatShort(subUi.startDate),
+            style: TextStyle(color: secondaryTextColor, fontSize: 14.5),
+          ),
+        ),
+        // Expiry Date
+        DataCell(
+          subUi.expiryDate != null && subUi.isExpiryDerived
+              ? Tooltip(
+                  message:
+                      subUi.expiryDerivedTooltip ??
+                      'Estimated expiry date from plan duration',
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        SubscriptionDateHelper.formatShort(subUi.expiryDate),
+                        style: TextStyle(
+                          color: secondaryTextColor,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.info_outline,
+                        size: 13.5,
+                        color: secondaryTextColor.withAlpha(180),
+                      ),
+                    ],
+                  ),
+                )
+              : Text(
+                  SubscriptionDateHelper.formatShort(subUi.expiryDate),
+                  style: TextStyle(color: secondaryTextColor, fontSize: 14.5),
+                ),
+        ),
+        // Subscription Status (independent from student approval)
+        DataCell(
+          WcaStatusBadge.subscription(subUi.subscriptionStatus),
+        ),
+        // Student Approval Status
+        DataCell(
+          WcaStatusBadge.approval(approvalStatus),
+        ),
         // Actions
         DataCell(
           ActionButtons(

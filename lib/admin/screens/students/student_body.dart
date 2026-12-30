@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:homeopathy/responsive/extensions.dart';
 import 'provider/student_provider.dart';
 import 'model/student_model.dart';
+import 'subscription/subscription_ui_models.dart';
 import 'widgets/search_filter_bar.dart';
 import 'widgets/student_table.dart';
 import 'widgets/add_edit_student_dialog.dart';
@@ -196,7 +197,7 @@ class StudentBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<StudentProvider>();
-    final students = provider.students;
+    final students = provider.filteredDisplayStudents;
 
     final double padding = context.responsiveValue<double>(
       mobile: 16.0,
@@ -212,48 +213,70 @@ class StudentBody extends StatelessWidget {
 
     return Padding(
       padding: EdgeInsets.all(padding),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              /*IconButton(
-                icon: const Icon(Icons.refresh_rounded, color: Color(0xFF4B5563)),
-                tooltip: 'Refresh Students',
-                onPressed: () => provider.refresh(),
-              ),*/
-            ],
-          ),
-
-          // SizedBox(height: spacing),
-          SearchFilterBar(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final bool useScrollableFallback = constraints.maxHeight < 520;
+          final filterBar = SearchFilterBar(
             onExportPressed: () =>
                 context.read<StudentProvider>().exportStudentsData(context),
             onAddStudentPressed: () => _showAddStudentDialog(context),
-          ),
-          SizedBox(height: spacing),
+          );
+          final loadingBar = (provider.isLoading && students.isNotEmpty)
+              ? LinearProgressIndicator(
+                  backgroundColor: Colors.transparent,
+                  valueColor: AlwaysStoppedAnimation(AppColors.adminBlue),
+                  minHeight: 3,
+                )
+              : null;
+          final bool showPagination =
+              provider.filteredDisplayStudents.isNotEmpty ||
+              provider.effectiveTotalStudents > 0;
+          final paginationWidget = showPagination
+              ? AdminPagination(
+                  currentPage: provider.effectiveCurrentPage,
+                  totalPages: provider.effectiveTotalPages,
+                  totalRows: provider.effectiveTotalStudents,
+                  rowsPerPage: provider.pageSize,
+                  onPageChanged: (page) => provider.setPage(page),
+                  onRowsPerPageChanged: (size) => provider.setPageSize(size),
+                )
+              : null;
 
-          if (provider.isLoading && students.isNotEmpty)
-            LinearProgressIndicator(
-              backgroundColor: Colors.transparent,
-              valueColor: AlwaysStoppedAnimation(AppColors.adminBlue),
-              minHeight: 3,
-            ),
+          if (useScrollableFallback) {
+            return SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  filterBar,
+                  SizedBox(height: spacing),
+                  ?loadingBar,
+                  SizedBox(
+                    height: 280,
+                    child: _buildMainContent(context, provider),
+                  ),
+                  if (paginationWidget != null) ...[
+                    const SizedBox(height: 14),
+                    paginationWidget,
+                  ],
+                ],
+              ),
+            );
+          }
 
-          Expanded(child: _buildMainContent(context, provider)),
-          if (provider.students.isNotEmpty || provider.totalStudents > 0) ...[
-            const SizedBox(height: 14),
-            AdminPagination(
-              currentPage: provider.currentPage,
-              totalPages: provider.totalPages,
-              totalRows: provider.totalStudents,
-              rowsPerPage: provider.pageSize,
-              onPageChanged: (page) => provider.setPage(page),
-              onRowsPerPageChanged: (size) => provider.setPageSize(size),
-            ),
-          ],
-        ],
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              filterBar,
+              SizedBox(height: spacing),
+              ?loadingBar,
+              Expanded(child: _buildMainContent(context, provider)),
+              if (paginationWidget != null) ...[
+                const SizedBox(height: 14),
+                paginationWidget,
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -271,7 +294,9 @@ class StudentBody extends StatelessWidget {
         ? const Color(0xFFF8FAFC)
         : const Color(0xFF111827);
 
-    if (provider.isLoading && provider.students.isEmpty) {
+    if (provider.isLoading &&
+        provider.students.isEmpty &&
+        !provider.showSampleSubscriptionData) {
       return const AdminTableShimmer(
         columns: [
           'Profile',
@@ -280,24 +305,29 @@ class StudentBody extends StatelessWidget {
           'Phone',
           'Qualification',
           'College Name',
-          'Course',
-          'Subscription',
-          'Status',
+          'Courses',
+          'Subscription Plan',
+          'Starting Date',
+          'Expiry Date',
+          'Subscription Status',
+          'Student Approval Status',
           'Actions',
         ],
         rowCount: 8,
       );
     }
 
-    if (provider.errorMessage != null && provider.students.isEmpty) {
+    if (provider.errorMessage != null &&
+        provider.students.isEmpty &&
+        !provider.showSampleSubscriptionData) {
       return Center(
         child: Container(
           padding: const EdgeInsets.all(32),
-          constraints: const BoxConstraints(maxWidth: 450),
+          constraints: const BoxConstraints(maxWidth: 480),
           decoration: BoxDecoration(
             color: cardBg,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Color(0xFFEF4444).withValues(alpha: 0.3)),
+            border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -332,22 +362,45 @@ class StudentBody extends StatelessWidget {
                 style: TextStyle(fontSize: 16, color: textMutedColor),
               ),
               const SizedBox(height: 20),
-              ElevatedButton.icon(
-                onPressed: () => provider.refresh(),
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Try Again'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.adminBlue,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: () => provider.refresh(),
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: const Text('Try Again'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.adminBlue,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      elevation: 0,
+                    ),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                  OutlinedButton.icon(
+                    onPressed: () => provider.setSampleSubscriptionPreview(true),
+                    icon: const Icon(Icons.preview_outlined, size: 18),
+                    label: const Text('Preview Sample Records'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primary,
+                      side: const BorderSide(color: AppColors.primaryBorder),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
                   ),
-                  elevation: 0,
-                ),
+                ],
               ),
             ],
           ),
@@ -355,14 +408,19 @@ class StudentBody extends StatelessWidget {
       );
     }
 
-    return StudentTable(
-      students: provider.students,
-      onView: (student) => _viewStudentScores(context, student),
-      onEdit: (student) => _showEditStudentDialog(context, student),
-      onDelete: (student) => _showDeleteConfirmation(context, student),
-      onApprove: (student) => _approveStudent(context, student),
-      onReject: (student) => _rejectStudent(context, student),
-      onClearFilters: () => provider.resetFilters(),
+    return AnimatedBuilder(
+      animation: SubscriptionUiStore.instance,
+      builder: (context, _) {
+        return StudentTable(
+          students: provider.filteredDisplayStudents,
+          onView: (student) => _viewStudentScores(context, student),
+          onEdit: (student) => _showEditStudentDialog(context, student),
+          onDelete: (student) => _showDeleteConfirmation(context, student),
+          onApprove: (student) => _approveStudent(context, student),
+          onReject: (student) => _rejectStudent(context, student),
+          onClearFilters: () => provider.resetFilters(),
+        );
+      },
     );
   }
 }

@@ -13,6 +13,13 @@ class CourseModel {
   final String image; // Icon or illustration code/identifier
   final String? _courseBanner;
   final Map<String, dynamic>? thumbnailMedia;
+  final String? mongoId;
+  final String? sourceCourseId;
+  final String? clonedFromCourseId;
+  final String? batchTag;
+  final bool isDraft;
+  final bool isActive;
+  final DateTime? createdAt;
 
   Map<String, dynamic>? get bannerMedia => thumbnailMedia;
 
@@ -40,8 +47,17 @@ class CourseModel {
     return DocumentViewerUtils.resolveUrl(b);
   }
 
+  String? get effectiveSourceCourseId {
+    final s = sourceCourseId?.trim();
+    if (s != null && s.isNotEmpty) return s;
+    final c = clonedFromCourseId?.trim();
+    if (c != null && c.isNotEmpty) return c;
+    return null;
+  }
+
   String get courseId => id;
-  bool get isPublished => status.trim().toLowerCase() == 'published';
+  bool get isPublished =>
+      !isDraft && isActive && status.trim().toLowerCase() == 'published';
 
   const CourseModel({
     required this.id,
@@ -57,6 +73,13 @@ class CourseModel {
     String? courseBanner,
     Map<String, dynamic>? thumbnailMedia,
     Map<String, dynamic>? bannerMedia,
+    this.mongoId,
+    this.sourceCourseId,
+    this.clonedFromCourseId,
+    this.batchTag,
+    this.isDraft = false,
+    this.isActive = true,
+    this.createdAt,
     // ignore: prefer_initializing_formals
   }) : _courseBanner = courseBanner,
        thumbnailMedia = thumbnailMedia ?? bannerMedia;
@@ -75,6 +98,13 @@ class CourseModel {
     String? courseBanner,
     Map<String, dynamic>? thumbnailMedia,
     Map<String, dynamic>? bannerMedia,
+    String? mongoId,
+    String? sourceCourseId,
+    String? clonedFromCourseId,
+    String? batchTag,
+    bool? isDraft,
+    bool? isActive,
+    DateTime? createdAt,
     bool clearBannerMedia = false,
   }) {
     return CourseModel(
@@ -92,11 +122,19 @@ class CourseModel {
       thumbnailMedia: clearBannerMedia
           ? null
           : (thumbnailMedia ?? bannerMedia ?? this.thumbnailMedia),
+      mongoId: mongoId ?? this.mongoId,
+      sourceCourseId: sourceCourseId ?? this.sourceCourseId,
+      clonedFromCourseId: clonedFromCourseId ?? this.clonedFromCourseId,
+      batchTag: batchTag ?? this.batchTag,
+      isDraft: isDraft ?? this.isDraft,
+      isActive: isActive ?? this.isActive,
+      createdAt: createdAt ?? this.createdAt,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
+      if (mongoId != null) '_id': mongoId,
       'courseId': id,
       'id': id,
       'courseTitle': title,
@@ -111,6 +149,12 @@ class CourseModel {
       'image': image,
       'courseBanner': courseBanner,
       'thumbnailMedia': thumbnailMedia,
+      if (sourceCourseId != null) 'sourceCourseId': sourceCourseId,
+      if (clonedFromCourseId != null) 'clonedFromCourseId': clonedFromCourseId,
+      if (batchTag != null) 'batchTag': batchTag,
+      'isDraft': isDraft,
+      'isActive': isActive,
+      if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
     };
   }
 
@@ -176,6 +220,29 @@ class CourseModel {
       }
     }
 
+    String? extractRefId(dynamic raw) {
+      if (raw == null) return null;
+      if (raw is Map) {
+        final v = (raw['_id'] ?? raw['id'] ?? raw['courseId'])?.toString().trim();
+        return (v != null && v.isNotEmpty) ? v : null;
+      }
+      final v = raw.toString().trim();
+      return v.isEmpty || v.toLowerCase() == 'null' ? null : v;
+    }
+
+    final rawStatus = (json['status'] ?? '').toString();
+    final bool parsedIsDraft = json['isDraft'] == true ||
+        json['is_draft'] == true ||
+        rawStatus.trim().toLowerCase() == 'draft';
+    final bool parsedIsActive =
+        json['isActive'] != false && json['active'] != false;
+    final DateTime? parsedCreatedAt = json['createdAt'] != null ||
+            json['created_at'] != null
+        ? DateTime.tryParse(
+            (json['createdAt'] ?? json['created_at']).toString(),
+          )
+        : null;
+
     return CourseModel(
       id: (json['courseId'] ?? json['id'] ?? json['_id'] ?? '') as String,
       title:
@@ -186,7 +253,7 @@ class CourseModel {
       price: (json['price'] as num?)?.toDouble() ?? 0.0,
       duration: (json['duration'] ?? '') as String,
       students: studentCount,
-      status: (json['status'] ?? '') as String,
+      status: rawStatus,
       description: (json['description'] ?? '') as String,
       image: (json['image'] ?? '') as String,
       courseBanner: rawBanner,
@@ -195,6 +262,17 @@ class CourseModel {
           : json['bannerMedia'] is Map
           ? Map<String, dynamic>.from(json['bannerMedia'] as Map)
           : null,
+      mongoId: extractRefId(json['_id']),
+      sourceCourseId: extractRefId(
+        json['sourceCourseId'] ?? json['source_course_id'],
+      ),
+      clonedFromCourseId: extractRefId(
+        json['clonedFromCourseId'] ?? json['cloned_from_course_id'],
+      ),
+      batchTag: json['batchTag']?.toString().trim(),
+      isDraft: parsedIsDraft,
+      isActive: parsedIsActive,
+      createdAt: parsedCreatedAt,
     );
   }
 }

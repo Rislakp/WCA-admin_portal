@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:homeopathy/admin/providers/admin_notification_provider.dart';
 import 'package:homeopathy/admin/screens/notifications/notification_screen.dart';
+import 'package:homeopathy/admin/theme/admin_colors.dart';
+import 'package:provider/provider.dart';
 
 
 class CourseDetailsHeader extends StatelessWidget {
@@ -102,15 +105,71 @@ class CourseDetailsHeader extends StatelessWidget {
           ],
           const SizedBox(width: 16),
          
-          IconButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const NotificationScreen()),
+          Builder(
+            builder: (context) {
+              AdminNotificationProvider? notifProvider;
+              try {
+                notifProvider = Provider.of<AdminNotificationProvider>(context);
+              } on ProviderNotFoundException {
+                notifProvider = null;
+              }
+              if (notifProvider != null &&
+                  !notifProvider.hasLoaded &&
+                  !notifProvider.isLoading &&
+                  notifProvider.errorMessage == null) {
+                final np = notifProvider;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  np.ensureLoaded();
+                });
+              }
+              final int unread = notifProvider?.unreadCount ?? 0;
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  IconButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const NotificationScreen(),
+                        ),
+                      );
+                    },
+                    tooltip: 'Notifications',
+                    icon: const Icon(
+                      Icons.notifications_none_rounded,
+                      color: Color(0xFF64748B),
+                      size: 20,
+                    ),
+                  ),
+                  if (unread > 0)
+                    Positioned(
+                      right: 6,
+                      top: 6,
+                      child: IgnorePointer(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            unread > 99 ? '99+' : '$unread',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               );
             },
-            tooltip: 'Notifications',
-            icon: const Icon(Icons.notifications_none_rounded, color: Color(0xFF64748B), size: 20),
           ),
           const SizedBox(width: 16),
           Container(

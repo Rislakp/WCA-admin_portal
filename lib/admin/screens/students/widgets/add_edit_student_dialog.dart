@@ -2,9 +2,11 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:homeopathy/admin/service/course/course_api_service.dart';
+import 'package:homeopathy/utils/course_batch_deduplicator.dart';
 import 'package:provider/provider.dart';
 import '../model/student_model.dart';
 import '../provider/student_provider.dart';
+import '../subscription/subscription_ui_models.dart';
 
 class AddEditStudentDialog extends StatefulWidget {
   final StudentModel? student;
@@ -28,9 +30,13 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
   late TextEditingController _collegeController;
 
   List<String> _selectedCourseIds = [];
-  String _selectedSubscription = 'Monthly';
+  String _selectedSubscription = 'Quarterly';
   String _selectedStatus = 'Active';
-  List<dynamic> _courseOptions = [];
+  DateTime? _subscriptionStartDate;
+  DateTime? _subscriptionExpiryDate;
+  late TextEditingController _subStartController;
+  late TextEditingController _subExpiryController;
+  List<CourseModel> _courseOptions = [];
   bool _isLoadingCourses = true;
   String? _courseLoadError;
 
@@ -39,13 +45,10 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
   String? _apiError; // inline error banner text
 
   final List<String> _subscriptions = [
-    'Monthly',
     'Quarterly',
     'Half Yearly',
     'Yearly',
-    'VIP',
-    'Free',
-    'Basic',
+    'None',
   ];
 
   final List<String> _statuses = [
@@ -58,6 +61,15 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
 
   List<String> get _uniqueSubscriptions => _subscriptions.toSet().toList();
   List<String> get _uniqueStatuses => _statuses.toSet().toList();
+
+  String get _computedSubscriptionStatus {
+    return SubscriptionDateHelper.computeStatus(
+      plan: _selectedSubscription,
+      startDate: _subscriptionStartDate,
+      expiryDate: _subscriptionExpiryDate,
+      referenceDate: SubscriptionUiStore.sampleReferenceDate,
+    );
+  }
 
   // ── Lifecycle ─────────────────────────────────────────────────────────────
   @override
@@ -82,22 +94,41 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     _collegeController = TextEditingController(
       text: student?.collegeName ?? student?.college ?? '',
     );
-    _loadCourses();
 
     if (student != null) {
-      if (student.subscription.isNotEmpty) {
-        if (!_subscriptions.contains(student.subscription)) {
-          _subscriptions.add(student.subscription);
-        }
-        _selectedSubscription = student.subscription;
+      final uiSub = SubscriptionUiStore.instance.resolveForStudent(student);
+      _selectedSubscription =
+          SubscriptionPlanSpec.allPlans.contains(uiSub.plan)
+              ? uiSub.plan
+              : SubscriptionPlanSpec.normalizePlanName(student.subscription);
+      if (!_subscriptions.contains(_selectedSubscription)) {
+        _subscriptions.add(_selectedSubscription);
       }
+      _subscriptionStartDate = uiSub.startDate;
+      _subscriptionExpiryDate = uiSub.expiryDate;
       if (student.status.isNotEmpty) {
         if (!_statuses.contains(student.status)) {
           _statuses.add(student.status);
         }
         _selectedStatus = student.status;
       }
+    } else {
+      _selectedSubscription = 'Quarterly';
+      _subscriptionStartDate = SubscriptionUiStore.sampleReferenceDate;
+      _subscriptionExpiryDate = SubscriptionDateHelper.calculateExpiryDate(
+        _subscriptionStartDate,
+        _selectedSubscription,
+      );
     }
+
+    _subStartController = TextEditingController(
+      text: SubscriptionDateHelper.formatShort(_subscriptionStartDate),
+    );
+    _subExpiryController = TextEditingController(
+      text: SubscriptionDateHelper.formatShort(_subscriptionExpiryDate),
+    );
+
+    _loadCourses();
   }
 
   @override
@@ -109,27 +140,38 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     _qualificationController.dispose();
     _passwordController.dispose();
     _collegeController.dispose();
+    _subStartController.dispose();
+    _subExpiryController.dispose();
     super.dispose();
   }
 
   Future<void> _loadCourses() async {
     try {
-      final courses = widget.studentProvider != null
+      final List<CourseModel> rawCourses = widget.studentProvider != null
           ? (await _loadCoursesFromStudentProvider())
           : await CourseApiService().getCourses();
       if (!mounted) return;
 
-      // Handle legacy single course fallback
+      // Handle legacy single course fallback against full catalog
       final student = widget.student;
-      if (student != null && _selectedCourseIds.isEmpty && student.course.isNotEmpty) {
-        final legacyCourse = courses.where((c) => c.title == student.course).firstOrNull;
+      if (student != null &&
+          _selectedCourseIds.isEmpty &&
+          student.course.isNotEmpty) {
+        final legacyCourse = rawCourses
+            .where((c) => c.title == student.course)
+            .firstOrNull;
         if (legacyCourse != null) {
           _selectedCourseIds = [legacyCourse.id];
         }
       }
 
+      final filteredCourses = CourseBatchDeduplicator.deduplicateLatestPublished(
+        rawCourses,
+        alwaysIncludeIds: student != null ? _selectedCourseIds : const [],
+      );
+
       setState(() {
-        _courseOptions = courses;
+        _courseOptions = filteredCourses;
         _isLoadingCourses = false;
         _courseLoadError = null;
       });
@@ -142,7 +184,7 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     }
   }
 
-  Future<List<dynamic>> _loadCoursesFromStudentProvider() async {
+  Future<List<CourseModel>> _loadCoursesFromStudentProvider() async {
     final provider = widget.studentProvider!;
     await provider.loadCourseOptions();
     return provider.courseOptions;
@@ -200,6 +242,99 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     }
   }
 
+  void _onPlanChanged(String plan) {
+    setState(() {
+      _selectedSubscription = plan;
+      if (plan == 'None') {
+        _subscriptionStartDate = null;
+        _subscriptionExpiryDate = null;
+      } else {
+        _subscriptionStartDate ??= SubscriptionUiStore.sampleReferenceDate;
+        _subscriptionExpiryDate = SubscriptionDateHelper.calculateExpiryDate(
+          _subscriptionStartDate,
+          plan,
+        );
+      }
+      _subStartController.text =
+          SubscriptionDateHelper.formatShort(_subscriptionStartDate);
+      _subExpiryController.text =
+          SubscriptionDateHelper.formatShort(_subscriptionExpiryDate);
+    });
+  }
+
+  Future<void> _pickSubscriptionStartDate() async {
+    if (_selectedSubscription == 'None') return;
+    final initial =
+        _subscriptionStartDate ?? SubscriptionUiStore.sampleReferenceDate;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+      helpText: 'Select Subscription Starting Date',
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: AppColors.primary,
+              onPrimary: Colors.white,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (picked != null) {
+      setState(() {
+        _subscriptionStartDate = picked;
+        _subscriptionExpiryDate = SubscriptionDateHelper.calculateExpiryDate(
+          picked,
+          _selectedSubscription,
+        );
+        _subStartController.text =
+            SubscriptionDateHelper.formatShort(_subscriptionStartDate);
+        _subExpiryController.text =
+            SubscriptionDateHelper.formatShort(_subscriptionExpiryDate);
+      });
+    }
+  }
+
+  Future<void> _pickSubscriptionExpiryDate() async {
+    if (_selectedSubscription == 'None') return;
+    final initial =
+        _subscriptionExpiryDate ??
+        SubscriptionDateHelper.calculateExpiryDate(
+          _subscriptionStartDate ?? SubscriptionUiStore.sampleReferenceDate,
+          _selectedSubscription,
+        ) ??
+        SubscriptionUiStore.sampleReferenceDate;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+      helpText: 'Select Subscription Expiry Date',
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: AppColors.primary,
+              onPrimary: Colors.white,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (picked != null) {
+      setState(() {
+        _subscriptionExpiryDate = picked;
+        _subExpiryController.text =
+            SubscriptionDateHelper.formatShort(_subscriptionExpiryDate);
+      });
+    }
+  }
+
   // ── Save (Add mode → API) / Update (Edit mode → local) ───────────────────
   Future<void> _save() async {
     // Clear any previous API error and validate the form.
@@ -207,9 +342,30 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     if (!_formKey.currentState!.validate() || _selectedCourseIds.isEmpty) return;
 
     final isEdit = widget.student != null;
+    final List<String> finalCourseIds = List<String>.from(_selectedCourseIds);
+
+    // Build enrolledCourses & legacy course title cleanly
+    final List<EnrolledCourse> resolvedEnrolledCourses = [];
+    String legacyCourseName = '';
+    for (final cid in finalCourseIds) {
+      final courseObj = _courseOptions.where((c) => c.id == cid).firstOrNull;
+      if (courseObj != null) {
+        if (legacyCourseName.isEmpty) legacyCourseName = courseObj.title;
+        resolvedEnrolledCourses.add(
+          EnrolledCourse(
+            id: courseObj.id,
+            title: courseObj.title,
+            category: courseObj.category,
+            price: courseObj.price,
+            batchTag: courseObj.batchTag ?? '',
+            createdAt: courseObj.createdAt,
+          ),
+        );
+      }
+    }
 
     if (isEdit) {
-      // ── Edit mode: local update (unchanged behaviour) ──────────────────
+      // ── Edit mode: update student ─────────────────────────────────────────
       final name = _nameController.text.trim();
       final words = name.split(' ');
       String avatar = '';
@@ -221,30 +377,40 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
       }
       if (avatar.isEmpty) avatar = 'ST';
 
-      // Determine legacy course name
-      String legacyCourseName = '';
-      if (_selectedCourseIds.isNotEmpty && _courseOptions.isNotEmpty) {
-        final matches = _courseOptions.where((c) => c.id == _selectedCourseIds.first);
-        if (matches.isNotEmpty) {
-          legacyCourseName = matches.first.title;
-        }
-      }
-
       final updatedStudent = StudentModel(
         id: widget.student!.id,
+        studentId: widget.student!.studentId,
         name: name,
         email: _emailController.text.trim(),
         phone: _phoneController.text.trim(),
         collegeName: _collegeController.text.trim(),
         course: legacyCourseName,
-        courseIds: _selectedCourseIds,
+        courseIds: finalCourseIds,
+        enrolledCourses: resolvedEnrolledCourses,
+        batchTag: widget.student!.batchTag,
         subscription: _selectedSubscription,
+        subscriptionDetails: widget.student!.subscriptionDetails.copyWith(
+          type: _selectedSubscription,
+          status: _computedSubscriptionStatus,
+          startDate: _subscriptionStartDate,
+          expiryDate: _subscriptionExpiryDate,
+        ),
         status: _selectedStatus,
+        isApproved: widget.student!.isApproved,
+        accountStatus: widget.student!.accountStatus,
         avatarText: avatar,
         qualification: _qualificationController.text.trim(),
         dateOfBirth: _dobController.text.trim().isEmpty
             ? null
             : _dobController.text.trim(),
+      );
+
+      SubscriptionUiStore.instance.saveStudentSubscription(
+        student: updatedStudent,
+        plan: _selectedSubscription,
+        startDate: _subscriptionStartDate,
+        expiryDate: _subscriptionExpiryDate,
+        statusOverride: _computedSubscriptionStatus,
       );
 
       if (mounted) Navigator.of(context).pop(updatedStudent);
@@ -257,19 +423,8 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     try {
       final provider =
           widget.studentProvider ?? context.read<StudentProvider>();
-      // Determine legacy course name and primary course ID
-      String legacyCourseName = '';
-      String primaryCourseId = '';
-      if (_selectedCourseIds.isNotEmpty) {
-        primaryCourseId = _selectedCourseIds.first;
-        if (_courseOptions.isNotEmpty) {
-          final matches =
-              _courseOptions.where((c) => c.id == primaryCourseId);
-          if (matches.isNotEmpty) {
-            legacyCourseName = matches.first.title;
-          }
-        }
-      }
+      final String primaryCourseId =
+          finalCourseIds.isNotEmpty ? finalCourseIds.first : '';
 
       final newStudent = await provider.registerStudentViaApi(
         name: _nameController.text.trim(),
@@ -284,7 +439,17 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
         subscription: _selectedSubscription,
         status: _selectedStatus,
         dateOfBirth: _dobController.text.trim(),
-        courseIds: _selectedCourseIds,
+        courseIds: finalCourseIds,
+        subscriptionStartDate: _subscriptionStartDate,
+        subscriptionExpiresAt: _subscriptionExpiryDate,
+      );
+
+      SubscriptionUiStore.instance.saveStudentSubscription(
+        student: newStudent,
+        plan: _selectedSubscription,
+        startDate: _subscriptionStartDate,
+        expiryDate: _subscriptionExpiryDate,
+        statusOverride: _computedSubscriptionStatus,
       );
 
       // Pop with the new student so student_body.dart can show the snackbar.
@@ -303,18 +468,21 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
   @override
   Widget build(BuildContext context) {
     final isEdit = widget.student != null;
+    final double screenWidth = MediaQuery.sizeOf(context).width;
+    final bool isNarrowMobile = screenWidth < 560;
 
     return Dialog(
+      insetPadding: isNarrowMobile
+          ? const EdgeInsets.symmetric(horizontal: 14, vertical: 16)
+          : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 0,
       backgroundColor: Colors.transparent,
       child: Container(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(isNarrowMobile ? 16 : 24),
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width < 600
-              ? MediaQuery.of(context).size.width * 0.9
-              : 580,
-          maxHeight: MediaQuery.of(context).size.height * 0.9,
+          maxWidth: screenWidth < 600 ? screenWidth * 0.94 : 580,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.9,
         ),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -587,9 +755,14 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
                                       : (bool selected) {
                                           setState(() {
                                             if (selected) {
-                                              _selectedCourseIds.add(course.id);
+                                              if (!_selectedCourseIds
+                                                  .contains(course.id)) {
+                                                _selectedCourseIds
+                                                    .add(course.id);
+                                              }
                                             } else {
-                                              _selectedCourseIds.remove(course.id);
+                                              _selectedCourseIds
+                                                  .remove(course.id);
                                             }
                                           });
                                         },
@@ -606,30 +779,12 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
                   ),
                 const SizedBox(height: 16),
 
-                // ── Subscription + Status ─────────────────────────────────
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final isMobile = constraints.maxWidth < 450;
-                    if (isMobile) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildSubscriptionDropdown(),
-                          const SizedBox(height: 16),
-                          _buildStatusDropdown(),
-                        ],
-                      );
-                    }
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: _buildSubscriptionDropdown()),
-                        const SizedBox(width: 16),
-                        Expanded(child: _buildStatusDropdown()),
-                      ],
-                    );
-                  },
-                ),
+                // ── Student Approval / Account Status ────────────────────
+                _buildStatusDropdown(),
+                const SizedBox(height: 20),
+
+                // ── Dedicated Subscription Details Section ────────────────
+                _buildSubscriptionDetailsSection(),
 
                 const SizedBox(height: 28),
 
@@ -844,27 +999,148 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     );
   }
 
+  Widget _buildSubscriptionDetailsSection() {
+    final spec = SubscriptionPlanSpec.fromName(_selectedSubscription);
+    final computedStatus = _computedSubscriptionStatus;
+    final bool hasPlan = _selectedSubscription != 'None';
+
+    return Container(
+      key: const ValueKey('add_student_subscription_section'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFDF8F6),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.primaryBorder.withValues(alpha: 0.7)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.card_membership_rounded,
+                size: 18,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Subscription Details',
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+              ),
+              WcaStatusBadge.subscription(computedStatus, compact: true),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            hasPlan
+                ? 'Expiry date auto-calculates for ${spec.name} (${spec.durationLabel}).'
+                : 'No active subscription selected.',
+            style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B7280)),
+          ),
+          const SizedBox(height: 14),
+          _buildSubscriptionDropdown(),
+          const SizedBox(height: 14),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isMobile = constraints.maxWidth < 430;
+              final startField = _buildSubscriptionDateField(
+                label: 'Starting Date',
+                controller: _subStartController,
+                enabled: !_isLoading && hasPlan,
+                onTap: _pickSubscriptionStartDate,
+              );
+              final expiryField = _buildSubscriptionDateField(
+                label: 'Expiry Date',
+                controller: _subExpiryController,
+                enabled: !_isLoading && hasPlan,
+                onTap: _pickSubscriptionExpiryDate,
+              );
+              if (isMobile) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    startField,
+                    const SizedBox(height: 12),
+                    expiryField,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: startField),
+                  const SizedBox(width: 14),
+                  Expanded(child: expiryField),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSubscriptionDateField({
+    required String label,
+    required TextEditingController controller,
+    required bool enabled,
+    required VoidCallback onTap,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _fieldLabel(label),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: controller,
+          readOnly: true,
+          enabled: enabled,
+          onTap: enabled ? onTap : null,
+          decoration: _inputDecoration(
+            '-',
+            Icons.calendar_today_outlined,
+          ).copyWith(
+            suffixIcon: Icon(
+              Icons.edit_calendar_outlined,
+              color: enabled ? AppColors.primary : const Color(0xFF9CA3AF),
+              size: 18,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildSubscriptionDropdown() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _fieldLabel('Subscription'),
+        _fieldLabel('Subscription Plan'),
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
+          key: ValueKey('add_sub_plan_$_selectedSubscription'),
           initialValue: _selectedSubscription,
           isExpanded: true,
           decoration: _inputDecoration(
-            'Select type',
-            Icons.card_membership_outlined,
+            'Select plan',
+            Icons.workspace_premium_outlined,
           ),
           items: _uniqueSubscriptions.map((sub) {
-            return DropdownMenuItem<String>(value: sub, child: Text(sub));
+            final spec = SubscriptionPlanSpec.fromName(sub);
+            final text = sub == 'None' ? 'None' : '$sub (${spec.durationLabel})';
+            return DropdownMenuItem<String>(value: sub, child: Text(text));
           }).toList(),
           onChanged: _isLoading
               ? null
               : (val) {
                   if (val != null) {
-                    setState(() => _selectedSubscription = val);
+                    _onPlanChanged(val);
                   }
                 },
         ),
@@ -876,14 +1152,14 @@ class _AddEditStudentDialogState extends State<AddEditStudentDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _fieldLabel('Status'),
+        _fieldLabel('Student Approval Status'),
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
           initialValue: _selectedStatus,
           isExpanded: true,
           decoration: _inputDecoration(
             'Select status',
-            Icons.toggle_on_outlined,
+            Icons.verified_user_outlined,
           ),
           items: _uniqueStatuses.map((status) {
             return DropdownMenuItem<String>(value: status, child: Text(status));

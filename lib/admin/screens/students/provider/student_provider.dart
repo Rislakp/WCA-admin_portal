@@ -8,16 +8,20 @@ import '../../../../services/student_api_service.dart';
 import '../../../../services/course_api_service.dart';
 import '../../../../models/course_model.dart';
 import '../model/student_model.dart';
+import '../subscription/subscription_ui_models.dart';
 
 class StudentProvider extends ChangeNotifier {
-  final StudentApiService _apiService = StudentApiService();
-  final CourseApiService _courseApiService = CourseApiService();
+  final StudentApiService _apiService;
+  final CourseApiService _courseApiService;
   List<CourseModel> _courseOptions = [];
   bool _isLoadingCourseOptions = false;
   String? _courseOptionsError;
   Future<void>? _inFlightCourseOptions;
 
   List<StudentModel> _students = [];
+  List<StudentModel> _allFetchedStudents = [];
+  String _allFetchedQueryKey = '';
+  bool _hasLoadedFromApi = false;
   bool _isLoading = false;
   bool _isExporting = false;
   String? _errorMessage;
@@ -32,6 +36,10 @@ class StudentProvider extends ChangeNotifier {
   String _searchQuery = '';
   String _selectedCourse = 'All Courses';
   String _selectedStatus = 'All Status';
+  String _selectedApprovalStatus = 'All Status';
+  String _selectedSubscriptionStatus = 'All Status';
+  String _selectedSubscriptionPlan = 'All Plans';
+  bool _showSampleSubscriptionData = false;
 
   Timer? _debounceTimer;
 
@@ -51,6 +59,203 @@ class StudentProvider extends ChangeNotifier {
   String get searchQuery => _searchQuery;
   String get selectedCourse => _selectedCourse;
   String get selectedStatus => _selectedStatus;
+  String get selectedApprovalStatus => _selectedApprovalStatus;
+  String get selectedSubscriptionStatus => _selectedSubscriptionStatus;
+  String get selectedSubscriptionPlan => _selectedSubscriptionPlan;
+  bool get showSampleSubscriptionData => _showSampleSubscriptionData;
+
+  bool get _excludesPendingFromStudents => !_showSampleSubscriptionData;
+
+  bool _isPendingApprovalStudent(StudentModel student) {
+    final approval =
+        SubscriptionUiStore.studentApprovalStatus(student).trim().toLowerCase();
+    if (approval == 'pending') return true;
+    if (!student.isApproved &&
+        student.accountStatus.trim().toLowerCase() == 'pending') {
+      return true;
+    }
+    return false;
+  }
+
+  bool get _hasClientOnlyFilters =>
+      _excludesPendingFromStudents ||
+      _selectedApprovalStatus != 'All Status' ||
+      (_selectedSubscriptionStatus != 'All Status' &&
+          _selectedSubscriptionStatus != 'All Subscription Status') ||
+      _selectedSubscriptionPlan != 'All Plans';
+
+  bool get _usesClientPagination =>
+      _showSampleSubscriptionData || _hasClientOnlyFilters || !_hasLoadedFromApi;
+
+  int get effectiveTotalStudents => _usesClientPagination
+      ? _computeFilteredStudents().length
+      : _totalStudents;
+
+  int get effectiveTotalPages {
+    if (!_usesClientPagination) return _totalPages;
+    final total = effectiveTotalStudents;
+    if (total == 0) return 1;
+    return (total / _pageSize).ceil();
+  }
+
+  int get effectiveCurrentPage {
+    final maxPages = effectiveTotalPages;
+    if (_currentPage < 1) return 1;
+    if (_currentPage > maxPages) return maxPages;
+    return _currentPage;
+  }
+
+  String get _currentServerQueryKey =>
+      '${_searchQuery.trim().toLowerCase()}|${_selectedCourse.trim().toLowerCase()}';
+
+  bool _matchesCourseFilter(StudentModel student, String selectedCourse) {
+    final cleanSelected = selectedCourse.trim();
+    if (cleanSelected.isEmpty ||
+        cleanSelected == 'All Courses' ||
+        cleanSelected == 'All') {
+      return true;
+    }
+    final selectedLower = cleanSelected.toLowerCase();
+    final resolvedTitle = courseNameForId(cleanSelected)?.trim().toLowerCase();
+
+    bool tokenMatches(String? raw) {
+      if (raw == null) return false;
+      final trimmed = raw.trim();
+      if (trimmed.isEmpty) return false;
+      final parts = trimmed.contains(',')
+          ? trimmed.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty)
+          : [trimmed];
+      for (final part in parts) {
+        final lower = part.toLowerCase();
+        if (lower == selectedLower) return true;
+        if (resolvedTitle != null &&
+            resolvedTitle.isNotEmpty &&
+            lower == resolvedTitle) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    for (final ec in student.enrolledCourses) {
+      if (tokenMatches(ec.id) || tokenMatches(ec.title)) return true;
+    }
+    if (tokenMatches(student.enrolledCourse.id) ||
+        tokenMatches(student.enrolledCourse.title)) {
+      return true;
+    }
+    for (final cid in student.courseIds) {
+      if (tokenMatches(cid)) return true;
+    }
+    if (tokenMatches(student.course)) return true;
+
+    return false;
+  }
+
+  List<StudentModel> _computeFilteredStudents() {
+    final List<StudentModel> source;
+    final bool alreadyServerFiltered;
+    if (_showSampleSubscriptionData) {
+      source = SubscriptionUiStore.sampleStudents;
+      alreadyServerFiltered = false;
+    } else if (_hasLoadedFromApi) {
+      source = _hasClientOnlyFilters &&
+              _allFetchedQueryKey == _currentServerQueryKey &&
+              _allFetchedStudents.isNotEmpty
+          ? _allFetchedStudents
+          : _students;
+      alreadyServerFiltered = true;
+    } else {
+      source = _students;
+      alreadyServerFiltered = false;
+    }
+
+    final store = SubscriptionUiStore.instance;
+    final query = _searchQuery.trim().toLowerCase();
+    final selectedPlanFilter = _selectedSubscriptionPlan == 'All Plans'
+        ? null
+        : SubscriptionPlanSpec.normalizePlanForFilter(_selectedSubscriptionPlan)
+              .toLowerCase();
+    final bool hasSubStatusFilter =
+        _selectedSubscriptionStatus != 'All Status' &&
+        _selectedSubscriptionStatus != 'All Subscription Status';
+
+    return source.where((student) {
+      if (_excludesPendingFromStudents && _isPendingApprovalStudent(student)) {
+        return false;
+      }
+
+      if (!alreadyServerFiltered && query.isNotEmpty) {
+        final matchesQuery =
+            student.name.toLowerCase().contains(query) ||
+            student.email.toLowerCase().contains(query) ||
+            student.phone.toLowerCase().contains(query) ||
+            displayCoursesFor(student, emptyValue: '').toLowerCase().contains(query);
+        if (!matchesQuery) return false;
+      }
+
+      if (_selectedCourse != 'All Courses') {
+        final bool canCheckCourseLocally =
+            !alreadyServerFiltered ||
+            courseNameForId(_selectedCourse) != null ||
+            _selectedCourse == 'All Courses';
+        if (canCheckCourseLocally &&
+            !_matchesCourseFilter(student, _selectedCourse)) {
+          return false;
+        }
+      }
+
+      if (_selectedApprovalStatus != 'All Status') {
+        final approval = SubscriptionUiStore.studentApprovalStatus(student);
+        if (approval.toLowerCase() !=
+            _selectedApprovalStatus.trim().toLowerCase()) {
+          return false;
+        }
+      }
+
+      if (hasSubStatusFilter || selectedPlanFilter != null) {
+        final uiSub = store.resolveForStudent(student);
+
+        if (hasSubStatusFilter) {
+          if (uiSub.subscriptionStatus.trim().toLowerCase() !=
+              _selectedSubscriptionStatus.trim().toLowerCase()) {
+            return false;
+          }
+        }
+
+        if (selectedPlanFilter != null) {
+          final studentPlanNorm =
+              SubscriptionPlanSpec.normalizePlanForFilter(uiSub.plan)
+                  .toLowerCase();
+          if (studentPlanNorm != selectedPlanFilter) {
+            return false;
+          }
+        }
+      }
+
+      return true;
+    }).toList();
+  }
+
+  /// Returns students matching all active search, course, approval,
+  /// subscription status, and subscription plan filters for the current page.
+  /// Leaves [_students] untouched for backend pagination, export, and existing tests.
+  List<StudentModel> get filteredDisplayStudents {
+    if (_hasLoadedFromApi &&
+        !_showSampleSubscriptionData &&
+        !_hasClientOnlyFilters) {
+      // Server already filtered & paginated by search + course.
+      return _students;
+    }
+
+    final filtered = _computeFilteredStudents();
+    if (filtered.isEmpty) return const [];
+    final page = effectiveCurrentPage;
+    final startIndex = (page - 1) * _pageSize;
+    if (startIndex >= filtered.length) return const [];
+    final endIndex = (startIndex + _pageSize).clamp(0, filtered.length);
+    return filtered.sublist(startIndex, endIndex);
+  }
   List<CourseModel> get courseOptions => List.unmodifiable(_courseOptions);
   bool get isLoadingCourseOptions => _isLoadingCourseOptions;
   String? get courseOptionsError => _courseOptionsError;
@@ -72,8 +277,15 @@ class StudentProvider extends ChangeNotifier {
     }
   }
 
-  StudentProvider() {
-    fetchStudents();
+  StudentProvider({
+    StudentApiService? apiService,
+    CourseApiService? courseApiService,
+    bool autoFetch = true,
+  }) : _apiService = apiService ?? StudentApiService(),
+       _courseApiService = courseApiService ?? CourseApiService() {
+    if (autoFetch) {
+      fetchStudents();
+    }
   }
 
   Future<void> loadCourseOptions({bool forceRefresh = false}) {
@@ -268,35 +480,79 @@ class StudentProvider extends ChangeNotifier {
       final courseParam = _selectedCourse == 'All Courses'
           ? null
           : _selectedCourse;
-      final statusParam = _selectedStatus == 'All Status'
-          ? null
-          : _selectedStatus;
       final searchParam = _searchQuery.trim().isEmpty
           ? null
           : _searchQuery.trim();
+      final queryKey = _currentServerQueryKey;
 
-      final res = await _apiService.fetchStudents(
-        page: _currentPage,
-        limit: _pageSize,
-        search: searchParam,
-        course: courseParam,
-        courseId: courseParam,
-        status: statusParam,
-        forceRefresh: force,
-      );
+      // IMPORTANT: Never send Student Approval Status ('Approved'/'Pending'/'Rejected')
+      // as backend `status` query param because backend `Student.status` uses
+      // ['Pending', 'Active', 'Inactive', 'Trial', 'Expired'] while approval is
+      // tracked on `accountStatus`/`isApproved`.
+      if (_hasClientOnlyFilters) {
+        final firstPageRes = await _apiService.fetchStudents(
+          page: 1,
+          limit: 100,
+          search: searchParam,
+          course: courseParam,
+          courseId: courseParam,
+          forceRefresh: force,
+        );
 
-      if (_disposed || currentReqId != _searchRequestId) {
-        return; // Stale search response ignored
+        if (_disposed || currentReqId != _searchRequestId) return;
+
+        final collected = <StudentModel>[...firstPageRes.data];
+        final totalPagesToFetch = firstPageRes.pagination.totalPages.clamp(1, 25);
+        for (var nextPage = 2; nextPage <= totalPagesToFetch; nextPage++) {
+          final pageRes = await _apiService.fetchStudents(
+            page: nextPage,
+            limit: 100,
+            search: searchParam,
+            course: courseParam,
+            courseId: courseParam,
+            forceRefresh: force,
+          );
+          if (_disposed || currentReqId != _searchRequestId) return;
+          collected.addAll(pageRes.data);
+        }
+
+        _allFetchedStudents = collected;
+        _allFetchedQueryKey = queryKey;
+        _students = collected;
+        _totalStudents = firstPageRes.pagination.total;
+        _totalPages = firstPageRes.pagination.totalPages > 0
+            ? firstPageRes.pagination.totalPages
+            : 1;
+        _hasLoadedFromApi = true;
+        _errorMessage = null;
+      } else {
+        final res = await _apiService.fetchStudents(
+          page: _currentPage,
+          limit: _pageSize,
+          search: searchParam,
+          course: courseParam,
+          courseId: courseParam,
+          forceRefresh: force,
+        );
+
+        if (_disposed || currentReqId != _searchRequestId) {
+          return; // Stale search response ignored
+        }
+
+        _students = res.data;
+        _currentPage = res.pagination.page;
+        _pageSize = res.pagination.limit;
+        _totalStudents = res.pagination.total;
+        _totalPages = res.pagination.totalPages > 0
+            ? res.pagination.totalPages
+            : 1;
+        _hasLoadedFromApi = true;
+        if (res.pagination.total <= res.data.length) {
+          _allFetchedStudents = res.data;
+          _allFetchedQueryKey = queryKey;
+        }
+        _errorMessage = null;
       }
-
-      _students = res.data;
-      _currentPage = res.pagination.page;
-      _pageSize = res.pagination.limit;
-      _totalStudents = res.pagination.total;
-      _totalPages = res.pagination.totalPages > 0
-          ? res.pagination.totalPages
-          : 1;
-      _errorMessage = null;
     } catch (e) {
       if (_disposed || currentReqId != _searchRequestId) return;
       debugPrint('Error fetching students: $e');
@@ -311,7 +567,13 @@ class StudentProvider extends ChangeNotifier {
 
   /// Go to a specific page
   void setPage(int page) {
-    if (page < 1 || page > _totalPages) return;
+    final maxPages = effectiveTotalPages;
+    if (page < 1 || page > maxPages) return;
+    if (_usesClientPagination) {
+      _currentPage = page;
+      notifyListeners();
+      return;
+    }
     fetchStudents(showLoading: true, page: page);
   }
 
@@ -320,6 +582,10 @@ class StudentProvider extends ChangeNotifier {
     if (_pageSize == size) return;
     _pageSize = size;
     _currentPage = 1;
+    if (_usesClientPagination) {
+      notifyListeners();
+      return;
+    }
     fetchStudents(showLoading: true, force: true);
   }
 
@@ -338,6 +604,8 @@ class StudentProvider extends ChangeNotifier {
     String? status,
     String? dateOfBirth,
     List<String>? courseIds,
+    DateTime? subscriptionStartDate,
+    DateTime? subscriptionExpiresAt,
   }) async {
     try {
       _isLoading = true;
@@ -359,6 +627,8 @@ class StudentProvider extends ChangeNotifier {
         status: status,
         dateOfBirth: dateOfBirth,
         courseIds: courseIds,
+        subscriptionStartDate: subscriptionStartDate,
+        subscriptionExpiresAt: subscriptionExpiresAt,
       );
 
       // Refresh the student list so the new record immediately shows up in the admin table
@@ -374,14 +644,44 @@ class StudentProvider extends ChangeNotifier {
     }
   }
 
+  /// Persists an admin-initiated subscription renewal via
+  /// `POST /api/students/:studentId/subscription/renew` and refreshes the list.
+  Future<Map<String, dynamic>?> renewStudentSubscriptionViaApi({
+    required String studentId,
+    required String plan,
+    required String paymentStatus,
+    required String paymentMethod,
+    required String transactionRef,
+    required DateTime renewalDate,
+    DateTime? expiryDate,
+  }) async {
+    final res = await _apiService.renewStudentSubscription(
+      studentId: studentId,
+      plan: plan,
+      paymentStatus: paymentStatus,
+      paymentMethod: paymentMethod,
+      transactionRef: transactionRef,
+      renewalDate: renewalDate,
+      expiryDate: expiryDate,
+    );
+    await fetchStudents(showLoading: false, force: true);
+    return res;
+  }
+
   /// Refreshes the students list.
-  Future<void> refresh() => fetchStudents(showLoading: true);
+  Future<void> refresh() => fetchStudents(showLoading: true, force: true);
 
   /// Search students with debounce — resets to page 1 on new query.
   void searchStudents(String query) {
     _searchQuery = query;
     _currentPage = 1;
+    _allFetchedStudents = [];
+    _allFetchedQueryKey = '';
     _debounceTimer?.cancel();
+    if (_showSampleSubscriptionData || !_hasLoadedFromApi) {
+      notifyListeners();
+      return;
+    }
     _debounceTimer = Timer(const Duration(milliseconds: 400), () {
       // force:true bypasses the cache guard so a changed search query always
       // triggers a fresh API request even when _students is already populated.
@@ -389,18 +689,61 @@ class StudentProvider extends ChangeNotifier {
     });
   }
 
-  /// Filter students by course title.
-  void filterCourse(String course) {
-    _selectedCourse = course;
+  void _onClientFilterChanged() {
     _currentPage = 1;
+    if (_showSampleSubscriptionData || !_hasLoadedFromApi) {
+      notifyListeners();
+      return;
+    }
+    if (_hasClientOnlyFilters) {
+      if (_allFetchedQueryKey == _currentServerQueryKey &&
+          _allFetchedStudents.isNotEmpty) {
+        notifyListeners();
+        return;
+      }
+      fetchStudents(showLoading: true, force: true);
+      return;
+    }
     fetchStudents(showLoading: true, force: true);
   }
 
-  /// Filter students by subscription status.
+  /// Filter students by course ID or title.
+  void filterCourse(String course) {
+    _selectedCourse = course;
+    _currentPage = 1;
+    _allFetchedStudents = [];
+    _allFetchedQueryKey = '';
+    if (_showSampleSubscriptionData || !_hasLoadedFromApi) {
+      notifyListeners();
+      if (_showSampleSubscriptionData) return;
+    }
+    fetchStudents(showLoading: true, force: true);
+  }
+
+  /// Filter students by Student Approval Status (All Status / Pending / Approved / Rejected).
   void filterStatus(String status) {
     _selectedStatus = status;
+    _selectedApprovalStatus = status;
+    _onClientFilterChanged();
+  }
+
+  /// Filter students by Subscription Status (All Status / Active / Expiring Soon / Expired / No Subscription).
+  void filterSubscriptionStatus(String status) {
+    _selectedSubscriptionStatus = status;
+    _onClientFilterChanged();
+  }
+
+  /// Filter students by Subscription Plan (All Plans / Quarterly / Half Yearly / Yearly / No Plan).
+  void filterSubscriptionPlan(String plan) {
+    _selectedSubscriptionPlan = plan;
+    _onClientFilterChanged();
+  }
+
+  /// Toggles offline/demo sample subscription records in the UI without touching APIs.
+  void setSampleSubscriptionPreview(bool enabled) {
+    _showSampleSubscriptionData = enabled;
     _currentPage = 1;
-    fetchStudents(showLoading: true, force: true);
+    notifyListeners();
   }
 
   /// Reset all filters to default and refetch.
@@ -408,7 +751,16 @@ class StudentProvider extends ChangeNotifier {
     _searchQuery = '';
     _selectedCourse = 'All Courses';
     _selectedStatus = 'All Status';
+    _selectedApprovalStatus = 'All Status';
+    _selectedSubscriptionStatus = 'All Status';
+    _selectedSubscriptionPlan = 'All Plans';
     _currentPage = 1;
+    _allFetchedStudents = [];
+    _allFetchedQueryKey = '';
+    if (_showSampleSubscriptionData || !_hasLoadedFromApi) {
+      notifyListeners();
+      return;
+    }
     fetchStudents(showLoading: true, force: true);
   }
 
@@ -437,6 +789,7 @@ class StudentProvider extends ChangeNotifier {
     }
     try {
       final savedStudent = await _apiService.updateStudent(updatedStudent);
+      _allFetchedQueryKey = '';
       final savedIndex = _students.indexWhere((s) => s.id == updatedStudent.id);
       if (savedIndex != -1) _students[savedIndex] = savedStudent;
       await fetchStudents(showLoading: false, force: true);
@@ -457,6 +810,7 @@ class StudentProvider extends ChangeNotifier {
 
     try {
       final updatedStudent = await _apiService.approveStudent(studentId);
+      _allFetchedQueryKey = '';
 
       final index = _students.indexWhere((s) => s.id == studentId);
       if (index != -1) {
@@ -496,6 +850,7 @@ class StudentProvider extends ChangeNotifier {
         studentId,
         reason: reason,
       );
+      _allFetchedQueryKey = '';
 
       final index = _students.indexWhere((s) => s.id == studentId);
       if (index != -1) {
@@ -546,6 +901,8 @@ class StudentProvider extends ChangeNotifier {
 
         // Immediately mutate provider state to remove the student from local list
         _students.removeWhere((s) => s.id == cleanId);
+        _allFetchedStudents.removeWhere((s) => s.id == cleanId);
+        _allFetchedQueryKey = '';
         if (_totalStudents > 0) {
           _totalStudents--;
         }

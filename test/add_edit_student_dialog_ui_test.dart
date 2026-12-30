@@ -204,4 +204,37 @@ void main() {
       tester.view.resetPhysicalSize();
     });
   });
+
+  group('AddEditStudentDialog - No Course-Scoped Batch Dropdown', () {
+    testWidgets(
+      'omits Batch dropdown while keeping Courses chips, Student Approval Status, and Subscription Details',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final provider = FakeStudentProvider(dummyCourses);
+        await tester.pumpWidget(
+          createTestWidget(student: existingStudent, provider: provider),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Batch'), findsNothing);
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w.key is ValueKey<String> &&
+                (w.key as ValueKey<String>).value
+                    .startsWith('student_batch_dropdown_'),
+          ),
+          findsNothing,
+        );
+        expect(find.text('Courses'), findsOneWidget);
+        expect(find.widgetWithText(FilterChip, 'BHMS Foundation'), findsOneWidget);
+        expect(find.text('Student Approval Status'), findsOneWidget);
+        expect(find.text('Subscription Details'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
 }

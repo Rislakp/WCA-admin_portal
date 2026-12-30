@@ -14,6 +14,11 @@ enum AdminMenuItem {
   dashboard(AdminMenuSection.overview, 'Dashboard', Icons.dashboard_rounded),
 
   // Academics
+  queries(
+    AdminMenuSection.academics,
+    'Queries',
+    Icons.pending_actions_rounded,
+  ),
   students(AdminMenuSection.academics, ' Students', Icons.people),
   faculty(AdminMenuSection.academics, 'Faculty', Icons.person_rounded),
   courses(AdminMenuSection.academics, 'Courses', Icons.menu_book_rounded),

@@ -176,7 +176,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 childAspectRatio = width / 160;
               } else if (width < 900) {
                 crossAxisCount = 2;
-                childAspectRatio = 2.4;
+                childAspectRatio = 1.9;
               } else if (width < 1200) {
                 crossAxisCount = 2;
                 childAspectRatio = 2.8;

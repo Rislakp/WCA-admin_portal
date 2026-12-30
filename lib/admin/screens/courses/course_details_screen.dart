@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:homeopathy/admin/screens/activity_history/models/activity_log_model.dart';
 import 'package:homeopathy/admin/screens/activity_history/service/activity_history_service.dart';
 import 'package:homeopathy/core/theme/app_colors.dart';
 import 'package:homeopathy/core/theme/app_text_styles.dart';
+import 'package:homeopathy/models/batch_clone_models.dart';
 import 'package:homeopathy/models/course_model.dart';
 import 'package:homeopathy/models/demo_video_model.dart';
 import 'package:homeopathy/models/pdf_note_model.dart';
@@ -44,8 +46,11 @@ class CourseDetailsScreen extends StatefulWidget {
 class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   final _scrollController = ScrollController();
 
+  late CourseModel _course;
+
   final String _searchQuery = '';
   final Set<String> _lockedLessons = {};
+  final Set<String> _savingLessonLocks = {};
 
   final Set<String> _expandedLessons = {};
   final Set<String> _deletedLessonIds = {};
@@ -70,8 +75,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       setState(() => _versionHistoryErrorMessage = null);
     }
     try {
-      final courseTitle = widget.course.title.trim();
-      final courseId = widget.course.id.trim();
+      final courseTitle = _course.title.trim();
+      final courseId = _course.id.trim();
       final query = courseTitle.isNotEmpty ? courseTitle : courseId;
       final service = ActivityHistoryService();
       final auditItems = <ActivityLogModel>[];
@@ -171,8 +176,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    _currentStatus = widget.course.status.isNotEmpty
-        ? widget.course.status
+    _course = widget.course;
+    _currentStatus = _course.status.isNotEmpty
+        ? _course.status
         : 'Published';
     _fetchModules();
     _fetchCourseDemoVideos();
@@ -182,10 +188,6 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   @override
   void didUpdateWidget(covariant CourseDetailsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.course.status != oldWidget.course.status &&
-        widget.course.status.isNotEmpty) {
-      _currentStatus = widget.course.status;
-    }
     final oldCourseId = oldWidget.course.id.isNotEmpty
         ? oldWidget.course.id
         : oldWidget.course.courseId;
@@ -193,15 +195,24 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         ? widget.course.id
         : widget.course.courseId;
     if (oldCourseId != newCourseId) {
+      _course = widget.course;
+      _currentStatus = _course.status.isNotEmpty
+          ? _course.status
+          : 'Published';
       _fetchModules();
       _fetchCourseDemoVideos();
+      _fetchCourseVersionHistory();
+    } else if (widget.course.status != oldWidget.course.status &&
+        widget.course.status.isNotEmpty) {
+      _course = _course.copyWith(status: widget.course.status);
+      _currentStatus = widget.course.status;
     }
   }
 
   Future<void> _fetchCourseDemoVideos() async {
-    final currentCourseId = widget.course.id.isNotEmpty
-        ? widget.course.id.trim()
-        : widget.course.courseId.trim();
+    final currentCourseId = _course.id.isNotEmpty
+        ? _course.id.trim()
+        : _course.courseId.trim();
 
     // Prevent stale data by immediately resetting demo video state
     if (mounted) {
@@ -243,30 +254,47 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     }
   }
 
+  CourseApiService _resolveCourseApiService() {
+    try {
+      return context.read<CourseProvider>().apiService;
+    } catch (_) {
+      return CourseApiService();
+    }
+  }
+
   Future<void> _fetchModules() async {
+    final String requestedCourseId = _course.id;
+    final apiService = _resolveCourseApiService();
     if (mounted) {
       setState(() => _isLoadingModules = true);
     }
     try {
       try {
-        final freshCourse = await CourseApiService().getCourseById(
-          widget.course.id,
+        final freshCourse = await apiService.getCourseById(
+          requestedCourseId,
         );
-        if (mounted && freshCourse.status.isNotEmpty) {
+        if (mounted && _course.id == requestedCourseId) {
           setState(() {
-            _currentStatus = freshCourse.status;
+            if (freshCourse.id.isNotEmpty) {
+              _course = freshCourse;
+            }
+            if (freshCourse.status.isNotEmpty) {
+              _currentStatus = freshCourse.status;
+            }
           });
         }
       } catch (_) {}
 
-      final apiModules = await CourseApiService().getModules(widget.course.id);
+      if (!mounted || _course.id != requestedCourseId) return;
+
+      final apiModules = await apiService.getModules(requestedCourseId);
       final List<Map<String, dynamic>> loadedModules = [];
       for (var item in apiModules) {
         final modId = item.id;
         List<dynamic> rawLessons = item.lessons;
         try {
-          final liveLessons = await CourseApiService().getLessons(
-            courseId: widget.course.id,
+          final liveLessons = await apiService.getLessons(
+            courseId: requestedCourseId,
             moduleId: modId,
           );
           if (liveLessons.isNotEmpty) {
@@ -328,6 +356,15 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               'status':
                   (map['status'] ?? existingLesson?['status'] ?? 'Published')
                       .toString(),
+              'accessState':
+                  (map['accessState'] ??
+                          existingLesson?['accessState'] ??
+                          'unlocked')
+                      .toString(),
+              'unlockAt': map['unlockAt'] ?? existingLesson?['unlockAt'],
+              'isLocked':
+                  map['isLocked'] == true ||
+                  (map['accessState']?.toString().toLowerCase() == 'locked'),
               'mediaUrlOrPath':
                   (map['mediaUrlOrPath'] ??
                           map['fileOrLink'] ??
@@ -404,11 +441,28 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           'id': modId,
           'title': item.title.isNotEmpty ? item.title : 'Untitled Module',
           'subtitle': '${parsedLessons.length} Lessons',
+          'accessState': item.accessState,
+          'unlockAt': item.unlockAt,
+          'isLocked': item.isLocked,
           'lessons': parsedLessons,
         });
       }
       if (mounted) {
         _modules = loadedModules;
+        _lockedLessons
+          ..clear()
+          ..addAll(
+            loadedModules
+                .expand((m) => (m['lessons'] as List? ?? const []))
+                .whereType<Map>()
+                .where(
+                  (l) =>
+                      l['isLocked'] == true ||
+                      l['accessState']?.toString().toLowerCase() == 'locked',
+                )
+                .map((l) => (l['id'] ?? '').toString())
+                .where((id) => id.isNotEmpty),
+          );
       }
     } catch (e) {
       debugPrint('Error loading modules: $e');
@@ -438,7 +492,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     setState(() => _isTogglingPublish = true);
     try {
       final updated = await context.read<CourseProvider>().toggleCourseStatus(
-        widget.course.copyWith(status: _currentStatus),
+        _course.copyWith(status: _currentStatus),
       );
       if (mounted) {
         setState(() {
@@ -506,7 +560,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   Widget build(BuildContext context) {
     final double width = MediaQuery.of(context).size.width;
     final bool isMobile = width < 900;
-    final course = widget.course;
+    final course = _course;
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldBg,
@@ -806,15 +860,19 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Text(
-                                              (_currentStatus.toLowerCase() ==
-                                                      'published')
-                                                  ? "Student Portal: Live"
-                                                  : "Student Portal: Hidden",
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w600,
+                                            Flexible(
+                                              child: Text(
+                                                (_currentStatus.toLowerCase() ==
+                                                        'published')
+                                                    ? "Student Portal: Live"
+                                                    : "Student Portal: Hidden",
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                               ),
                                             ),
                                             const SizedBox(width: 8),
@@ -1013,7 +1071,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                 ],
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 12),
             ElevatedButton.icon(
               onPressed: () => _showAddModuleDialogHeader(),
               icon: const Icon(Icons.add_rounded, size: 18),
@@ -1021,6 +1079,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.textOnPrimary,
+                minimumSize: const Size(0, 44),
+                tapTargetSize: MaterialTapTargetSize.padded,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 12,
@@ -1127,12 +1187,20 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       ),
                       subtitle: Padding(
                         padding: const EdgeInsets.only(top: 3),
-                        child: Text(
-                          mod['subtitle'],
-                          style: AppTextStyles.caption.copyWith(
-                            color: AppColors.textMuted,
-                            fontSize: 12.5,
-                          ),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              mod['subtitle'],
+                              style: AppTextStyles.caption.copyWith(
+                                color: AppColors.textMuted,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                            _buildModuleAccessPill(mod),
+                          ],
                         ),
                       ),
                       trailing: LayoutBuilder(
@@ -1155,8 +1223,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                     final success = await showDialog<bool>(
                                       context: context,
                                       builder: (context) => AddLessonDialog(
-                                        courseId: widget.course.id,
-                                        courseTitle: widget.course.title,
+                                        courseId: _course.id,
+                                        courseTitle: _course.title,
                                         initialModuleId: mod['id'],
                                         initialModuleTitle: mod['title'],
                                       ),
@@ -1179,13 +1247,32 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                     color: Color(0xFF4B5563),
                                   ),
                                   onSelected: (val) async {
-                                    if (val == 'edit') {
+                                    if (val == 'access') {
+                                      _showModuleAccessDialog(mod);
+                                    } else if (val == 'edit') {
                                       _showEditModuleDialog(mod);
                                     } else if (val == 'delete') {
                                       _showDeleteModuleDialog(mod);
                                     }
                                   },
                                   itemBuilder: (context) => [
+                                    const PopupMenuItem(
+                                      value: 'access',
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.lock_clock_outlined,
+                                            size: 16,
+                                            color: Color(0xFF711322),
+                                          ),
+                                          SizedBox(width: 8),
+                                          Text(
+                                            'Module Access / Drip',
+                                            style: TextStyle(fontSize: 13),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                     const PopupMenuItem(
                                       value: 'edit',
                                       child: Row(
@@ -1237,8 +1324,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                   final success = await showDialog<bool>(
                                     context: context,
                                     builder: (context) => AddLessonDialog(
-                                      courseId: widget.course.id,
-                                      courseTitle: widget.course.title,
+                                      courseId: _course.id,
+                                      courseTitle: _course.title,
                                       initialModuleId: mod['id'],
                                       initialModuleTitle: mod['title'],
                                     ),
@@ -1279,6 +1366,15 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                 ),
                               ),
                               const SizedBox(width: 8),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.lock_clock_outlined,
+                                  size: 18,
+                                  color: Color(0xFF711322),
+                                ),
+                                tooltip: 'Module Access & Drip Schedule',
+                                onPressed: () => _showModuleAccessDialog(mod),
+                              ),
                               IconButton(
                                 icon: const Icon(
                                   Icons.edit_outlined,
@@ -1345,8 +1441,19 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                   itemBuilder: (context, idx) {
                                     final lesson = filteredLessons[idx];
                                     final lessonId = lesson['id'] as String;
-                                    final isLocked = _lockedLessons.contains(
-                                      lessonId,
+                                    final isLocked =
+                                        lesson['isLocked'] == true ||
+                                        _lockedLessons.contains(lessonId) ||
+                                        lesson['accessState']
+                                                ?.toString()
+                                                .toLowerCase() ==
+                                            'locked';
+                                    final isSavingLock = _savingLessonLocks
+                                        .contains(lessonId);
+                                    final lessonAccessPill =
+                                        _buildLessonAccessPill(
+                                      lesson,
+                                      isLocked: isLocked,
                                     );
                                     final isExpanded = _expandedLessons
                                         .contains(lessonId);
@@ -1433,73 +1540,91 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                                         mainAxisAlignment:
                                                             MainAxisAlignment
                                                                 .spaceBetween,
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .center,
                                                         children: [
-                                                          Row(
-                                                            children: [
-                                                              const Icon(
-                                                                Icons
-                                                                    .timer_outlined,
-                                                                size: 12,
-                                                                color: AppColors
-                                                                    .textMuted,
-                                                              ),
-                                                              const SizedBox(
-                                                                width: 4,
-                                                              ),
-                                                              Text(
-                                                                lesson['duration'],
-                                                                style: AppTextStyles
-                                                                    .caption
-                                                                    .copyWith(
+                                                          Expanded(
+                                                            child: Wrap(
+                                                              spacing: 6,
+                                                              runSpacing: 4,
+                                                              crossAxisAlignment:
+                                                                  WrapCrossAlignment
+                                                                      .center,
+                                                              children: [
+                                                                Row(
+                                                                  mainAxisSize:
+                                                                      MainAxisSize
+                                                                          .min,
+                                                                  children: [
+                                                                    const Icon(
+                                                                      Icons
+                                                                          .timer_outlined,
+                                                                      size: 12,
                                                                       color: AppColors
                                                                           .textMuted,
-                                                                      fontSize:
-                                                                          11.5,
                                                                     ),
-                                                              ),
-                                                              const SizedBox(
-                                                                width: 8,
-                                                              ),
-                                                              Container(
-                                                                padding:
-                                                                    const EdgeInsets.symmetric(
-                                                                      horizontal:
-                                                                          6,
-                                                                      vertical:
-                                                                          2,
+                                                                    const SizedBox(
+                                                                      width: 4,
                                                                     ),
-                                                                decoration: BoxDecoration(
-                                                                  color:
-                                                                      lesson['status'] ==
-                                                                          'Published'
-                                                                      ? AppColors
-                                                                            .successBg
-                                                                      : AppColors
-                                                                            .warningBg,
-                                                                  borderRadius:
-                                                                      BorderRadius.circular(
-                                                                        4,
-                                                                      ),
+                                                                    Text(
+                                                                      lesson['duration'],
+                                                                      style: AppTextStyles
+                                                                          .caption
+                                                                          .copyWith(
+                                                                            color: AppColors
+                                                                                .textMuted,
+                                                                            fontSize:
+                                                                                11.5,
+                                                                          ),
+                                                                    ),
+                                                                  ],
                                                                 ),
-                                                                child: Text(
-                                                                  lesson['status'],
-                                                                  style: TextStyle(
+                                                                Container(
+                                                                  padding:
+                                                                      const EdgeInsets.symmetric(
+                                                                        horizontal:
+                                                                            6,
+                                                                        vertical:
+                                                                            2,
+                                                                      ),
+                                                                  decoration: BoxDecoration(
                                                                     color:
                                                                         lesson['status'] ==
                                                                             'Published'
                                                                         ? AppColors
-                                                                              .successText
+                                                                              .successBg
                                                                         : AppColors
-                                                                              .warningText,
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .bold,
-                                                                    fontSize:
-                                                                        10,
+                                                                              .warningBg,
+                                                                    borderRadius:
+                                                                        BorderRadius.circular(
+                                                                          4,
+                                                                        ),
+                                                                  ),
+                                                                  child: Text(
+                                                                    lesson['status'],
+                                                                    style: TextStyle(
+                                                                      color:
+                                                                          lesson['status'] ==
+                                                                              'Published'
+                                                                          ? AppColors
+                                                                                .successText
+                                                                          : AppColors
+                                                                                .warningText,
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .bold,
+                                                                      fontSize:
+                                                                          10,
+                                                                    ),
                                                                   ),
                                                                 ),
-                                                              ),
-                                                            ],
+                                                                ?lessonAccessPill,
+                                                              ],
+                                                            ),
+                                                          ),
+                                                          const SizedBox(
+                                                            width: 6,
                                                           ),
 
                                                           Row(
@@ -1536,21 +1661,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                                                     isLocked
                                                                     ? 'Unlock Lesson'
                                                                     : 'Lock Lesson',
-                                                                onPressed: () {
-                                                                  setState(() {
-                                                                    if (isLocked) {
-                                                                      _lockedLessons
-                                                                          .remove(
-                                                                            lessonId,
-                                                                          );
-                                                                    } else {
-                                                                      _lockedLessons
-                                                                          .add(
-                                                                            lessonId,
-                                                                          );
-                                                                    }
-                                                                  });
-                                                                },
+                                                                onPressed: isSavingLock
+                                                                    ? null
+                                                                    : () =>
+                                                                        _toggleLessonLock(
+                                                                          mod,
+                                                                          lesson,
+                                                                        ),
                                                               ),
                                                               IconButton(
                                                                 constraints:
@@ -1734,6 +1851,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                                                   ),
                                                                 ),
                                                               ),
+                                                              if (lessonAccessPill !=
+                                                                  null) ...[
+                                                                const SizedBox(
+                                                                  width: 6,
+                                                                ),
+                                                                lessonAccessPill,
+                                                              ],
                                                             ],
                                                           ),
                                                         ],
@@ -1771,21 +1895,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                                           tooltip: isLocked
                                                               ? 'Unlock Lesson'
                                                               : 'Lock Lesson',
-                                                          onPressed: () {
-                                                            setState(() {
-                                                              if (isLocked) {
-                                                                _lockedLessons
-                                                                    .remove(
-                                                                      lessonId,
-                                                                    );
-                                                              } else {
-                                                                _lockedLessons
-                                                                    .add(
-                                                                      lessonId,
-                                                                    );
-                                                              }
-                                                            });
-                                                          },
+                                                          onPressed: isSavingLock
+                                                              ? null
+                                                              : () =>
+                                                                  _toggleLessonLock(
+                                                                    mod,
+                                                                    lesson,
+                                                                  ),
                                                         ),
                                                         IconButton(
                                                           constraints:
@@ -1895,9 +2011,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     reference: reference,
     signS3Key: (key) => CourseApiService().getS3MediaAccessUrl(
       key,
-      courseId: widget.course.id.isNotEmpty
-          ? widget.course.id
-          : widget.course.courseId,
+      courseId: _course.id.isNotEmpty
+          ? _course.id
+          : _course.courseId,
     ),
   );
 
@@ -1918,9 +2034,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         return;
       }
       final refKey = (reference['s3Key'] ?? reference['key'])?.toString();
-      final courseId = widget.course.id.isNotEmpty
-          ? widget.course.id
-          : widget.course.courseId;
+      final courseId = _course.id.isNotEmpty
+          ? _course.id
+          : _course.courseId;
       if (DocumentViewerUtils.isWordDocument(
             file.fileName,
             mimeType: mimeType,
@@ -2572,7 +2688,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                 final vp = videoParts[idx];
                 return RecordedVideoPartItem(
                   videoPart: vp,
-                  courseId: widget.course.id,
+                  courseId: _course.id,
                   fallbackMediaUrl: mediaUrlOrPath,
                 );
               },
@@ -3081,25 +3197,32 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: const [
-                      Icon(
-                        Icons.history_rounded,
-                        color: AppColors.primary,
-                        size: 20,
-                      ),
-                      SizedBox(width: 10),
-                      Text(
-                        'Version History',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: AppColors.textPrimary,
+                  Expanded(
+                    child: Row(
+                      children: const [
+                        Icon(
+                          Icons.history_rounded,
+                          color: AppColors.primary,
+                          size: 20,
                         ),
-                      ),
-                    ],
+                        SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            'Version History',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  if (_versionHistory.isNotEmpty)
+                  if (_versionHistory.isNotEmpty) ...[
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
@@ -3118,6 +3241,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                         ),
                       ),
                     ),
+                  ],
                 ],
               ),
               const SizedBox(height: 14),
@@ -3138,6 +3262,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                         SizedBox(height: 8),
                         Text(
                           _versionHistoryErrorMessage ?? 'No recent activity',
+                          textAlign: TextAlign.center,
                           style: TextStyle(
                             color: _versionHistoryErrorMessage == null
                                 ? AppColors.textMuted
@@ -3197,33 +3322,44 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                 children: [
                                   Text(
                                     item['action'] as String,
+                                    softWrap: true,
+                                    maxLines: 4,
+                                    overflow: TextOverflow.ellipsis,
                                     style: AppTextStyles.bodySmall.copyWith(
                                       color: AppColors.textPrimary,
                                       fontWeight: FontWeight.w600,
                                       fontSize: 13,
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Row(
+                                  const SizedBox(height: 4),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 2,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
                                     children: [
                                       Text(
                                         item['time'] as String,
+                                        softWrap: true,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
                                         style: AppTextStyles.caption.copyWith(
                                           color: AppColors.textMuted,
                                           fontSize: 11,
                                         ),
                                       ),
-                                      if (item['author'] != null) ...[
-                                        const SizedBox(width: 6),
+                                      if (item['author'] != null)
                                         Text(
                                           '•  ${item['author']}',
+                                          softWrap: true,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
                                           style: AppTextStyles.caption.copyWith(
                                             color: AppColors.textMuted,
                                             fontSize: 11,
                                             fontWeight: FontWeight.w500,
                                           ),
                                         ),
-                                      ],
                                     ],
                                   ),
                                 ],
@@ -3266,7 +3402,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Course ID: ${widget.course.id.isNotEmpty ? widget.course.id : widget.course.courseId}',
+                'Course ID: ${_course.id.isNotEmpty ? _course.id : _course.courseId}',
+                softWrap: true,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
@@ -3367,9 +3506,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: () async {
-                  final currentCourseId = widget.course.id.isNotEmpty
-                      ? widget.course.id
-                      : widget.course.courseId;
+                  final currentCourseId = _course.id.isNotEmpty
+                      ? _course.id
+                      : _course.courseId;
                   final created = await AddDemoVideoDialog.show(
                     context,
                     courseId: currentCourseId,
@@ -3416,9 +3555,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                 ),
                 TextButton.icon(
                   onPressed: () async {
-                    final currentCourseId = widget.course.id.isNotEmpty
-                        ? widget.course.id
-                        : widget.course.courseId;
+                    final currentCourseId = _course.id.isNotEmpty
+                        ? _course.id
+                        : _course.courseId;
                     final created = await AddDemoVideoDialog.show(
                       context,
                       courseId: currentCourseId,
@@ -3720,9 +3859,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       return;
     }
 
-    final currentCourseId = widget.course.id.isNotEmpty
-        ? widget.course.id
-        : widget.course.courseId;
+    final currentCourseId = _course.id.isNotEmpty
+        ? _course.id
+        : _course.courseId;
 
     EditDemoVideoDialog.show(
       context,
@@ -3970,7 +4109,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           context,
           videoUrl: primaryUrl,
           s3Key: (lesson['videoS3Key'] ?? lesson['s3Key'])?.toString(),
-          courseId: widget.course.id,
+          courseId: _course.id,
           title: lessonTitle,
           initialDurationSeconds: initialDur,
         );
@@ -4021,7 +4160,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           context,
           videoUrl: vpUrl.isNotEmpty ? vpUrl : (s3Key ?? ''),
           s3Key: s3Key,
-          courseId: widget.course.id,
+          courseId: _course.id,
           title: title,
           initialDurationSeconds: initialDur,
         );
@@ -4175,7 +4314,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       videos: videos,
       pdfs: pdfs,
       assignments: assignments,
-      courseId: widget.course.id,
+      courseId: _course.id,
       onEditPressed: () => _showEditLessonDialog(context, lesson),
       onDeletePressed: () =>
           _showDeleteLessonConfirmationDialog(context, lesson),
@@ -4449,8 +4588,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       context: context,
       builder: (ctx) => AddLessonDialog(
         isEdit: true,
-        courseId: widget.course.id,
-        courseTitle: widget.course.title,
+        courseId: _course.id,
+        courseTitle: _course.title,
         initialModuleId: moduleId,
         initialLessonId: lessonId,
         initialLessonTitle: lesson['title']?.toString() ?? '',
@@ -4547,12 +4686,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       onConfirmDelete: () async {
         try {
           bool success = true;
-          if (widget.course.id.isNotEmpty &&
+          if (_course.id.isNotEmpty &&
               moduleId != null &&
               moduleId.isNotEmpty &&
               lessonId.isNotEmpty) {
             success = await CourseApiService().deleteLesson(
-              courseId: widget.course.id,
+              courseId: _course.id,
               moduleId: moduleId,
               lessonId: lessonId,
             );
@@ -4678,9 +4817,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                 Navigator.pop(dialogContext);
 
                 try {
-                  if (widget.course.id.isNotEmpty) {
+                  if (_course.id.isNotEmpty) {
                     await CourseApiService().updateModule(
-                      courseId: widget.course.id,
+                      courseId: _course.id,
                       moduleId: mod['id'] ?? '',
                       moduleName: newTitle,
                     );
@@ -4761,9 +4900,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 
                 try {
                   bool success = true;
-                  if (widget.course.id.isNotEmpty) {
+                  if (_course.id.isNotEmpty) {
                     success = await CourseApiService().deleteModule(
-                      courseId: widget.course.id,
+                      courseId: _course.id,
                       moduleId: mod['id'] ?? '',
                     );
                   }
@@ -4860,9 +4999,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                 Navigator.pop(dialogContext);
 
                 try {
-                  if (widget.course.id.isNotEmpty) {
+                  if (_course.id.isNotEmpty) {
                     final createdModule = await CourseApiService().addModule(
-                      courseId: widget.course.id,
+                      courseId: _course.id,
                       moduleName: moduleName,
                     );
 
@@ -4925,6 +5064,474 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           ],
         );
       },
+    );
+  }
+
+  Widget? _buildLessonAccessPill(
+    Map<String, dynamic> lesson, {
+    required bool isLocked,
+  }) {
+    final String rawState = (lesson['accessState'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+    final String state = rawState.isNotEmpty
+        ? rawState
+        : (isLocked ? 'locked' : 'unlocked');
+    final DateTime? unlockAt = parseIstDateTime(lesson['unlockAt']);
+
+    if (state != 'locked' && state != 'scheduled' && !isLocked) {
+      return null;
+    }
+
+    final bool isScheduled = state == 'scheduled';
+    final String label = isScheduled
+        ? (unlockAt != null
+            ? 'Drip · ${DateFormat('dd MMM, hh:mm a').format(unlockAt)} IST'
+            : 'Scheduled')
+        : 'Locked';
+    final Color bg =
+        isScheduled ? const Color(0xFFFEF3C7) : const Color(0xFFFDF2F4);
+    final Color border =
+        isScheduled ? const Color(0xFFFCD34D) : const Color(0xFFF5C6CE);
+    final Color fg =
+        isScheduled ? const Color(0xFFB45309) : const Color(0xFF711322);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isScheduled ? Icons.schedule_rounded : Icons.lock_outline_rounded,
+            size: 10.5,
+            color: fg,
+          ),
+          const SizedBox(width: 3),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: fg,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _toggleLessonLock(
+    Map<String, dynamic> mod,
+    Map<String, dynamic> lesson,
+  ) async {
+    final String modId = (mod['id'] ?? lesson['moduleId'] ?? '').toString().trim();
+    final String lessonId = (lesson['id'] ?? '').toString().trim();
+    if (modId.isEmpty || lessonId.isEmpty || _savingLessonLocks.contains(lessonId)) {
+      return;
+    }
+
+    // Capture scoped Provider & ScaffoldMessenger before async call.
+    final courseProvider = context.read<CourseProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final bool prevLocked = lesson['isLocked'] == true ||
+        _lockedLessons.contains(lessonId) ||
+        lesson['accessState']?.toString().toLowerCase() == 'locked';
+    final String prevState =
+        (lesson['accessState'] ?? (prevLocked ? 'locked' : 'unlocked'))
+            .toString();
+    final dynamic prevUnlockAt = lesson['unlockAt'];
+
+    final bool nextLocked = !prevLocked;
+    final String nextState = nextLocked ? 'locked' : 'unlocked';
+
+    setState(() {
+      _savingLessonLocks.add(lessonId);
+      lesson['isLocked'] = nextLocked;
+      lesson['accessState'] = nextState;
+      lesson['unlockAt'] = null;
+      if (nextLocked) {
+        _lockedLessons.add(lessonId);
+      } else {
+        _lockedLessons.remove(lessonId);
+      }
+    });
+
+    try {
+      final updated = await courseProvider.updateLessonAccess(
+        courseId: _course.id,
+        moduleId: modId,
+        lessonId: lessonId,
+        accessState: nextState,
+        unlockAt: null,
+      );
+      if (!mounted) return;
+      setState(() {
+        _savingLessonLocks.remove(lessonId);
+        lesson['isLocked'] = updated.isLocked;
+        lesson['accessState'] = updated.accessState;
+        lesson['unlockAt'] = updated.unlockAt != null
+            ? formatNaiveIstDateTime(updated.unlockAt!)
+            : null;
+        if (updated.isLocked) {
+          _lockedLessons.add(lessonId);
+        } else {
+          _lockedLessons.remove(lessonId);
+        }
+      });
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            updated.message ??
+                (updated.isLocked ? 'Lesson locked.' : 'Lesson unlocked.'),
+          ),
+          backgroundColor: AppColors.primary,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _savingLessonLocks.remove(lessonId);
+        lesson['isLocked'] = prevLocked;
+        lesson['accessState'] = prevState;
+        lesson['unlockAt'] = prevUnlockAt;
+        if (prevLocked) {
+          _lockedLessons.add(lessonId);
+        } else {
+          _lockedLessons.remove(lessonId);
+        }
+      });
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+          ),
+          backgroundColor: const Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Widget _buildModuleAccessPill(Map<String, dynamic> mod) {
+    final String state = (mod['accessState'] ?? 'unlocked')
+        .toString()
+        .trim()
+        .toLowerCase();
+    final DateTime? unlockAt = parseIstDateTime(mod['unlockAt']);
+
+    final (
+      String label,
+      IconData icon,
+      Color bg,
+      Color border,
+      Color fg,
+    ) = switch (state) {
+      'locked' => (
+          'Locked',
+          Icons.lock_outline_rounded,
+          const Color(0xFFFDF2F4),
+          const Color(0xFFF5C6CE),
+          const Color(0xFF711322),
+        ),
+      'scheduled' => (
+          unlockAt != null
+              ? 'Drip · ${DateFormat('dd MMM, hh:mm a').format(unlockAt)} IST'
+              : 'Scheduled Drip',
+          Icons.schedule_rounded,
+          const Color(0xFFFEF3C7),
+          const Color(0xFFFCD34D),
+          const Color(0xFFB45309),
+        ),
+      _ => (
+          'Unlocked',
+          Icons.lock_open_rounded,
+          const Color(0xFFECFDF5),
+          const Color(0xFFA7F3D0),
+          const Color(0xFF047857),
+        ),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: fg),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: fg,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showModuleAccessDialog(Map<String, dynamic> mod) async {
+    final String modId = (mod['id'] ?? '').toString().trim();
+    if (modId.isEmpty) return;
+
+    // Capture ancestor references BEFORE showDialog because dialog routes mount
+    // in the root overlay above route-scoped Provider/ScaffoldMessenger widgets.
+    final courseProvider = context.read<CourseProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    String selectedState =
+        (mod['accessState'] ?? 'unlocked').toString().trim().toLowerCase();
+    if (selectedState != 'locked' && selectedState != 'scheduled') {
+      selectedState = 'unlocked';
+    }
+    DateTime? selectedIst =
+        parseIstDateTime(mod['unlockAt']) ?? DateTime(2027, 1, 10, 9, 0);
+    bool isSaving = false;
+    String? errorMsg;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => ChangeNotifierProvider<CourseProvider>.value(
+        value: courseProvider,
+        child: StatefulBuilder(
+          builder: (dialogInnerContext, setDialogState) {
+            Future<void> pickIst() async {
+              final base = selectedIst ?? DateTime(2027, 1, 10, 9, 0);
+              final d = await showDatePicker(
+                context: dialogInnerContext,
+                initialDate: base,
+                firstDate: DateTime(2025, 1, 1),
+                lastDate: DateTime(2032, 12, 31),
+              );
+              if (d == null || !dialogInnerContext.mounted) return;
+              final t = await showTimePicker(
+                context: dialogInnerContext,
+                initialTime: TimeOfDay.fromDateTime(base),
+              );
+              if (!dialogInnerContext.mounted) return;
+              setDialogState(() {
+                selectedIst = DateTime(
+                  d.year,
+                  d.month,
+                  d.day,
+                  t?.hour ?? base.hour,
+                  t?.minute ?? base.minute,
+                );
+              });
+            }
+
+            final maxBodyHeight =
+                (MediaQuery.sizeOf(dialogInnerContext).height * 0.65)
+                    .clamp(220.0, 520.0);
+
+            return AlertDialog(
+              backgroundColor: const Color(0xFFFFFDF9),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: Color(0xFFE8DED2)),
+              ),
+              title: Text(
+                'Module Access & Drip Schedule',
+                style: AppTextStyles.titleSmall.copyWith(
+                  color: const Color(0xFF2B1B1E),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              content: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 420,
+                  maxHeight: maxBodyHeight,
+                ),
+                child: SizedBox(
+                  width: 420,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          mod['title']?.toString() ?? 'Module',
+                          style: AppTextStyles.caption.copyWith(
+                            color: const Color(0xFF7A6A6A),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final opt in [
+                              ('unlocked', 'Unlocked'),
+                              ('locked', 'Locked'),
+                              ('scheduled', 'Scheduled'),
+                            ])
+                              ChoiceChip(
+                                label: Text(opt.$2),
+                                selected: selectedState == opt.$1,
+                                selectedColor: const Color(0xFF711322),
+                                labelStyle: TextStyle(
+                                  color: selectedState == opt.$1
+                                      ? Colors.white
+                                      : const Color(0xFF2B1B1E),
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12.5,
+                                ),
+                                onSelected: isSaving
+                                    ? null
+                                    : (_) => setDialogState(
+                                          () => selectedState = opt.$1,
+                                        ),
+                              ),
+                          ],
+                        ),
+                        if (selectedState == 'scheduled') ...[
+                          const SizedBox(height: 14),
+                          InkWell(
+                            onTap: isSaving ? null : pickIst,
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF3C7),
+                                borderRadius: BorderRadius.circular(10),
+                                border:
+                                    Border.all(color: const Color(0xFFFCD34D)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.calendar_today_rounded,
+                                    size: 16,
+                                    color: Color(0xFFB45309),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      selectedIst != null
+                                          ? '${DateFormat('dd MMM yyyy, hh:mm a').format(selectedIst!)} IST'
+                                          : 'Pick IST Date & Time',
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFFB45309),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (errorMsg != null) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFBEAEA),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              errorMsg!,
+                              style: const TextStyle(
+                                color: Color(0xFF9B1C1C),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed:
+                      isSaving ? null : () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF711322),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          setDialogState(() {
+                            isSaving = true;
+                            errorMsg = null;
+                          });
+                          try {
+                            final updated =
+                                await courseProvider.updateModuleAccess(
+                              courseId: _course.id,
+                              moduleId: modId,
+                              accessState: selectedState,
+                              unlockAt: selectedState == 'scheduled'
+                                  ? selectedIst
+                                  : null,
+                            );
+                            if (!mounted) return;
+                            setState(() {
+                              mod['accessState'] = updated.accessState;
+                              mod['unlockAt'] = updated.unlockAt != null
+                                  ? formatNaiveIstDateTime(updated.unlockAt!)
+                                  : null;
+                              mod['isLocked'] = updated.isLocked;
+                            });
+                            if (dialogContext.mounted) {
+                              Navigator.of(dialogContext).pop();
+                            }
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  updated.message ??
+                                      'Module access updated (${updated.accessState}).',
+                                ),
+                                backgroundColor: AppColors.primary,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          } catch (e) {
+                            if (!dialogInnerContext.mounted) return;
+                            setDialogState(() {
+                              isSaving = false;
+                              errorMsg = e
+                                  .toString()
+                                  .replaceFirst('Exception: ', '');
+                            });
+                          }
+                        },
+                  child: Text(isSaving ? 'Saving...' : 'Save Access'),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 }

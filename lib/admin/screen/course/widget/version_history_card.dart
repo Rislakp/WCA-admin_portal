@@ -106,6 +106,9 @@ class VersionHistoryCard extends StatelessWidget {
                             children: [
                               Text(
                                 item.action,
+                                softWrap: true,
+                                maxLines: 4,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
@@ -114,19 +117,24 @@ class VersionHistoryCard extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              Row(
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 2,
+                                crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Text(
                                     item.author.isNotEmpty
                                         ? item.author
                                         : 'Author unavailable',
+                                    softWrap: true,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                       color: Colors.teal,
                                     ),
                                   ),
-                                  const SizedBox(width: 6),
                                   const Text(
                                     '•',
                                     style: TextStyle(
@@ -134,11 +142,13 @@ class VersionHistoryCard extends StatelessWidget {
                                       color: Color(0xFF94A3B8),
                                     ),
                                   ),
-                                  const SizedBox(width: 6),
                                   Text(
                                     item.timestamp.isNotEmpty
                                         ? item.timestamp
                                         : 'Timestamp unavailable',
+                                    softWrap: true,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       fontSize: 12,
                                       color: Color(0xFF94A3B8),

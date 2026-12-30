@@ -1,5 +1,7 @@
 library;
 
+import 'student_batch_helper.dart';
+
 /// Data Models for Students, Enrolled Courses, Subscriptions, and Exam Scores
 
 typedef Student = StudentModel;
@@ -12,12 +14,16 @@ class EnrolledCourse {
   final String title;
   final String category;
   final double price;
+  final String batchTag;
+  final DateTime? createdAt;
 
   const EnrolledCourse({
     this.id = '',
     this.title = '',
     this.category = '',
     this.price = 0.0,
+    this.batchTag = '',
+    this.createdAt,
   });
 
   factory EnrolledCourse.fromJson(dynamic json) {
@@ -26,6 +32,28 @@ class EnrolledCourse {
       return EnrolledCourse(title: json);
     }
     if (json is Map<String, dynamic>) {
+      final parsedCreatedAt = DateTime.tryParse(
+        (json['createdAt'] ??
+                json['created_at'] ??
+                json['batchStartDate'] ??
+                json['batch_start_date'] ??
+                '')
+            .toString()
+            .trim(),
+      );
+      final parsedBatchTag = StudentBatchHelper.extractRawBatchFromDynamic(
+        json['batchLabel'] ??
+            json['batch_label'] ??
+            json['batchTag'] ??
+            json['batch_tag'] ??
+            json['batchName'] ??
+            json['batch_name'] ??
+            json['batch'],
+        batchNumber: json['batchNumber'] ?? json['batch_number'],
+        month: json['batchMonth'] ?? json['batch_month'],
+        year: json['batchYear'] ?? json['batch_year'],
+        startDate: parsedCreatedAt?.toIso8601String(),
+      );
       return EnrolledCourse(
         id: json['id']?.toString() ?? json['_id']?.toString() ?? '',
         title:
@@ -40,13 +68,25 @@ class EnrolledCourse {
         price: (json['price'] is num)
             ? (json['price'] as num).toDouble()
             : (double.tryParse(json['price']?.toString() ?? '0') ?? 0.0),
+        batchTag: parsedBatchTag,
+        createdAt: parsedCreatedAt,
       );
+    }
+    if (json is Map) {
+      return EnrolledCourse.fromJson(Map<String, dynamic>.from(json));
     }
     return const EnrolledCourse();
   }
 
   Map<String, dynamic> toJson() {
-    return {'id': id, 'title': title, 'category': category, 'price': price};
+    return {
+      'id': id,
+      'title': title,
+      'category': category,
+      'price': price,
+      if (batchTag.isNotEmpty) 'batchTag': batchTag,
+      if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
+    };
   }
 
   EnrolledCourse copyWith({
@@ -54,12 +94,16 @@ class EnrolledCourse {
     String? title,
     String? category,
     double? price,
+    String? batchTag,
+    DateTime? createdAt,
   }) {
     return EnrolledCourse(
       id: id ?? this.id,
       title: title ?? this.title,
       category: category ?? this.category,
       price: price ?? this.price,
+      batchTag: batchTag ?? this.batchTag,
+      createdAt: createdAt ?? this.createdAt,
     );
   }
 }
@@ -69,31 +113,101 @@ class StudentSubscription {
   final String status;
   final String type;
   final DateTime? joinedDate;
+  final DateTime? startDate;
+  final DateTime? expiryDate;
+  final int? remainingDays;
+  final int? durationDays;
 
   const StudentSubscription({
     this.status = 'Active',
     this.type = 'VIP',
     this.joinedDate,
+    this.startDate,
+    this.expiryDate,
+    this.remainingDays,
+    this.durationDays,
   });
 
+  static DateTime? _parseDateField(dynamic raw) {
+    if (raw == null) return null;
+    final str = raw.toString().trim();
+    if (str.isEmpty || str.toLowerCase() == 'null') return null;
+    return DateTime.tryParse(str);
+  }
+
+  static int? _parseIntField(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is num) return raw.toInt();
+    return int.tryParse(raw.toString().trim());
+  }
+
   factory StudentSubscription.fromJson(dynamic json) {
-    if (json == null) return const StudentSubscription();
-    if (json is String) {
-      return StudentSubscription(type: json, status: 'Active');
+    if (json == null) {
+      return const StudentSubscription(status: 'No Subscription', type: 'None');
     }
-    if (json is Map<String, dynamic>) {
-      DateTime? parsedDate;
-      if (json['joined_date'] != null || json['joinedDate'] != null) {
-        final rawDate = json['joined_date'] ?? json['joinedDate'];
-        parsedDate = DateTime.tryParse(rawDate.toString());
-      }
+    if (json is String) {
+      final clean = json.trim();
       return StudentSubscription(
-        status: json['status']?.toString() ?? 'Active',
-        type: json['type']?.toString() ?? json['plan']?.toString() ?? 'VIP',
-        joinedDate: parsedDate,
+        type: clean.isEmpty ? 'None' : clean,
+        status: clean.isEmpty ? 'No Subscription' : 'Active',
       );
     }
-    return const StudentSubscription();
+    if (json is Map) {
+      final map = Map<String, dynamic>.from(json);
+      final parsedJoined = _parseDateField(
+        map['joined_date'] ?? map['joinedDate'],
+      );
+      final parsedStart = _parseDateField(
+        map['start_date'] ??
+            map['startDate'] ??
+            map['starting_date'] ??
+            map['startingDate'],
+      );
+      final parsedExpiry = _parseDateField(
+        map['expiry_date'] ??
+            map['expiryDate'] ??
+            map['expires_at'] ??
+            map['expiresAt'] ??
+            map['subscription_expires_at'] ??
+            map['subscriptionExpiresAt'],
+      );
+      final parsedRemaining = _parseIntField(
+        map['remaining_days'] ?? map['remainingDays'],
+      );
+      final parsedDurationDays = _parseIntField(
+        map['duration_days'] ??
+            map['durationDays'] ??
+            map['subscription_duration_days'] ??
+            map['subscriptionDurationDays'],
+      );
+
+      final rawStatus =
+          (map['subscription_status'] ??
+                  map['subscriptionStatus'] ??
+                  map['status'] ??
+                  '')
+              .toString()
+              .trim();
+      final rawType =
+          (map['type'] ??
+                  map['plan'] ??
+                  map['subscription_plan'] ??
+                  map['subscriptionPlan'] ??
+                  '')
+              .toString()
+              .trim();
+
+      return StudentSubscription(
+        status: rawStatus.isEmpty ? 'Active' : rawStatus,
+        type: rawType.isEmpty ? 'None' : rawType,
+        joinedDate: parsedJoined,
+        startDate: parsedStart ?? parsedJoined,
+        expiryDate: parsedExpiry,
+        remainingDays: parsedRemaining,
+        durationDays: parsedDurationDays,
+      );
+    }
+    return const StudentSubscription(status: 'No Subscription', type: 'None');
   }
 
   Map<String, dynamic> toJson() {
@@ -101,6 +215,10 @@ class StudentSubscription {
       'status': status,
       'type': type,
       if (joinedDate != null) 'joined_date': joinedDate!.toIso8601String(),
+      if (startDate != null) 'start_date': startDate!.toIso8601String(),
+      if (expiryDate != null) 'expiry_date': expiryDate!.toIso8601String(),
+      if (remainingDays != null) 'remaining_days': remainingDays,
+      if (durationDays != null) 'duration_days': durationDays,
     };
   }
 
@@ -108,11 +226,19 @@ class StudentSubscription {
     String? status,
     String? type,
     DateTime? joinedDate,
+    DateTime? startDate,
+    DateTime? expiryDate,
+    int? remainingDays,
+    int? durationDays,
   }) {
     return StudentSubscription(
       status: status ?? this.status,
       type: type ?? this.type,
       joinedDate: joinedDate ?? this.joinedDate,
+      startDate: startDate ?? this.startDate,
+      expiryDate: expiryDate ?? this.expiryDate,
+      remainingDays: remainingDays ?? this.remainingDays,
+      durationDays: durationDays ?? this.durationDays,
     );
   }
 }
@@ -342,6 +468,7 @@ class StudentModel {
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final List<String> courseIds;
+  final String? batchTag;
 
   // Internal storage for direct string properties if passed directly
   final String? _explicitCourse;
@@ -369,6 +496,7 @@ class StudentModel {
     this.createdAt,
     this.updatedAt,
     this.courseIds = const [],
+    this.batchTag,
     // Backward compatibility params
     String? course,
     String? subscription,
@@ -423,6 +551,9 @@ class StudentModel {
     if (explicit != null && explicit.isNotEmpty) return explicit;
     return 'VIP';
   }
+
+  /// Returns the explicit status string passed to constructor/copyWith if any.
+  String? get explicitStatus => _explicitStatus;
 
   /// Get subscription/account status (backward-compatible)
   String get status {
@@ -647,45 +778,136 @@ class StudentModel {
     }
     final List<String> parsedCourseIds = extractedCourseIds.toList();
 
-    final bool parsedIsApproved =
-        json['is_approved'] == true ||
-        json['isApproved'] == true ||
-        (json['account_status']?.toString().toLowerCase() == 'approved') ||
-        (json['accountStatus']?.toString().toLowerCase() == 'approved') ||
-        (json['status']?.toString().toLowerCase() == 'approved');
+    final String rawAccStatus =
+        (json['account_status'] ?? json['accountStatus'] ?? '')
+            .toString()
+            .trim();
+    final String rawTopStatus = (json['status'] ?? '').toString().trim();
+    final dynamic rawApproved = json['is_approved'] ?? json['isApproved'];
+    final bool explicitApprovedTrue =
+        rawApproved == true ||
+        rawApproved == 1 ||
+        (rawApproved is String && rawApproved.trim().toLowerCase() == 'true');
+    final bool explicitApprovedFalse =
+        rawApproved == false ||
+        rawApproved == 0 ||
+        (rawApproved is String && rawApproved.trim().toLowerCase() == 'false');
 
-    final String parsedAccountStatus =
-        json['account_status']?.toString() ??
-        json['accountStatus']?.toString() ??
-        (parsedIsApproved ? 'Approved' : 'Pending');
+    bool parsedIsApproved;
+    String parsedAccountStatus;
+    final normAcc = rawAccStatus.toLowerCase();
+    final normTop = rawTopStatus.toLowerCase();
 
-    // Subscription parsing
-    final String resolvedStatus =
-        json['status']?.toString() ??
-        (json['subscription'] is Map
-            ? json['subscription']['status']?.toString()
-            : null) ??
-        parsedAccountStatus;
+    if (normAcc == 'rejected') {
+      parsedIsApproved = false;
+      parsedAccountStatus = 'Rejected';
+    } else if (normAcc == 'approved') {
+      parsedIsApproved = !explicitApprovedFalse;
+      parsedAccountStatus = parsedIsApproved ? 'Approved' : 'Pending';
+    } else if (explicitApprovedTrue) {
+      parsedIsApproved = true;
+      parsedAccountStatus = 'Approved';
+    } else if (rawAccStatus.isNotEmpty) {
+      parsedIsApproved = false;
+      parsedAccountStatus = rawAccStatus;
+    } else if (normTop == 'approved') {
+      parsedIsApproved = true;
+      parsedAccountStatus = 'Approved';
+    } else if (normTop == 'rejected') {
+      parsedIsApproved = false;
+      parsedAccountStatus = 'Rejected';
+    } else {
+      parsedIsApproved = false;
+      parsedAccountStatus = 'Pending';
+    }
+
+    // Subscription parsing — strictly separated from account approval status
+    final String topSubStatus =
+        (json['subscription_status'] ?? json['subscriptionStatus'] ?? '')
+            .toString()
+            .trim();
+    final String topSubPlan =
+        (json['subscription_plan'] ??
+                json['subscriptionPlan'] ??
+                json['plan'] ??
+                '')
+            .toString()
+            .trim();
+    final DateTime? topSubStart = StudentSubscription._parseDateField(
+      json['subscription_start_date'] ??
+          json['subscriptionStartDate'] ??
+          json['start_date'] ??
+          json['startDate'] ??
+          json['starting_date'] ??
+          json['startingDate'],
+    );
+    final DateTime? topSubExpiry = StudentSubscription._parseDateField(
+      json['subscription_expires_at'] ??
+          json['subscriptionExpiresAt'] ??
+          json['expiry_date'] ??
+          json['expiryDate'] ??
+          json['expires_at'] ??
+          json['expiresAt'],
+    );
+    final int? topRemainingDays = StudentSubscription._parseIntField(
+      json['remaining_days'] ?? json['remainingDays'],
+    );
+    final int? topDurationDays = StudentSubscription._parseIntField(
+      json['duration_days'] ??
+          json['durationDays'] ??
+          json['subscription_duration_days'] ??
+          json['subscriptionDurationDays'],
+    );
+
+    final String resolvedStatus = rawTopStatus.isNotEmpty
+        ? rawTopStatus
+        : (json['subscription'] is Map &&
+                  json['subscription']['status'] != null &&
+                  json['subscription']['status'].toString().trim().isNotEmpty
+              ? json['subscription']['status'].toString().trim()
+              : parsedAccountStatus);
 
     StudentSubscription parsedSubscription;
     if (json['subscription'] != null) {
       if (json['subscription'] is String) {
+        final rawStr = json['subscription'].toString().trim();
         parsedSubscription = StudentSubscription(
-          type: json['subscription'].toString(),
-          status: resolvedStatus,
+          type: rawStr.isEmpty
+              ? (topSubPlan.isNotEmpty ? topSubPlan : 'None')
+              : rawStr,
+          status: topSubStatus.isNotEmpty ? topSubStatus : resolvedStatus,
+          startDate: topSubStart,
+          expiryDate: topSubExpiry,
+          remainingDays: topRemainingDays,
+          durationDays: topDurationDays,
         );
       } else {
         parsedSubscription = StudentSubscription.fromJson(json['subscription']);
-        if (json['status'] != null) {
-          parsedSubscription = parsedSubscription.copyWith(
-            status: resolvedStatus,
-          );
-        }
+        parsedSubscription = parsedSubscription.copyWith(
+          type: (parsedSubscription.type == 'None' && topSubPlan.isNotEmpty)
+              ? topSubPlan
+              : parsedSubscription.type,
+          status: topSubStatus.isNotEmpty
+              ? topSubStatus
+              : (parsedSubscription.status.isNotEmpty
+                    ? parsedSubscription.status
+                    : resolvedStatus),
+          startDate: parsedSubscription.startDate ?? topSubStart,
+          expiryDate: parsedSubscription.expiryDate ?? topSubExpiry,
+          remainingDays: parsedSubscription.remainingDays ?? topRemainingDays,
+          durationDays: parsedSubscription.durationDays ?? topDurationDays,
+        );
       }
     } else {
       parsedSubscription = StudentSubscription(
-        status: resolvedStatus,
-        type: 'VIP',
+        status: topSubStatus.isNotEmpty
+            ? topSubStatus
+            : (rawTopStatus.isNotEmpty ? rawTopStatus : 'No Subscription'),
+        type: topSubPlan.isNotEmpty ? topSubPlan : 'None',
+        startDate: topSubStart,
+        expiryDate: topSubExpiry,
+        remainingDays: topRemainingDays,
+        durationDays: topDurationDays,
       );
     }
 
@@ -722,6 +944,23 @@ class StudentModel {
       );
     }
 
+    final parsedBatchTag = StudentBatchHelper.extractRawBatchFromDynamic(
+      json['batchLabel'] ??
+          json['batch_label'] ??
+          json['batchTag'] ??
+          json['batch_tag'] ??
+          json['batchName'] ??
+          json['batch_name'] ??
+          json['batch'],
+      batchNumber: json['batchNumber'] ?? json['batch_number'],
+      month: json['batchMonth'] ?? json['batch_month'],
+      year: json['batchYear'] ?? json['batch_year'],
+      startDate: json['batchStartDate'] ??
+          json['batch_start_date'] ??
+          json['batchDate'] ??
+          json['batch_date'],
+    );
+
     return StudentModel(
       id: id,
       studentId: studentId,
@@ -747,6 +986,7 @@ class StudentModel {
       createdAt: createdAt,
       updatedAt: updatedAt,
       courseIds: parsedCourseIds,
+      batchTag: parsedBatchTag.isEmpty ? null : parsedBatchTag,
       course: parsedCourse.title,
       subscription: parsedSubscription.type,
       status: resolvedStatus,
@@ -772,6 +1012,7 @@ class StudentModel {
       if (collegeName != null) 'college': collegeName,
       if (profileImage != null) 'profile_image': profileImage,
       if (profileImage != null) 'avatar': profileImage,
+      if (batchTag != null && batchTag!.isNotEmpty) 'batchTag': batchTag,
       'enrolled_course': enrolledCourse.toJson(),
       'enrolled_courses': enrolledCourses.map((e) => e.toJson()).toList(),
       'courseIds': courseIds,
@@ -804,6 +1045,7 @@ class StudentModel {
     DateTime? createdAt,
     DateTime? updatedAt,
     List<String>? courseIds,
+    String? batchTag,
     String? course,
     String? subscription,
     String? status,
@@ -846,6 +1088,7 @@ class StudentModel {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       courseIds: courseIds ?? this.courseIds,
+      batchTag: batchTag ?? this.batchTag,
       course:
           course ??
           (enrolledCourse != null ? enrolledCourse.title : this.course),

@@ -5,7 +5,9 @@ import 'package:provider/provider.dart';
 import '../../../../services/student_api_service.dart';
 import '../model/student_model.dart';
 import '../provider/student_provider.dart';
+import '../subscription/subscription_ui_models.dart';
 import '../utils/student_details_pdf_exporter.dart';
+import 'renew_subscription_dialog.dart';
 import 'student_row.dart';
 
 /// Modal dialog that displays a student's attended exam performance and scores.
@@ -13,6 +15,7 @@ class ViewStudentScoresDialog extends StatefulWidget {
   final StudentModel student;
   final StudentProvider? studentProvider;
   final bool loadDetailsOnInit;
+  final StudentSubscriptionUiData? subscriptionOverride;
   final Future<void> Function(StudentModel student, String courseNames)?
       onExport;
 
@@ -21,6 +24,7 @@ class ViewStudentScoresDialog extends StatefulWidget {
     required this.student,
     this.studentProvider,
     this.loadDetailsOnInit = true,
+    this.subscriptionOverride,
     this.onExport,
   });
 
@@ -29,15 +33,26 @@ class ViewStudentScoresDialog extends StatefulWidget {
     BuildContext context,
     StudentModel student, {
     StudentProvider? studentProvider,
+    bool loadDetailsOnInit = true,
+    StudentSubscriptionUiData? subscriptionOverride,
   }) {
     return showDialog(
       context: context,
       barrierDismissible: true,
       builder: (context) => studentProvider == null
-          ? ViewStudentScoresDialog(student: student)
+          ? ViewStudentScoresDialog(
+              student: student,
+              loadDetailsOnInit: loadDetailsOnInit,
+              subscriptionOverride: subscriptionOverride,
+            )
           : ChangeNotifierProvider.value(
               value: studentProvider,
-              child: ViewStudentScoresDialog(student: student, studentProvider: studentProvider),
+              child: ViewStudentScoresDialog(
+                student: student,
+                studentProvider: studentProvider,
+                loadDetailsOnInit: loadDetailsOnInit,
+                subscriptionOverride: subscriptionOverride,
+              ),
             ),
     );
   }
@@ -124,6 +139,53 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
     }
     if (mounted) {
       setState(() => _isLoadingDetails = false);
+    }
+  }
+
+  StudentSubscriptionUiData? _localSubscriptionOverride;
+
+  Future<void> _openRenewSubscriptionModal(
+    StudentSubscriptionUiData currentSub,
+  ) async {
+    final updated = await RenewSubscriptionDialog.show(
+      context,
+      student: _student,
+      currentSubscription: currentSub,
+      onConfirmRenewalApi: widget.studentProvider == null
+          ? null
+          : ({
+              required String plan,
+              required String paymentStatus,
+              required String paymentMethod,
+              required String transactionRef,
+              required DateTime renewalDate,
+              required DateTime expiryDate,
+            }) =>
+              widget.studentProvider!.renewStudentSubscriptionViaApi(
+                studentId: _student.id,
+                plan: plan,
+                paymentStatus: paymentStatus,
+                paymentMethod: paymentMethod,
+                transactionRef: transactionRef,
+                renewalDate: renewalDate,
+                expiryDate: expiryDate,
+              ),
+    );
+    if (updated != null && mounted) {
+      setState(() {
+        _localSubscriptionOverride = updated;
+      });
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      messenger?.clearSnackBars();
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Subscription updated to ${updated.plan} (${updated.subscriptionStatus}).',
+          ),
+          backgroundColor: const Color(0xFF10B981),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 
@@ -231,42 +293,71 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
             const Divider(height: 1, color: Color(0xFFE5E7EB)),
             const SizedBox(height: 12),
 
-            // Profile, College, Course, Subscription, Status details card
-            _buildProfileInfoCard(student, courseNames, isSmallScreen),
-            const SizedBox(height: 12),
+            // Scrollable Body: Profile + Subscription Details + Exam Stats + Exam Scores + Renewal History
+            Expanded(
+              child: AnimatedBuilder(
+                animation: SubscriptionUiStore.instance,
+                builder: (context, _) {
+                  final subUi =
+                      _localSubscriptionOverride ??
+                      widget.subscriptionOverride ??
+                      SubscriptionUiStore.instance.resolveForStudent(_student);
 
-            // Performance Summary Bar (if exams exist or stats available)
-            if (exams.isNotEmpty || student.stats.totalExamsAttended > 0)
-              _buildStatsSummaryBar(isSmallScreen),
+                  return SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // 1. Existing Student Information card
+                        _buildProfileInfoCard(_student, courseNames, isSmallScreen),
+                        const SizedBox(height: 12),
 
-            if (exams.isNotEmpty || student.stats.totalExamsAttended > 0)
-              const SizedBox(height: 16),
+                        // 2. New Subscription Details card
+                        _buildSubscriptionDetailsCard(subUi, isSmallScreen),
+                        const SizedBox(height: 12),
 
-            // Body: Exam List or Empty State
-            Flexible(
-              child: _isLoadingDetails
-                  ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(32.0),
-                        child: CircularProgressIndicator(
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            AppColors.primary,
+                        // 3. Existing Performance Summary Bar
+                        if (exams.isNotEmpty ||
+                            _student.stats.totalExamsAttended > 0) ...[
+                          _buildStatsSummaryBar(isSmallScreen),
+                          const SizedBox(height: 16),
+                        ],
+
+                        // 4. Existing Exam List or Empty State
+                        if (_isLoadingDetails)
+                          const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(32.0),
+                              child: CircularProgressIndicator(
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  AppColors.primary,
+                                ),
+                              ),
+                            ),
+                          )
+                        else if (exams.isEmpty)
+                          _buildEmptyState()
+                        else
+                          ListView.separated(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: examGroups.length,
+                            separatorBuilder: (context, index) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (context, index) {
+                              final group = examGroups[index];
+                              return _buildExamGroupCard(group, isSmallScreen);
+                            },
                           ),
-                        ),
-                      ),
-                    )
-                  : exams.isEmpty
-                  ? _buildEmptyState()
-                  : ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: examGroups.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final group = examGroups[index];
-                        return _buildExamGroupCard(group, isSmallScreen);
-                      },
+
+                        const SizedBox(height: 16),
+
+                        // 5. Subscription Renewal History Section
+                        _buildRenewalHistoryCard(subUi, isSmallScreen),
+                      ],
                     ),
+                  );
+                },
+              ),
             ),
 
             const SizedBox(height: 16),
@@ -387,19 +478,398 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
             courseNames,
           ),
           _buildInfoItem(
-            Icons.card_membership_outlined,
-            'Subscription',
-            student.subscription,
-          ),
-          _buildInfoItem(
             Icons.verified_user_outlined,
-            'Status',
-            student.status,
-            statusColor: student.status.toLowerCase() == 'active' ||
-                    student.status.toLowerCase() == 'approved'
-                ? const Color(0xFF10B981)
-                : const Color(0xFFEF4444),
+            'Approval Status',
+            SubscriptionUiStore.studentApprovalStatus(student),
+            statusColor:
+                SubscriptionUiStore.studentApprovalStatus(student) == 'Approved'
+                    ? const Color(0xFF047857)
+                    : (SubscriptionUiStore.studentApprovalStatus(student) ==
+                              'Rejected'
+                          ? const Color(0xFFB91C1C)
+                          : const Color(0xFFC2410C)),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// Dedicated Subscription Details card showing Plan, Duration, Dates,
+  /// Status, Remaining Days, Progress Bar, and Renew Subscription button.
+  Widget _buildSubscriptionDetailsCard(
+    StudentSubscriptionUiData subUi,
+    bool isSmallScreen,
+  ) {
+    final bool canRenew = subUi.subscriptionStatus == 'Active' ||
+        subUi.subscriptionStatus == 'Expiring Soon' ||
+        subUi.subscriptionStatus == 'Expired';
+
+    final Color accentColor;
+    switch (subUi.subscriptionStatus) {
+      case 'Active':
+        accentColor = const Color(0xFF10B981);
+        break;
+      case 'Expiring Soon':
+        accentColor = const Color(0xFFF97316);
+        break;
+      case 'Expired':
+        accentColor = const Color(0xFFEF4444);
+        break;
+      default:
+        accentColor = const Color(0xFF9CA3AF);
+        break;
+    }
+
+    return Container(
+      key: const ValueKey('view_details_subscription_card'),
+      padding: EdgeInsets.all(isSmallScreen ? 12 : 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                runSpacing: 6,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.workspace_premium_rounded,
+                      color: AppColors.primary,
+                      size: 18,
+                    ),
+                  ),
+                  const Text(
+                    'Subscription Details',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF111827),
+                    ),
+                  ),
+                  WcaStatusBadge.subscription(subUi.subscriptionStatus),
+                ],
+              ),
+              if (canRenew)
+                ElevatedButton.icon(
+                  onPressed: () => _openRenewSubscriptionModal(subUi),
+                  icon: const Icon(Icons.autorenew_rounded, size: 17),
+                  label: const Text(
+                    'Renew Subscription',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          const SizedBox(height: 12),
+          if (!subUi.hasSubscription) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF9FAFB),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFE5E7EB)),
+              ),
+              child: const Wrap(
+                spacing: 24,
+                runSpacing: 10,
+                children: [
+                  _SubDetailMetric(label: 'Plan', value: 'No Subscription'),
+                  _SubDetailMetric(label: 'Starting Date', value: '-'),
+                  _SubDetailMetric(label: 'Expiry Date', value: '-'),
+                  _SubDetailMetric(label: 'Status', value: 'No Subscription'),
+                ],
+              ),
+            ),
+          ] else ...[
+            Wrap(
+              spacing: 24,
+              runSpacing: 10,
+              children: [
+                _SubDetailMetric(label: 'Subscription Plan', value: subUi.plan),
+                _SubDetailMetric(
+                  label: 'Subscription Duration',
+                  value: subUi.durationLabel,
+                ),
+                _SubDetailMetric(
+                  label: 'Starting Date',
+                  value: SubscriptionDateHelper.formatLong(subUi.startDate),
+                ),
+                _SubDetailMetric(
+                  label: 'Expiry Date',
+                  value: SubscriptionDateHelper.formatLong(subUi.expiryDate),
+                ),
+                _SubDetailMetric(
+                  label: 'Remaining Days',
+                  value: '${subUi.remainingDays} Days',
+                  valueColor: accentColor,
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Flexible(
+                  child: Text(
+                    'Subscription Validity Progress',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF4B5563),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${subUi.remainingDays} Days left',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: accentColor,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: subUi.validityProgress,
+                minHeight: 8,
+                backgroundColor: const Color(0xFFF3F4F6),
+                valueColor: AlwaysStoppedAnimation<Color>(accentColor),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Subscription Renewal History table inside View Details modal.
+  Widget _buildRenewalHistoryCard(
+    StudentSubscriptionUiData subUi,
+    bool isSmallScreen,
+  ) {
+    final history = subUi.renewalHistory;
+    return Container(
+      key: const ValueKey('view_details_renewal_history'),
+      padding: EdgeInsets.all(isSmallScreen ? 12 : 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.history_rounded, size: 18, color: AppColors.primary),
+              SizedBox(width: 8),
+              Text(
+                'Subscription Renewal History',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF111827),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (history.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF9FAFB),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFF1F5F9)),
+              ),
+              child: const Column(
+                children: [
+                  Icon(
+                    Icons.receipt_long_outlined,
+                    size: 28,
+                    color: Color(0xFF9CA3AF),
+                  ),
+                  SizedBox(height: 6),
+                  Text(
+                    'No renewal history recorded yet.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF6B7280),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                headingRowHeight: 40,
+                dataRowMinHeight: 44,
+                dataRowMaxHeight: 50,
+                horizontalMargin: 12,
+                columnSpacing: 20,
+                headingRowColor: WidgetStateProperty.all(
+                  const Color(0xFFF9FAFB),
+                ),
+                columns: const [
+                  DataColumn(
+                    label: Text(
+                      'Plan',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF4B5563),
+                      ),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'Starting Date',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF4B5563),
+                      ),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'Expiry Date',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF4B5563),
+                      ),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'Payment Status',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF4B5563),
+                      ),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'Renewal Date',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF4B5563),
+                      ),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'Status',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF4B5563),
+                      ),
+                    ),
+                  ),
+                ],
+                rows: history.reversed.map((rec) {
+                  return DataRow(
+                    cells: [
+                      DataCell(
+                        Text(
+                          rec.plan,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF111827),
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          SubscriptionDateHelper.formatShort(rec.startDate),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF4B5563),
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          SubscriptionDateHelper.formatShort(rec.expiryDate),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF4B5563),
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        WcaStatusBadge.payment(rec.paymentStatus, compact: true),
+                      ),
+                      DataCell(
+                        Text(
+                          SubscriptionDateHelper.formatShort(rec.renewalDate),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF4B5563),
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        WcaStatusBadge.subscription(rec.status, compact: true),
+                      ),
+                    ],
+                  );
+                }).toList(),
+              ),
+            ),
         ],
       ),
     );
@@ -898,6 +1368,45 @@ class _ViewStudentScoresDialogState extends State<ViewStudentScoresDialog> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SubDetailMetric extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  const _SubDetailMetric({
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11.5,
+            color: Color(0xFF6B7280),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 13.5,
+            color: valueColor ?? const Color(0xFF111827),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
     );
   }
 }

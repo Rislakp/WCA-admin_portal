@@ -35,7 +35,7 @@ class CourseGrid extends StatelessWidget {
         // share identical width and height and align cleanly in every row.
         final double spacingTotal = (cols - 1) * spacing;
         final double cardWidth = (width - spacingTotal) / cols;
-        final double targetHeight = (cardWidth * 0.75) + 236.0;
+        final double targetHeight = (cardWidth * 0.75) + 252.0;
         final double childAspectRatio = cardWidth / targetHeight;
 
         return GridView.builder(

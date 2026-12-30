@@ -5,6 +5,7 @@ import 'package:homeopathy/services/auth_service.dart';
 import 'package:homeopathy/models/pagination_meta.dart';
 import 'package:homeopathy/utils/perf_logger.dart';
 import '../core/constants/api_constants.dart';
+import '../admin/screens/queries/model/pending_query_models.dart';
 import '../admin/screens/students/model/student_model.dart' hide PaginationMeta;
 
 class UnauthorizedException implements Exception {
@@ -16,11 +17,88 @@ class UnauthorizedException implements Exception {
   String toString() => message;
 }
 
+class ForbiddenException implements Exception {
+  final String message;
+  const ForbiddenException([
+    this.message = 'Access denied. Admin privileges required.',
+  ]);
+  @override
+  String toString() => message;
+}
+
 class StudentApiService {
+  StudentApiService({http.Client? client}) : _injectedClient = client;
+
+  final http.Client? _injectedClient;
+
   static String get _adminStudentsUrl => ApiConstants.adminStudents;
 
+  Future<http.Response> _clientGet(
+    Uri url,
+    Map<String, String> headers,
+  ) {
+    return _injectedClient != null
+        ? _injectedClient.get(url, headers: headers)
+        : http.get(url, headers: headers);
+  }
+
+  Future<http.Response> _clientPost(
+    Uri url,
+    Map<String, String> headers,
+    String body,
+  ) {
+    return _injectedClient != null
+        ? _injectedClient.post(url, headers: headers, body: body)
+        : http.post(url, headers: headers, body: body);
+  }
+
+  Future<http.Response> _clientPut(
+    Uri url,
+    Map<String, String> headers,
+    String body,
+  ) {
+    return _injectedClient != null
+        ? _injectedClient.put(url, headers: headers, body: body)
+        : http.put(url, headers: headers, body: body);
+  }
+
+  Future<http.Response> _clientPatch(
+    Uri url,
+    Map<String, String> headers,
+    String body,
+  ) {
+    return _injectedClient != null
+        ? _injectedClient.patch(url, headers: headers, body: body)
+        : http.patch(url, headers: headers, body: body);
+  }
+
+  static bool _isSyncableSubscriptionPlan(
+    String plan, {
+    DateTime? startDate,
+    DateTime? expiryDate,
+  }) {
+    final norm = plan.trim().toLowerCase();
+    if (norm == 'quarterly' ||
+        norm == 'half yearly' ||
+        norm == 'half_yearly' ||
+        norm == 'yearly' ||
+        norm == 'annual') {
+      return true;
+    }
+    if ((norm == 'none' || norm == 'no subscription') &&
+        (startDate != null || expiryDate != null)) {
+      return true;
+    }
+    return false;
+  }
+
   Future<Map<String, String>> _getHeaders() async {
-    final token = await AuthService().getAdminToken();
+    String? token;
+    try {
+      token = await AuthService().getAdminToken();
+    } catch (_) {
+      token = null;
+    }
 
     if (token == null || token.trim().isEmpty) {
       debugPrint('StudentApiService: Warning! Admin Bearer Token is missing.');
@@ -35,9 +113,11 @@ class StudentApiService {
   }
 
   Future<void> _handleUnauthorized(http.Response response) async {
-    try {
-      await AuthService().logout();
-    } catch (_) {}
+    if (_injectedClient == null) {
+      try {
+        await AuthService().logout();
+      } catch (_) {}
+    }
 
     throw const UnauthorizedException('Session expired. Please log in again.');
   }
@@ -150,7 +230,8 @@ class StudentApiService {
 
     try {
       final headers = await _getHeaders();
-      final response = await http.get(url, headers: headers).timeout(const Duration(seconds: 15));
+      final response = await _clientGet(url, headers)
+          .timeout(const Duration(seconds: 15));
       stopwatch.stop();
       PerfLogger.logApi('GET', url.toString(), stopwatch.elapsed, statusCode: response.statusCode);
 
@@ -227,7 +308,8 @@ class StudentApiService {
     final url = Uri.parse(ApiConstants.adminStudentById(cleanId));
     try {
       final headers = await _getHeaders();
-      final response = await http.get(url, headers: headers).timeout(const Duration(seconds: 15));
+      final response = await _clientGet(url, headers)
+          .timeout(const Duration(seconds: 15));
       if (response.statusCode == 200) {
         final Map<String, dynamic> responseData = json.decode(response.body);
         final dynamic studentJson =
@@ -277,6 +359,8 @@ class StudentApiService {
     String? status,
     String? dateOfBirth,
     List<String>? courseIds,
+    DateTime? subscriptionStartDate,
+    DateTime? subscriptionExpiresAt,
   }) async {
     final cleanName = name.trim();
     final cleanEmail = email.trim().toLowerCase();
@@ -329,6 +413,11 @@ class StudentApiService {
       'courseId': primaryCourseId,
       'course': primaryCourseTitle,
       'subscription': effectiveSubscription,
+      'subscriptionPlan': effectiveSubscription,
+      if (subscriptionStartDate != null)
+        'subscriptionStartDate': subscriptionStartDate.toUtc().toIso8601String(),
+      if (subscriptionExpiresAt != null)
+        'subscriptionExpiresAt': subscriptionExpiresAt.toUtc().toIso8601String(),
       'status': effectiveStatus,
       if (selectedCourseIds.isNotEmpty) 'courseIds': selectedCourseIds,
       if (selectedCourseIds.isNotEmpty)
@@ -341,8 +430,7 @@ class StudentApiService {
     });
 
     try {
-      final response = await http
-          .post(adminUrl, headers: headers, body: body)
+      final response = await _clientPost(adminUrl, headers, body)
           .timeout(const Duration(seconds: 20));
 
       if (response.statusCode == 200 || response.statusCode == 201) {
@@ -381,9 +469,28 @@ class StudentApiService {
             final syncedStudent = await updateStudent(
               createdStudent.copyWith(courseIds: selectedCourseIds),
             );
-            return syncedStudent;
+            createdStudent = syncedStudent;
           } catch (updateErr) {
             debugPrint('[StudentApiService] Post-create course sync notice: $updateErr');
+          }
+        }
+
+        if (createdStudent.id.isNotEmpty &&
+            _isSyncableSubscriptionPlan(
+              effectiveSubscription,
+              startDate: subscriptionStartDate,
+              expiryDate: subscriptionExpiresAt,
+            )) {
+          try {
+            await syncStudentSubscription(
+              studentId: createdStudent.id,
+              plan: effectiveSubscription,
+              startDate: subscriptionStartDate,
+              expiryDate: subscriptionExpiresAt,
+              isNew: true,
+            );
+          } catch (subErr) {
+            debugPrint('[StudentApiService] Post-create subscription sync notice: $subErr');
           }
         }
 
@@ -639,12 +746,18 @@ class StudentApiService {
         },
         'status': normalizedStatus,
         'subscription': student.subscription.trim(),
+        'subscriptionPlan': student.subscription.trim(),
+        if (student.subscriptionDetails.startDate != null)
+          'subscriptionStartDate':
+              student.subscriptionDetails.startDate!.toUtc().toIso8601String(),
+        if (student.subscriptionDetails.expiryDate != null)
+          'subscriptionExpiresAt':
+              student.subscriptionDetails.expiryDate!.toUtc().toIso8601String(),
       };
 
       final body = json.encode(bodyMap);
 
-      final response = await http
-          .put(url, headers: headers, body: body)
+      final response = await _clientPut(url, headers, body)
           .timeout(const Duration(seconds: 20));
       debugPrint('STATUS (PUT Student): ${response.statusCode}');
 
@@ -656,10 +769,33 @@ class StudentApiService {
             (responseData['data'] is Map
                 ? (responseData['data']['student'] ?? responseData['data'])
                 : null);
-        if (studentJson is Map<String, dynamic>) {
-          return StudentModel.fromJson(studentJson);
+        final resultStudent = studentJson is Map<String, dynamic>
+            ? StudentModel.fromJson(studentJson)
+            : student;
+
+        final subPlan = student.subscription.trim();
+        final subStart = student.subscriptionDetails.startDate;
+        final subExpiry = student.subscriptionDetails.expiryDate;
+        if (_isSyncableSubscriptionPlan(
+              subPlan,
+              startDate: subStart,
+              expiryDate: subExpiry,
+            ) ||
+            subPlan.toLowerCase() == 'none' ||
+            subPlan.toLowerCase() == 'no subscription') {
+          try {
+            await syncStudentSubscription(
+              studentId: cleanId,
+              plan: subPlan,
+              startDate: subStart,
+              expiryDate: subExpiry,
+            );
+          } catch (subErr) {
+            debugPrint('[StudentApiService] Post-update subscription sync notice: $subErr');
+          }
         }
-        return student;
+
+        return resultStudent;
       }
       if (response.statusCode == 401) {
         await _handleUnauthorized(response);
@@ -682,9 +818,100 @@ class StudentApiService {
     }
   }
 
-  /// Approves a student account via PUT /api/admin/students/:id/approve
-  /// with PATCH and PUT fallbacks.
-  Future<StudentModel> approveStudent(String studentId) async {
+  /// Fetches paginated pending student queries via
+  /// `GET /api/admin/queries/students` with optional `search`, `page`, and `limit`.
+  Future<PendingQueriesResponse> fetchPendingQueryStudents({
+    String? search,
+    int page = 1,
+    int limit = 20,
+  }) async {
+    final Map<String, String> queryParams = {
+      'page': page.clamp(1, 999999).toString(),
+      'limit': limit.clamp(1, 500).toString(),
+    };
+    if (search != null && search.trim().isNotEmpty) {
+      queryParams['search'] = search.trim();
+    }
+
+    final baseUri = Uri.parse(ApiConstants.adminQueryStudents);
+    final url = Uri(
+      scheme: baseUri.scheme,
+      host: baseUri.host,
+      port: baseUri.hasPort ? baseUri.port : null,
+      path: baseUri.path,
+      queryParameters: queryParams,
+    );
+
+    final stopwatch = Stopwatch()..start();
+    try {
+      final headers = await _getHeaders();
+      final response =
+          await _clientGet(url, headers).timeout(const Duration(seconds: 15));
+      stopwatch.stop();
+      PerfLogger.logApi(
+        'GET',
+        url.toString(),
+        stopwatch.elapsed,
+        statusCode: response.statusCode,
+      );
+
+      if (response.statusCode == 200) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          return PendingQueriesResponse.fromJson(
+            decoded,
+            defaultPage: page,
+            defaultLimit: limit,
+          );
+        }
+        if (decoded is Map) {
+          return PendingQueriesResponse.fromJson(
+            Map<String, dynamic>.from(decoded),
+            defaultPage: page,
+            defaultLimit: limit,
+          );
+        }
+        return PendingQueriesResponse(page: page, limit: limit);
+      } else if (response.statusCode == 401) {
+        await _handleUnauthorized(response);
+        throw const UnauthorizedException();
+      } else if (response.statusCode == 403) {
+        var msg = 'Access denied. Admin privileges required.';
+        try {
+          final decoded = json.decode(response.body);
+          if (decoded is Map &&
+              (decoded['message'] ?? decoded['error']) != null) {
+            msg = (decoded['message'] ?? decoded['error']).toString();
+          }
+        } catch (_) {}
+        throw ForbiddenException(msg);
+      } else {
+        var message = 'Failed to fetch pending queries (${response.statusCode}).';
+        try {
+          final decoded = json.decode(response.body);
+          if (decoded is Map) {
+            message =
+                (decoded['message'] ?? decoded['error'] ?? message).toString();
+          }
+        } catch (_) {}
+        throw Exception(message);
+      }
+    } on Exception {
+      rethrow;
+    } catch (e) {
+      debugPrint('StudentApiService.fetchPendingQueryStudents error: $e');
+      throw Exception(
+        'Unable to connect to server. Please check your network connection.',
+      );
+    }
+  }
+
+  /// Approves a student account via `PATCH /api/admin/students/:id/approve`
+  /// (body: `{ accountStatus }` optional) with `PUT` fallbacks.
+  Future<StudentModel> approveStudent(
+    String studentId, {
+    String? accountStatus,
+  }) async {
     final cleanId = studentId.trim();
     if (cleanId.isEmpty) {
       throw Exception('Invalid student ID provided for approval.');
@@ -693,49 +920,57 @@ class StudentApiService {
     final headers = await _getHeaders();
     final approvalUrl = Uri.parse(ApiConstants.adminStudentApprove(cleanId));
     final updateUrl = Uri.parse(ApiConstants.adminStudentById(cleanId));
+    final approvePayload = json.encode({
+      if (accountStatus != null && accountStatus.trim().isNotEmpty)
+        'accountStatus': accountStatus.trim(),
+    });
 
-    debugPrint('API URL (PUT Approve Student): $approvalUrl');
+    debugPrint('API URL (PATCH Approve Student): $approvalUrl');
 
     try {
-      // 1. Try PUT /api/admin/students/:id/approve
-      var response = await http.put(
-        approvalUrl,
-        headers: headers,
-        body: json.encode({}),
-      );
-      debugPrint('STATUS (PUT Student Approved): ${response.statusCode}');
+      // 1. Try PATCH /api/admin/students/:id/approve
+      var response = await _clientPatch(approvalUrl, headers, approvePayload)
+          .timeout(const Duration(seconds: 20));
+      debugPrint('STATUS (PATCH Student Approved): ${response.statusCode}');
 
-      // 2. Fallback to PATCH if 404 or 405
+      // 2. Fallback to PUT /api/admin/students/:id/approve if 404 or 405
       if (response.statusCode == 404 || response.statusCode == 405) {
-        response = await http.patch(
-          approvalUrl,
-          headers: headers,
-          body: json.encode({}),
-        );
+        response = await _clientPut(approvalUrl, headers, approvePayload)
+            .timeout(const Duration(seconds: 20));
       }
 
       // 3. Fallback to PUT /api/admin/students/:id with active/approved payload
       if (response.statusCode == 404 || response.statusCode == 405) {
         final body = json.encode({
           'status': 'Active',
-          'accountStatus': 'Approved',
+          'accountStatus':
+              (accountStatus != null && accountStatus.trim().isNotEmpty)
+                  ? accountStatus.trim()
+                  : 'Approved',
           'isApproved': true,
         });
-        response = await http.put(updateUrl, headers: headers, body: body);
+        response = await _clientPut(updateUrl, headers, body)
+            .timeout(const Duration(seconds: 20));
       }
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         invalidateCache();
-        final Map<String, dynamic> responseData = json.decode(response.body);
-        final dynamic studentJson =
-            responseData['student'] ??
-            responseData['data']?['student'] ??
-            responseData['data'];
-        if (studentJson is Map<String, dynamic>) {
-          return StudentModel.fromJson(studentJson);
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          final dynamic studentJson =
+              decoded['student'] ??
+              (decoded['data'] is Map
+                  ? (decoded['data']['student'] ?? decoded['data'])
+                  : null);
+          if (studentJson is Map<String, dynamic>) {
+            return StudentModel.fromJson(studentJson);
+          }
         }
       } else if (response.statusCode == 401) {
         await _handleUnauthorized(response);
+        throw const UnauthorizedException();
+      } else if (response.statusCode == 403) {
+        throw const ForbiddenException();
       } else {
         String errorMessage =
             'Failed to approve student (Status: ${response.statusCode})';
@@ -985,6 +1220,107 @@ class StudentApiService {
       debugPrint('StudentApiService.exportStudentsCsv error: $e');
       rethrow;
     }
+  }
+
+  /// Persists a student's subscription record to the backend `Subscription`
+  /// collection via `PUT /api/students/:studentId/subscription` (with `POST`
+  /// fallback) so Student Portal `/api/student/subscription/status` sees the
+  /// assigned plan and dates.
+  Future<Map<String, dynamic>?> syncStudentSubscription({
+    required String studentId,
+    required String plan,
+    DateTime? startDate,
+    DateTime? expiryDate,
+    bool isNew = false,
+  }) async {
+    final cleanId = studentId.trim();
+    if (cleanId.isEmpty) return null;
+
+    final url = Uri.parse(ApiConstants.studentSubscription(cleanId));
+    final headers = await _getHeaders();
+    final body = json.encode({
+      'plan': plan.trim(),
+      if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
+      if (expiryDate != null) 'expiryDate': expiryDate.toUtc().toIso8601String(),
+    });
+
+    final firstResp = isNew
+        ? await _clientPost(url, headers, body).timeout(const Duration(seconds: 20))
+        : await _clientPut(url, headers, body).timeout(const Duration(seconds: 20));
+
+    var response = firstResp;
+    if (response.statusCode == 404 || response.statusCode == 405) {
+      response = isNew
+          ? await _clientPut(url, headers, body).timeout(const Duration(seconds: 20))
+          : await _clientPost(url, headers, body).timeout(const Duration(seconds: 20));
+    }
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final decoded = json.decode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        final data = decoded['data'];
+        if (data is Map<String, dynamic>) return data;
+        return decoded;
+      }
+      return null;
+    }
+
+    var message = 'Failed to sync student subscription (${response.statusCode}).';
+    try {
+      final decoded = json.decode(response.body);
+      if (decoded is Map) {
+        message = (decoded['message'] ?? decoded['error'] ?? message).toString();
+      }
+    } catch (_) {}
+    throw Exception(message);
+  }
+
+  /// Persists an admin renewal via `POST /api/students/:studentId/subscription/renew`.
+  Future<Map<String, dynamic>?> renewStudentSubscription({
+    required String studentId,
+    required String plan,
+    required String paymentStatus,
+    required String paymentMethod,
+    required String transactionRef,
+    required DateTime renewalDate,
+    DateTime? expiryDate,
+  }) async {
+    final cleanId = studentId.trim();
+    if (cleanId.isEmpty) return null;
+
+    final url = Uri.parse(ApiConstants.studentSubscriptionRenew(cleanId));
+    final headers = await _getHeaders();
+    final body = json.encode({
+      'plan': plan.trim(),
+      'paymentStatus': paymentStatus.trim(),
+      'paymentMethod': paymentMethod.trim(),
+      'transactionRef': transactionRef.trim(),
+      'renewalDate': renewalDate.toUtc().toIso8601String(),
+      if (expiryDate != null) 'expiryDate': expiryDate.toUtc().toIso8601String(),
+    });
+
+    final response =
+        await _clientPost(url, headers, body).timeout(const Duration(seconds: 20));
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      invalidateCache();
+      final decoded = json.decode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        final data = decoded['data'];
+        if (data is Map<String, dynamic>) return data;
+        return decoded;
+      }
+      return null;
+    }
+
+    var message = 'Failed to renew student subscription (${response.statusCode}).';
+    try {
+      final decoded = json.decode(response.body);
+      if (decoded is Map) {
+        message = (decoded['message'] ?? decoded['error'] ?? message).toString();
+      }
+    } catch (_) {}
+    throw Exception(message);
   }
 
   /// Exports student records as file bytes from GET /api/admin/students/export

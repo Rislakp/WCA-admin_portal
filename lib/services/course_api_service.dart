@@ -7,6 +7,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/constants/api_constants.dart';
+import '../models/batch_clone_models.dart';
 import '../models/course_model.dart';
 import '../models/course_enrollment_count.dart';
 import '../models/demo_video_model.dart';
@@ -79,6 +80,22 @@ class CourseApiService {
 
   /// Public accessor for auth headers.
   Future<Map<String, String>> getAuthHeaders() => _getAuthHeaders();
+
+  Future<http.Response> _clientGet(Uri url, Map<String, String> headers) =>
+      (_injectedClient != null
+              ? _injectedClient.get(url, headers: headers)
+              : http.get(url, headers: headers))
+          .timeout(_timeout);
+
+  Future<http.Response> _clientPatch(
+    Uri url,
+    Map<String, String> headers,
+    String body,
+  ) =>
+      (_injectedClient != null
+              ? _injectedClient.patch(url, headers: headers, body: body)
+              : http.patch(url, headers: headers, body: body))
+          .timeout(_timeout);
 
   // ═══════════════════════════════════════════════════════════════════════════
   // STRUCTURED LOGGING & ERROR EXTRACTION HELPERS
@@ -515,6 +532,26 @@ class CourseApiService {
     }
     sanitized['meetingUrl'] = meetingUrl;
     sanitized['status'] = (unnestedRaw['status'] ?? 'Published').toString();
+
+    final rawAccessState =
+        (unnestedRaw['accessState'] ?? unnestedRaw['defaultAccessState'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
+    final bool resolvedLocked =
+        unnestedRaw['isLocked'] == true || rawAccessState == 'locked';
+    final String normalizedAccessState =
+        (rawAccessState == 'locked' || rawAccessState == 'scheduled')
+            ? rawAccessState
+            : (resolvedLocked ? 'locked' : 'unlocked');
+    final rawUnlockAt =
+        (unnestedRaw['unlockAt'] ?? unnestedRaw['defaultUnlockAt'])
+            ?.toString()
+            .trim();
+    sanitized['accessState'] = normalizedAccessState;
+    sanitized['unlockAt'] =
+        (rawUnlockAt != null && rawUnlockAt.isNotEmpty) ? rawUnlockAt : null;
+    sanitized['isLocked'] = resolvedLocked;
 
     // 3. Normalized Video Parts Array
     final rawVideoParts = unnestedRaw['videoParts'];
@@ -1419,11 +1456,219 @@ class CourseApiService {
     }
   }
 
-  /// Toggle Publish / Draft status of a course
-  Future<CourseModel> togglePublishStatus(CourseModel course) async {
-    final isPublished = course.status.trim().toLowerCase() == 'published';
-    final nextStatus = isPublished ? 'Draft' : 'Published';
-    return updateCourse(id: course.id, status: nextStatus);
+  /// Toggle Publish / Draft status via `PATCH /api/admin/courses/:courseId/publish`.
+  Future<CourseModel> togglePublishStatus(CourseModel course) {
+    final bool targetPublish = course.status.trim().toLowerCase() != 'published';
+    return setPublishStatus(course, publish: targetPublish);
+  }
+
+  /// Explicitly sets Publish / Draft status via `PATCH /api/admin/courses/:courseId/publish`.
+  Future<CourseModel> setPublishStatus(
+    CourseModel course, {
+    required bool publish,
+  }) async {
+    final cleanId = course.id.trim();
+    final bool targetPublish = publish;
+    final nextStatus = targetPublish ? 'Published' : 'Draft';
+
+    final url = Uri.parse(ApiConstants.adminCoursePublish(cleanId));
+    final headers = await _getAuthHeaders();
+    final body = json.encode({
+      'publish': targetPublish,
+      'isDraft': !targetPublish,
+      'status': nextStatus,
+    });
+    _logRequest('PATCH Publish', url.toString(), headers: headers, body: body);
+
+    try {
+      final response = await _clientPatch(url, headers, body);
+      _logResponse(
+        'PATCH Publish',
+        url.toString(),
+        response.statusCode,
+        response.body,
+      );
+
+      if (response.statusCode == 404 || response.statusCode == 405) {
+        return updateCourse(id: cleanId, status: nextStatus);
+      }
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          final dynamic data =
+              decoded['data'] ?? decoded['course'] ?? decoded;
+          if (data is Map<String, dynamic>) {
+            final bool serverIsDraft = data['isDraft'] == true ||
+                (data['status'] ?? '').toString().trim().toLowerCase() ==
+                    'draft';
+            final resolvedStatus = (data['status'] ?? '').toString().trim().isNotEmpty
+                ? data['status'].toString().trim()
+                : (serverIsDraft ? 'Draft' : 'Published');
+            if (data.containsKey('title') || data.containsKey('courseTitle')) {
+              return CourseModel.fromJson({
+                ...data,
+                'status': resolvedStatus,
+              });
+            }
+            return course.copyWith(status: resolvedStatus);
+          }
+        }
+        return course.copyWith(status: nextStatus);
+      }
+
+      throw Exception(
+        _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to update publish status (${response.statusCode})',
+        ),
+      );
+    } catch (e) {
+      debugPrint('[CourseApiService] Error in togglePublishStatus: $e');
+      rethrow;
+    }
+  }
+
+  /// PATCH `/api/admin/courses/:courseId/modules/:moduleId/access`
+  /// Updates per-module access (`unlocked`, `locked`, `scheduled`) and naive IST `unlockAt`.
+  Future<ModuleAccessUpdateResponse> updateModuleAccess({
+    required String courseId,
+    required String moduleId,
+    required String accessState,
+    DateTime? unlockAt,
+  }) async {
+    final cleanCourseId = courseId.trim();
+    final cleanModuleId = moduleId.trim();
+    final cleanState = accessState.trim().toLowerCase();
+    final url = Uri.parse(
+      ApiConstants.adminModuleAccess(cleanCourseId, cleanModuleId),
+    );
+    final headers = await _getAuthHeaders();
+    final body = json.encode({
+      'accessState': cleanState,
+      'unlockAt': (cleanState == 'scheduled' && unlockAt != null)
+          ? formatNaiveIstDateTime(unlockAt)
+          : null,
+    });
+    _logRequest('PATCH Module Access', url.toString(), headers: headers, body: body);
+
+    try {
+      final response = await _clientPatch(url, headers, body);
+      _logResponse(
+        'PATCH Module Access',
+        url.toString(),
+        response.statusCode,
+        response.body,
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          return ModuleAccessUpdateResponse.fromJson(
+            decoded,
+            fallbackCourseId: cleanCourseId,
+            fallbackModuleId: cleanModuleId,
+          );
+        }
+      }
+
+      throw Exception(
+        _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to update module access (${response.statusCode})',
+        ),
+      );
+    } catch (e) {
+      debugPrint('[CourseApiService] Error in updateModuleAccess: $e');
+      rethrow;
+    }
+  }
+
+  /// PATCH `/api/admin/courses/:courseId/modules/:moduleId/lessons/:lessonId/access`
+  /// Updates per-lesson access (`unlocked`, `locked`, `scheduled`) and naive IST `unlockAt`.
+  Future<LessonAccessUpdateResponse> updateLessonAccess({
+    required String courseId,
+    required String moduleId,
+    required String lessonId,
+    required String accessState,
+    DateTime? unlockAt,
+  }) async {
+    final cleanCourseId = courseId.trim();
+    final cleanModuleId = moduleId.trim();
+    final cleanLessonId = lessonId.trim();
+    final cleanState = accessState.trim().toLowerCase();
+    final primaryUrl = Uri.parse(
+      ApiConstants.adminLessonAccess(
+        cleanCourseId,
+        cleanModuleId,
+        cleanLessonId,
+      ),
+    );
+    final headers = await _getAuthHeaders();
+    final body = json.encode({
+      'accessState': cleanState,
+      'isLocked': cleanState == 'locked',
+      'unlockAt': (cleanState == 'scheduled' && unlockAt != null)
+          ? formatNaiveIstDateTime(unlockAt)
+          : null,
+    });
+    _logRequest(
+      'PATCH Lesson Access',
+      primaryUrl.toString(),
+      headers: headers,
+      body: body,
+    );
+
+    try {
+      var response = await _clientPatch(primaryUrl, headers, body);
+      _logResponse(
+        'PATCH Lesson Access',
+        primaryUrl.toString(),
+        response.statusCode,
+        response.body,
+      );
+
+      if ((response.statusCode == 404 || response.statusCode == 405) &&
+          !primaryUrl.path.startsWith('/api/v1/')) {
+        final v1Path = primaryUrl.path.replaceFirst('/api/', '/api/v1/');
+        final v1Url = primaryUrl.replace(path: v1Path);
+        _logRequest(
+          'PATCH Lesson Access (v1 fallback)',
+          v1Url.toString(),
+          headers: headers,
+          body: body,
+        );
+        response = await _clientPatch(v1Url, headers, body);
+        _logResponse(
+          'PATCH Lesson Access (v1 fallback)',
+          v1Url.toString(),
+          response.statusCode,
+          response.body,
+        );
+      }
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          return LessonAccessUpdateResponse.fromJson(
+            decoded,
+            fallbackCourseId: cleanCourseId,
+            fallbackModuleId: cleanModuleId,
+            fallbackLessonId: cleanLessonId,
+          );
+        }
+      }
+
+      throw Exception(
+        _extractErrorMessage(
+          response,
+          defaultMsg: 'Failed to update lesson access (${response.statusCode})',
+        ),
+      );
+    } catch (e) {
+      debugPrint('[CourseApiService] Error in updateLessonAccess: $e');
+      rethrow;
+    }
   }
 
   // DELETE: Delete a course
@@ -1714,7 +1959,7 @@ class CourseApiService {
     _logRequest('GET Lessons', url.toString(), headers: headers);
 
     try {
-      final response = await http.get(url, headers: headers).timeout(_timeout);
+      final response = await _clientGet(url, headers);
       _logResponse(
         'GET Lessons',
         url.toString(),
@@ -2865,6 +3110,8 @@ class CourseLessonItem {
   final String meetingUrl;
   final String videoUrl;
   final String status;
+  final String accessState;
+  final String? unlockAt;
   final bool isLocked;
   final List<Map<String, dynamic>> videoParts;
   final List<Map<String, dynamic>> pdfNotes;
@@ -2879,6 +3126,8 @@ class CourseLessonItem {
     this.meetingUrl = '',
     this.videoUrl = '',
     this.status = 'Published',
+    this.accessState = 'unlocked',
+    this.unlockAt,
     this.isLocked = false,
     this.videoParts = const [],
     this.pdfNotes = const [],
@@ -2902,6 +3151,8 @@ class CourseLessonItem {
       meetingUrl: sanitized['meetingUrl']?.toString() ?? '',
       videoUrl: sanitized['videoUrl']?.toString() ?? '',
       status: sanitized['status']?.toString() ?? 'Published',
+      accessState: sanitized['accessState']?.toString() ?? 'unlocked',
+      unlockAt: sanitized['unlockAt']?.toString(),
       isLocked: sanitized['isLocked'] == true,
       videoParts: sanitized['videoParts'] is List
           ? List<Map<String, dynamic>>.from(sanitized['videoParts'])
@@ -2925,6 +3176,8 @@ class CourseLessonItem {
     'meetingUrl': meetingUrl,
     'videoUrl': videoUrl,
     'status': status,
+    'accessState': accessState,
+    if (unlockAt != null) 'unlockAt': unlockAt,
     'isLocked': isLocked,
     'videoParts': videoParts,
     'pdfNotes': pdfNotes,
@@ -2932,12 +3185,15 @@ class CourseLessonItem {
   };
 }
 
-/// Course Module Item containing subdocument lessons list.
+/// Course Module Item containing subdocument lessons list & access/drip metadata.
 class CourseModuleItem {
   final String id;
   final String title;
   final String duration;
   final String description;
+  final String accessState;
+  final String? unlockAt;
+  final bool isLocked;
   final List<dynamic> lessons;
 
   CourseModuleItem({
@@ -2945,6 +3201,9 @@ class CourseModuleItem {
     required this.title,
     this.duration = '',
     this.description = '',
+    this.accessState = 'unlocked',
+    this.unlockAt,
+    this.isLocked = false,
     this.lessons = const [],
   });
 
@@ -2965,6 +3224,14 @@ class CourseModuleItem {
         return duration;
       case 'description':
         return description;
+      case 'accessState':
+      case 'defaultAccessState':
+        return accessState;
+      case 'unlockAt':
+      case 'defaultUnlockAt':
+        return unlockAt;
+      case 'isLocked':
+        return isLocked;
       case 'lessons':
       case 'lessonList':
         return lessons;
@@ -2991,6 +3258,14 @@ class CourseModuleItem {
         '';
     final rawDuration = json['duration'] ?? '';
     final rawDescription = json['description'] ?? '';
+    final rawAccess =
+        (json['accessState'] ?? json['defaultAccessState'] ?? 'unlocked')
+            .toString()
+            .trim()
+            .toLowerCase();
+    final rawUnlockAt = (json['unlockAt'] ?? json['defaultUnlockAt'])
+        ?.toString()
+        .trim();
     final rawLessons = json['lessons'] ?? json['lessonList'];
 
     List<dynamic> parsedLessons = [];
@@ -3012,6 +3287,13 @@ class CourseModuleItem {
       title: rawTitle.toString(),
       duration: rawDuration.toString(),
       description: rawDescription.toString(),
+      accessState: (rawAccess == 'locked' || rawAccess == 'scheduled')
+          ? rawAccess
+          : 'unlocked',
+      unlockAt: (rawUnlockAt != null && rawUnlockAt.isNotEmpty)
+          ? rawUnlockAt
+          : null,
+      isLocked: json['isLocked'] == true || rawAccess == 'locked',
       lessons: parsedLessons,
     );
   }
@@ -3023,6 +3305,9 @@ class CourseModuleItem {
     'title': title,
     'duration': duration,
     'description': description,
+    'accessState': accessState,
+    if (unlockAt != null) 'unlockAt': unlockAt,
+    'isLocked': isLocked,
     'lessons': lessons,
   };
 }

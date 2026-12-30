@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:homeopathy/models/batch_clone_models.dart';
 import '../../../service/course/course_api_service.dart';
 
 class CourseProvider extends ChangeNotifier {
@@ -54,6 +55,7 @@ class CourseProvider extends ChangeNotifier {
   bool get isCreating => _isCreating;
   bool get isFetchingSingle => _isFetchingSingle;
   CourseModel? get selectedCourse => _selectedCourse;
+  CourseApiService get apiService => _apiService;
   String? get errorMessage => _errorMessage;
   List<CourseModel> get courses => _filteredCourses;
   List<CourseModel> get allCourses => _allCourses;
@@ -302,37 +304,91 @@ class CourseProvider extends ChangeNotifier {
     }
   }
 
+  Future<ModuleAccessUpdateResponse> updateModuleAccess({
+    required String courseId,
+    required String moduleId,
+    required String accessState,
+    DateTime? unlockAt,
+  }) {
+    return _apiService.updateModuleAccess(
+      courseId: courseId,
+      moduleId: moduleId,
+      accessState: accessState,
+      unlockAt: unlockAt,
+    );
+  }
+
+  Future<LessonAccessUpdateResponse> updateLessonAccess({
+    required String courseId,
+    required String moduleId,
+    required String lessonId,
+    required String accessState,
+    DateTime? unlockAt,
+  }) {
+    return _apiService.updateLessonAccess(
+      courseId: courseId,
+      moduleId: moduleId,
+      lessonId: lessonId,
+      accessState: accessState,
+      unlockAt: unlockAt,
+    );
+  }
+
   // ==========================================
   // Toggle Publish / Draft Status
   // ==========================================
-  Future<CourseModel> toggleCourseStatus(CourseModel course) async {
-    final newStatus = (course.status.toLowerCase() == 'published')
-        ? 'Draft'
-        : 'Published';
+  Future<CourseModel> toggleCourseStatus(
+    CourseModel course, {
+    bool? publish,
+  }) async {
+    final bool targetPublish =
+        publish ?? (course.status.toLowerCase() != 'published');
+    final newStatus = targetPublish ? 'Published' : 'Draft';
     final updatedCourse = course.copyWith(status: newStatus);
 
     // Optimistic local update
     final index = _allCourses.indexWhere((c) => c.id == course.id);
     if (index != -1) {
       _allCourses[index] = updatedCourse;
+      if (_selectedCourse?.id == course.id) {
+        _selectedCourse = updatedCourse;
+      }
       _applyFilters();
       _safeNotifyListeners();
     }
 
     try {
-      final serverCourse = await _apiService.togglePublishStatus(course);
+      final serverCourse = publish == null
+          ? await _apiService.togglePublishStatus(course)
+          : await _apiService.setPublishStatus(
+              course,
+              publish: targetPublish,
+            );
       if (_isDisposed) return serverCourse;
       if (index != -1) {
         _allCourses[index] = serverCourse;
-        _applyFilters();
-        _safeNotifyListeners();
       }
+      if (_selectedCourse?.id == course.id) {
+        _selectedCourse = serverCourse;
+      }
+      final wasPublished = course.status.toLowerCase() == 'published';
+      final isNowPublished = serverCourse.status.toLowerCase() == 'published';
+      if (_publishedCount != null && wasPublished != isNowPublished) {
+        _publishedCount = isNowPublished
+            ? _publishedCount! + 1
+            : (_publishedCount! > 0 ? _publishedCount! - 1 : 0);
+      }
+      _applyFilters();
+      _safeNotifyListeners();
       return serverCourse;
     } catch (e) {
       if (_isDisposed) rethrow;
       // Revert on failure
       if (index != -1) {
         _allCourses[index] = course;
+        if (_selectedCourse?.id == course.id) {
+          _selectedCourse = course;
+        }
         _applyFilters();
         _safeNotifyListeners();
       }
