@@ -9,6 +9,7 @@ class _TestUnaniExamProvider extends UnaniExamProvider {
   bool _fakeParsing = false;
   bool _fakePublishing = false;
   String? _fakeMessage;
+  int _fakePercent = 0;
 
   @override
   bool get isParsing => _fakeParsing;
@@ -19,9 +20,13 @@ class _TestUnaniExamProvider extends UnaniExamProvider {
   @override
   String? get extractionProgressMessage => _fakeMessage;
 
-  void setImporting(bool value, [String? message]) {
+  @override
+  int get extractionProgressPercent => _fakePercent;
+
+  void setImporting(bool value, [String? message, int percent = 0]) {
     _fakeParsing = value;
     _fakeMessage = message;
+    _fakePercent = percent;
     notifyListeners();
   }
 
@@ -33,7 +38,7 @@ class _TestUnaniExamProvider extends UnaniExamProvider {
 
 void main() {
   testWidgets(
-      'UnaniQuestionBuilder shows blocking loading overlay & banner while importing and dismisses on completion/failure',
+      'UnaniQuestionBuilder shows inline progress bar with percentage and disables Clear All & Continue while importing',
       (tester) async {
     final provider = _TestUnaniExamProvider();
 
@@ -48,23 +53,20 @@ void main() {
       ),
     );
 
-    // 1. Idle state: no loading overlay or progress bar
+    // 1. Idle state: no inline progress bar
     expect(find.byType(LinearProgressIndicator), findsNothing);
-    expect(
-      find.text('Please wait while questions are extracted...'),
-      findsNothing,
-    );
+    expect(find.text('44%'), findsNothing);
 
-    // 2. Importing state: banner + blocking overlay + disabled Continue
-    provider.setImporting(true, 'Extracting Unani MCQs...');
+    // 2. Indeterminate importing state (percent == 0)
+    provider.setImporting(true, 'Uploading document...', 0);
     await tester.pump();
 
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNWidgets(2));
-    expect(find.text('Extracting Unani MCQs...'), findsNWidgets(2));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Uploading document...'), findsOneWidget);
     expect(
-      find.text('Please wait while questions are extracted...'),
-      findsOneWidget,
+      tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value,
+      isNull,
     );
 
     final continueBtn = tester.widget<ElevatedButton>(
@@ -75,22 +77,46 @@ void main() {
     );
     expect(continueBtn.onPressed, isNull);
 
-    // 3. Completion or failure resets state: overlay disappears & Continue re-enables
-    provider.setImporting(false, null);
+    final clearBtn = tester.widget<OutlinedButton>(
+      find.ancestor(
+        of: find.text('Clear All'),
+        matching: find.byType(OutlinedButton),
+      ),
+    );
+    expect(clearBtn.onPressed, isNull);
+
+    // 3. Determinate upload progress state (44%)
+    provider.setImporting(true, 'Uploading document (44%)...', 44);
+    await tester.pump();
+
+    expect(find.text('Uploading document (44%)...'), findsOneWidget);
+    expect(find.text('44%'), findsOneWidget);
+    expect(
+      tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value,
+      closeTo(0.44, 0.001),
+    );
+
+    // 4. Completion or failure resets state: bar disappears & buttons re-enable
+    provider.setImporting(false, null, 0);
     await tester.pump();
 
     expect(find.byType(LinearProgressIndicator), findsNothing);
-    expect(
-      find.text('Please wait while questions are extracted...'),
-      findsNothing,
-    );
-    final reenabledBtn = tester.widget<ElevatedButton>(
+    expect(find.text('44%'), findsNothing);
+    final reenabledContinue = tester.widget<ElevatedButton>(
       find.ancestor(
         of: find.text('Continue'),
         matching: find.byType(ElevatedButton),
       ),
     );
-    expect(reenabledBtn.onPressed, isNotNull);
+    expect(reenabledContinue.onPressed, isNotNull);
+
+    final reenabledClear = tester.widget<OutlinedButton>(
+      find.ancestor(
+        of: find.text('Clear All'),
+        matching: find.byType(OutlinedButton),
+      ),
+    );
+    expect(reenabledClear.onPressed, isNotNull);
   });
 
   test('UnaniExamProvider duplicateQuestion and moveQuestion preserve data and renumber', () async {

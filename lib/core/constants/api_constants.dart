@@ -84,6 +84,15 @@ class ApiConstants {
 
   static String get subscriptions => '$baseUrl/subscriptions';
   static String subscriptionById(String id) => '$baseUrl/subscriptions/$id';
+  static String get adminNotifications => '$baseUrl/admin/notifications';
+  static String adminNotificationRead(String id) =>
+      '$baseUrl/admin/notifications/${id.trim()}/read';
+  static String get adminNotificationsReadAll =>
+      '$baseUrl/admin/notifications/read-all';
+  static String sendSubscriptionReminder(String studentId) =>
+      '$baseUrl/admin/subscriptions/${studentId.trim()}/send-reminder';
+  static String renewStudentSubscription(String studentId) =>
+      '$baseUrl/students/${studentId.trim()}/subscription/renew';
 
   static String get extractMcqs => '$baseUrl/exams/extract-mcqs';
   static String extractJobStatus(String jobId) =>

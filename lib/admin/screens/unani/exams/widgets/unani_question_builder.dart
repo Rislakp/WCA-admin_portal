@@ -246,6 +246,7 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
     final theme = Theme.of(context);
     final provider = context.watch<UnaniExamProvider>();
     final bool isImporting = _isImporting || provider.isParsing;
+    final int progressPercent = provider.extractionProgressPercent;
     final String progressMsg =
         (provider.extractionProgressMessage ?? '').trim().isNotEmpty
             ? provider.extractionProgressMessage!
@@ -282,10 +283,22 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
                         ),
                       ),
                     ),
+                    if (progressPercent > 0)
+                      Text(
+                        '$progressPercent%',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: unaniPrimaryColor,
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 6),
                 LinearProgressIndicator(
+                  value: progressPercent > 0
+                      ? (progressPercent / 100.0).clamp(0.0, 1.0)
+                      : null,
                   minHeight: 4,
                   borderRadius: BorderRadius.circular(4),
                   color: unaniPrimaryColor,
@@ -294,55 +307,9 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
             ),
           ),
         Expanded(
-          child: Stack(
-            children: [
-              AbsorbPointer(
-                absorbing: isImporting,
-                child: _buildEditor(context),
-              ),
-              if (isImporting)
-                Positioned.fill(
-                  child: Container(
-                    color: theme.scaffoldBackgroundColor.withValues(alpha: 0.72),
-                    alignment: Alignment.center,
-                    child: Card(
-                      elevation: 6,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 28,
-                          vertical: 22,
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const CircularProgressIndicator(
-                              color: unaniPrimaryColor,
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              progressMsg,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: unaniPrimaryColor,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Please wait while questions are extracted...',
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+          child: AbsorbPointer(
+            absorbing: isImporting,
+            child: _buildEditor(context),
           ),
         ),
         Container(
@@ -553,7 +520,6 @@ class _UnaniQuestionCardState extends State<_UnaniQuestionCard> {
               child: _buildQuestionImageWidget(
                 bytes: draft.image?.bytes ?? draft.imageBytes,
                 url: draft.imageUrl,
-                height: 360,
               ),
             ),
             const SizedBox(height: 8),
@@ -724,7 +690,7 @@ class _UnaniQuestionCardState extends State<_UnaniQuestionCard> {
   Widget _buildQuestionImageWidget({
     Uint8List? bytes,
     String? url,
-    double height = 320,
+    double? height,
   }) {
     return UnaniQuestionImageView(
       bytes: bytes,

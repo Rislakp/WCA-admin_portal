@@ -797,7 +797,6 @@ class UnaniMcqPreview extends StatelessWidget {
     return UnaniQuestionImageView(
       bytes: bytes,
       url: url,
-      maxHeight: 480,
       fit: BoxFit.contain,
       enableZoom: true,
     );

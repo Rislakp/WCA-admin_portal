@@ -446,6 +446,7 @@ class UnaniExamProvider extends ChangeNotifier {
   bool _isLoadingExams = false;
   String? _lastExtractionError;
   String? _extractionProgressMessage;
+  int _extractionProgressPercent = 0;
   String? _publishError;
   String? _loadExamsError;
 
@@ -470,6 +471,7 @@ class UnaniExamProvider extends ChangeNotifier {
   bool get isLoadingExams => _isLoadingExams;
   String? get lastExtractionError => _lastExtractionError;
   String? get extractionProgressMessage => _extractionProgressMessage;
+  int get extractionProgressPercent => _extractionProgressPercent;
   String? get publishError => _publishError;
   String? get loadExamsError => _loadExamsError;
 
@@ -581,14 +583,18 @@ class UnaniExamProvider extends ChangeNotifier {
 
     _isParsing = true;
     _lastExtractionError = null;
-    _extractionProgressMessage = 'Uploading Unani question paper...';
+    _extractionProgressPercent = 0;
+    _extractionProgressMessage = 'Uploading document...';
     notifyListeners();
 
     try {
       final response = await _unaniExamService.extractUnaniMcqs(
         _selectedPdf!,
-        onProgress: (msg) {
-          _extractionProgressMessage = msg;
+        onProgressPercent: (percent, msg) {
+          _extractionProgressPercent = percent.clamp(0, 100);
+          if (msg.trim().isNotEmpty) {
+            _extractionProgressMessage = msg.trim();
+          }
           notifyListeners();
         },
       );
@@ -625,6 +631,7 @@ class UnaniExamProvider extends ChangeNotifier {
           'Please check your file and try again.';
     } finally {
       _isParsing = false;
+      _extractionProgressPercent = 0;
       _extractionProgressMessage = null;
       notifyListeners();
     }

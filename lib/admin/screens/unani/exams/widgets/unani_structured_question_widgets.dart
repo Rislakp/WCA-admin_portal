@@ -100,7 +100,7 @@ Uint8List? decodeUnaniDataImageBytes(String? rawUrl) {
 class UnaniQuestionImageView extends StatelessWidget {
   final Uint8List? bytes;
   final String? url;
-  final double maxHeight;
+  final double? maxHeight;
   final BoxFit fit;
   final bool enableZoom;
 
@@ -108,7 +108,7 @@ class UnaniQuestionImageView extends StatelessWidget {
     super.key,
     this.bytes,
     this.url,
-    this.maxHeight = 420,
+    this.maxHeight,
     this.fit = BoxFit.contain,
     this.enableZoom = true,
   });
@@ -153,7 +153,7 @@ class UnaniQuestionImageView extends StatelessWidget {
   }) {
     final framed = Container(
       width: double.infinity,
-      constraints: BoxConstraints(maxHeight: maxHeight),
+      constraints: maxHeight != null ? BoxConstraints(maxHeight: maxHeight!) : null,
       color: Theme.of(context).colorScheme.surfaceContainerLowest,
       alignment: Alignment.center,
       child: imageWidget,
