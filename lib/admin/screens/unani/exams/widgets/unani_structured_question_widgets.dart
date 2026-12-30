@@ -102,20 +102,54 @@ class UnaniQuestionImageView extends StatelessWidget {
   final String? url;
   final double maxHeight;
   final BoxFit fit;
+  final bool enableZoom;
 
   const UnaniQuestionImageView({
     super.key,
     this.bytes,
     this.url,
-    this.maxHeight = 200,
+    this.maxHeight = 420,
     this.fit = BoxFit.contain,
+    this.enableZoom = true,
   });
+
+  void _openZoomDialog(BuildContext context, {Uint8List? effectiveBytes, String? trimmedUrl}) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => Dialog(
+        insetPadding: const EdgeInsets.all(24),
+        backgroundColor: Colors.black87,
+        child: Stack(
+          children: [
+            InteractiveViewer(
+              minScale: 0.5,
+              maxScale: 4.0,
+              child: Center(
+                child: effectiveBytes != null && effectiveBytes.isNotEmpty
+                    ? Image.memory(effectiveBytes, fit: BoxFit.contain)
+                    : Image.network(trimmedUrl ?? '', fit: BoxFit.contain),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: IconButton(
+                icon: const Icon(Icons.close, color: Colors.white),
+                tooltip: 'Close preview',
+                onPressed: () => Navigator.of(dialogCtx).pop(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final effectiveBytes = bytes ?? decodeUnaniDataImageBytes(url);
     if (effectiveBytes != null && effectiveBytes.isNotEmpty) {
-      return ConstrainedBox(
+      final img = ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: Image.memory(
           effectiveBytes,
@@ -123,6 +157,11 @@ class UnaniQuestionImageView extends StatelessWidget {
           fit: fit,
           errorBuilder: (_, _, _) => _buildErrorBox(context),
         ),
+      );
+      if (!enableZoom) return img;
+      return InkWell(
+        onTap: () => _openZoomDialog(context, effectiveBytes: effectiveBytes),
+        child: img,
       );
     }
 
@@ -135,7 +174,7 @@ class UnaniQuestionImageView extends StatelessWidget {
       return _buildErrorBox(context, message: 'Invalid embedded image data');
     }
 
-    return ConstrainedBox(
+    final img = ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Image.network(
         trimmed,
@@ -143,6 +182,11 @@ class UnaniQuestionImageView extends StatelessWidget {
         fit: fit,
         errorBuilder: (_, _, _) => _buildErrorBox(context),
       ),
+    );
+    if (!enableZoom) return img;
+    return InkWell(
+      onTap: () => _openZoomDialog(context, trimmedUrl: trimmed),
+      child: img,
     );
   }
 
@@ -274,10 +318,6 @@ class UnaniStructuredQuestionBody extends StatelessWidget {
       case 'statement_assumption':
       case 'statement_conclusion':
       case 'statement_argument':
-        final mainStmt = (data['mainStatement'] ?? data['statement'] ?? '').toString().trim();
-        if (mainStmt.isNotEmpty) {
-          widgets.add(_buildInfoBlock(context, 'Statement', mainStmt));
-        }
         final listKey = normalizedType == 'statement_assumption'
             ? 'assumptions'
             : (normalizedType == 'statement_conclusion'
@@ -288,11 +328,17 @@ class UnaniStructuredQuestionBody extends StatelessWidget {
             : (normalizedType == 'statement_conclusion'
                   ? 'Conclusion'
                   : 'Argument');
-        final items = _extractSubList(
-          data[listKey] ?? data['statements'],
-          defaultPrefix: prefix,
+        final rawMain = (data['mainStatement'] ?? data['statement'] ?? '').toString().trim();
+        final resolved = _resolveSubStatementBundle(
+          data,
+          listKey: listKey,
+          prefix: prefix,
+          rawMain: rawMain,
         );
-        for (final entry in items) {
+        if (resolved.mainStatement.isNotEmpty) {
+          widgets.add(_buildInfoBlock(context, 'Statement', resolved.mainStatement));
+        }
+        for (final entry in resolved.items) {
           widgets.add(_buildInfoBlock(context, entry.$1, entry.$2));
         }
         break;
@@ -371,17 +417,91 @@ class UnaniStructuredQuestionBody extends StatelessWidget {
     );
   }
 
+  ({String mainStatement, List<(String, String)> items}) _resolveSubStatementBundle(
+    Map<String, dynamic> data, {
+    required String listKey,
+    required String prefix,
+    required String rawMain,
+  }) {
+    final directRaw = data[listKey] ?? data['subStatements'] ?? data['statements'];
+    var items = _extractSubList(directRaw, defaultPrefix: prefix);
+    if (items.isEmpty) {
+      items = _extractNumberedKeys(data, prefix);
+    }
+    var cleanMain = rawMain;
+    if (items.isEmpty && rawMain.isNotEmpty) {
+      final split = _splitBundledMainAndSubItems(rawMain, prefix);
+      if (split.items.isNotEmpty) {
+        cleanMain = split.mainStatement;
+        items = split.items;
+      }
+    }
+    return (mainStatement: cleanMain, items: items);
+  }
+
+  List<(String, String)> _extractNumberedKeys(
+    Map<String, dynamic> data,
+    String prefix,
+  ) {
+    final lowerPrefix = prefix.toLowerCase();
+    final out = <(String, String)>[];
+    for (int i = 1; i <= 6; i++) {
+      final val = data['$lowerPrefix$i'] ??
+          data['${lowerPrefix}_$i'] ??
+          data['$prefix$i'];
+      if (val != null && val.toString().trim().isNotEmpty) {
+        out.add(('$prefix $i', val.toString().trim()));
+      }
+    }
+    return out;
+  }
+
+  ({String mainStatement, List<(String, String)> items})
+  _splitBundledMainAndSubItems(String rawMain, String prefix) {
+    final headingRe = RegExp(
+      r'(?:^|\n)\s*(Assumptions?|Conclusions?|Arguments?)\s*[:\-]?\s*\n([\s\S]+)$',
+      caseSensitive: false,
+    );
+    final m = headingRe.firstMatch(rawMain);
+    if (m == null) return (mainStatement: rawMain, items: const []);
+    final cleanMain = rawMain.substring(0, m.start).trim();
+    final tail = (m.group(2) ?? '').trim();
+    final itemRe = RegExp(
+      r'(?:^|\n)\s*(?:[•\-*]\s*)?(I{1,3}|IV|V|VI{0,3}|[1-6])[\.\)]\s+([^\n]+)',
+    );
+    final items = <(String, String)>[];
+    for (final im in itemRe.allMatches(tail)) {
+      final txt = (im.group(2) ?? '').trim();
+      if (txt.isNotEmpty) {
+        items.add(('$prefix ${items.length + 1}', txt));
+      }
+    }
+    return (mainStatement: cleanMain.isNotEmpty ? cleanMain : rawMain, items: items);
+  }
+
   List<(String, String)> _extractSubList(
     dynamic rawList, {
     required String defaultPrefix,
   }) {
+    if (rawList is Map) {
+      final out = <(String, String)>[];
+      int idx = 0;
+      for (final entry in rawList.entries) {
+        final txt = entry.value?.toString().trim() ?? '';
+        if (txt.isNotEmpty) {
+          out.add(('$defaultPrefix ${idx + 1}', txt));
+          idx += 1;
+        }
+      }
+      return out;
+    }
     if (rawList is! List) return const [];
     final out = <(String, String)>[];
     for (int i = 0; i < rawList.length; i++) {
       final item = rawList[i];
       if (item is Map) {
         final label = (item['label'] ?? '$defaultPrefix ${i + 1}').toString().trim();
-        final text = (item['text'] ?? item['value'] ?? '').toString().trim();
+        final text = (item['text'] ?? item['value'] ?? item['content'] ?? '').toString().trim();
         if (text.isNotEmpty) {
           out.add((label, text));
         }
@@ -526,7 +646,10 @@ class _UnaniStructuredFieldsEditorState
     String prefix, {
     int minItems = 2,
   }) {
-    final raw = widget.questionData[key];
+    dynamic raw = widget.questionData[key];
+    if (raw == null && key != 'statements') {
+      raw = widget.questionData['subStatements'] ?? widget.questionData['statements'];
+    }
     final list = <Map<String, dynamic>>[];
     if (raw is List) {
       for (int i = 0; i < raw.length; i++) {
@@ -534,13 +657,58 @@ class _UnaniStructuredFieldsEditorState
         if (item is Map) {
           list.add({
             'label': (item['label'] ?? '$prefix ${i + 1}').toString(),
-            'text': (item['text'] ?? item['value'] ?? '').toString(),
+            'text': (item['text'] ?? item['value'] ?? item['content'] ?? '').toString(),
           });
         } else if (item != null) {
           list.add({
             'label': '$prefix ${i + 1}',
             'text': item.toString(),
           });
+        }
+      }
+    } else if (raw is Map) {
+      int idx = 0;
+      for (final entry in raw.entries) {
+        final txt = entry.value?.toString() ?? '';
+        list.add({
+          'label': '$prefix ${idx + 1}',
+          'text': txt,
+        });
+        idx += 1;
+      }
+    }
+    if (list.isEmpty) {
+      final lowerPrefix = prefix.toLowerCase();
+      for (int i = 1; i <= 6; i++) {
+        final val = widget.questionData['$lowerPrefix$i'] ??
+            widget.questionData['${lowerPrefix}_$i'] ??
+            widget.questionData['$prefix$i'];
+        if (val != null && val.toString().trim().isNotEmpty) {
+          list.add({'label': '$prefix $i', 'text': val.toString().trim()});
+        }
+      }
+    }
+    if (list.isEmpty && key != 'statements') {
+      final rawMain = _readString('mainStatement', 'statement');
+      final headingRe = RegExp(
+        r'(?:^|\n)\s*(Assumptions?|Conclusions?|Arguments?)\s*[:\-]?\s*\n([\s\S]+)$',
+        caseSensitive: false,
+      );
+      final m = headingRe.firstMatch(rawMain);
+      if (m != null) {
+        final cleanMain = rawMain.substring(0, m.start).trim();
+        final tail = (m.group(2) ?? '').trim();
+        final itemRe = RegExp(
+          r'(?:^|\n)\s*(?:[•\-*]\s*)?(I{1,3}|IV|V|VI{0,3}|[1-6])[\.\)]\s+([^\n]+)',
+        );
+        for (final im in itemRe.allMatches(tail)) {
+          final txt = (im.group(2) ?? '').trim();
+          if (txt.isNotEmpty) {
+            list.add({'label': '$prefix ${list.length + 1}', 'text': txt});
+          }
+        }
+        if (list.isNotEmpty && cleanMain.isNotEmpty) {
+          widget.questionData['mainStatement'] = cleanMain;
         }
       }
     }
@@ -551,6 +719,9 @@ class _UnaniStructuredFieldsEditorState
       });
     }
     widget.questionData[key] = list;
+    if (key != 'statements') {
+      widget.questionData['subStatements'] = list;
+    }
     return list;
   }
 
@@ -670,6 +841,7 @@ class _UnaniStructuredFieldsEditorState
         final prefix = type == 'statement_assumption'
             ? 'Assumption'
             : (type == 'statement_conclusion' ? 'Conclusion' : 'Argument');
+        final list = _ensureSubList(listKey, prefix);
         children.add(
           _buildTextField(
             fieldKey: '${type}_main',
@@ -680,7 +852,6 @@ class _UnaniStructuredFieldsEditorState
             onChanged: (val) => widget.questionData['mainStatement'] = val,
           ),
         );
-        final list = _ensureSubList(listKey, prefix);
         children.add(_buildDynamicListSection('${prefix}s', listKey, prefix, list));
         break;
 
@@ -785,6 +956,9 @@ class _UnaniStructuredFieldsEditorState
                   onChanged: (val) {
                     items[i]['text'] = val;
                     widget.questionData[listKey] = items;
+                    if (listKey != 'statements') {
+                      widget.questionData['subStatements'] = items;
+                    }
                   },
                 ),
               ),
@@ -797,6 +971,9 @@ class _UnaniStructuredFieldsEditorState
                       items.removeAt(i);
                       _controllers.remove('${listKey}_$i')?.dispose();
                       widget.questionData[listKey] = items;
+                      if (listKey != 'statements') {
+                        widget.questionData['subStatements'] = items;
+                      }
                     });
                     widget.onChanged?.call();
                   },
@@ -813,6 +990,9 @@ class _UnaniStructuredFieldsEditorState
                   'text': '',
                 });
                 widget.questionData[listKey] = items;
+                if (listKey != 'statements') {
+                  widget.questionData['subStatements'] = items;
+                }
               });
               widget.onChanged?.call();
             },

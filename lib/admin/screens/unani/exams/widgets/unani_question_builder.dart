@@ -562,13 +562,14 @@ class _UnaniQuestionCardState extends State<_UnaniQuestionCard> {
   Widget _buildQuestionImageWidget({
     Uint8List? bytes,
     String? url,
-    double height = 120,
+    double height = 320,
   }) {
     return UnaniQuestionImageView(
       bytes: bytes,
       url: url,
       maxHeight: height,
-      fit: BoxFit.cover,
+      fit: BoxFit.contain,
+      enableZoom: true,
     );
   }
 
