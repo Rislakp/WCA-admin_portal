@@ -12,6 +12,7 @@ import 'package:homeopathy/admin/screens/unani/test_history/models/unani_test_hi
 import 'package:homeopathy/admin/screens/unani/test_history/models/unani_test_detail_model.dart';
 import 'package:homeopathy/admin/screens/unani/test_history/models/unani_rank_model.dart';
 import 'package:homeopathy/services/cloudinary_upload_service.dart';
+import 'package:homeopathy/services/exam_browser_upload_transport.dart';
 
 class UnaniExamServiceException implements Exception {
   final String message;
@@ -46,8 +47,17 @@ class UnaniExamService {
   static String? _authTokenOverride;
 
   final http.Client? _injectedClient;
+  final BrowserMultipartUploadTransport? _browserUploadTransport;
+  final bool _useBrowserUploadTransport;
 
-  UnaniExamService({http.Client? client}) : _injectedClient = client;
+  UnaniExamService({
+    http.Client? client,
+    BrowserMultipartUploadTransport? browserUploadTransport,
+    bool? useBrowserUploadTransport,
+  }) : _injectedClient = client,
+       _browserUploadTransport =
+           browserUploadTransport ?? createBrowserMultipartUploadTransport(),
+       _useBrowserUploadTransport = useBrowserUploadTransport ?? kIsWeb;
 
   Future<http.Response> _get(Uri url, Map<String, String> headers) {
     final client = _injectedClient;
@@ -271,6 +281,7 @@ class UnaniExamService {
   Future<Map<String, dynamic>> extractUnaniMcqs(
     PlatformFile file, {
     void Function(String)? onProgress,
+    void Function(int percent, String message)? onProgressPercent,
     Duration pollInterval = const Duration(seconds: 3),
     int maxPollAttempts = 120,
   }) async {
@@ -323,40 +334,119 @@ class UnaniExamService {
       );
     }
 
-    onProgress?.call('Uploading Unani question paper...');
+    onProgress?.call('Uploading document...');
+    onProgressPercent?.call(0, 'Uploading document...');
 
-    final http.StreamedResponse streamed;
-    if (_injectedClient != null) {
-      streamed = await _injectedClient.send(request).timeout(const Duration(seconds: 120));
+    late final int statusCode;
+    late final String responseBody;
+    final bool useBrowserUpload =
+        _useBrowserUploadTransport &&
+        _browserUploadTransport != null &&
+        _injectedClient == null &&
+        bytes != null &&
+        bytes.isNotEmpty;
+
+    if (useBrowserUpload) {
+      final browserRes = await _browserUploadTransport.send(
+        BrowserMultipartUploadRequest(
+          url: url,
+          headers: request.headers,
+          fieldName: 'file',
+          bytes: bytes,
+          fileName: fileName,
+          contentType: mediaType.mimeType,
+        ),
+        onProgress: (progress) {
+          if (progress.total <= 0) return;
+          final pct = ((progress.loaded / progress.total) * 100)
+              .round()
+              .clamp(0, 100);
+          final msg = progress.isComplete
+              ? 'Upload complete. Starting extraction...'
+              : 'Uploading document ($pct%)...';
+          onProgress?.call(msg);
+          onProgressPercent?.call(progress.isComplete ? 100 : pct, msg);
+        },
+      );
+      statusCode = browserRes.statusCode;
+      responseBody = browserRes.body;
+    } else if (_injectedClient == null && onProgressPercent != null) {
+      final totalBytes = request.contentLength;
+      final byteStream = request.finalize();
+      final streamedReq = http.StreamedRequest('POST', url);
+      streamedReq.headers.addAll(request.headers);
+      streamedReq.contentLength = totalBytes;
+      int sentBytes = 0;
+      int lastPct = -1;
+      byteStream.listen(
+        (chunk) {
+          sentBytes += chunk.length;
+          streamedReq.sink.add(chunk);
+          if (totalBytes > 0) {
+            final pct = ((sentBytes / totalBytes) * 99).floor().clamp(0, 99);
+            if (pct != lastPct) {
+              lastPct = pct;
+              final msg = 'Uploading document ($pct%)...';
+              onProgress?.call(msg);
+              onProgressPercent(pct, msg);
+            }
+          }
+        },
+        onError: streamedReq.sink.addError,
+        onDone: () {
+          onProgress?.call('Upload complete. Starting extraction...');
+          onProgressPercent(100, 'Upload complete. Starting extraction...');
+          streamedReq.sink.close();
+        },
+        cancelOnError: true,
+      );
+      final streamed = await streamedReq.send().timeout(
+        const Duration(seconds: 120),
+      );
+      final response = await http.Response.fromStream(streamed);
+      statusCode = response.statusCode;
+      responseBody = response.body;
     } else {
-      streamed = await request.send().timeout(const Duration(seconds: 120));
+      final http.StreamedResponse streamed;
+      if (_injectedClient != null) {
+        streamed = await _injectedClient
+            .send(request)
+            .timeout(const Duration(seconds: 120));
+      } else {
+        streamed = await request.send().timeout(const Duration(seconds: 120));
+      }
+      final response = await http.Response.fromStream(streamed);
+      statusCode = response.statusCode;
+      responseBody = response.body;
     }
-    final response = await http.Response.fromStream(streamed);
-    _logNetwork('POST', url, response.statusCode, response.body);
+
+    _logNetwork('POST', url, statusCode, responseBody);
 
     dynamic decoded;
     try {
-      decoded = json.decode(response.body);
+      decoded = json.decode(responseBody);
     } catch (_) {
       decoded = null;
     }
 
-    if (response.statusCode == 202 &&
+    if (statusCode == 202 &&
         decoded is Map<String, dynamic> &&
         decoded['success'] == true &&
         decoded['jobId'] != null &&
         decoded['jobId'].toString().trim().isNotEmpty) {
       final jobId = decoded['jobId'].toString().trim();
       onProgress?.call('Document queued. Extracting Unani questions...');
+      onProgressPercent?.call(0, 'Document queued. Extracting Unani questions...');
       return _pollUnaniExtractionJob(
         jobId,
         onProgress: onProgress,
+        onProgressPercent: onProgressPercent,
         pollInterval: pollInterval,
         maxPollAttempts: maxPollAttempts,
       );
     }
 
-    if (response.statusCode >= 200 && response.statusCode < 300) {
+    if (statusCode >= 200 && statusCode < 300) {
       if (decoded is Map<String, dynamic>) {
         return decoded;
       }
@@ -366,13 +456,17 @@ class UnaniExamService {
       return {'success': true, 'questions': const []};
     }
 
-    _handleHttpError(response, 'extract Unani questions');
+    _handleHttpError(
+      http.Response(responseBody, statusCode),
+      'extract Unani questions',
+    );
     return {};
   }
 
   Future<Map<String, dynamic>> _pollUnaniExtractionJob(
     String jobId, {
     void Function(String)? onProgress,
+    void Function(int percent, String message)? onProgressPercent,
     Duration pollInterval = const Duration(seconds: 3),
     int maxPollAttempts = 120,
   }) async {
@@ -391,10 +485,19 @@ class UnaniExamService {
           final status = (decoded['status'] ?? decoded['state'] ?? '')
               .toString()
               .toLowerCase();
-          final progressMsg = decoded['message']?.toString();
-          if (progressMsg != null && progressMsg.trim().isNotEmpty) {
-            onProgress?.call(progressMsg.trim());
-          }
+          final progressMap = decoded['progress'] is Map
+              ? decoded['progress'] as Map
+              : const {};
+          final rawPercent = progressMap['percent'] ?? decoded['percent'];
+          final percent = (int.tryParse(rawPercent?.toString() ?? '') ?? 0)
+              .clamp(0, 100);
+          final progressMsg =
+              (progressMap['message'] ?? decoded['message'])?.toString().trim();
+          final effectiveMsg = (progressMsg != null && progressMsg.isNotEmpty)
+              ? progressMsg
+              : 'Extracting Unani questions...';
+          onProgress?.call(effectiveMsg);
+          onProgressPercent?.call(percent, effectiveMsg);
           if (status == 'completed' || status == 'done' || status == 'success') {
             final result = decoded['result'];
             if (result is Map<String, dynamic>) {

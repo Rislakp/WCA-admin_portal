@@ -12,8 +12,13 @@ const Color unaniSuccessGreen = Color(0xFF10B981);
 
 class UnaniQuestionBuilder extends StatefulWidget {
   final VoidCallback onContinue;
+  final Future<FilePickerResult?> Function()? filePicker;
 
-  const UnaniQuestionBuilder({super.key, required this.onContinue});
+  const UnaniQuestionBuilder({
+    super.key,
+    required this.onContinue,
+    this.filePicker,
+  });
 
   @override
   State<UnaniQuestionBuilder> createState() => UnaniQuestionBuilderState();
@@ -91,13 +96,19 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
   }
 
   Future<void> importFile() async {
+    if (_isImporting) return;
     final provider = context.read<UnaniExamProvider>();
+    setState(() => _isImporting = true);
+    provider.beginFileImport('Reading file...');
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: UnaniExamService.supportedExtractionExtensions,
-        withData: true,
-      );
+      final picker = widget.filePicker ??
+          () => FilePicker.platform.pickFiles(
+                type: FileType.custom,
+                allowedExtensions:
+                    UnaniExamService.supportedExtractionExtensions,
+                withData: true,
+              );
+      final result = await picker();
       if (result == null || result.files.isEmpty || !mounted) return;
       final picked = result.files.single;
       final sizeBytes = picked.bytes?.length ?? picked.size;
@@ -112,8 +123,8 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
         );
         return;
       }
+      provider.beginFileImport('Parsing file...');
       provider.setPdf(picked);
-      setState(() => _isImporting = true);
       await provider.extractQuestionsFromPdf();
       if (!mounted) return;
 
@@ -160,6 +171,7 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
         );
       }
     } finally {
+      provider.endFileImport();
       if (mounted) setState(() => _isImporting = false);
     }
   }
@@ -244,10 +256,81 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final provider = context.watch<UnaniExamProvider>();
+    final bool isImporting = _isImporting || provider.isParsing;
+    final int progressPercent = provider.extractionProgressPercent;
+    final String progressMsg =
+        (provider.extractionProgressMessage ?? '').trim().isNotEmpty
+            ? provider.extractionProgressMessage!
+            : 'Extracting questions...';
+
     return Column(
       children: [
+        if (isImporting)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+            decoration: BoxDecoration(
+              color: unaniPrimaryColor.withValues(alpha: 0.08),
+              border: Border(
+                bottom: BorderSide(
+                  color: unaniPrimaryColor.withValues(alpha: 0.18),
+                ),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: unaniPrimaryColor,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        progressMsg,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: unaniPrimaryColor,
+                        ),
+                      ),
+                    ),
+                    if (progressPercent > 0)
+                      Text(
+                        '$progressPercent%',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: unaniPrimaryColor,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                LinearProgressIndicator(
+                  value: progressPercent > 0
+                      ? (progressPercent / 100.0).clamp(0.0, 1.0)
+                      : null,
+                  minHeight: 4,
+                  borderRadius: BorderRadius.circular(4),
+                  color: unaniPrimaryColor,
+                  backgroundColor: unaniPrimaryColor.withValues(alpha: 0.16),
+                ),
+              ],
+            ),
+          ),
         Expanded(
-          child: _buildEditor(context),
+          child: AbsorbPointer(
+            absorbing: isImporting,
+            child: _buildEditor(context),
+          ),
         ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -258,12 +341,12 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final clear = OutlinedButton.icon(
-                onPressed: _clearAll,
+                onPressed: isImporting ? null : _clearAll,
                 icon: const Icon(Icons.delete_sweep_outlined, size: 18),
                 label: const Text('Clear All'),
               );
               final continueButton = ElevatedButton.icon(
-                onPressed: _isImporting ? null : _parseAndContinue,
+                onPressed: isImporting ? null : _parseAndContinue,
                 icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                 label: const Text('Continue'),
                 style: ElevatedButton.styleFrom(
@@ -320,11 +403,52 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
             key: ObjectKey(draft),
             draft: draft,
             number: index + 1,
+            canMoveUp: index > 0,
+            canMoveDown: index < _drafts.length - 1,
+            onMoveUp: () => _moveQuestion(index, index - 1),
+            onMoveDown: () => _moveQuestion(index, index + 1),
+            onDuplicate: () => _duplicateQuestion(index),
             onRemove: () => _removeQuestion(index),
           ),
         );
       },
     );
+  }
+
+  void _duplicateQuestion(int index) {
+    if (index < 0 || index >= _drafts.length) return;
+    final src = _drafts[index];
+    final copy = _UnaniQuestionDraft(
+      questionType: src.questionType,
+      question: src.questionController.text,
+      passage: src.passageController.text,
+      imageCaption: src.imageCaptionController.text,
+      options: src.optionControllers.map((c) => c.text).toList(),
+      correctAnswer: src.correctAnswer,
+      explanation: src.explanationController.text,
+      imageUrl: src.imageUrl,
+      imageBytes: src.imageBytes,
+      questionData: Map<String, dynamic>.from(src.questionData),
+      tableData: src.tableData,
+      optionImages: src.optionImages != null
+          ? Map<String, String>.from(src.optionImages!)
+          : null,
+      optionLabels: src.optionLabels != null
+          ? Map<String, String>.from(src.optionLabels!)
+          : null,
+      optionLabelStyle: src.optionLabelStyle,
+    )..image = src.image;
+    setState(() => _drafts.insert(index + 1, copy));
+  }
+
+  void _moveQuestion(int from, int to) {
+    if (from < 0 || from >= _drafts.length || to < 0 || to >= _drafts.length) {
+      return;
+    }
+    setState(() {
+      final item = _drafts.removeAt(from);
+      _drafts.insert(to, item);
+    });
   }
 }
 
@@ -333,12 +457,22 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
 class _UnaniQuestionCard extends StatefulWidget {
   final _UnaniQuestionDraft draft;
   final int number;
+  final bool canMoveUp;
+  final bool canMoveDown;
+  final VoidCallback onMoveUp;
+  final VoidCallback onMoveDown;
+  final VoidCallback onDuplicate;
   final VoidCallback onRemove;
 
   const _UnaniQuestionCard({
     super.key,
     required this.draft,
     required this.number,
+    required this.canMoveUp,
+    required this.canMoveDown,
+    required this.onMoveUp,
+    required this.onMoveDown,
+    required this.onDuplicate,
     required this.onRemove,
   });
 
@@ -374,6 +508,21 @@ class _UnaniQuestionCardState extends State<_UnaniQuestionCard> {
               ),
               const Spacer(),
               IconButton(
+                onPressed: widget.canMoveUp ? widget.onMoveUp : null,
+                icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                tooltip: 'Move up',
+              ),
+              IconButton(
+                onPressed: widget.canMoveDown ? widget.onMoveDown : null,
+                icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                tooltip: 'Move down',
+              ),
+              IconButton(
+                onPressed: widget.onDuplicate,
+                icon: const Icon(Icons.copy_outlined, size: 18),
+                tooltip: 'Duplicate question',
+              ),
+              IconButton(
                 onPressed: widget.onRemove,
                 icon: const Icon(
                   Icons.delete_outline_rounded,
@@ -386,12 +535,13 @@ class _UnaniQuestionCardState extends State<_UnaniQuestionCard> {
           if (draft.image != null ||
               draft.imageBytes != null ||
               (draft.imageUrl != null && draft.imageUrl!.isNotEmpty)) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: _buildQuestionImageWidget(
-                bytes: draft.image?.bytes ?? draft.imageBytes,
-                url: draft.imageUrl,
-                height: 120,
+            Center(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: _buildQuestionImageWidget(
+                  bytes: draft.image?.bytes ?? draft.imageBytes,
+                  url: draft.imageUrl,
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -562,13 +712,14 @@ class _UnaniQuestionCardState extends State<_UnaniQuestionCard> {
   Widget _buildQuestionImageWidget({
     Uint8List? bytes,
     String? url,
-    double height = 120,
+    double? height,
   }) {
     return UnaniQuestionImageView(
       bytes: bytes,
       url: url,
       maxHeight: height,
-      fit: BoxFit.cover,
+      fit: BoxFit.contain,
+      enableZoom: true,
     );
   }
 

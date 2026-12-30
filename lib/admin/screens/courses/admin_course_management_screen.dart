@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'provider/course_provider.dart';
 import 'widgets/add_edit_course_dialog.dart';
 import 'widgets/delete_course_dialog.dart';
+import 'widgets/duplicate_course_dialog.dart';
 
 import 'course_details_screen.dart' show CourseDetailsScreen;
 import 'update_class_content_screen.dart';
@@ -1135,7 +1136,7 @@ class _AdminCourseManagementScreenState
                 Divider(height: 1, color: Theme.of(context).dividerColor),
                 const SizedBox(height: 6),
 
-                // Action Buttons Row (View, Edit, Delete)
+                // Action Buttons Row (View, Edit, Duplicate, Delete)
                 Row(
                   children: [
                     Expanded(
@@ -1174,6 +1175,28 @@ class _AdminCourseManagementScreenState
                           ),
                           minimumSize: const Size(0, 44),
                           tapTargetSize: MaterialTapTargetSize.padded,
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          textStyle: AppTextStyles.caption.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () =>
+                            _openDuplicateCourseDialog(context, course),
+                        icon: const Icon(Icons.copy_rounded, size: 14),
+                        label: const Text('Duplicate'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.accent,
+                          side: BorderSide(
+                            color: Theme.of(context).dividerColor,
+                          ),
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           textStyle: AppTextStyles.caption.copyWith(
                             fontWeight: FontWeight.w700,
@@ -1559,6 +1582,17 @@ class _AdminCourseManagementScreenState
                             const SizedBox(width: 4),
                             IconButton(
                               icon: const Icon(
+                                Icons.copy_rounded,
+                                color: AppColors.accent,
+                                size: 20,
+                              ),
+                              tooltip: 'Duplicate Course',
+                              onPressed: () =>
+                                  _openDuplicateCourseDialog(context, course),
+                            ),
+                            const SizedBox(width: 4),
+                            IconButton(
+                              icon: const Icon(
                                 Icons.edit_rounded,
                                 color: AppColors.primary,
                                 size: 20,
@@ -1784,6 +1818,41 @@ class _AdminCourseManagementScreenState
         child: DeleteCourseConfirmationDialog(course: course),
       ),
     );
+  }
+
+  Future<void> _openDuplicateCourseDialog(
+    BuildContext context,
+    CourseModel course,
+  ) async {
+    final newCourseId = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => DuplicateCourseDialog(course: course),
+    );
+    if (newCourseId == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Course duplicated as a draft.')));
+    final provider = context.read<CourseProvider>();
+    await provider.fetchCourses(forceRefresh: true);
+    try {
+      final duplicatedCourse = await provider.fetchCourseById(newCourseId);
+      if (duplicatedCourse != null && mounted) {
+        setState(() {
+          _selectedCourse = duplicatedCourse;
+          _currentViewIndex = 1;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+            'Course was duplicated, but could not open it: '
+            '${e.toString().replaceFirst('Exception: ', '')}',
+          ),
+        ));
+      }
+    }
   }
 
   void _openViewCourseDialog(
