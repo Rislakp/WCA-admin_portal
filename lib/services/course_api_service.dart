@@ -1459,6 +1459,44 @@ class CourseApiService {
     }
   }
 
+  /// Clone a course into a new draft batch using the admin clone API.
+  /// Returns the ID supplied by the backend's documented batchId/courseId fields.
+  Future<String> cloneAdminCourse({
+    required String sourceCourseId,
+    required String courseTitle,
+    required String batchTag,
+    DateTime? batchStartDate,
+    DateTime? batchEndDate,
+  }) async {
+    final url = Uri.parse(ApiConstants.cloneAdminCourse(sourceCourseId));
+    final headers = await _getAuthHeaders();
+    String dateValue(DateTime value) =>
+        '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
+    final body = <String, dynamic>{
+      'courseTitle': courseTitle.trim(),
+      'batchTag': batchTag.trim(),
+      if (batchStartDate != null) 'batchStartDate': dateValue(batchStartDate),
+      if (batchEndDate != null) 'batchEndDate': dateValue(batchEndDate),
+    };
+    _logRequest('POST', url.toString(), headers: headers, body: body);
+    final response = await http
+        .post(url, headers: headers, body: json.encode(body))
+        .timeout(_timeout);
+    _logResponse('POST', url.toString(), response.statusCode, response.body);
+    if (response.statusCode == 201) {
+      try {
+        final decoded = json.decode(response.body);
+        final data = decoded is Map ? decoded['data'] : null;
+        final id = data is Map ? (data['batchId'] ?? data['courseId']) : null;
+        if (decoded is Map && decoded['success'] == true && id is String && id.trim().isNotEmpty) {
+          return id.trim();
+        }
+      } catch (_) {}
+      throw Exception('Course was cloned, but the response did not include a valid batchId or courseId.');
+    }
+    throw Exception(_extractErrorMessage(response, defaultMsg: 'Failed to duplicate course'));
+  }
+
   // ═══════════════════════════════════════════════════════════════════════════
   // 2. MODULES CRUD
   // ═══════════════════════════════════════════════════════════════════════════
