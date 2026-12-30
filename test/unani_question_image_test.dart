@@ -3,7 +3,10 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:homeopathy/admin/screens/unani/exams/provider/unani_exam_provider.dart';
+import 'package:homeopathy/admin/screens/unani/exams/widgets/unani_question_builder.dart';
 import 'package:homeopathy/admin/screens/unani/exams/widgets/unani_structured_question_widgets.dart';
+import 'package:provider/provider.dart';
 
 Future<Uint8List> _createSolidPng(int width, int height) async {
   final recorder = ui.PictureRecorder();
@@ -83,5 +86,76 @@ void main() {
     // At 300px width, a 400x600 image scales proportionally to 300x450 without 360px/120px clipping
     expect(size.width, 300);
     expect(size.height, greaterThan(400));
+  });
+
+  testWidgets('Full Q18 card in UnaniQuestionBuilder renders wide/tall table image with zero vertical clipping and keeps Change/Remove Image controls', (tester) async {
+    tester.view.physicalSize = const Size(1280, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    late Uint8List tablePng;
+    await tester.runAsync(() async {
+      tablePng = await _createSolidPng(600, 900);
+    });
+
+    final provider = UnaniExamProvider(autoLoad: false);
+    for (int i = 1; i <= 17; i++) {
+      await provider.addSingleQuestion(
+        UnaniMCQQuestion(
+          questionNumber: i,
+          question: 'Question $i',
+          options: ['A', 'B', 'C', 'D'],
+          correctAnswer: 0,
+          marks: 4.0,
+        ),
+      );
+    }
+    await provider.addSingleQuestion(
+      UnaniMCQQuestion(
+        questionNumber: 18,
+        questionType: 'image_based',
+        question: 'Match List I with List II (Q18)',
+        options: ['A-I, B-II', 'A-II, B-I', 'A-III, B-IV', 'A-IV, B-III'],
+        correctAnswer: 0,
+        marks: 4.0,
+        imageBytes: tablePng,
+      ),
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<UnaniExamProvider>.value(
+        value: provider,
+        child: MaterialApp(
+          home: Scaffold(
+            body: UnaniQuestionBuilder(onContinue: () {}),
+          ),
+        ),
+      ),
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('Q18'),
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Q18'), findsOneWidget);
+    expect(find.text('Change Image'), findsOneWidget);
+    expect(find.text('Remove Image'), findsOneWidget);
+
+    final imageViewFinder = find.byType(UnaniQuestionImageView);
+    expect(imageViewFinder, findsOneWidget);
+
+    final imageWidget = tester.widget<Image>(
+      find.descendant(of: imageViewFinder, matching: find.byType(Image)),
+    );
+    expect(imageWidget.fit, BoxFit.contain);
+
+    final renderedSize = tester.getSize(imageViewFinder);
+    // Card width on 1280px screen is > 800px; a 600x900 image must render at full 1.5x aspect ratio (> 1000px tall, zero clipping)
+    expect(renderedSize.width, greaterThan(500));
+    expect(renderedSize.height, greaterThanOrEqualTo(renderedSize.width * 1.4));
   });
 }

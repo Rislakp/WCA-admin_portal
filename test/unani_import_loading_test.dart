@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homeopathy/admin/screens/unani/exams/provider/unani_exam_provider.dart';
+import 'package:homeopathy/admin/screens/unani/exams/unani_exams_screen.dart';
 import 'package:homeopathy/admin/screens/unani/exams/widgets/unani_mcq_preview.dart';
 import 'package:homeopathy/admin/screens/unani/exams/widgets/unani_question_builder.dart';
 import 'package:provider/provider.dart';
@@ -210,5 +211,56 @@ void main() {
     await tester.pump();
 
     expect(find.text('Saving Unani Exam...'), findsNothing);
+  });
+
+  testWidgets(
+      'UnaniExamsScreen shows inline progress banner simultaneously with Importing... button and disabled Clear All / Continue',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final provider = _TestUnaniExamProvider();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<UnaniExamProvider>.value(
+        value: provider,
+        child: const MaterialApp(
+          home: UnaniExamsScreen(),
+        ),
+      ),
+    );
+
+    expect(find.text('Import File'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    provider.setImporting(true, 'Uploading document (44%)...', 44);
+    await tester.pump();
+
+    // Top-right button shows Importing..., bottom buttons disabled, and inline banner visible with 44%
+    expect(find.text('Importing...'), findsOneWidget);
+    expect(find.text('Uploading document (44%)...'), findsOneWidget);
+    expect(find.text('44%'), findsOneWidget);
+    final bar = tester.widget<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect(bar.value, closeTo(0.44, 0.001));
+    expect(tester.getSize(find.byType(LinearProgressIndicator)).height, 4.0);
+
+    final clearBtn = tester.widget<OutlinedButton>(
+      find.ancestor(
+        of: find.text('Clear All'),
+        matching: find.byType(OutlinedButton),
+      ),
+    );
+    expect(clearBtn.onPressed, isNull);
+
+    final continueBtn = tester.widget<ElevatedButton>(
+      find.ancestor(
+        of: find.text('Continue'),
+        matching: find.byType(ElevatedButton),
+      ),
+    );
+    expect(continueBtn.onPressed, isNull);
   });
 }

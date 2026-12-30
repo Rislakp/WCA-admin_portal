@@ -258,7 +258,14 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-            color: unaniPrimaryColor.withValues(alpha: 0.06),
+            decoration: BoxDecoration(
+              color: unaniPrimaryColor.withValues(alpha: 0.08),
+              border: Border(
+                bottom: BorderSide(
+                  color: unaniPrimaryColor.withValues(alpha: 0.18),
+                ),
+              ),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -302,6 +309,7 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
                   minHeight: 4,
                   borderRadius: BorderRadius.circular(4),
                   color: unaniPrimaryColor,
+                  backgroundColor: unaniPrimaryColor.withValues(alpha: 0.16),
                 ),
               ],
             ),
