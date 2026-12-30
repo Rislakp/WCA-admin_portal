@@ -22,6 +22,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
   String _selectedReadStatus = 'all'; // 'all' | 'unread' | 'read'
 
   List<AdminSubscriptionNotification> _items = [];
+  List<ExpiredStudentSummary> _expiredStudents = [];
   int _unreadCount = 0;
   int _totalCount = 0;
 
@@ -59,6 +60,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
       if (!mounted) return;
       setState(() {
         _items = res.items;
+        _expiredStudents = res.expiredStudents;
         _unreadCount = res.unreadCount;
         _totalCount = res.totalCount;
         _isLoading = false;
@@ -106,20 +108,25 @@ class _NotificationScreenState extends State<NotificationScreen> {
     }
   }
 
-  Future<void> _handleSendReminder(AdminSubscriptionNotification item) async {
-    if (_isActing || item.studentId.isEmpty) return;
+  Future<void> _handleSendReminderForStudent({
+    required String studentId,
+    required String studentName,
+    String? bucket,
+    String? type,
+  }) async {
+    if (_isActing || studentId.isEmpty) return;
     setState(() => _isActing = true);
     try {
       await _service.sendReminder(
-        item.studentId,
-        bucket: item.reminderBucket,
-        type: item.type,
+        studentId,
+        bucket: bucket,
+        type: type,
       );
       await _loadNotifications();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Reminder sent to ${item.studentName}.'),
+            content: Text('Reminder sent to $studentName.'),
             backgroundColor: const Color(0xFF10B981),
           ),
         );
@@ -135,11 +142,22 @@ class _NotificationScreenState extends State<NotificationScreen> {
     }
   }
 
-  Future<void> _handleRenewSubscription(AdminSubscriptionNotification item) async {
-    if (_isActing || item.studentId.isEmpty) return;
-    String selectedPlan = item.planName.isNotEmpty &&
-            const ['Quarterly', 'Half Yearly', 'Yearly'].contains(item.planName)
-        ? item.planName
+  Future<void> _handleSendReminder(AdminSubscriptionNotification item) =>
+      _handleSendReminderForStudent(
+        studentId: item.studentId,
+        studentName: item.studentName,
+        bucket: item.reminderBucket,
+        type: item.type,
+      );
+
+  Future<void> _handleRenewForStudent({
+    required String studentId,
+    required String studentName,
+    String initialPlan = 'Quarterly',
+  }) async {
+    if (_isActing || studentId.isEmpty) return;
+    String selectedPlan = const ['Quarterly', 'Half Yearly', 'Yearly'].contains(initialPlan)
+        ? initialPlan
         : 'Quarterly';
 
     final confirmedPlan = await showDialog<String>(
@@ -151,7 +169,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Student: ${item.studentName}'),
+              Text('Student: $studentName'),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: selectedPlan,
@@ -187,12 +205,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
     if (confirmedPlan == null || !mounted) return;
     setState(() => _isActing = true);
     try {
-      await _service.renewSubscription(item.studentId, plan: confirmedPlan);
+      await _service.renewSubscription(studentId, plan: confirmedPlan);
       await _loadNotifications();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Subscription renewed ($confirmedPlan) for ${item.studentName}.'),
+            content: Text('Subscription renewed ($confirmedPlan) for $studentName.'),
             backgroundColor: const Color(0xFF10B981),
           ),
         );
@@ -207,6 +225,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
       if (mounted) setState(() => _isActing = false);
     }
   }
+
+  Future<void> _handleRenewSubscription(AdminSubscriptionNotification item) =>
+      _handleRenewForStudent(
+        studentId: item.studentId,
+        studentName: item.studentName,
+        initialPlan: item.planName,
+      );
 
   Color _badgeColor(String type) {
     switch (type) {
@@ -228,6 +253,125 @@ class _NotificationScreenState extends State<NotificationScreen> {
     final m = local.month.toString().padLeft(2, '0');
     final d = local.day.toString().padLeft(2, '0');
     return '${local.year}-$m-$d';
+  }
+
+  String _formatDaysExpired(int? days) {
+    if (days == null) return '';
+    if (days == 0) return 'Expired today';
+    if (days == 1) return 'Expired 1 day ago';
+    return 'Expired $days days ago';
+  }
+
+  Widget _buildExpiredStudentsSection() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF2F2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFECACA)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626), size: 18),
+              const SizedBox(width: 8),
+              Text(
+                'Expired Students (${_expiredStudents.length})',
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF991B1B),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ..._expiredStudents.map((st) {
+            final studentLine = st.studentEmail.isNotEmpty
+                ? '${st.studentName} (${st.studentEmail})'
+                : st.studentName;
+            final details = <String>[
+              if (st.planName.isNotEmpty) 'Plan: ${st.planName}',
+              if (st.courseName.isNotEmpty) 'Course: ${st.courseName}',
+              if (st.daysExpired != null) _formatDaysExpired(st.daysExpired)
+              else if (st.expiresAt != null) 'Expired: ${_formatDate(st.expiresAt)}',
+            ];
+            return Container(
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFFEE2E2)),
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        studentLine,
+                        style: GoogleFonts.inter(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF0F172A),
+                        ),
+                      ),
+                      if (details.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          details.join('  •  '),
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: const Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: (_isActing || st.studentId.isEmpty)
+                            ? null
+                            : () => _handleRenewForStudent(
+                                  studentId: st.studentId,
+                                  studentName: st.studentName,
+                                  initialPlan: st.planName,
+                                ),
+                        icon: const Icon(Icons.autorenew_rounded, size: 15),
+                        label: const Text('Subscription / Renew'),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: (_isActing || st.studentId.isEmpty)
+                            ? null
+                            : () => _handleSendReminderForStudent(
+                                  studentId: st.studentId,
+                                  studentName: st.studentName,
+                                  bucket: 'expired',
+                                  type: 'Subscription Expired',
+                                ),
+                        icon: const Icon(Icons.send_rounded, size: 15),
+                        label: const Text('Send Reminder'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
   }
 
   @override
@@ -359,7 +503,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           ],
                         ),
                       )
-                    : _items.isEmpty
+                    : (_items.isEmpty &&
+                            !((_selectedBucket == null || _selectedBucket == 'expired') &&
+                                _expiredStudents.isNotEmpty))
                         ? Center(
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -381,12 +527,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
                               ],
                             ),
                           )
-                        : ListView.separated(
+                        : ListView(
                             padding: const EdgeInsets.all(16),
-                            itemCount: _items.length,
-                            separatorBuilder: (_, index) => const SizedBox(height: 12),
-                            itemBuilder: (context, index) {
-                              final item = _items[index];
+                            children: [
+                              if ((_selectedBucket == null ||
+                                      _selectedBucket == 'expired') &&
+                                  _expiredStudents.isNotEmpty)
+                                _buildExpiredStudentsSection(),
+                              ..._items.map((item) {
                               final color = _badgeColor(item.type);
                               final studentDisplay = item.studentEmail.isNotEmpty
                                   ? 'Student: ${item.studentName} (${item.studentEmail})'
@@ -396,9 +544,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                 if (item.courseName.isNotEmpty) 'Course: ${item.courseName}',
                                 if (item.planName.isNotEmpty) 'Plan: ${item.planName}',
                                 if (item.expiresAt != null) 'Expires: ${_formatDate(item.expiresAt)}',
+                                if (item.daysExpired != null) _formatDaysExpired(item.daysExpired),
                               ];
 
-                              return Card(
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Card(
                                 elevation: item.isRead ? 0.5 : 2,
                                 color: item.isRead ? Colors.white : const Color(0xFFFDFEFF),
                                 shape: RoundedRectangleBorder(
@@ -515,8 +666,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                     ],
                                   ),
                                 ),
+                              ),
                               );
-                            },
+                            }),
+                            ],
                           ),
           ),
         ],

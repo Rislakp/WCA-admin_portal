@@ -15,6 +15,7 @@ class AdminSubscriptionNotification {
   final String courseName;
   final String planName;
   final DateTime? expiresAt;
+  final int? daysExpired;
   final bool isRead;
   final DateTime? createdAt;
 
@@ -30,6 +31,7 @@ class AdminSubscriptionNotification {
     required this.courseName,
     required this.planName,
     this.expiresAt,
+    this.daysExpired,
     required this.isRead,
     this.createdAt,
   });
@@ -102,10 +104,16 @@ class AdminSubscriptionNotification {
         .toString()
         .trim();
 
-    final expiresRaw = json['expiresAt'] ??
+    final expiresRaw = json['expiredAt'] ??
+        json['expiresAt'] ??
         subMap?['expiryDate'] ??
         meta['expiryDate'] ??
         meta['expiresAt'];
+
+    final daysExpiredRaw = json['daysExpired'];
+    final daysExpired = daysExpiredRaw != null
+        ? int.tryParse(daysExpiredRaw.toString())
+        : null;
 
     return AdminSubscriptionNotification(
       id: (json['_id'] ?? json['id'] ?? '').toString().trim(),
@@ -119,6 +127,7 @@ class AdminSubscriptionNotification {
       courseName: courseName,
       planName: planName,
       expiresAt: expiresRaw != null ? DateTime.tryParse(expiresRaw.toString()) : null,
+      daysExpired: daysExpired,
       isRead: json['isRead'] == true,
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString())
@@ -127,8 +136,44 @@ class AdminSubscriptionNotification {
   }
 }
 
+class ExpiredStudentSummary {
+  final String studentId;
+  final String studentName;
+  final String studentEmail;
+  final String courseName;
+  final String planName;
+  final DateTime? expiresAt;
+  final int? daysExpired;
+
+  const ExpiredStudentSummary({
+    required this.studentId,
+    required this.studentName,
+    required this.studentEmail,
+    required this.courseName,
+    required this.planName,
+    this.expiresAt,
+    this.daysExpired,
+  });
+
+  factory ExpiredStudentSummary.fromJson(Map<String, dynamic> json) {
+    final expiresRaw = json['expiredAt'] ?? json['expiresAt'];
+    final daysRaw = json['daysExpired'];
+    final name = (json['studentName'] ?? 'Unknown Student').toString().trim();
+    return ExpiredStudentSummary(
+      studentId: (json['studentId'] ?? '').toString().trim(),
+      studentName: name.isEmpty ? 'Unknown Student' : name,
+      studentEmail: (json['studentEmail'] ?? '').toString().trim(),
+      courseName: (json['courseName'] ?? '').toString().trim(),
+      planName: (json['planName'] ?? '').toString().trim(),
+      expiresAt: expiresRaw != null ? DateTime.tryParse(expiresRaw.toString()) : null,
+      daysExpired: daysRaw != null ? int.tryParse(daysRaw.toString()) : null,
+    );
+  }
+}
+
 class AdminNotificationFeedResult {
   final List<AdminSubscriptionNotification> items;
+  final List<ExpiredStudentSummary> expiredStudents;
   final int totalCount;
   final int unreadCount;
   final int page;
@@ -136,6 +181,7 @@ class AdminNotificationFeedResult {
 
   const AdminNotificationFeedResult({
     required this.items,
+    this.expiredStudents = const [],
     required this.totalCount,
     required this.unreadCount,
     required this.page,
@@ -201,6 +247,9 @@ class SubscriptionNotificationService {
     if (bucket != null && bucket.trim().isNotEmpty && bucket != 'all') {
       queryParams['bucket'] = bucket.trim();
     }
+    if (bucket == null || bucket == 'all' || bucket == 'expired') {
+      queryParams['includeExpiredRoster'] = 'true';
+    }
     if (readStatus != null && readStatus.trim().isNotEmpty && readStatus != 'all') {
       queryParams['readStatus'] = readStatus.trim();
     }
@@ -226,11 +275,20 @@ class SubscriptionNotificationService {
         .where((n) => AdminSubscriptionNotification.allowedTypes.contains(n.type))
         .toList();
 
+    final rawExpired = decoded['expiredStudents'] is List
+        ? decoded['expiredStudents'] as List
+        : const [];
+    final expiredStudents = rawExpired
+        .whereType<Map>()
+        .map((m) => ExpiredStudentSummary.fromJson(Map<String, dynamic>.from(m)))
+        .toList();
+
     final totalCount = int.tryParse((decoded['totalCount'] ?? decoded['count'] ?? items.length).toString()) ?? items.length;
     final unreadCount = int.tryParse((decoded['unreadCount'] ?? 0).toString()) ?? 0;
 
     return AdminNotificationFeedResult(
       items: items,
+      expiredStudents: expiredStudents,
       totalCount: totalCount,
       unreadCount: unreadCount,
       page: page,

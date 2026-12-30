@@ -33,8 +33,21 @@ class _FakeSubscriptionNotificationService
       courseName: 'AIAPGET',
       planName: 'Yearly',
       expiresAt: DateTime.utc(2026, 12, 28),
+      daysExpired: 5,
       isRead: true,
       createdAt: DateTime.utc(2026, 12, 28),
+    ),
+  ];
+
+  final List<ExpiredStudentSummary> expiredRoster = [
+    ExpiredStudentSummary(
+      studentId: 's2',
+      studentName: 'Meera Khan',
+      studentEmail: 'meera@example.com',
+      courseName: 'AIAPGET',
+      planName: 'Yearly',
+      expiresAt: DateTime.utc(2026, 12, 28),
+      daysExpired: 5,
     ),
   ];
 
@@ -63,8 +76,10 @@ class _FakeSubscriptionNotificationService
     }).toList();
 
     final unreadCount = bucketFiltered.where((n) => !n.isRead).length;
+    final showRoster = bucket == null || bucket == 'all' || bucket == 'expired';
     return AdminNotificationFeedResult(
       items: filtered,
+      expiredStudents: showRoster ? expiredRoster : const [],
       totalCount: filtered.length,
       unreadCount: unreadCount,
       page: page,
@@ -161,6 +176,9 @@ void main() {
 
     expect(find.text('Unread (1)'), findsOneWidget);
     expect(find.text('Showing 2 of 2'), findsOneWidget);
+    expect(find.text('Expired Students (1)'), findsOneWidget);
+    expect(find.text('Meera Khan (meera@example.com)'), findsOneWidget);
+    expect(find.textContaining('Expired 5 days ago'), findsWidgets);
     expect(find.text('Student: Aarav Sharma (aarav@example.com)'), findsOneWidget);
     expect(find.text('Student: Meera Khan (meera@example.com)'), findsOneWidget);
 
@@ -176,7 +194,7 @@ void main() {
     expect(find.text('Unread (0)'), findsOneWidget);
 
     // Send Reminder creates a new unread reminder and re-syncs Unread (1)
-    await tester.tap(find.text('Send Reminder').first);
+    await tester.tap(find.text('Send Reminder').last);
     await tester.pumpAndSettle();
     expect(service.sendReminderCalls, 1);
     expect(find.text('Unread (1)'), findsOneWidget);
@@ -191,6 +209,6 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Subscription Expired'));
     await tester.pumpAndSettle();
     expect(service.lastBucket, 'expired');
-    expect(find.text('Showing 1 of 1'), findsOneWidget);
+    expect(find.text('Showing 2 of 2'), findsOneWidget);
   });
 }
