@@ -57,6 +57,8 @@ class ApiConstants {
   /// Feature Endpoints
   static String get uploadVideoSignature => '$baseUrl/upload/video/signature';
   static String get courses => '$baseUrl/courses';
+  static String cloneAdminCourse(String sourceCourseId) =>
+      '$_apiBaseUrl/admin/courses/${Uri.encodeComponent(sourceCourseId.trim())}/clone';
   static String modules(String courseId) =>
       '$_apiBaseUrl/courses/${courseId.trim()}/modules';
   static String modulesForCourses(List<String> courseIds) => Uri.parse(
