@@ -244,10 +244,106 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final provider = context.watch<UnaniExamProvider>();
+    final bool isImporting = _isImporting || provider.isParsing;
+    final String progressMsg =
+        (provider.extractionProgressMessage ?? '').trim().isNotEmpty
+            ? provider.extractionProgressMessage!
+            : 'Extracting questions...';
+
     return Column(
       children: [
+        if (isImporting)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+            color: unaniPrimaryColor.withValues(alpha: 0.06),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: unaniPrimaryColor,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        progressMsg,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: unaniPrimaryColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                LinearProgressIndicator(
+                  minHeight: 4,
+                  borderRadius: BorderRadius.circular(4),
+                  color: unaniPrimaryColor,
+                ),
+              ],
+            ),
+          ),
         Expanded(
-          child: _buildEditor(context),
+          child: Stack(
+            children: [
+              AbsorbPointer(
+                absorbing: isImporting,
+                child: _buildEditor(context),
+              ),
+              if (isImporting)
+                Positioned.fill(
+                  child: Container(
+                    color: theme.scaffoldBackgroundColor.withValues(alpha: 0.72),
+                    alignment: Alignment.center,
+                    child: Card(
+                      elevation: 6,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 28,
+                          vertical: 22,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const CircularProgressIndicator(
+                              color: unaniPrimaryColor,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              progressMsg,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: unaniPrimaryColor,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Please wait while questions are extracted...',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -258,12 +354,12 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final clear = OutlinedButton.icon(
-                onPressed: _clearAll,
+                onPressed: isImporting ? null : _clearAll,
                 icon: const Icon(Icons.delete_sweep_outlined, size: 18),
                 label: const Text('Clear All'),
               );
               final continueButton = ElevatedButton.icon(
-                onPressed: _isImporting ? null : _parseAndContinue,
+                onPressed: isImporting ? null : _parseAndContinue,
                 icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                 label: const Text('Continue'),
                 style: ElevatedButton.styleFrom(
