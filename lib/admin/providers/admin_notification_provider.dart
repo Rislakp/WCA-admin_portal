@@ -6,7 +6,7 @@ import 'package:homeopathy/services/admin_notification_service.dart';
 /// backed by `/api/admin/notifications` and `/api/admin/subscriptions/:studentId/send-reminder`.
 class AdminNotificationProvider extends ChangeNotifier {
   AdminNotificationProvider({AdminNotificationService? service})
-      : _service = service ?? AdminNotificationService();
+    : _service = service ?? AdminNotificationService();
 
   final AdminNotificationService _service;
 
@@ -14,7 +14,10 @@ class AdminNotificationProvider extends ChangeNotifier {
   List<ExpiredStudentItem> _expiredStudents = const [];
   int _totalCount = 0;
   int _unreadCount = 0;
+  int _globalUnreadCount = 0;
   int _expiredCount = 0;
+  int _page = 1;
+  final int _pageSize = 50;
   bool _isLoading = false;
   bool _isMutating = false;
   bool _hasLoaded = false;
@@ -31,7 +34,12 @@ class AdminNotificationProvider extends ChangeNotifier {
       List.unmodifiable(_expiredStudents);
   int get totalCount => _totalCount;
   int get unreadCount => _unreadCount;
+  int get globalUnreadCount => _globalUnreadCount;
   int get expiredCount => _expiredCount;
+  int get page => _page;
+  int get pageSize => _pageSize;
+  int get totalPages =>
+      _totalCount == 0 ? 1 : (_totalCount + _pageSize - 1) ~/ _pageSize;
   bool get isLoading => _isLoading;
   bool get isMutating => _isMutating;
   bool get hasLoaded => _hasLoaded;
@@ -65,9 +73,16 @@ class AdminNotificationProvider extends ChangeNotifier {
     String? readFilter,
     bool showLoading = true,
   }) async {
-    if (type != null) _selectedType = type;
+    if (type != null && type != _selectedType) {
+      _selectedType = type;
+      _page = 1;
+    }
     if (readFilter != null) {
-      _selectedReadFilter = _normalizeReadFilter(readFilter);
+      final normalized = _normalizeReadFilter(readFilter);
+      if (normalized != _selectedReadFilter) {
+        _selectedReadFilter = normalized;
+        _page = 1;
+      }
     }
 
     if (_inFlightLoad != null && showLoading) {
@@ -100,22 +115,45 @@ class AdminNotificationProvider extends ChangeNotifier {
     final String? typeParam = _selectedType == 'All' ? null : _selectedType;
 
     try {
-      final res = await _service.fetchNotifications(
-        type: typeParam,
-        isRead: isReadParam,
-        includeExpiredRoster: shouldShowExpiredRoster,
-        limit: 50,
-      );
+      final isFiltered = typeParam != null || isReadParam != null;
+      final requests = await Future.wait([
+        _service.fetchNotifications(
+          type: typeParam,
+          isRead: isReadParam,
+          includeExpiredRoster: shouldShowExpiredRoster,
+          page: _page,
+          limit: _pageSize,
+        ),
+        if (isFiltered) _service.fetchNotifications(limit: 1, page: 1),
+      ]);
+      final res = requests.first;
+      final globalCounts = isFiltered ? requests.last : res;
       _notifications = res.notifications;
       _totalCount = res.totalCount;
       _unreadCount = res.unreadCount;
+      _globalUnreadCount = globalCounts.unreadCount;
       _expiredStudents = res.expiredStudents;
       _expiredCount = res.expiredCount;
+      for (final item in res.notifications) {
+        if (item.reminderSent) {
+          _remindedNotificationIds.add(item.id);
+          if (item.studentId.isNotEmpty) {
+            _remindedStudentIds.add(item.studentId);
+          }
+        }
+      }
+      for (final student in res.expiredStudents) {
+        if (student.reminderSent && student.studentId.isNotEmpty) {
+          _remindedStudentIds.add(student.studentId);
+        }
+      }
       _hasLoaded = true;
       _errorMessage = null;
     } catch (e) {
-      _errorMessage =
-          e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '').trim();
+      _errorMessage = e
+          .toString()
+          .replaceFirst(RegExp(r'^Exception:\s*'), '')
+          .trim();
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -131,6 +169,12 @@ class AdminNotificationProvider extends ChangeNotifier {
     final normalized = _normalizeReadFilter(readFilter);
     if (_selectedReadFilter == normalized && _hasLoaded) return;
     await loadNotifications(readFilter: normalized, showLoading: true);
+  }
+
+  Future<void> setPage(int page) async {
+    if (page < 1 || page > totalPages || page == _page) return;
+    _page = page;
+    await loadNotifications(showLoading: true);
   }
 
   Future<void> markAsRead(String notificationId) async {
@@ -177,6 +221,14 @@ class AdminNotificationProvider extends ChangeNotifier {
         type: type,
         message: message,
       );
+      if (created != null) {
+        if (created.id.isNotEmpty) {
+          _remindedNotificationIds.add(created.id);
+        }
+        if (created.studentId.isNotEmpty) {
+          _remindedStudentIds.add(created.studentId);
+        }
+      }
       if (sourceNotificationId != null && sourceNotificationId.isNotEmpty) {
         _remindedNotificationIds.add(sourceNotificationId);
       }

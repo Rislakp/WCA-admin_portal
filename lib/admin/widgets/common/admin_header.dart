@@ -143,7 +143,7 @@ class AdminHeader extends StatelessWidget {
                 }
                 return _buildNotificationBellButton(
                   context: context,
-                  unread: np.unreadCount,
+                  unread: np.globalUnreadCount,
                   iconColor: secondaryTextColor,
                 );
               }

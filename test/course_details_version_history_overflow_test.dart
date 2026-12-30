@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:homeopathy/admin/models/course_management_model.dart';
+import 'package:homeopathy/admin/screens/activity_history/service/activity_history_service.dart';
 import 'package:homeopathy/admin/screen/course/widget/version_history_card.dart';
 import 'package:homeopathy/admin/screens/courses/course_details_screen.dart';
 import 'package:homeopathy/admin/screens/courses/provider/course_provider.dart';
@@ -133,9 +134,7 @@ void main() {
             'Updated_KPSC_2027_Very_Long_Unbroken_Course_Title_For_Overflow_Verification',
         'timestamp': '2026-12-29T05:00:00.000Z',
         'formattedDateIST': '29 Dec 2026, 10:30 AM IST',
-        'metadata': {
-          'courseId': 'CRS-KPSC-COMPREHENSIVE-2027-MASTER-BATCH',
-        },
+        'metadata': {'courseId': 'CRS-KPSC-COMPREHENSIVE-2027-MASTER-BATCH'},
       },
     ],
     'pagination': {'page': 1, 'limit': 100, 'total': 2, 'totalPages': 1},
@@ -160,9 +159,17 @@ void main() {
             return http.Response('Not Found', 404);
           }
           if (req.url.path.contains('history')) {
-            return http.Response(jsonEncode(historyPayload), 200);
+            return http.Response(
+              jsonEncode(historyPayload),
+              200,
+              headers: const {'content-type': 'application/json; charset=utf-8'},
+            );
           }
-          return http.Response(jsonEncode({'success': true, 'data': []}), 200);
+          return http.Response(
+            jsonEncode({'success': true, 'data': []}),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
         });
 
         await http.runWithClient(() async {
@@ -174,6 +181,10 @@ void main() {
                   course: course,
                   onBack: () {},
                   onEditLesson: (_, [_]) {},
+                  activityHistoryService: ActivityHistoryService(
+                    client: mockHttp,
+                    tokenResolver: () async => 'admin-jwt-123',
+                  ),
                 ),
               ),
             ),
@@ -214,6 +225,7 @@ void main() {
                   child: VersionHistoryCard(
                     history: [
                       VersionHistoryItem(
+                        id: 'history-overflow-test',
                         action:
                             'Published KPSC Comprehensive Homoeopathy Batch 2027 Curriculum',
                         author:

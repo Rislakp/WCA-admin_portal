@@ -20,7 +20,7 @@ class VersionHistoryCard extends StatelessWidget {
         border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
+            color: Colors.black.withValues(alpha: 0.02),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -82,7 +82,7 @@ class VersionHistoryCard extends StatelessWidget {
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: index == 0
-                                    ? Colors.teal.withOpacity(0.2)
+                                    ? Colors.teal.withValues(alpha: 0.2)
                                     : Colors.transparent,
                                 width: 4,
                               ),
@@ -117,44 +117,31 @@ class VersionHistoryCard extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 2,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Text(
-                                    item.author.isNotEmpty
-                                        ? item.author
-                                        : 'Author unavailable',
-                                    softWrap: true,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.teal,
-                                    ),
-                                  ),
-                                  const Text(
-                                    '•',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Color(0xFF94A3B8),
-                                    ),
-                                  ),
-                                  Text(
-                                    item.timestamp.isNotEmpty
-                                        ? item.timestamp
-                                        : 'Timestamp unavailable',
-                                    softWrap: true,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Color(0xFF94A3B8),
-                                    ),
-                                  ),
-                                ],
+                              Text(
+                                item.author.isNotEmpty
+                                    ? item.author
+                                    : 'Author unavailable',
+                                softWrap: true,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.teal,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                item.timestamp.isNotEmpty
+                                    ? item.timestamp
+                                    : 'Timestamp unavailable',
+                                softWrap: true,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF94A3B8),
+                                ),
                               ),
                             ],
                           ),

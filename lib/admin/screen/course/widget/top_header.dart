@@ -4,7 +4,6 @@ import 'package:homeopathy/admin/screens/notifications/notification_screen.dart'
 import 'package:homeopathy/admin/theme/admin_colors.dart';
 import 'package:provider/provider.dart';
 
-
 class CourseDetailsHeader extends StatelessWidget {
   final String courseTitle;
   final VoidCallback? onBack;
@@ -34,7 +33,10 @@ class CourseDetailsHeader extends StatelessWidget {
               children: [
                 if (onBack != null) ...[
                   IconButton(
-                    icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF475569)),
+                    icon: const Icon(
+                      Icons.arrow_back_rounded,
+                      color: Color(0xFF475569),
+                    ),
                     onPressed: onBack,
                   ),
                   const SizedBox(width: 8),
@@ -87,7 +89,11 @@ class CourseDetailsHeader extends StatelessWidget {
                 decoration: InputDecoration(
                   hintText: 'Search...',
                   hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
-                  prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF64748B)),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    size: 18,
+                    color: Color(0xFF64748B),
+                  ),
                   filled: true,
                   fillColor: const Color(0xFFF8FAFC),
                   contentPadding: const EdgeInsets.symmetric(vertical: 0),
@@ -104,7 +110,7 @@ class CourseDetailsHeader extends StatelessWidget {
             ),
           ],
           const SizedBox(width: 16),
-         
+
           Builder(
             builder: (context) {
               AdminNotificationProvider? notifProvider;
@@ -122,7 +128,7 @@ class CourseDetailsHeader extends StatelessWidget {
                   np.ensureLoaded();
                 });
               }
-              final int unread = notifProvider?.unreadCount ?? 0;
+              final int unread = notifProvider?.globalUnreadCount ?? 0;
               return Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -181,10 +187,7 @@ class CourseDetailsHeader extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const CircleAvatar(
-                  radius: 15,
-                  backgroundColor: Colors.teal,
-                ),
+                const CircleAvatar(radius: 15, backgroundColor: Colors.teal),
                 if (showProfileText) ...[
                   const SizedBox(width: 10),
                   Column(
@@ -201,8 +204,6 @@ class CourseDetailsHeader extends StatelessWidget {
                       ),
                     ],
                   ),
-                 
-                  
                 ],
               ],
             ),
@@ -212,4 +213,3 @@ class CourseDetailsHeader extends StatelessWidget {
     );
   }
 }
-

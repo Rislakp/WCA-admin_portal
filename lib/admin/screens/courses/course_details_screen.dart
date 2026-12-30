@@ -31,12 +31,14 @@ class CourseDetailsScreen extends StatefulWidget {
   final VoidCallback onBack;
   final Function(String lessonTitle, [Map<String, dynamic>? lessonData])
   onEditLesson;
+  final ActivityHistoryService? activityHistoryService;
 
   const CourseDetailsScreen({
     super.key,
     required this.course,
     required this.onBack,
     required this.onEditLesson,
+    this.activityHistoryService,
   });
 
   @override
@@ -78,7 +80,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       final courseTitle = _course.title.trim();
       final courseId = _course.id.trim();
       final query = courseTitle.isNotEmpty ? courseTitle : courseId;
-      final service = ActivityHistoryService();
+      final service = widget.activityHistoryService ?? ActivityHistoryService();
       final auditItems = <ActivityLogModel>[];
       var pageNumber = 1;
       var totalPages = 1;
@@ -164,10 +166,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     }
   }
 
-  void _addVersionLog({
-    required String action,
-    required IconData icon,
-  }) {
+  void _addVersionLog({required String action, required IconData icon}) {
     // Refresh authoritative server-recorded course audit history rather than
     // inserting synthetic client-only author names or timestamps.
     _fetchCourseVersionHistory();
@@ -177,9 +176,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   void initState() {
     super.initState();
     _course = widget.course;
-    _currentStatus = _course.status.isNotEmpty
-        ? _course.status
-        : 'Published';
+    _currentStatus = _course.status.isNotEmpty ? _course.status : 'Published';
     _fetchModules();
     _fetchCourseDemoVideos();
     _fetchCourseVersionHistory();
@@ -196,9 +193,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         : widget.course.courseId;
     if (oldCourseId != newCourseId) {
       _course = widget.course;
-      _currentStatus = _course.status.isNotEmpty
-          ? _course.status
-          : 'Published';
+      _currentStatus = _course.status.isNotEmpty ? _course.status : 'Published';
       _fetchModules();
       _fetchCourseDemoVideos();
       _fetchCourseVersionHistory();
@@ -270,9 +265,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     }
     try {
       try {
-        final freshCourse = await apiService.getCourseById(
-          requestedCourseId,
-        );
+        final freshCourse = await apiService.getCourseById(requestedCourseId);
         if (mounted && _course.id == requestedCourseId) {
           setState(() {
             if (freshCourse.id.isNotEmpty) {
@@ -657,11 +650,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         color: Colors.white.withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: const Icon(
-        Icons.school_rounded,
-        color: Colors.white,
-        size: 32,
-      ),
+      child: const Icon(Icons.school_rounded, color: Colors.white, size: 32),
     );
   }
 
@@ -1452,9 +1441,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                         .contains(lessonId);
                                     final lessonAccessPill =
                                         _buildLessonAccessPill(
-                                      lesson,
-                                      isLocked: isLocked,
-                                    );
+                                          lesson,
+                                          isLocked: isLocked,
+                                        );
                                     final isExpanded = _expandedLessons
                                         .contains(lessonId);
 
@@ -1569,14 +1558,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                                                     ),
                                                                     Text(
                                                                       lesson['duration'],
-                                                                      style: AppTextStyles
-                                                                          .caption
-                                                                          .copyWith(
-                                                                            color: AppColors
-                                                                                .textMuted,
-                                                                            fontSize:
-                                                                                11.5,
-                                                                          ),
+                                                                      style: AppTextStyles.caption.copyWith(
+                                                                        color: AppColors
+                                                                            .textMuted,
+                                                                        fontSize:
+                                                                            11.5,
+                                                                      ),
                                                                     ),
                                                                   ],
                                                                 ),
@@ -1607,10 +1594,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                                                       color:
                                                                           lesson['status'] ==
                                                                               'Published'
-                                                                          ? AppColors
-                                                                                .successText
-                                                                          : AppColors
-                                                                                .warningText,
+                                                                          ? AppColors.successText
+                                                                          : AppColors.warningText,
                                                                       fontWeight:
                                                                           FontWeight
                                                                               .bold,
@@ -1661,13 +1646,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                                                     isLocked
                                                                     ? 'Unlock Lesson'
                                                                     : 'Lock Lesson',
-                                                                onPressed: isSavingLock
+                                                                onPressed:
+                                                                    isSavingLock
                                                                     ? null
-                                                                    : () =>
-                                                                        _toggleLessonLock(
-                                                                          mod,
-                                                                          lesson,
-                                                                        ),
+                                                                    : () => _toggleLessonLock(
+                                                                        mod,
+                                                                        lesson,
+                                                                      ),
                                                               ),
                                                               IconButton(
                                                                 constraints:
@@ -1895,13 +1880,14 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                                           tooltip: isLocked
                                                               ? 'Unlock Lesson'
                                                               : 'Lock Lesson',
-                                                          onPressed: isSavingLock
+                                                          onPressed:
+                                                              isSavingLock
                                                               ? null
                                                               : () =>
-                                                                  _toggleLessonLock(
-                                                                    mod,
-                                                                    lesson,
-                                                                  ),
+                                                                    _toggleLessonLock(
+                                                                      mod,
+                                                                      lesson,
+                                                                    ),
                                                         ),
                                                         IconButton(
                                                           constraints:
@@ -2011,9 +1997,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     reference: reference,
     signS3Key: (key) => CourseApiService().getS3MediaAccessUrl(
       key,
-      courseId: _course.id.isNotEmpty
-          ? _course.id
-          : _course.courseId,
+      courseId: _course.id.isNotEmpty ? _course.id : _course.courseId,
     ),
   );
 
@@ -2034,9 +2018,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         return;
       }
       final refKey = (reference['s3Key'] ?? reference['key'])?.toString();
-      final courseId = _course.id.isNotEmpty
-          ? _course.id
-          : _course.courseId;
+      final courseId = _course.id.isNotEmpty ? _course.id : _course.courseId;
       if (DocumentViewerUtils.isWordDocument(
             file.fileName,
             mimeType: mimeType,
@@ -2392,8 +2374,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             final pPublicId = (p['public_id'] ?? p['publicId'] ?? '')
                 .toString();
             if (url.isNotEmpty && pUrl.isNotEmpty && url == pUrl) return true;
-            if (pubId.isNotEmpty && pPublicId.isNotEmpty && pubId == pPublicId)
+            if (pubId.isNotEmpty &&
+                pPublicId.isNotEmpty &&
+                pubId == pPublicId) {
               return true;
+            }
             return false;
           });
 
@@ -2457,8 +2442,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             final pPublicId = (p['public_id'] ?? p['publicId'] ?? '')
                 .toString();
             if (url.isNotEmpty && pUrl.isNotEmpty && url == pUrl) return true;
-            if (pubId.isNotEmpty && pPublicId.isNotEmpty && pubId == pPublicId)
+            if (pubId.isNotEmpty &&
+                pPublicId.isNotEmpty &&
+                pubId == pPublicId) {
               return true;
+            }
             return false;
           });
 
@@ -2467,8 +2455,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             final aPublicId = (a['public_id'] ?? a['publicId'] ?? '')
                 .toString();
             if (url.isNotEmpty && aUrl.isNotEmpty && url == aUrl) return true;
-            if (pubId.isNotEmpty && aPublicId.isNotEmpty && pubId == aPublicId)
+            if (pubId.isNotEmpty &&
+                aPublicId.isNotEmpty &&
+                pubId == aPublicId) {
               return true;
+            }
             return false;
           });
 
@@ -3332,36 +3323,30 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 4),
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 2,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                      Text(
-                                        item['time'] as String,
-                                        softWrap: true,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTextStyles.caption.copyWith(
-                                          color: AppColors.textMuted,
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                      if (item['author'] != null)
-                                        Text(
-                                          '•  ${item['author']}',
-                                          softWrap: true,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AppTextStyles.caption.copyWith(
-                                            color: AppColors.textMuted,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                        ),
-                                    ],
+                                  Text(
+                                    item['time'] as String,
+                                    softWrap: true,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.caption.copyWith(
+                                      color: AppColors.textMuted,
+                                      fontSize: 11,
+                                    ),
                                   ),
+                                  if (item['author'] != null) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '•  ${item['author']}',
+                                      softWrap: true,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTextStyles.caption.copyWith(
+                                        color: AppColors.textMuted,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -4357,12 +4342,14 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                   ?.toString();
           final pubId = (unnested['public_id'] ?? unnested['publicId'])
               ?.toString();
-          if (secUrl != null && DocumentViewerUtils.isMeetingUrl(secUrl))
+          if (secUrl != null && DocumentViewerUtils.isMeetingUrl(secUrl)) {
             continue;
+          }
           if (s3Key != null &&
               s3Key.isNotEmpty &&
-              !DocumentViewerUtils.isValidVideoS3Key(s3Key))
+              !DocumentViewerUtils.isValidVideoS3Key(s3Key)) {
             continue;
+          }
           final size =
               int.tryParse(
                 (unnested['size'] ??
@@ -5087,15 +5074,18 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     final bool isScheduled = state == 'scheduled';
     final String label = isScheduled
         ? (unlockAt != null
-            ? 'Drip · ${DateFormat('dd MMM, hh:mm a').format(unlockAt)} IST'
-            : 'Scheduled')
+              ? 'Drip · ${DateFormat('dd MMM, hh:mm a').format(unlockAt)} IST'
+              : 'Scheduled')
         : 'Locked';
-    final Color bg =
-        isScheduled ? const Color(0xFFFEF3C7) : const Color(0xFFFDF2F4);
-    final Color border =
-        isScheduled ? const Color(0xFFFCD34D) : const Color(0xFFF5C6CE);
-    final Color fg =
-        isScheduled ? const Color(0xFFB45309) : const Color(0xFF711322);
+    final Color bg = isScheduled
+        ? const Color(0xFFFEF3C7)
+        : const Color(0xFFFDF2F4);
+    final Color border = isScheduled
+        ? const Color(0xFFFCD34D)
+        : const Color(0xFFF5C6CE);
+    final Color fg = isScheduled
+        ? const Color(0xFFB45309)
+        : const Color(0xFF711322);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -5130,9 +5120,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     Map<String, dynamic> mod,
     Map<String, dynamic> lesson,
   ) async {
-    final String modId = (mod['id'] ?? lesson['moduleId'] ?? '').toString().trim();
+    final String modId = (mod['id'] ?? lesson['moduleId'] ?? '')
+        .toString()
+        .trim();
     final String lessonId = (lesson['id'] ?? '').toString().trim();
-    if (modId.isEmpty || lessonId.isEmpty || _savingLessonLocks.contains(lessonId)) {
+    if (modId.isEmpty ||
+        lessonId.isEmpty ||
+        _savingLessonLocks.contains(lessonId)) {
       return;
     }
 
@@ -5140,7 +5134,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     final courseProvider = context.read<CourseProvider>();
     final messenger = ScaffoldMessenger.of(context);
 
-    final bool prevLocked = lesson['isLocked'] == true ||
+    final bool prevLocked =
+        lesson['isLocked'] == true ||
         _lockedLessons.contains(lessonId) ||
         lesson['accessState']?.toString().toLowerCase() == 'locked';
     final String prevState =
@@ -5210,9 +5205,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       });
       messenger.showSnackBar(
         SnackBar(
-          content: Text(
-            e.toString().replaceFirst('Exception: ', ''),
-          ),
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
           backgroundColor: const Color(0xFFDC2626),
           behavior: SnackBarBehavior.floating,
         ),
@@ -5235,28 +5228,28 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       Color fg,
     ) = switch (state) {
       'locked' => (
-          'Locked',
-          Icons.lock_outline_rounded,
-          const Color(0xFFFDF2F4),
-          const Color(0xFFF5C6CE),
-          const Color(0xFF711322),
-        ),
+        'Locked',
+        Icons.lock_outline_rounded,
+        const Color(0xFFFDF2F4),
+        const Color(0xFFF5C6CE),
+        const Color(0xFF711322),
+      ),
       'scheduled' => (
-          unlockAt != null
-              ? 'Drip · ${DateFormat('dd MMM, hh:mm a').format(unlockAt)} IST'
-              : 'Scheduled Drip',
-          Icons.schedule_rounded,
-          const Color(0xFFFEF3C7),
-          const Color(0xFFFCD34D),
-          const Color(0xFFB45309),
-        ),
+        unlockAt != null
+            ? 'Drip · ${DateFormat('dd MMM, hh:mm a').format(unlockAt)} IST'
+            : 'Scheduled Drip',
+        Icons.schedule_rounded,
+        const Color(0xFFFEF3C7),
+        const Color(0xFFFCD34D),
+        const Color(0xFFB45309),
+      ),
       _ => (
-          'Unlocked',
-          Icons.lock_open_rounded,
-          const Color(0xFFECFDF5),
-          const Color(0xFFA7F3D0),
-          const Color(0xFF047857),
-        ),
+        'Unlocked',
+        Icons.lock_open_rounded,
+        const Color(0xFFECFDF5),
+        const Color(0xFFA7F3D0),
+        const Color(0xFF047857),
+      ),
     };
 
     return Container(
@@ -5293,8 +5286,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     final courseProvider = context.read<CourseProvider>();
     final messenger = ScaffoldMessenger.of(context);
 
-    String selectedState =
-        (mod['accessState'] ?? 'unlocked').toString().trim().toLowerCase();
+    String selectedState = (mod['accessState'] ?? 'unlocked')
+        .toString()
+        .trim()
+        .toLowerCase();
     if (selectedState != 'locked' && selectedState != 'scheduled') {
       selectedState = 'unlocked';
     }
@@ -5336,8 +5331,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             }
 
             final maxBodyHeight =
-                (MediaQuery.sizeOf(dialogInnerContext).height * 0.65)
-                    .clamp(220.0, 520.0);
+                (MediaQuery.sizeOf(dialogInnerContext).height * 0.65).clamp(
+                  220.0,
+                  520.0,
+                );
 
             return AlertDialog(
               backgroundColor: const Color(0xFFFFFDF9),
@@ -5395,8 +5392,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                 onSelected: isSaving
                                     ? null
                                     : (_) => setDialogState(
-                                          () => selectedState = opt.$1,
-                                        ),
+                                        () => selectedState = opt.$1,
+                                      ),
                               ),
                           ],
                         ),
@@ -5414,8 +5411,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                               decoration: BoxDecoration(
                                 color: const Color(0xFFFEF3C7),
                                 borderRadius: BorderRadius.circular(10),
-                                border:
-                                    Border.all(color: const Color(0xFFFCD34D)),
+                                border: Border.all(
+                                  color: const Color(0xFFFCD34D),
+                                ),
                               ),
                               child: Row(
                                 children: [
@@ -5468,8 +5466,9 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
               ),
               actions: [
                 TextButton(
-                  onPressed:
-                      isSaving ? null : () => Navigator.of(dialogContext).pop(),
+                  onPressed: isSaving
+                      ? null
+                      : () => Navigator.of(dialogContext).pop(),
                   child: const Text('Cancel'),
                 ),
                 ElevatedButton(
@@ -5485,15 +5484,15 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                             errorMsg = null;
                           });
                           try {
-                            final updated =
-                                await courseProvider.updateModuleAccess(
-                              courseId: _course.id,
-                              moduleId: modId,
-                              accessState: selectedState,
-                              unlockAt: selectedState == 'scheduled'
-                                  ? selectedIst
-                                  : null,
-                            );
+                            final updated = await courseProvider
+                                .updateModuleAccess(
+                                  courseId: _course.id,
+                                  moduleId: modId,
+                                  accessState: selectedState,
+                                  unlockAt: selectedState == 'scheduled'
+                                      ? selectedIst
+                                      : null,
+                                );
                             if (!mounted) return;
                             setState(() {
                               mod['accessState'] = updated.accessState;
@@ -5519,9 +5518,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                             if (!dialogInnerContext.mounted) return;
                             setDialogState(() {
                               isSaving = false;
-                              errorMsg = e
-                                  .toString()
-                                  .replaceFirst('Exception: ', '');
+                              errorMsg = e.toString().replaceFirst(
+                                'Exception: ',
+                                '',
+                              );
                             });
                           }
                         },

@@ -1,17 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:homeopathy/admin/providers/admin_notification_provider.dart';
+import 'package:homeopathy/admin/screens/students/model/student_model.dart';
+import 'package:homeopathy/admin/screens/students/provider/student_provider.dart';
+import 'package:homeopathy/admin/screens/students/subscription/subscription_ui_models.dart';
+import 'package:homeopathy/admin/screens/students/widgets/view_student_scores_dialog.dart';
+import 'package:homeopathy/admin/theme/admin_colors.dart';
+import 'package:homeopathy/models/admin_notification_model.dart';
+import 'package:homeopathy/services/student_api_service.dart';
 import 'package:homeopathy/services/subscription_notification_service.dart';
+import 'package:provider/provider.dart';
 
-class NotificationScreen extends StatefulWidget {
+class _LegacySubscriptionNotificationScreen extends StatefulWidget {
   final SubscriptionNotificationService? service;
 
-  const NotificationScreen({super.key, this.service});
+  const _LegacySubscriptionNotificationScreen({this.service});
 
   @override
-  State<NotificationScreen> createState() => _NotificationScreenState();
+  State<_LegacySubscriptionNotificationScreen> createState() =>
+      _LegacySubscriptionNotificationScreenState();
 }
 
-class _NotificationScreenState extends State<NotificationScreen> {
+class _LegacySubscriptionNotificationScreenState
+    extends State<_LegacySubscriptionNotificationScreen> {
   late final SubscriptionNotificationService _service;
 
   bool _isLoading = true;
@@ -117,11 +128,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
     if (_isActing || studentId.isEmpty) return;
     setState(() => _isActing = true);
     try {
-      await _service.sendReminder(
-        studentId,
-        bucket: bucket,
-        type: type,
-      );
+      await _service.sendReminder(studentId, bucket: bucket, type: type);
       await _loadNotifications();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -156,7 +163,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
     String initialPlan = 'Quarterly',
   }) async {
     if (_isActing || studentId.isEmpty) return;
-    String selectedPlan = const ['Quarterly', 'Half Yearly', 'Yearly'].contains(initialPlan)
+    String selectedPlan =
+        const ['Quarterly', 'Half Yearly', 'Yearly'].contains(initialPlan)
         ? initialPlan
         : 'Quarterly';
 
@@ -178,8 +186,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   border: OutlineInputBorder(),
                 ),
                 items: const [
-                  DropdownMenuItem(value: 'Quarterly', child: Text('Quarterly')),
-                  DropdownMenuItem(value: 'Half Yearly', child: Text('Half Yearly')),
+                  DropdownMenuItem(
+                    value: 'Quarterly',
+                    child: Text('Quarterly'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Half Yearly',
+                    child: Text('Half Yearly'),
+                  ),
                   DropdownMenuItem(value: 'Yearly', child: Text('Yearly')),
                 ],
                 onChanged: (val) {
@@ -210,7 +224,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Subscription renewed ($confirmedPlan) for $studentName.'),
+            content: Text(
+              'Subscription renewed ($confirmedPlan) for $studentName.',
+            ),
             backgroundColor: const Color(0xFF10B981),
           ),
         );
@@ -223,27 +239,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
       }
     } finally {
       if (mounted) setState(() => _isActing = false);
-    }
-  }
-
-  Future<void> _handleRenewSubscription(AdminSubscriptionNotification item) =>
-      _handleRenewForStudent(
-        studentId: item.studentId,
-        studentName: item.studentName,
-        initialPlan: item.planName,
-      );
-
-  Color _badgeColor(String type) {
-    switch (type) {
-      case 'Subscription Expired':
-        return const Color(0xFFDC2626);
-      case '1 Day Remaining':
-        return const Color(0xFFEA580C);
-      case '3 Days Remaining':
-        return const Color(0xFFD97706);
-      case '7 Days Remaining':
-      default:
-        return const Color(0xFF2563EB);
     }
   }
 
@@ -276,7 +271,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626), size: 18),
+              const Icon(
+                Icons.warning_amber_rounded,
+                color: Color(0xFFDC2626),
+                size: 18,
+              ),
               const SizedBox(width: 8),
               Text(
                 'Expired Students (${_expiredStudents.length})',
@@ -296,8 +295,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
             final details = <String>[
               if (st.planName.isNotEmpty) 'Plan: ${st.planName}',
               if (st.courseName.isNotEmpty) 'Course: ${st.courseName}',
-              if (st.daysExpired != null) _formatDaysExpired(st.daysExpired)
-              else if (st.expiresAt != null) 'Expired: ${_formatDate(st.expiresAt)}',
+              if (st.daysExpired != null)
+                _formatDaysExpired(st.daysExpired)
+              else if (st.expiresAt != null)
+                'Expired: ${_formatDate(st.expiresAt)}',
             ];
             return Container(
               margin: const EdgeInsets.only(top: 8),
@@ -344,10 +345,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
                         onPressed: (_isActing || st.studentId.isEmpty)
                             ? null
                             : () => _handleRenewForStudent(
-                                  studentId: st.studentId,
-                                  studentName: st.studentName,
-                                  initialPlan: st.planName,
-                                ),
+                                studentId: st.studentId,
+                                studentName: st.studentName,
+                                initialPlan: st.planName,
+                              ),
                         icon: const Icon(Icons.autorenew_rounded, size: 15),
                         label: const Text('Subscription / Renew'),
                       ),
@@ -355,11 +356,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
                         onPressed: (_isActing || st.studentId.isEmpty)
                             ? null
                             : () => _handleSendReminderForStudent(
-                                  studentId: st.studentId,
-                                  studentName: st.studentName,
-                                  bucket: 'expired',
-                                  type: 'Subscription Expired',
-                                ),
+                                studentId: st.studentId,
+                                studentName: st.studentName,
+                                bucket: 'expired',
+                                type: 'Subscription Expired',
+                              ),
                         icon: const Icon(Icons.send_rounded, size: 15),
                         label: const Text('Send Reminder'),
                       ),
@@ -373,36 +374,177 @@ class _NotificationScreenState extends State<NotificationScreen> {
       ),
     );
   }
-import 'package:homeopathy/admin/providers/admin_notification_provider.dart';
-import 'package:homeopathy/admin/screens/students/model/student_model.dart';
-import 'package:homeopathy/admin/screens/students/provider/student_provider.dart';
-import 'package:homeopathy/admin/screens/students/subscription/subscription_ui_models.dart';
-import 'package:homeopathy/admin/screens/students/widgets/view_student_scores_dialog.dart';
-import 'package:homeopathy/admin/theme/admin_colors.dart';
-import 'package:homeopathy/models/admin_notification_model.dart';
-import 'package:homeopathy/services/student_api_service.dart';
-import 'package:provider/provider.dart';
+
+  @override
+  Widget build(BuildContext context) {
+    final visibleItems = _items.where((item) {
+      if (_selectedBucket != null &&
+          _selectedBucket != 'all' &&
+          item.reminderBucket != _selectedBucket) {
+        return false;
+      }
+      if (_selectedReadStatus == 'unread' && item.isRead) return false;
+      if (_selectedReadStatus == 'read' && !item.isRead) return false;
+      return true;
+    }).toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            const Flexible(child: Text('Subscription Notifications')),
+            const SizedBox(width: 8),
+            Text('Unread ($_unreadCount)'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: _isActing || _unreadCount == 0
+                ? null
+                : _handleMarkAllRead,
+            child: const Text('Mark All Read'),
+          ),
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _isLoading ? null : _loadNotifications,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final filter in _bucketFilters)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: ChoiceChip(
+                      label: Text(filter.label),
+                      selected: _selectedBucket == filter.bucket,
+                      onSelected: (_) {
+                        setState(() => _selectedBucket = filter.bucket);
+                        _loadNotifications();
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final filter in _readFilters)
+                FilterChip(
+                  label: Text(filter.label),
+                  selected: _selectedReadStatus == filter.status,
+                  onSelected: (_) {
+                    setState(() => _selectedReadStatus = filter.status);
+                    _loadNotifications();
+                  },
+                ),
+            ],
+          ),
+          Text('Showing ${visibleItems.length} of $_totalCount'),
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _errorMessage != null
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_errorMessage!),
+                        TextButton(
+                          onPressed: _loadNotifications,
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      if ((_selectedBucket == null ||
+                              _selectedBucket == 'expired') &&
+                          _expiredStudents.isNotEmpty)
+                        _buildExpiredStudentsSection(),
+                      for (final item in visibleItems)
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(item.type),
+                                Text(
+                                  item.studentEmail.isEmpty
+                                      ? 'Student: ${item.studentName}'
+                                      : 'Student: ${item.studentName} (${item.studentEmail})',
+                                ),
+                                if (item.courseName.isNotEmpty)
+                                  Text('Course: ${item.courseName}'),
+                                if (item.planName.isNotEmpty)
+                                  Text('Plan: ${item.planName}'),
+                                if (item.daysExpired != null)
+                                  Text(_formatDaysExpired(item.daysExpired)),
+                                Text(item.message),
+                                Wrap(
+                                  spacing: 8,
+                                  children: [
+                                    if (!item.isRead)
+                                      TextButton(
+                                        onPressed: _isActing
+                                            ? null
+                                            : () => _handleMarkRead(item),
+                                        child: const Text('Mark Read'),
+                                      ),
+                                    TextButton(
+                                      onPressed:
+                                          _isActing || item.studentId.isEmpty
+                                          ? null
+                                          : () => _handleSendReminder(item),
+                                      child: const Text('Send Reminder'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class NotificationScreen extends StatefulWidget {
+  final SubscriptionNotificationService? service;
   final AdminNotificationProvider? provider;
   final StudentApiService? studentApiService;
   final Future<void> Function(
     BuildContext context,
     AdminNotification notification,
-  )? onOpenStudentSubscription;
+  )?
+  onOpenStudentSubscription;
 
   const NotificationScreen({
     super.key,
+    this.service,
     this.provider,
     this.studentApiService,
     this.onOpenStudentSubscription,
   });
 
   @override
-  State<NotificationScreen> createState() => _NotificationScreenState();
+  State<NotificationScreen> createState() => _AdminNotificationScreenState();
 }
 
-class _NotificationScreenState extends State<NotificationScreen> {
+class _AdminNotificationScreenState extends State<NotificationScreen> {
   // Legacy UI-preview fallback filter state when rendered outside MultiProvider
   String _legacySelectedFilter = 'All';
 
@@ -456,8 +598,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
     messenger?.showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor:
-            isError ? const Color(0xFFEF4444) : AppColors.primary,
+        backgroundColor: isError ? const Color(0xFFEF4444) : AppColors.primary,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -589,7 +730,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
           !studentCandidates.containsKey(n.studentId.trim())) {
         studentCandidates[n.studentId.trim()] = (
           id: n.studentId.trim(),
-          name: n.studentName.trim().isNotEmpty ? n.studentName.trim() : 'Student',
+          name: n.studentName.trim().isNotEmpty
+              ? n.studentName.trim()
+              : 'Student',
         );
       }
     }
@@ -606,8 +749,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
     }
 
     final candidates = studentCandidates.values.toList();
-    String? selectedStudentId =
-        candidates.isNotEmpty ? candidates.first.id : null;
+    String? selectedStudentId = candidates.isNotEmpty
+        ? candidates.first.id
+        : null;
     final studentIdController = TextEditingController(
       text: selectedStudentId ?? '',
     );
@@ -621,8 +765,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 24,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -803,8 +949,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 24,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -923,6 +1071,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.service != null) {
+      return _LegacySubscriptionNotificationScreen(service: widget.service);
+    }
+
     final width = MediaQuery.of(context).size.width;
     final isMobile = width < 700;
     final apiProvider = _resolveProvider(context, listen: true);
@@ -983,8 +1135,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   icon: const Icon(Icons.refresh_rounded, size: 20),
                 ),
                 TextButton.icon(
-                  onPressed: (apiProvider.unreadCount == 0 ||
-                          apiProvider.isMutating)
+                  onPressed:
+                      (apiProvider.unreadCount == 0 || apiProvider.isMutating)
                       ? null
                       : () => _handleApiMarkAllRead(apiProvider),
                   icon: const Icon(Icons.done_all_rounded, size: 18),
@@ -1042,12 +1194,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
                         onPressed: apiProvider.isLoading
                             ? null
                             : () => apiProvider.loadNotifications(
-                                showLoading: true),
+                                showLoading: true,
+                              ),
                         tooltip: 'Refresh Notifications',
                         icon: const Icon(Icons.refresh_rounded, size: 20),
                       ),
                       TextButton.icon(
-                        onPressed: (apiProvider.unreadCount == 0 ||
+                        onPressed:
+                            (apiProvider.unreadCount == 0 ||
                                 apiProvider.isMutating)
                             ? null
                             : () => _handleApiMarkAllRead(apiProvider),
@@ -1170,7 +1324,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
                               ),
                               onSelected: apiProvider.isLoading
                                   ? null
-                                  : (_) => apiProvider.setTypeFilter(typeOption),
+                                  : (_) =>
+                                        apiProvider.setTypeFilter(typeOption),
                             ),
                           );
                         }).toList(),
@@ -1228,9 +1383,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 ),
 
               // Body
-              Expanded(
-                child: _buildApiBody(apiProvider, isMobile),
-              ),
+              Expanded(child: _buildApiBody(apiProvider, isMobile)),
             ],
           ),
         ),
@@ -1292,7 +1445,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton.icon(
-                  onPressed: () => provider.loadNotifications(showLoading: true),
+                  onPressed: () =>
+                      provider.loadNotifications(showLoading: true),
                   icon: const Icon(Icons.refresh_rounded, size: 18),
                   label: const Text('Retry'),
                   style: ElevatedButton.styleFrom(
@@ -1315,7 +1469,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
         : const <ExpiredStudentItem>[];
 
     if (items.isEmpty && roster.isEmpty) {
-      final hasFilters = provider.selectedType != 'All' ||
+      final hasFilters =
+          provider.selectedType != 'All' ||
           provider.selectedReadFilter != 'All Status';
       return Center(
         child: Padding(
@@ -1355,6 +1510,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   child: const Text('Reset Filters'),
                 ),
               ],
+              if (provider.totalPages > 1) ...[
+                const SizedBox(height: 12),
+                _buildApiPaginationControls(provider),
+              ],
             ],
           ),
         ),
@@ -1371,6 +1530,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
     for (int i = 0; i < items.length; i++) {
       if (i > 0) listChildren.add(const SizedBox(height: 12));
       listChildren.add(_buildApiNotificationCard(provider, items[i]));
+    }
+    if (provider.totalPages > 1) {
+      listChildren
+        ..add(const SizedBox(height: 16))
+        ..add(_buildApiPaginationControls(provider));
     }
     if (items.isEmpty && roster.isNotEmpty) {
       listChildren.add(const SizedBox(height: 14));
@@ -1396,13 +1560,41 @@ class _NotificationScreenState extends State<NotificationScreen> {
     );
   }
 
+  Widget _buildApiPaginationControls(AdminNotificationProvider provider) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        OutlinedButton(
+          key: const ValueKey('notification_page_previous'),
+          onPressed: provider.page > 1 && !provider.isLoading
+              ? () => provider.setPage(provider.page - 1)
+              : null,
+          child: const Text('Previous'),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text('Page ${provider.page} of ${provider.totalPages}'),
+        ),
+        OutlinedButton(
+          key: const ValueKey('notification_page_next'),
+          onPressed:
+              provider.page < provider.totalPages && !provider.isLoading
+                  ? () => provider.setPage(provider.page + 1)
+                  : null,
+          child: const Text('Next'),
+        ),
+      ],
+    );
+  }
+
   Widget _buildExpiredRosterSection(
     AdminNotificationProvider provider,
     List<ExpiredStudentItem> roster,
     bool isMobile,
   ) {
-    final int displayCount =
-        provider.expiredCount > 0 ? provider.expiredCount : roster.length;
+    final int displayCount = provider.expiredCount > 0
+        ? provider.expiredCount
+        : roster.length;
     return Container(
       key: const ValueKey('expired_students_roster_section'),
       padding: EdgeInsets.all(isMobile ? 14 : 16),
@@ -1464,6 +1656,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
     ExpiredStudentItem student,
   ) {
     final bool reminderSent =
+        student.reminderSent ||
         provider.isReminderSentForStudent(student.studentId);
     final syntheticNotif = AdminNotification(
       id: 'roster_${student.studentId}',
@@ -1573,7 +1766,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
               OutlinedButton.icon(
                 onPressed: (reminderSent || provider.isMutating)
                     ? null
-                    : () => _handleApiSendCardReminder(provider, syntheticNotif),
+                    : () =>
+                          _handleApiSendCardReminder(provider, syntheticNotif),
                 icon: Icon(
                   reminderSent ? Icons.check_rounded : Icons.send_outlined,
                   size: 15,
@@ -1642,9 +1836,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
         : (isUrgentOneDay ? AppColors.primary : const Color(0xFFF97316));
     final Color iconBg = isExpired
         ? const Color(0xFFFEF2F2)
-        : (isUrgentOneDay
-            ? AppColors.primaryLight
-            : const Color(0xFFFFF7ED));
+        : (isUrgentOneDay ? AppColors.primaryLight : const Color(0xFFFFF7ED));
     final IconData iconData = isExpired
         ? Icons.event_busy_rounded
         : Icons.notification_important_outlined;
@@ -1843,8 +2035,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           OutlinedButton.icon(
                             onPressed: (reminderSent || provider.isMutating)
                                 ? null
-                                : () =>
-                                    _handleApiSendCardReminder(provider, item),
+                                : () => _handleApiSendCardReminder(
+                                    provider,
+                                    item,
+                                  ),
                             icon: Icon(
                               reminderSent
                                   ? Icons.check_rounded
@@ -1908,496 +2102,64 @@ class _NotificationScreenState extends State<NotificationScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: Row(
-          children: [
-            Text(
-              'Subscription Notifications',
-              style: GoogleFonts.inter(
-                color: const Color(0xFF1E293B),
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: const Color(0xFFBFDBFE)),
-              ),
-              child: Text(
-                'Unread ($_unreadCount)',
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF1D4ED8),
-                ),
-              ),
-            ),
-          ],
-        title: Text(
-          'Subscription Notifications',
-          style: GoogleFonts.inter(
-            color: const Color(0xFF1E293B),
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-          ),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 1,
-        iconTheme: const IconThemeData(color: Color(0xFF1E293B)),
+        title: const Text('Subscription Notifications'),
         actions: [
           TextButton.icon(
-            onPressed: (_isLoading || _isActing || _unreadCount == 0)
-                ? null
-                : _handleMarkAllRead,
+            onPressed: SubscriptionUiStore.instance.markAllNotificationsRead,
             icon: const Icon(Icons.done_all_rounded, size: 18),
             label: const Text('Mark All Read'),
           ),
           IconButton(
-            tooltip: 'Refresh',
-            onPressed: _isLoading ? null : _loadNotifications,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _bucketFilters.map((f) {
-                    final selected = _selectedBucket == f.bucket;
-                    return ChoiceChip(
-                      label: Text(f.label),
-                      selected: selected,
-                      onSelected: (_) {
-                        setState(() => _selectedBucket = f.bucket);
-                        _loadNotifications();
-                      },
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      children: _readFilters.map((rf) {
-                        final selected = _selectedReadStatus == rf.status;
-                        return FilterChip(
-                          label: Text(rf.label),
-                          selected: selected,
-                          onSelected: (_) {
-                            setState(() => _selectedReadStatus = rf.status);
-                            _loadNotifications();
-                          },
-                        );
-                      }).toList(),
-                    ),
-                    const Spacer(),
-                    Text(
-                      'Showing ${_items.length} of $_totalCount',
-                      style: GoogleFonts.inter(
-                        fontSize: 12.5,
-                        color: const Color(0xFF64748B),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _errorMessage != null
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              _errorMessage!,
-                              style: const TextStyle(color: Color(0xFFDC2626)),
-                            ),
-                            const SizedBox(height: 12),
-                            ElevatedButton(
-                              onPressed: _loadNotifications,
-                              child: const Text('Retry'),
-                            ),
-                          ],
-                        ),
-                      )
-                    : (_items.isEmpty &&
-                            !((_selectedBucket == null || _selectedBucket == 'expired') &&
-                                _expiredStudents.isNotEmpty))
-                        ? Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.notifications_off_rounded,
-                                  size: 56,
-                                  color: Color(0xFFCBD5E1),
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  'No subscription expiry notifications',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF64748B),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
-                        : ListView(
-                            padding: const EdgeInsets.all(16),
-                            children: [
-                              if ((_selectedBucket == null ||
-                                      _selectedBucket == 'expired') &&
-                                  _expiredStudents.isNotEmpty)
-                                _buildExpiredStudentsSection(),
-                              ..._items.map((item) {
-                              final color = _badgeColor(item.type);
-                              final studentDisplay = item.studentEmail.isNotEmpty
-                                  ? 'Student: ${item.studentName} (${item.studentEmail})'
-                                  : 'Student: ${item.studentName}';
-
-                              final metaParts = <String>[
-                                if (item.courseName.isNotEmpty) 'Course: ${item.courseName}',
-                                if (item.planName.isNotEmpty) 'Plan: ${item.planName}',
-                                if (item.expiresAt != null) 'Expires: ${_formatDate(item.expiresAt)}',
-                                if (item.daysExpired != null) _formatDaysExpired(item.daysExpired),
-                              ];
-
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: Card(
-                                elevation: item.isRead ? 0.5 : 2,
-                                color: item.isRead ? Colors.white : const Color(0xFFFDFEFF),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  side: BorderSide(
-                                    color: item.isRead
-                                        ? const Color(0xFFE2E8F0)
-                                        : color.withValues(alpha: 0.35),
-                                  ),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(16),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                              vertical: 4,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: color.withValues(alpha: 0.1),
-                                              borderRadius: BorderRadius.circular(999),
-                                            ),
-                                            child: Text(
-                                              item.type,
-                                              style: GoogleFonts.inter(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w700,
-                                                color: color,
-                                              ),
-                                            ),
-                                          ),
-                                          if (!item.isRead) ...[
-                                            const SizedBox(width: 8),
-                                            Container(
-                                              width: 8,
-                                              height: 8,
-                                              decoration: BoxDecoration(
-                                                color: color,
-                                                shape: BoxShape.circle,
-                                              ),
-                                            ),
-                                          ],
-                                          const Spacer(),
-                                          if (item.createdAt != null)
-                                            Text(
-                                              _formatDate(item.createdAt),
-                                              style: GoogleFonts.inter(
-                                                fontSize: 12,
-                                                color: const Color(0xFF64748B),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 10),
-                                      Text(
-                                        studentDisplay,
-                                        style: GoogleFonts.inter(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
-                                          color: const Color(0xFF0F172A),
-                                        ),
-                                      ),
-                                      if (metaParts.isNotEmpty) ...[
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          metaParts.join('  •  '),
-                                          style: GoogleFonts.inter(
-                                            fontSize: 12.5,
-                                            color: const Color(0xFF475569),
-                                          ),
-                                        ),
-                                      ],
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        item.message.isNotEmpty ? item.message : item.title,
-                                        style: GoogleFonts.inter(
-                                          fontSize: 13.5,
-                                          color: const Color(0xFF334155),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 12),
-                                      Wrap(
-                                        spacing: 8,
-                                        runSpacing: 8,
-                                        children: [
-                                          if (!item.isRead)
-                                            OutlinedButton.icon(
-                                              onPressed: _isActing
-                                                  ? null
-                                                  : () => _handleMarkRead(item),
-                                              icon: const Icon(Icons.check_rounded, size: 16),
-                                              label: const Text('Mark Read'),
-                                            ),
-                                          OutlinedButton.icon(
-                                            onPressed: (_isActing || item.studentId.isEmpty)
-                                                ? null
-                                                : () => _handleRenewSubscription(item),
-                                            icon: const Icon(Icons.autorenew_rounded, size: 16),
-                                            label: const Text('Subscription / Renew'),
-                                          ),
-                                          ElevatedButton.icon(
-                                            onPressed: (_isActing || item.studentId.isEmpty)
-                                                ? null
-                                                : () => _handleSendReminder(item),
-                                            icon: const Icon(Icons.send_rounded, size: 16),
-                                            label: const Text('Send Reminder'),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              );
-                            }),
-                            ],
-                          ),
+            tooltip: 'Send Reminder',
+            onPressed: _openLegacySendManualReminderDialog,
+            icon: const Icon(Icons.send_rounded),
           ),
         ],
-        actions: isMobile
-            ? null
-            : [
-                TextButton.icon(
-                  onPressed: () =>
-                      SubscriptionUiStore.instance.markAllNotificationsRead(),
-                  icon: const Icon(Icons.done_all_rounded, size: 18),
-                  label: const Text('Mark All Read'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    minimumSize: const Size(44, 44),
-                    tapTargetSize: MaterialTapTargetSize.padded,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: ElevatedButton.icon(
-                    onPressed: _openLegacySendManualReminderDialog,
-                    icon: const Icon(Icons.send_rounded, size: 16),
-                    label: const Text('Send Reminder'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      minimumSize: const Size(44, 44),
-                      tapTargetSize: MaterialTapTargetSize.padded,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
       ),
       body: AnimatedBuilder(
         animation: SubscriptionUiStore.instance,
         builder: (context, _) {
           final store = SubscriptionUiStore.instance;
-          final allItems = store.notifications;
-          final filtered = allItems.where((item) {
+          final filtered = store.notifications.where((item) {
             if (_legacySelectedFilter == 'All') return true;
             if (_legacySelectedFilter == 'Unread') return !item.isRead;
             return item.type.toLowerCase() ==
                 _legacySelectedFilter.toLowerCase();
           }).toList();
 
-          return Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1040),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (isMobile)
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                      color: Colors.white,
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        alignment: WrapAlignment.end,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          TextButton.icon(
-                            onPressed: () => SubscriptionUiStore.instance
-                                .markAllNotificationsRead(),
-                            icon: const Icon(Icons.done_all_rounded, size: 18),
-                            label: const Text('Mark All Read'),
-                            style: TextButton.styleFrom(
-                              foregroundColor: AppColors.primary,
-                              minimumSize: const Size(44, 44),
-                              tapTargetSize: MaterialTapTargetSize.padded,
-                            ),
-                          ),
-                          ElevatedButton.icon(
-                            onPressed: _openLegacySendManualReminderDialog,
-                            icon: const Icon(Icons.send_rounded, size: 16),
-                            label: const Text('Send Reminder'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              minimumSize: const Size(44, 44),
-                              tapTargetSize: MaterialTapTargetSize.padded,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 8,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                          ),
-                        ],
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _legacyFilterOptions.map((option) {
+                    return ChoiceChip(
+                      label: Text(
+                        option == 'Unread'
+                            ? 'Unread (${store.unreadNotificationCount})'
+                            : option,
                       ),
-                    ),
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isMobile ? 16 : 24,
-                      vertical: 14,
-                    ),
-                    color: Colors.white,
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: _legacyFilterOptions.map((option) {
-                            final selected = _legacySelectedFilter == option;
-                            return ChoiceChip(
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.padded,
-                              label: Text(
-                                option == 'Unread'
-                                    ? 'Unread (${store.unreadNotificationCount})'
-                                    : option,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13,
-                                  color: selected
-                                      ? Colors.white
-                                      : const Color(0xFF4B5563),
-                                ),
-                              ),
-                              selected: selected,
-                              selectedColor: AppColors.primary,
-                              backgroundColor: const Color(0xFFF3F4F6),
-                              onSelected: (_) => setState(
-                                  () => _legacySelectedFilter = option),
-                            );
-                          }).toList(),
-                        ),
-                        Text(
-                          '${filtered.length} notification${filtered.length == 1 ? '' : 's'}',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF6B7280),
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1, color: Color(0xFFE5E7EB)),
-                  Expanded(
-                    child: filtered.isEmpty
-                        ? Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.notifications_off_rounded,
-                                  size: 56,
-                                  color: Color(0xFFCBD5E1),
-                                ),
-                                const SizedBox(height: 14),
-                                Text(
-                                  'No notifications match "$_legacySelectedFilter"',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF64748B),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
-                        : ListView.separated(
-                            padding: EdgeInsets.all(isMobile ? 14 : 24),
-                            itemCount: filtered.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 12),
-                            itemBuilder: (context, index) {
-                              return _buildLegacyNotificationCard(
-                                  filtered[index]);
-                            },
-                          ),
-                  ),
-                ],
+                      selected: _legacySelectedFilter == option,
+                      onSelected: (_) =>
+                          setState(() => _legacySelectedFilter = option),
+                    );
+                  }).toList(),
+                ),
               ),
-            ),
+              Expanded(
+                child: filtered.isEmpty
+                    ? const Center(child: Text('No notifications'))
+                    : ListView.separated(
+                        padding: EdgeInsets.all(isMobile ? 14 : 24),
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) =>
+                            _buildLegacyNotificationCard(filtered[index]),
+                      ),
+              ),
+            ],
           );
         },
       ),

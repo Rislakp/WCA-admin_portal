@@ -24,7 +24,10 @@ class AdminNotification {
         bucketForType.values.contains(norm);
   }
 
-  static String formatExpiredAgoLabel(int? daysExpired, {bool isExpired = true}) {
+  static String formatExpiredAgoLabel(
+    int? daysExpired, {
+    bool isExpired = true,
+  }) {
     if (!isExpired && daysExpired == null) return '';
     final d = daysExpired ?? 0;
     if (d <= 0) return 'Expired today';
@@ -47,6 +50,7 @@ class AdminNotification {
   final String message;
   final bool isRead;
   final DateTime? readAt;
+  final bool reminderSent;
   final String fcmStatus;
   final Map<String, dynamic> metadata;
   final DateTime? createdAt;
@@ -69,6 +73,7 @@ class AdminNotification {
     required this.message,
     this.isRead = false,
     this.readAt,
+    this.reminderSent = false,
     this.fcmStatus = 'not_configured',
     this.metadata = const {},
     this.createdAt,
@@ -90,12 +95,10 @@ class AdminNotification {
 
   String? get expiredAgoLabel {
     if (!isExpired && daysExpired == null && expiredAt == null) return null;
-    final int? effectiveDays = daysExpired ??
+    final int? effectiveDays =
+        daysExpired ??
         (expiredAt != null
-            ? DateTime.now()
-                .difference(expiredAt!)
-                .inDays
-                .clamp(0, 99999)
+            ? DateTime.now().difference(expiredAt!).inDays.clamp(0, 99999)
             : null);
     if (effectiveDays == null && !isExpired) return null;
     return formatExpiredAgoLabel(effectiveDays, isExpired: isExpired);
@@ -138,8 +141,9 @@ class AdminNotification {
 
     if (rawStudent is Map) {
       final studentMap = Map<String, dynamic>.from(rawStudent);
-      parsedStudentId =
-          (studentMap['_id'] ?? studentMap['id'] ?? '').toString().trim();
+      parsedStudentId = (studentMap['_id'] ?? studentMap['id'] ?? '')
+          .toString()
+          .trim();
       if (parsedStudentName.isEmpty) {
         parsedStudentName = (studentMap['name'] ?? studentMap['fullName'] ?? '')
             .toString()
@@ -172,17 +176,19 @@ class AdminNotification {
       parsedStudentName = 'Student';
     }
     if (parsedCourseName.isEmpty) {
-      parsedCourseName =
-          (meta['courseName'] ?? meta['course'] ?? '').toString().trim();
+      parsedCourseName = (meta['courseName'] ?? meta['course'] ?? '')
+          .toString()
+          .trim();
     }
 
-    final String parsedPlanName = (json['planName'] ??
-            json['plan'] ??
-            meta['planName'] ??
-            meta['plan'] ??
-            '')
-        .toString()
-        .trim();
+    final String parsedPlanName =
+        (json['planName'] ??
+                json['plan'] ??
+                meta['planName'] ??
+                meta['plan'] ??
+                '')
+            .toString()
+            .trim();
 
     final DateTime? parsedExpiresAt = _parseDate(
       json['expiresAt'] ??
@@ -198,11 +204,12 @@ class AdminNotification {
     );
 
     final String parsedType = (json['type'] ?? '').toString().trim();
-    final String? parsedBucket = (json['reminderBucket'] ??
-            meta['reminderBucket'] ??
-            reminderBucketFromType(parsedType))
-        ?.toString()
-        .trim();
+    final String? parsedBucket =
+        (json['reminderBucket'] ??
+                meta['reminderBucket'] ??
+                reminderBucketFromType(parsedType))
+            ?.toString()
+            .trim();
 
     final dynamic rawSub = json['subscriptionId'];
     final String? parsedSubId = rawSub is Map
@@ -212,8 +219,9 @@ class AdminNotification {
     return AdminNotification(
       id: (json['_id'] ?? json['id'] ?? '').toString().trim(),
       type: parsedType,
-      reminderBucket:
-          (parsedBucket != null && parsedBucket.isNotEmpty) ? parsedBucket : null,
+      reminderBucket: (parsedBucket != null && parsedBucket.isNotEmpty)
+          ? parsedBucket
+          : null,
       studentId: parsedStudentId,
       studentName: parsedStudentName,
       studentEmail: parsedStudentEmail,
@@ -222,18 +230,30 @@ class AdminNotification {
       expiresAt: parsedExpiresAt,
       expiredAt: parsedExpiredAt,
       daysExpired: parsedDaysExpired,
-      subscriptionId:
-          (parsedSubId != null && parsedSubId.isNotEmpty) ? parsedSubId : null,
+      subscriptionId: (parsedSubId != null && parsedSubId.isNotEmpty)
+          ? parsedSubId
+          : null,
       title: (json['title'] ?? 'Subscription Notification').toString().trim(),
       message: (json['message'] ?? '').toString().trim(),
-      isRead: json['isRead'] == true ||
+      isRead:
+          json['isRead'] == true ||
           json['is_read'] == true ||
           json['read'] == true,
       readAt: _parseDate(json['readAt'] ?? json['read_at']),
+      reminderSent:
+          json['reminderSent'] == true ||
+          json['manualReminderSent'] == true ||
+          json['reminderSentAt'] != null ||
+          json['lastReminderSentAt'] != null ||
+          meta['reminderSent'] == true ||
+          meta['manualReminderSent'] == true ||
+          meta['reminderSentAt'] != null ||
+          meta['lastReminderSentAt'] != null,
       fcmStatus: (json['fcmStatus'] ?? 'not_configured').toString().trim(),
       metadata: meta,
-      createdAt:
-          _parseDate(json['createdAt'] ?? json['created_at'] ?? json['date']),
+      createdAt: _parseDate(
+        json['createdAt'] ?? json['created_at'] ?? json['date'],
+      ),
       updatedAt: _parseDate(json['updatedAt'] ?? json['updated_at']),
     );
   }
@@ -255,6 +275,7 @@ class AdminNotification {
     String? message,
     bool? isRead,
     DateTime? readAt,
+    bool? reminderSent,
     String? fcmStatus,
     Map<String, dynamic>? metadata,
     DateTime? createdAt,
@@ -277,6 +298,7 @@ class AdminNotification {
       message: message ?? this.message,
       isRead: isRead ?? this.isRead,
       readAt: readAt ?? this.readAt,
+      reminderSent: reminderSent ?? this.reminderSent,
       fcmStatus: fcmStatus ?? this.fcmStatus,
       metadata: metadata ?? this.metadata,
       createdAt: createdAt ?? this.createdAt,
@@ -302,6 +324,7 @@ class AdminNotification {
       'message': message,
       'isRead': isRead,
       if (readAt != null) 'readAt': readAt!.toIso8601String(),
+      'reminderSent': reminderSent,
       'fcmStatus': fcmStatus,
       'metadata': metadata,
       if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
@@ -321,6 +344,7 @@ class ExpiredStudentItem {
   final DateTime? expiredAt;
   final int daysExpired;
   final String? subscriptionId;
+  final bool reminderSent;
 
   const ExpiredStudentItem({
     required this.studentId,
@@ -332,6 +356,7 @@ class ExpiredStudentItem {
     this.expiredAt,
     this.daysExpired = 0,
     this.subscriptionId,
+    this.reminderSent = false,
   });
 
   String get expiredAgoLabel =>
@@ -360,10 +385,20 @@ class ExpiredStudentItem {
       studentEmail: email,
       courseName: course,
       planName: (json['planName'] ?? json['plan'] ?? '').toString().trim(),
-      expiresAt: AdminNotification._parseDate(json['expiresAt'] ?? json['expiryDate']),
-      expiredAt: AdminNotification._parseDate(json['expiredAt'] ?? json['expiresAt']),
+      expiresAt: AdminNotification._parseDate(
+        json['expiresAt'] ?? json['expiryDate'],
+      ),
+      expiredAt: AdminNotification._parseDate(
+        json['expiredAt'] ?? json['expiresAt'],
+      ),
       daysExpired: AdminNotification._parseInt(json['daysExpired']) ?? 0,
       subscriptionId: json['subscriptionId']?.toString().trim(),
+      reminderSent:
+          json['reminderSent'] == true ||
+          json['reminder_sent'] == true ||
+          json['manualReminderSent'] == true ||
+          json['reminderSentAt'] != null ||
+          json['lastReminderSentAt'] != null,
     );
   }
 }
@@ -376,6 +411,8 @@ class AdminNotificationsResponse {
   final int unreadCount;
   final List<ExpiredStudentItem> expiredStudents;
   final int expiredCount;
+  final int page;
+  final int limit;
 
   const AdminNotificationsResponse({
     required this.notifications,
@@ -384,5 +421,7 @@ class AdminNotificationsResponse {
     required this.unreadCount,
     this.expiredStudents = const [],
     this.expiredCount = 0,
+    this.page = 1,
+    this.limit = 50,
   }) : totalCount = totalCount ?? count;
 }

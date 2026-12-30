@@ -87,9 +87,11 @@ class AdminNotificationService {
     String? bucket,
     bool? isRead,
     bool includeExpiredRoster = false,
+    int page = 1,
     int limit = 50,
   }) async {
     final Map<String, String> queryParams = {
+      'page': page.clamp(1, 1000000).toString(),
       'limit': limit.clamp(1, 100).toString(),
     };
     if (type != null && type.trim().isNotEmpty && type.trim() != 'All') {
@@ -157,9 +159,14 @@ class AdminNotificationService {
         final count = decoded['count'] is num
             ? (decoded['count'] as num).toInt()
             : items.length;
+        final pagination = decoded['pagination'] is Map
+            ? Map<String, dynamic>.from(decoded['pagination'] as Map)
+            : const <String, dynamic>{};
         final totalCount = decoded['totalCount'] is num
             ? (decoded['totalCount'] as num).toInt()
-            : count;
+            : pagination['total'] is num
+                ? (pagination['total'] as num).toInt()
+                : count;
         final expiredCount = decoded['expiredCount'] is num
             ? (decoded['expiredCount'] as num).toInt()
             : roster.length;
@@ -171,13 +178,17 @@ class AdminNotificationService {
           unreadCount: unreadCount,
           expiredStudents: roster,
           expiredCount: expiredCount,
+          page: page,
+          limit: limit,
         );
       }
-      return const AdminNotificationsResponse(
+      return AdminNotificationsResponse(
         notifications: [],
         count: 0,
         totalCount: 0,
         unreadCount: 0,
+        page: page,
+        limit: limit,
       );
     }
 
@@ -290,10 +301,18 @@ class AdminNotificationService {
     if (response.statusCode == 200 || response.statusCode == 201) {
       final decoded = json.decode(response.body);
       if (decoded is Map<String, dynamic>) {
-        final rawData = decoded['data'];
+        final rawData = decoded['data'] ?? decoded['notification'];
         if (rawData is Map) {
+          final nestedNotification = rawData['notification'];
+          final notificationData = nestedNotification is Map
+              ? Map<String, dynamic>.from(nestedNotification)
+              : Map<String, dynamic>.from(rawData);
+          if (decoded['reminderSent'] == true ||
+              rawData['reminderSent'] == true) {
+            notificationData['reminderSent'] = true;
+          }
           return AdminNotification.fromJson(
-            Map<String, dynamic>.from(rawData),
+            notificationData,
           );
         }
       }
