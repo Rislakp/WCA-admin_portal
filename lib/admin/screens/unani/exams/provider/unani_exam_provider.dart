@@ -856,6 +856,58 @@ class UnaniExamProvider extends ChangeNotifier {
     }
   }
 
+  void duplicateQuestion(int index) {
+    if (index < 0 || index >= _questions.length) return;
+    final src = _questions[index];
+    final clonedData = src.questionData != null
+        ? Map<String, dynamic>.from(src.questionData!)
+        : null;
+    final copy = UnaniMCQQuestion(
+      questionType: src.questionType,
+      question: src.question,
+      questionData: clonedData,
+      passage: src.passage,
+      tableData: src.tableData,
+      options: List<String>.from(src.options),
+      correctAnswer: src.correctAnswer,
+      marks: src.marks,
+      explanation: src.explanation,
+      imageUrl: src.imageUrl,
+      imageCaption: src.imageCaption,
+      optionImages: src.optionImages != null
+          ? Map<String, String>.from(src.optionImages!)
+          : null,
+      optionLabels: src.optionLabels != null
+          ? Map<String, String>.from(src.optionLabels!)
+          : null,
+      optionLabelStyle: src.optionLabelStyle,
+      imageBytes: src.imageBytes,
+      imagePath: src.imagePath,
+    );
+    _questions.insert(index + 1, copy);
+    for (var i = 0; i < _questions.length; i++) {
+      _questions[i].questionNumber = i + 1;
+    }
+    _numberOfQuestions = _questions.length;
+    notifyListeners();
+  }
+
+  void moveQuestion(int fromIndex, int toIndex) {
+    if (fromIndex < 0 ||
+        fromIndex >= _questions.length ||
+        toIndex < 0 ||
+        toIndex >= _questions.length ||
+        fromIndex == toIndex) {
+      return;
+    }
+    final item = _questions.removeAt(fromIndex);
+    _questions.insert(toIndex, item);
+    for (var i = 0; i < _questions.length; i++) {
+      _questions[i].questionNumber = i + 1;
+    }
+    notifyListeners();
+  }
+
   /// Updates a specific question in local state and through PUT /api/unani-exams/:examId/questions/:questionId if published
   Future<void> updateQuestion(
     int index,

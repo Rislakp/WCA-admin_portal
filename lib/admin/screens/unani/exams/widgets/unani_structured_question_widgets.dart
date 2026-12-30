@@ -123,7 +123,7 @@ class UnaniQuestionImageView extends StatelessWidget {
           children: [
             InteractiveViewer(
               minScale: 0.5,
-              maxScale: 4.0,
+              maxScale: 5.0,
               child: Center(
                 child: effectiveBytes != null && effectiveBytes.isNotEmpty
                     ? Image.memory(effectiveBytes, fit: BoxFit.contain)
@@ -145,23 +145,65 @@ class UnaniQuestionImageView extends StatelessWidget {
     );
   }
 
+  Widget _wrapFramedZoomable(
+    BuildContext context,
+    Widget imageWidget, {
+    Uint8List? effectiveBytes,
+    String? trimmedUrl,
+  }) {
+    final framed = Container(
+      width: double.infinity,
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+      alignment: Alignment.center,
+      child: imageWidget,
+    );
+    if (!enableZoom) return framed;
+    return InkWell(
+      onTap: () => _openZoomDialog(
+        context,
+        effectiveBytes: effectiveBytes,
+        trimmedUrl: trimmedUrl,
+      ),
+      child: Stack(
+        alignment: Alignment.topRight,
+        children: [
+          framed,
+          Padding(
+            padding: const EdgeInsets.all(6),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.black54,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: const Padding(
+                padding: EdgeInsets.all(4),
+                child: Icon(
+                  Icons.zoom_in_rounded,
+                  size: 16,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final effectiveBytes = bytes ?? decodeUnaniDataImageBytes(url);
     if (effectiveBytes != null && effectiveBytes.isNotEmpty) {
-      final img = ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: Image.memory(
+      return _wrapFramedZoomable(
+        context,
+        Image.memory(
           effectiveBytes,
           width: double.infinity,
           fit: fit,
           errorBuilder: (_, _, _) => _buildErrorBox(context),
         ),
-      );
-      if (!enableZoom) return img;
-      return InkWell(
-        onTap: () => _openZoomDialog(context, effectiveBytes: effectiveBytes),
-        child: img,
+        effectiveBytes: effectiveBytes,
       );
     }
 
@@ -174,19 +216,15 @@ class UnaniQuestionImageView extends StatelessWidget {
       return _buildErrorBox(context, message: 'Invalid embedded image data');
     }
 
-    final img = ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: Image.network(
+    return _wrapFramedZoomable(
+      context,
+      Image.network(
         trimmed,
         width: double.infinity,
         fit: fit,
         errorBuilder: (_, _, _) => _buildErrorBox(context),
       ),
-    );
-    if (!enableZoom) return img;
-    return InkWell(
-      onTap: () => _openZoomDialog(context, trimmedUrl: trimmed),
-      child: img,
+      trimmedUrl: trimmed,
     );
   }
 

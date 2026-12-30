@@ -416,11 +416,52 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
             key: ObjectKey(draft),
             draft: draft,
             number: index + 1,
+            canMoveUp: index > 0,
+            canMoveDown: index < _drafts.length - 1,
+            onMoveUp: () => _moveQuestion(index, index - 1),
+            onMoveDown: () => _moveQuestion(index, index + 1),
+            onDuplicate: () => _duplicateQuestion(index),
             onRemove: () => _removeQuestion(index),
           ),
         );
       },
     );
+  }
+
+  void _duplicateQuestion(int index) {
+    if (index < 0 || index >= _drafts.length) return;
+    final src = _drafts[index];
+    final copy = _UnaniQuestionDraft(
+      questionType: src.questionType,
+      question: src.questionController.text,
+      passage: src.passageController.text,
+      imageCaption: src.imageCaptionController.text,
+      options: src.optionControllers.map((c) => c.text).toList(),
+      correctAnswer: src.correctAnswer,
+      explanation: src.explanationController.text,
+      imageUrl: src.imageUrl,
+      imageBytes: src.imageBytes,
+      questionData: Map<String, dynamic>.from(src.questionData),
+      tableData: src.tableData,
+      optionImages: src.optionImages != null
+          ? Map<String, String>.from(src.optionImages!)
+          : null,
+      optionLabels: src.optionLabels != null
+          ? Map<String, String>.from(src.optionLabels!)
+          : null,
+      optionLabelStyle: src.optionLabelStyle,
+    )..image = src.image;
+    setState(() => _drafts.insert(index + 1, copy));
+  }
+
+  void _moveQuestion(int from, int to) {
+    if (from < 0 || from >= _drafts.length || to < 0 || to >= _drafts.length) {
+      return;
+    }
+    setState(() {
+      final item = _drafts.removeAt(from);
+      _drafts.insert(to, item);
+    });
   }
 }
 
@@ -429,12 +470,22 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
 class _UnaniQuestionCard extends StatefulWidget {
   final _UnaniQuestionDraft draft;
   final int number;
+  final bool canMoveUp;
+  final bool canMoveDown;
+  final VoidCallback onMoveUp;
+  final VoidCallback onMoveDown;
+  final VoidCallback onDuplicate;
   final VoidCallback onRemove;
 
   const _UnaniQuestionCard({
     super.key,
     required this.draft,
     required this.number,
+    required this.canMoveUp,
+    required this.canMoveDown,
+    required this.onMoveUp,
+    required this.onMoveDown,
+    required this.onDuplicate,
     required this.onRemove,
   });
 
@@ -470,6 +521,21 @@ class _UnaniQuestionCardState extends State<_UnaniQuestionCard> {
               ),
               const Spacer(),
               IconButton(
+                onPressed: widget.canMoveUp ? widget.onMoveUp : null,
+                icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                tooltip: 'Move up',
+              ),
+              IconButton(
+                onPressed: widget.canMoveDown ? widget.onMoveDown : null,
+                icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                tooltip: 'Move down',
+              ),
+              IconButton(
+                onPressed: widget.onDuplicate,
+                icon: const Icon(Icons.copy_outlined, size: 18),
+                tooltip: 'Duplicate question',
+              ),
+              IconButton(
                 onPressed: widget.onRemove,
                 icon: const Icon(
                   Icons.delete_outline_rounded,
@@ -487,7 +553,7 @@ class _UnaniQuestionCardState extends State<_UnaniQuestionCard> {
               child: _buildQuestionImageWidget(
                 bytes: draft.image?.bytes ?? draft.imageBytes,
                 url: draft.imageUrl,
-                height: 120,
+                height: 360,
               ),
             ),
             const SizedBox(height: 8),

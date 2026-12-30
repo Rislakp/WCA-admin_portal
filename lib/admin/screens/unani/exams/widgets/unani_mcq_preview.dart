@@ -155,44 +155,48 @@ class UnaniMcqPreview extends StatelessWidget {
             ),
             Divider(height: 1, color: Theme.of(context).dividerColor),
 
-            // MCQ Question List
+            // MCQ Question List (with blocking overlay while saving/publishing)
             Expanded(
-              child: provider.questions.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.quiz_outlined,
-                            size: 64,
-                            color: unaniSecondaryText.withValues(alpha: 0.4),
+              child: Stack(
+                children: [
+                  provider.questions.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.quiz_outlined,
+                                size: 64,
+                                color: unaniSecondaryText.withValues(alpha: 0.4),
+                              ),
+                              const SizedBox(height: 16),
+                              const Text(
+                                'No questions available to preview.',
+                                style: TextStyle(
+                                  color: unaniSecondaryText,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              ElevatedButton.icon(
+                                onPressed: provider.previousStep,
+                                icon: const Icon(
+                                  Icons.arrow_back_rounded,
+                                  size: 16,
+                                ),
+                                label: const Text('Go back to Upload Step'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: unaniPrimaryColor,
+                                  foregroundColor: Colors.white,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 16),
-                          const Text(
-                            'No questions available to preview.',
-                            style: TextStyle(
-                              color: unaniSecondaryText,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          ElevatedButton.icon(
-                            onPressed: provider.previousStep,
-                            icon: const Icon(
-                              Icons.arrow_back_rounded,
-                              size: 16,
-                            ),
-                            label: const Text('Go back to Upload Step'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: unaniPrimaryColor,
-                              foregroundColor: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : ListView.builder(
+                        )
+                      : AbsorbPointer(
+                          absorbing: provider.isPublishing,
+                          child: ListView.builder(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
                         vertical: 16,
@@ -208,6 +212,47 @@ class UnaniMcqPreview extends StatelessWidget {
                         );
                       },
                     ),
+                        ),
+                  if (provider.isPublishing)
+                    Positioned.fill(
+                      child: Container(
+                        color: Theme.of(context)
+                            .scaffoldBackgroundColor
+                            .withValues(alpha: 0.72),
+                        alignment: Alignment.center,
+                        child: Card(
+                          elevation: 6,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 28,
+                              vertical: 22,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CircularProgressIndicator(
+                                  color: unaniPrimaryColor,
+                                ),
+                                SizedBox(height: 14),
+                                Text(
+                                  'Saving Unani Exam...',
+                                  style: TextStyle(
+                                    color: unaniPrimaryColor,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
 
             Divider(height: 1, color: Theme.of(context).dividerColor),
@@ -340,20 +385,94 @@ class UnaniMcqPreview extends StatelessWidget {
                           ),
                         );
 
+                  final saveDraftBtn = OutlinedButton.icon(
+                    onPressed: provider.isPublishing
+                        ? null
+                        : () async {
+                            if (provider.questions.isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Add at least one question before saving draft.',
+                                  ),
+                                  backgroundColor: unaniDangerRed,
+                                ),
+                              );
+                              return;
+                            }
+                            provider.setStatus('Draft');
+                            try {
+                              await provider.publishMockExam();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      '${provider.testTypeDisplayName} saved as Draft.',
+                                    ),
+                                    backgroundColor: unaniSuccessGreen,
+                                  ),
+                                );
+                              }
+                            } catch (error) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Failed to save draft: ${error.toString().replaceFirst('Exception: ', '')}',
+                                    ),
+                                    backgroundColor: unaniDangerRed,
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                    icon: const Icon(Icons.save_outlined, size: 18),
+                    label: const Text('Save Draft'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: unaniPrimaryColor,
+                      side: const BorderSide(color: unaniPrimaryColor),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 14,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  );
+
                   if (isNarrow) {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         publishBtn,
+                        const SizedBox(height: 10),
+                        saveDraftBtn,
                         const SizedBox(height: 12),
                         backBtn,
                       ],
                     );
                   }
 
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [backBtn, publishBtn],
+                  return SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        backBtn,
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 10,
+                          children: [
+                            saveDraftBtn,
+                            publishBtn,
+                          ],
+                        ),
+                      ],
+                    ),
                   );
                 },
               ),
@@ -433,6 +552,25 @@ class UnaniMcqPreview extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                tooltip: 'Move Up',
+                onPressed: index > 0
+                    ? () => provider.moveQuestion(index, index - 1)
+                    : null,
+              ),
+              IconButton(
+                icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                tooltip: 'Move Down',
+                onPressed: index < provider.questions.length - 1
+                    ? () => provider.moveQuestion(index, index + 1)
+                    : null,
+              ),
+              IconButton(
+                icon: const Icon(Icons.copy_outlined, size: 18),
+                tooltip: 'Duplicate Question',
+                onPressed: () => provider.duplicateQuestion(index),
               ),
               IconButton(
                 icon: const Icon(
