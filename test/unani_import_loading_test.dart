@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homeopathy/admin/screens/unani/exams/provider/unani_exam_provider.dart';
@@ -262,5 +264,87 @@ void main() {
       ),
     );
     expect(continueBtn.onPressed, isNull);
+  });
+
+  testWidgets(
+      'UnaniQuestionBuilder importFile shows Reading file... immediately before upload and clears cleanly on cancel, error, and success',
+      (tester) async {
+    final provider = UnaniExamProvider(autoLoad: false);
+    final builderKey = GlobalKey<UnaniQuestionBuilderState>();
+    Completer<FilePickerResult?>? pickerCompleter;
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<UnaniExamProvider>.value(
+        value: provider,
+        child: MaterialApp(
+          home: Scaffold(
+            body: UnaniQuestionBuilder(
+              key: builderKey,
+              onContinue: () {},
+              filePicker: () => pickerCompleter!.future,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // 1. Cancel flow: Reading file... appears immediately while awaiting filePicker, clears on null
+    pickerCompleter = Completer<FilePickerResult?>();
+    unawaited(builderKey.currentState!.importFile());
+    await tester.pump();
+
+    expect(find.text('Reading file...'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(
+      tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value,
+      isNull,
+    );
+
+    pickerCompleter.complete(null);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reading file...'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(provider.isParsing, isFalse);
+
+    // 2. Error flow: clears cleanly on exception
+    pickerCompleter = Completer<FilePickerResult?>();
+    unawaited(builderKey.currentState!.importFile());
+    await tester.pump();
+    expect(find.text('Reading file...'), findsOneWidget);
+
+    pickerCompleter.completeError(Exception('Picker read error'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.textContaining('Picker read error'), findsOneWidget);
+    expect(provider.isParsing, isFalse);
+
+    ScaffoldMessenger.of(
+      tester.element(find.byType(UnaniQuestionBuilder)),
+    ).clearSnackBars();
+    await tester.pump();
+
+    // 3. Oversized file (> 15 MB) flow: clears cleanly
+    pickerCompleter = Completer<FilePickerResult?>();
+    unawaited(builderKey.currentState!.importFile());
+    await tester.pump();
+    expect(find.text('Reading file...'), findsOneWidget);
+
+    pickerCompleter.complete(
+      FilePickerResult([
+        PlatformFile(
+          name: 'huge.pdf',
+          size: 16 * 1024 * 1024,
+        ),
+      ]),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.textContaining('15 MB upload limit'), findsOneWidget);
+    expect(provider.isParsing, isFalse);
   });
 }

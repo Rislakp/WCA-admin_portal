@@ -154,8 +154,25 @@ void main() {
     expect(imageWidget.fit, BoxFit.contain);
 
     final renderedSize = tester.getSize(imageViewFinder);
-    // Card width on 1280px screen is > 800px; a 600x900 image must render at full 1.5x aspect ratio (> 1000px tall, zero clipping)
-    expect(renderedSize.width, greaterThan(500));
-    expect(renderedSize.height, greaterThanOrEqualTo(renderedSize.width * 1.4));
+    final imageRect = tester.getRect(
+      find.descendant(of: imageViewFinder, matching: find.byType(Image)),
+    );
+    final cardRect = tester.getRect(
+      find.ancestor(of: imageViewFinder, matching: find.byType(Container)).first,
+    );
+
+    // Centered horizontally (horizontal inset > 0 on both sides, capped at maxWidth 520)
+    expect(imageRect.left - cardRect.left, greaterThan(0));
+    expect(cardRect.right - imageRect.right, greaterThan(0));
+    expect(imageRect.width, lessThanOrEqualTo(520));
+    expect(renderedSize.height, greaterThanOrEqualTo(imageRect.width * 1.4));
+
+    // Tap-to-zoom InteractiveViewer works on centered image
+    await tester.tap(imageViewFinder);
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    await tester.tap(find.byTooltip('Close preview'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsNothing);
   });
 }

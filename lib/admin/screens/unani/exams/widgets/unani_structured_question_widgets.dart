@@ -100,6 +100,7 @@ Uint8List? decodeUnaniDataImageBytes(String? rawUrl) {
 class UnaniQuestionImageView extends StatelessWidget {
   final Uint8List? bytes;
   final String? url;
+  final double? maxWidth;
   final double? maxHeight;
   final BoxFit fit;
   final bool enableZoom;
@@ -108,6 +109,7 @@ class UnaniQuestionImageView extends StatelessWidget {
     super.key,
     this.bytes,
     this.url,
+    this.maxWidth = 520,
     this.maxHeight,
     this.fit = BoxFit.contain,
     this.enableZoom = true,
@@ -152,43 +154,47 @@ class UnaniQuestionImageView extends StatelessWidget {
     String? trimmedUrl,
   }) {
     final framed = Container(
-      width: double.infinity,
-      constraints: maxHeight != null ? BoxConstraints(maxHeight: maxHeight!) : null,
+      constraints: BoxConstraints(
+        maxWidth: maxWidth ?? double.infinity,
+        maxHeight: maxHeight ?? double.infinity,
+      ),
       color: Theme.of(context).colorScheme.surfaceContainerLowest,
       alignment: Alignment.center,
       child: imageWidget,
     );
-    if (!enableZoom) return framed;
-    return InkWell(
-      onTap: () => _openZoomDialog(
-        context,
-        effectiveBytes: effectiveBytes,
-        trimmedUrl: trimmedUrl,
-      ),
-      child: Stack(
-        alignment: Alignment.topRight,
-        children: [
-          framed,
-          Padding(
-            padding: const EdgeInsets.all(6),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.black54,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: const Padding(
-                padding: EdgeInsets.all(4),
-                child: Icon(
-                  Icons.zoom_in_rounded,
-                  size: 16,
-                  color: Colors.white,
-                ),
-              ),
+    final Widget interactive = !enableZoom
+        ? framed
+        : InkWell(
+            onTap: () => _openZoomDialog(
+              context,
+              effectiveBytes: effectiveBytes,
+              trimmedUrl: trimmedUrl,
             ),
-          ),
-        ],
-      ),
-    );
+            child: Stack(
+              alignment: Alignment.topRight,
+              children: [
+                framed,
+                Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(
+                        Icons.zoom_in_rounded,
+                        size: 16,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+    return Center(child: interactive);
   }
 
   @override
@@ -199,8 +205,8 @@ class UnaniQuestionImageView extends StatelessWidget {
         context,
         Image.memory(
           effectiveBytes,
-          width: double.infinity,
           fit: fit,
+          alignment: Alignment.center,
           errorBuilder: (_, _, _) => _buildErrorBox(context),
         ),
         effectiveBytes: effectiveBytes,
@@ -220,8 +226,8 @@ class UnaniQuestionImageView extends StatelessWidget {
       context,
       Image.network(
         trimmed,
-        width: double.infinity,
         fit: fit,
+        alignment: Alignment.center,
         errorBuilder: (_, _, _) => _buildErrorBox(context),
       ),
       trimmedUrl: trimmed,

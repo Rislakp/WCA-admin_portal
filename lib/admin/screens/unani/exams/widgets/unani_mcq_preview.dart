@@ -599,11 +599,13 @@ class UnaniMcqPreview extends StatelessWidget {
               (question.imageUrl != null &&
                   question.imageUrl!.trim().isNotEmpty)) ...[
             const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: _buildQuestionImage(
-                bytes: question.imageBytes,
-                url: question.imageUrl,
+            Center(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: _buildQuestionImage(
+                  bytes: question.imageBytes,
+                  url: question.imageUrl,
+                ),
               ),
             ),
           ],
@@ -923,11 +925,13 @@ class UnaniMcqPreview extends StatelessWidget {
                     if (currentImageBytes != null ||
                         (currentImageUrl != null &&
                             currentImageUrl!.isNotEmpty)) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: _buildQuestionImage(
-                          bytes: currentImageBytes,
-                          url: currentImageUrl,
+                      Center(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: _buildQuestionImage(
+                            bytes: currentImageBytes,
+                            url: currentImageUrl,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 8),

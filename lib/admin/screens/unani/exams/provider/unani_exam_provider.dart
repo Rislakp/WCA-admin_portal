@@ -568,6 +568,21 @@ class UnaniExamProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void beginFileImport([String message = 'Reading file...']) {
+    _isParsing = true;
+    _lastExtractionError = null;
+    _extractionProgressPercent = 0;
+    _extractionProgressMessage = message;
+    notifyListeners();
+  }
+
+  void endFileImport() {
+    _isParsing = false;
+    _extractionProgressPercent = 0;
+    _extractionProgressMessage = null;
+    notifyListeners();
+  }
+
   void clearPdf() {
     _selectedPdf = null;
     _lastExtractionError = null;

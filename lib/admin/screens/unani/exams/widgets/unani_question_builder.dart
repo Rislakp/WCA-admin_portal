@@ -12,8 +12,13 @@ const Color unaniSuccessGreen = Color(0xFF10B981);
 
 class UnaniQuestionBuilder extends StatefulWidget {
   final VoidCallback onContinue;
+  final Future<FilePickerResult?> Function()? filePicker;
 
-  const UnaniQuestionBuilder({super.key, required this.onContinue});
+  const UnaniQuestionBuilder({
+    super.key,
+    required this.onContinue,
+    this.filePicker,
+  });
 
   @override
   State<UnaniQuestionBuilder> createState() => UnaniQuestionBuilderState();
@@ -91,13 +96,19 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
   }
 
   Future<void> importFile() async {
+    if (_isImporting) return;
     final provider = context.read<UnaniExamProvider>();
+    setState(() => _isImporting = true);
+    provider.beginFileImport('Reading file...');
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: UnaniExamService.supportedExtractionExtensions,
-        withData: true,
-      );
+      final picker = widget.filePicker ??
+          () => FilePicker.platform.pickFiles(
+                type: FileType.custom,
+                allowedExtensions:
+                    UnaniExamService.supportedExtractionExtensions,
+                withData: true,
+              );
+      final result = await picker();
       if (result == null || result.files.isEmpty || !mounted) return;
       final picked = result.files.single;
       final sizeBytes = picked.bytes?.length ?? picked.size;
@@ -112,8 +123,8 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
         );
         return;
       }
+      provider.beginFileImport('Parsing file...');
       provider.setPdf(picked);
-      setState(() => _isImporting = true);
       await provider.extractQuestionsFromPdf();
       if (!mounted) return;
 
@@ -160,6 +171,7 @@ class UnaniQuestionBuilderState extends State<UnaniQuestionBuilder> {
         );
       }
     } finally {
+      provider.endFileImport();
       if (mounted) setState(() => _isImporting = false);
     }
   }
@@ -523,11 +535,13 @@ class _UnaniQuestionCardState extends State<_UnaniQuestionCard> {
           if (draft.image != null ||
               draft.imageBytes != null ||
               (draft.imageUrl != null && draft.imageUrl!.isNotEmpty)) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: _buildQuestionImageWidget(
-                bytes: draft.image?.bytes ?? draft.imageBytes,
-                url: draft.imageUrl,
+            Center(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: _buildQuestionImageWidget(
+                  bytes: draft.image?.bytes ?? draft.imageBytes,
+                  url: draft.imageUrl,
+                ),
               ),
             ),
             const SizedBox(height: 8),
